@@ -1273,7 +1273,8 @@ export class Vue {
       b.mindmap ? el("p", { class: "prise-mindmap-adresse" }, b.mindmap.replace(/^https:\/\//, "")) : null,
       el("ol", { class: "prise-mindmap-etapes" },
         el("li", {}, "Prépare ton écran de tournage : tes notes s'ouvrent en bandeau en haut de ton écran, juste sous ta caméra, et ta mindmap juste en dessous. Ne mets jamais ces fenêtres en plein écran : le bouton vert les envoie sur un autre bureau. Le studio peut rester derrière."),
-        el("li", {}, "Dans ton enregistreur, capture la fenêtre de ta mindmap seule, ta caméra du Mac et ton micro, puis lance l'enregistrement. La fenêtre à choisir commence par « Mindmap ». Tes notes, à côté, restent hors de la vidéo."),
+        el("li", {}, "Dans ton enregistreur, capture la fenêtre « Mindmap du tournage » seule, ta caméra du Mac et ton micro. Tu la choisis une seule fois : c'est la même fenêtre pour tous les reels du tournage, elle change de carte quand tu prépares le reel suivant. Tes notes, à côté, restent hors de la vidéo."),
+        el("li", {}, "Avant de lancer chaque prise, regarde dans ton enregistreur que c'est bien la carte de ce reel qui s'affiche."),
         el("li", {}, "Tu parles en te baladant dans ta carte au trackpad : deux doigts pour te déplacer, pince pour zoomer, Cmd + 0 pour revoir toute la carte."),
         el("li", {}, "Après : mets les vidéos de ton enregistreur dans tes Téléchargements. Je range ta caméra et ton écran, et je laisse de côté la vidéo d'ensemble.")));
   }

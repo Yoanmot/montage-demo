@@ -1225,7 +1225,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       // L'écran de tournage (écran partagé, studio de Yoan, 29/11) : « Préparer ton écran de tournage » ouvre ensemble
       // tes notes (bandeau en haut, sous la caméra) et ta mindmap (juste dessous), deux fenêtres d'appli à part placées
       // par le serveur sur l'écran de la webcam ; « Ouvrir tes notes » et « Ouvrir ta mindmap » ouvrent l'une des deux à
-      // la même place. Rouvrir referme la précédente (fenetres.mjs). Chez un client sans ce format : 404.
+      // la même place. Une fenêtre déjà ouverte n'est jamais remplacée : elle change de page, même titre, pour que
+      // l'enregistreur garde sa source (fenetres.mjs). Chez un client sans ce format : 404.
       if (m === "POST" && ["notes", "mindmap", "ecran-tournage"].includes(p[2]) && p.length === 3) {
         const prise = (plan.prises || []).find((x) => x.n === Number(corps.n));
         const slug = prise?.contenus?.[0]?.slug;
@@ -1251,7 +1252,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
             ? "Je n'ai pas pu ouvrir ta mindmap." : "Je n'ai pas pu préparer ton écran de tournage.", 500);
         }
         const fenetre = ouvertes.every((o) => o.fenetre);
-        journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place });
+        journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place, reprises: ouvertes.map((o) => Boolean(o.reprise)) });
         return envoyerJson(res, 200, { fenetre });
       }
       if (m === "POST" && p[2] === "cocher" && p.length === 3) {

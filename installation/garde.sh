@@ -91,10 +91,19 @@ main() {
     esac
   }
   # Au repos : le serveur ne tourne pas, ou il n'a aucun processus enfant (session Claude, rangement, publication...).
+  # Une fenêtre de tournage (« Tes notes », « Mindmap du tournage », profil dans <home>/fenetres/) n'est pas du travail :
+  # le serveur les lance détachées depuis le 29/11/2026 ; celles ouvertes avant restent ses enfants et ne doivent pas
+  # bloquer une mise à jour. Elles survivent au redémarrage (leur groupe de processus est à elles).
   au_repos() {
-    local pid; pid="$(svc pid)"
+    local pid c; pid="$(svc pid)"
     [ -z "$pid" ] && return 0
-    [ -z "$(pgrep -P "$pid" 2>/dev/null)" ]
+    for c in $(pgrep -P "$pid" 2>/dev/null); do
+      case "$(ps -o command= -p "$c" 2>/dev/null)" in
+        *"--user-data-dir=$GARDE_STUDIO_HOME/fenetres/profil-"*) ;;
+        *) return 1;;
+      esac
+    done
+    return 0
   }
   avec_limite() { # $1 secondes, puis la commande ; attend par PID
     local s="$1"; shift

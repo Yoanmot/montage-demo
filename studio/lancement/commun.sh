@@ -58,10 +58,17 @@ studio_pid() {
 
 # Au repos : le serveur ne tourne pas, ou il n'a aucun processus enfant (session Claude, rangement,
 # publication...). Les sessions sont dans leur propre groupe de processus mais restent ses enfants.
+# Une fenêtre de tournage (profil dans $STUDIO_HOME/fenetres/) n'est pas du travail en cours (même règle que le garde).
 studio_au_repos() {
-  local pid; pid="$(studio_pid)"
+  local pid c; pid="$(studio_pid)"
   [ -z "$pid" ] && return 0
-  [ -z "$(pgrep -P "$pid" 2>/dev/null)" ]
+  for c in $(pgrep -P "$pid" 2>/dev/null); do
+    case "$(ps -o command= -p "$c" 2>/dev/null)" in
+      *"--user-data-dir=$STUDIO_HOME/fenetres/profil-"*) ;;
+      *) return 1;;
+    esac
+  done
+  return 0
 }
 
 # Charge le service s'il ne l'est pas, puis le démarre s'il ne tourne pas.

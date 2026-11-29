@@ -368,7 +368,15 @@ test("écran de tournage : le bouton ouvre les deux fenêtres à part, à leur p
     assert.ok(notes.args.includes("--no-first-run") && !l.some((x) => x.args.some((a) => /fullscreen|kiosk/.test(a))), "jamais en plein écran");
     assert.match(fs.readFileSync(fichier, "utf8"), /<p>Salut, voilà mon système\.<\/p><p>Deuxième morceau\.<\/p>/);
     assert.ok(vivant(notes.pid) && vivant(carte.pid));
-    // Rouvrir : les deux précédentes sont refermées (par leur PID), deux nouvelles, jamais de doublon.
+    assert.ok(carte.args.includes("--remote-debugging-port=0"), "pilotable : elle changera de page au reel suivant (fenetres.test.mjs)");
+    // Détachées du serveur : ni ses enfants, ni dans son groupe (le garde redémarre un serveur sans enfant).
+    const ps = (pid, c) => Number(spawnSync("/bin/ps", ["-o", `${c}=`, "-p", String(pid)], { encoding: "utf8" }).stdout.trim());
+    for (const f of [notes, carte]) {
+      assert.notEqual(ps(f.pid, "ppid"), process.pid);
+      assert.notEqual(ps(f.pid, "pgid"), ps(process.pid, "pgid"));
+    }
+    // Rouvrir une fenêtre qu'on ne sait pas piloter (ce faux Chrome n'a pas de port, comme une fenêtre ouverte avant le
+    // 29/11) : elle est refermée par son PID et remplacée, jamais de doublon. Une vraie fenêtre change de page.
     fs.rmSync(journaux, { recursive: true }); fs.mkdirSync(journaux);
     r = await api("POST", `/api/tournages/${t.id}/ecran-tournage`, { json: { n: 1 } });
     assert.equal(r.statut, 200);
@@ -420,9 +428,11 @@ test("écran partagé : la carte dit la webcam du Mac dans l'enregistreur, la fe
   // L'écran de tournage (29/11) : un bouton principal, ouvert par le studio (plus de lien vers le navigateur habituel).
   assert.match(bloc, /"Préparer ton écran de tournage"/);
   assert.match(bloc, /Ne mets jamais ces fenêtres en plein écran : le bouton vert les envoie sur un autre bureau\. Le studio peut rester derrière\./);
-  assert.match(bloc, /La fenêtre à choisir commence par « Mindmap »/);
+  assert.match(bloc, /capture la fenêtre « Mindmap du tournage » seule/);
+  assert.match(bloc, /Tu la choisis une seule fois : c'est la même fenêtre pour tous les reels du tournage/);
+  assert.match(bloc, /Avant de lancer chaque prise, regarde dans ton enregistreur que c'est bien la carte de ce reel qui s'affiche\./);
   assert.doesNotMatch(bloc, /target: "_blank"|href: b\.mindmap/);
-  assert.match(bloc, /capture la fenêtre de ta mindmap seule, ta caméra du Mac et ton micro/);
+  assert.match(bloc, /« Mindmap du tournage » seule, ta caméra du Mac et ton micro/);
   assert.match(bloc, /Tes notes, à côté, restent hors de la vidéo/);
   assert.doesNotMatch(bloc, /iPhone|OBS/, "plus l'iPhone par défaut, aucun nom d'outil");
 });

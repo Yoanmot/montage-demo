@@ -26,8 +26,9 @@ test("trousseau : chaque Chrome lancé avec son profil a le trousseau factice", 
   for (const f of DOSSIERS.flatMap((d) => fichiers(path.join(RACINE, d)))) {
     const lignes = fs.readFileSync(f, "utf8").split("\n");
     lignes.forEach((l, i) => {
-      // Un argument de lancement (pas la relecture d'une ligne de commande, ni un commentaire).
-      if (!/--user-data-dir=/.test(l) || /\.includes\(|^\s*(\/\/|#)/.test(l)) return;
+      // Un argument de lancement (pas la relecture d'une ligne de commande, ni un commentaire, ni un motif de `case` qui
+      // reconnaît une fenêtre de tournage dans la liste des processus : garde.sh, commun.sh).
+      if (!/--user-data-dir=/.test(l) || /\.includes\(|^\s*(\/\/|#)|^\s*\*"--user-data-dir=/.test(l)) return;
       const autour = lignes.slice(Math.max(0, i - 3), i + 4).join("\n");
       lancements.push({ ou: `${path.relative(RACINE, f)}:${i + 1}`, ok: /--use-mock-keychain/.test(autour) && /--password-store=basic/.test(autour) });
     });

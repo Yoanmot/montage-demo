@@ -206,6 +206,25 @@ test("garde : redémarrage attendu tant qu'une session tourne, fait au repos", a
   assert.equal(m.lire("maj/bonne"), C);
 });
 
+test("garde : une fenêtre de tournage laissée ouverte (enfant du serveur) ne bloque pas le redémarrage", async () => {
+  const m = await monde();
+  m.rattraper();
+  m.garde("--maintenant");
+  const D = m.publier({ "studio/serveur/studio.mjs": SERVEUR_BON("D") }, "D");
+  // Un serveur dont le seul enfant est une fenêtre « Mindmap du tournage » (profil dans <home>/fenetres/), comme les
+  // deux fenêtres ouvertes chez Yoan le 29/11 avant qu'elles ne soient lancées détachées.
+  const profil = path.join(m.racine, "studio", "fenetres", "profil-mindmap");
+  const parent = spawnSync("/bin/bash", ["-c", `(/usr/bin/perl -e 'sleep 20' -- --user-data-dir=${profil} --app=https://x & wait) >/dev/null 2>&1 & echo $!`], { encoding: "utf8" }).stdout.trim();
+  const fenetreSvc = path.join(m.t, "fenetre.sh");
+  fs.writeFileSync(fenetreSvc, `#!/bin/bash\n[ "$1" = pid ] && { echo ${parent}; exit 0; }\nexec "${m.env.GARDE_FAUX_SERVICE}" "$@"\n`, { mode: 0o755 });
+  const r = m.bash(path.join(m.racine, "garde/garde.sh"), ["--maintenant"], { GARDE_FAUX_SERVICE: fenetreSvc });
+  try { process.kill(Number(parent), "SIGKILL"); } catch {}
+  assert.equal(m.tete(), D, r.sortie);
+  assert.ok(!fs.existsSync(path.join(m.racine, "studio/redemarrage-demande")), "redémarrage fait malgré la fenêtre");
+  assert.doesNotMatch(m.journal(), /GARDE ATTEND le studio travaille/);
+  assert.match(m.journal(), /GARDE REDEMARRE/);
+});
+
 test("dépendances : une dépendance nouvelle qui ne s'installe pas => retour ; une liste inchangée n'est pas refaite", async () => {
   const t = tmp();
   const py = path.join(t, "python3");

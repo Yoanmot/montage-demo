@@ -2,13 +2,22 @@
 // ouvertes par le serveur et placées ensemble sur l'écran où est la webcam, sans plein écran (le bouton vert les
 // enverrait sur un autre bureau) :
 //   - « Tes notes » en bandeau, en haut au centre, juste sous la caméra (hors de la vidéo) ;
-//   - « Mindmap : <titre> » juste en dessous, un peu plus large que haute (9:8, la moitié basse du reel), au plus
-//     1080 x 960 points de page ; c'est elle que l'enregistreur capture (capture de fenêtre, titre stable).
+//   - « Mindmap du tournage » juste en dessous, un peu plus large que haute (9:8, la moitié basse du reel), au plus
+//     1080 x 960 points de page ; c'est elle que l'enregistreur capture (capture de fenêtre).
 //
 // Chaque fenêtre est un Chrome lancé directement (jamais le Chrome habituel : un profil à elle dans <home>/fenetres/),
-// sans onglets ni barre d'adresse (--app). Son PID est noté : rouvrir referme d'abord la fenêtre précédente du même
-// rôle (par son PID, après avoir vérifié que c'est bien ce Chrome-là), jamais de doublon. Sans Chrome : le navigateur
-// par défaut, sans place ni taille.
+// sans onglets ni barre d'adresse (--app), avec son port de pilotage local (--remote-debugging-port=0, lu dans
+// DevToolsActivePort de son profil). Une fenêtre déjà ouverte n'est JAMAIS remplacée (29/11/2026 : l'enregistreur
+// suivait la fenêtre refermée et a filmé une image figée de l'ancienne mindmap) : la même fenêtre, même processus,
+// change de page, et son titre reste le même d'un reel à l'autre (TITRES), pour que l'enregistreur garde sa source.
+// Une fenêtre fermée par Yoan (processus mort, ou Chrome resté ouvert sans fenêtre) est rouverte ; une ancienne
+// fenêtre qu'on ne sait pas piloter est refermée (par son PID, après avoir vérifié que c'est bien ce Chrome-là) et
+// rouverte, une seule fois. Sans Chrome : le navigateur par défaut, sans place ni taille.
+//
+// Les fenêtres sont détachées du serveur (lancées par un shell qui se termine aussitôt : leur parent devient le
+// système, leur groupe de processus est à elles). Elles survivent à un redémarrage du serveur, et le garde, qui ne
+// redémarre qu'un serveur sans processus enfant, n'est pas bloqué par une fenêtre laissée ouverte. Le serveur les
+// retrouve par leur fichier d'état <home>/fenetres/<rôle>.json.
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
@@ -108,26 +117,134 @@ export async function fermerFenetre(config, role) {
   return true;
 }
 
-// Ouvre une fenêtre d'appli (rôle « notes » ou « mindmap ») à sa place, après avoir refermé la précédente.
-// Rend { fenetre: true } (Chrome à part) ou { fenetre: false } (navigateur par défaut).
+// Le titre de chaque fenêtre, le même pour tous les reels du tournage (la page du reel garde son propre titre
+// dedans) : c'est le nom que Yoan choisit une fois dans l'enregistreur.
+export const TITRES = { notes: "Tes notes", mindmap: "Mindmap du tournage" };
+const titreFixe = (titre) => `(() => { const T = ${JSON.stringify(titre)}; const fixer = () => { if (document.title !== T) document.title = T; };
+  fixer(); const suivre = () => { fixer(); new MutationObserver(fixer).observe(document.head || document.documentElement, { childList: true, subtree: true, characterData: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", suivre); else suivre(); })()`;
+
+// Le pilotage d'une fenêtre : port noté par Chrome dans son profil, puis la page de la fenêtre.
+function portDePilotage(profil) {
+  try { const p = Number(fs.readFileSync(path.join(profil, "DevToolsActivePort"), "utf8").split("\n")[0]); return p > 0 ? p : null; }
+  catch { return null; }
+}
+async function pageDeLaFenetre(port) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) });
+    const l = await r.json();
+    return (Array.isArray(l) ? l : []).find((t) => t.type === "page" && t.webSocketDebuggerUrl) || null;
+  } catch { return null; }
+}
+function seance(url) {
+  return new Promise((ok, ko) => {
+    const ws = new WebSocket(url);
+    let n = 0;
+    const attente = new Map(), ecoutes = [];
+    const minuteur = setTimeout(() => { try { ws.close(); } catch {} ko(new Error("pilotage : pas de réponse")); }, 5000);
+    ws.onerror = () => { clearTimeout(minuteur); ko(new Error("pilotage : connexion refusée")); };
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.id && attente.has(m.id)) { const a = attente.get(m.id); attente.delete(m.id); m.error ? a.ko(new Error(m.error.message)) : a.ok(m.result); }
+      else if (m.method) for (const x of ecoutes.filter((x) => x.methode === m.method)) { ecoutes.splice(ecoutes.indexOf(x), 1); x.ok(m.params); }
+    };
+    ws.onopen = () => {
+      clearTimeout(minuteur);
+      ok({
+        envoyer: (method, params = {}) => new Promise((ok2, ko2) => {
+          const id = ++n; attente.set(id, { ok: ok2, ko: ko2 }); ws.send(JSON.stringify({ id, method, params }));
+          setTimeout(() => { if (attente.has(id)) { attente.delete(id); ko2(new Error(`pilotage : ${method} sans réponse`)); } }, 10000);
+        }),
+        evenement: (methode, ms) => new Promise((ok2) => { const x = { methode, ok: ok2 }; ecoutes.push(x); setTimeout(() => ok2(null), ms); }),
+        fermer: () => { try { ws.close(); } catch {} },
+      });
+    };
+  });
+}
+
+// Dans la fenêtre déjà ouverte du rôle : va à l'adresse (si donnée) et pose le titre stable. Rend true si c'est fait.
+async function piloter(config, role, url) {
+  const port = portDePilotage(profilFenetre(config, role));
+  const page = port && await pageDeLaFenetre(port);
+  if (!page) return false;
+  let s;
+  try {
+    s = await seance(page.webSocketDebuggerUrl);
+    await s.envoyer("Page.enable");
+    await s.envoyer("Page.addScriptToEvaluateOnNewDocument", { source: titreFixe(TITRES[role]) });
+    if (url) {
+      const charge = s.evenement("Page.loadEventFired", 15000);
+      await s.envoyer("Page.navigate", { url });
+      await charge;
+    }
+    await s.envoyer("Runtime.evaluate", { expression: titreFixe(TITRES[role]) });
+    return true;
+  } catch { return false; } finally { s?.fermer(); }
+}
+
+// La fenêtre notée du rôle si elle tourne encore et que c'est bien ce Chrome-là : { pid } ou null.
+function fenetreNotee(config, role) {
+  let note = null;
+  try { note = JSON.parse(fs.readFileSync(fichierPid(config, role), "utf8")); } catch { return null; }
+  const pid = Number(note?.pid);
+  if (!Number.isInteger(pid) || pid <= 1 || !vivant(pid)) return null;
+  let commande = "";
+  try { commande = execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" }); } catch { return null; }
+  return commande.includes(`--user-data-dir=${profilFenetre(config, role)}`) ? { pid } : null;
+}
+
+// Lance Chrome détaché du serveur : un shell le lance en fond, écrit son PID et se termine (Chrome n'est plus un
+// enfant du serveur ni dans son groupe de processus). Rend le PID.
+function lancerDetache(programme, args) {
+  return new Promise((ok, ko) => {
+    const sh = spawn("/bin/sh", ["-c", '"$0" "$@" </dev/null >/dev/null 2>&1 & echo $!', programme, ...args],
+      { detached: true, stdio: ["ignore", "pipe", "ignore"] });
+    let sortie = "";
+    sh.stdout.on("data", (d) => { sortie += d; });
+    sh.once("error", ko);
+    sh.once("close", () => { const pid = Number(sortie.trim()); pid > 1 ? ok(pid) : ko(new Error("lancement refusé")); });
+  });
+}
+
+// Ouvre la fenêtre d'appli d'un rôle (« notes » ou « mindmap ») sur cette adresse : la même fenêtre si elle est déjà
+// ouverte (elle change de page, sa place et sa taille restent celles que Yoan lui a données), sinon une nouvelle à
+// sa place. Rend { fenetre: true, pid, reprise } (Chrome à part) ou { fenetre: false } (navigateur par défaut).
 export async function ouvrirFenetre(config, role, url, place) {
   const chrome = programmeChrome();
-  await fermerFenetre(config, role);
   if (!chrome) {
     const r = await executer(process.env.STUDIO_OUVRIR || "/usr/bin/open", [url], { delaiMs: 15000 });
     if (r.code !== 0) throw new Error(`ouverture refusée (${role})`);
     return { fenetre: false };
   }
+  const deja = fenetreNotee(config, role);
+  if (deja && await piloter(config, role, url)) {
+    fs.writeFileSync(fichierPid(config, role), JSON.stringify({ pid: deja.pid, ouverte_le: lireNote(config, role)?.ouverte_le || null, url, maj: new Date().toISOString() }) + "\n");
+    return { fenetre: true, pid: deja.pid, reprise: true };
+  }
+  // Fermée par Yoan, ou pas pilotable (Chrome resté sans fenêtre, fenêtre d'avant ce changement) : une neuve.
+  await fermerFenetre(config, role);
   const profil = profilFenetre(config, role);
   fs.mkdirSync(profil, { recursive: true });
+  fs.rmSync(path.join(profil, "DevToolsActivePort"), { force: true });
   // Trousseau factice : ces profils ne gardent aucun mot de passe, et Chrome ne demande jamais le trousseau du Mac (au
   // 29/11, sans lui, un Chrome lancé hors de la session de Yoan affichait « Trousseau introuvable »).
+  // STUDIO_FENETRES_SANS_ECRAN=1 (essais seulement) : Chrome sans fenêtre visible.
   const args = [`--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain",
-    "--password-store=basic", `--app=${url}`,
-    `--window-size=${place.largeur},${place.hauteur}`, `--window-position=${place.x},${place.y}`];
-  const enfant = spawn(chrome, args, { detached: true, stdio: "ignore" });
-  await new Promise((ok, ko) => { enfant.once("spawn", ok); enfant.once("error", ko); });
-  enfant.unref();
-  fs.writeFileSync(fichierPid(config, role), JSON.stringify({ pid: enfant.pid, ouverte_le: new Date().toISOString(), url }) + "\n");
-  return { fenetre: true, pid: enfant.pid };
+    "--password-store=basic", "--remote-debugging-port=0", `--app=${url}`,
+    `--window-size=${place.largeur},${place.hauteur}`, `--window-position=${place.x},${place.y}`,
+    ...(process.env.STUDIO_FENETRES_SANS_ECRAN === "1" ? ["--headless=new"] : [])];
+  const pid = await lancerDetache(chrome, args);
+  fs.writeFileSync(fichierPid(config, role), JSON.stringify({ pid, ouverte_le: new Date().toISOString(), url }) + "\n");
+  // Le titre stable, dès que Chrome répond (quelques secondes au plus ; sans réponse, la page garde le sien).
+  for (let i = 0; i < 40 && vivant(pid); i++) {
+    const port = portDePilotage(profil);
+    if (port && await piloter(config, role, null)) break;
+    if (!port && i >= 12) break;   // 3 s sans port de pilotage : ce Chrome n'en ouvrira pas
+    await attendre(250);
+  }
+  return { fenetre: true, pid, reprise: false };
+}
+
+function lireNote(config, role) {
+  try { return JSON.parse(fs.readFileSync(fichierPid(config, role), "utf8")); } catch { return null; }
 }
