@@ -17,6 +17,8 @@ const TYPES = [["b-roll", "Plan filmé en plus"], ["face", "Vidéo face caméra"
 const TYPE_ECRAN = ["ecran", "Enregistrement d'écran"];
 // Nom donné par défaut par l'enregistreur d'écran (« 2026-11-23 15-02-41.mp4 ») : proposé comme enregistrement d'écran.
 const NOM_ENREGISTREMENT = /^\d{4}-\d{2}-\d{2}[ _]\d{2}-\d{2}-\d{2}\.[a-z0-9]+$/i;
+// Enregistré source par source (29/11) : « 2026-11-29 15-10-00 screen.mov » est l'écran, « ... cam.mov » la webcam.
+const NOM_SOURCE = /^\d{4}-\d{2}-\d{2}[ _]\d{2}-\d{2}-\d{2}[ _-](cam|camera|webcam|screen|ecran|display)(-\d+)?\.[a-z0-9]+$/i;
 
 export class AjoutVideos {
   constructor({ slug, api, apres, ecran = false }) {
@@ -54,8 +56,10 @@ export class AjoutVideos {
       const g = genre(f.name);
       const refus = !g ? "Je ne sais ranger que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG)."
         : f.size > MAX ? "Trop lourd : 20 Go au plus." : f.size === 0 ? "Ce fichier est vide." : null;
-      const ecran = g === "video" && this.types.includes(TYPE_ECRAN) && NOM_ENREGISTREMENT.test(f.name);
-      this.lignes.push({ f, type: g === "photo" ? "photo" : ecran ? "ecran" : "b-roll", refus, etat: refus ? "refus" : "pret", message: refus, n: 0 });
+      const source = g === "video" && this.types.includes(TYPE_ECRAN) ? NOM_SOURCE.exec(f.name)?.[1]?.toLowerCase() : null;
+      const cam = ["cam", "camera", "webcam"].includes(source);
+      const ecran = g === "video" && this.types.includes(TYPE_ECRAN) && !cam && (Boolean(source) || NOM_ENREGISTREMENT.test(f.name));
+      this.lignes.push({ f, type: g === "photo" ? "photo" : ecran ? "ecran" : cam ? "face" : "b-roll", refus, etat: refus ? "refus" : "pret", message: refus, n: 0 });
     }
     this.dessiner();
     this.racine.querySelector(".ajout-envoyer")?.focus();

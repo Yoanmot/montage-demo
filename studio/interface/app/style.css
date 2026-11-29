@@ -722,6 +722,7 @@ input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; mar
 /* Écran partagé (studio de Yoan) : le lien de la mindmap en bouton, son adresse lisible, la mise en place. */
 .prise-mindmap { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; border-radius: var(--rayon-petit); border: 1px solid var(--trait); }
 .prise-mindmap-lien { text-decoration: none; }
+.prise-mindmap-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
 .prise-mindmap-adresse { font-size: 13px; color: var(--encre-3); overflow-wrap: anywhere; max-width: 100%; }
 .prise-mindmap-etapes { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; font-size: 15px; line-height: 1.5; max-width: 44em; }
 .verif { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 0; padding: 10px 12px; border-radius: var(--rayon-petit); font-size: 14px; }

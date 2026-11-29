@@ -42,6 +42,11 @@ TETE_CIBLE = 470.0              # px : hauteur cheveux-menton visée dans la moi
 CHEVEUX_CIBLE = 350.0           # px : haut des cheveux dans la moitié haute : le CTA (consigne, mot, ligne du bas : ~300 px)
                                 #      tient au-dessus de sa tête, et la tête passe devant la 2e ligne du titre du hook
 ZOOM_MAX = 1.6                  # au plus 1,6 fois plus serré que la largeur de la caméra (au-delà, l'image s'abîme)
+AGRANDI_MAX = 1.25              # caméra en largeur (webcam du Mac, 1920 x 1080) : au plus 1,25 px de sortie par px filmé
+TETE_PLACE_MIN = 300.0          # px au-dessus des cheveux dans la moitié haute pour le CTA ; en dessous : avertissement
+ZONE_CLAIR = 222                # écran : un pixel du tableau blanc de la mindmap (canal le plus sombre au moins à ce niveau,
+ZONE_GRIS = 16                  #   et canaux à moins de 16 l'un de l'autre : fond blanc cassé et quadrillage clair)
+ZONE_MIN = 0.12                 # la zone de la mindmap couvre au moins 12 % de l'écran et le tableau en remplit 60 %
 # Le style du format pour les animations de Yoan (fusionné sous son style-video.json, qui passe devant) : ce qui se pose
 # d'habitude sur son visage ou sa poitrine va sur la jointure, entre son menton et le haut de l'écran.
 STYLE_FORMAT = {
@@ -215,6 +220,25 @@ def mesurer(camera, ecran):
     return mesure
 
 
+# ------------------------------------------------------------------------------------------------ même horodatage
+# L'enregistreur avec une piste par source (29/11/2026 : webcam du Mac et écran dans OBS) nomme ses fichiers
+# « 2026-11-23 14-30-05 cam.mov » et « 2026-11-23 14-30-05 screen.mov » : partis du même instant, ils sont calés d'office
+# (décalage 0). La synchro par le son reste le contrôle : elle doit trouver 0 ; si elle ne peut pas mesurer (pistes muettes),
+# l'horodatage suffit.
+HORO = re.compile(r"^(\d{4}-\d{2}-\d{2}[ _T]\d{2}-\d{2}-\d{2}(?:\.\d+)?)[ _-](cam|camera|webcam|screen|ecran|display)(?:-\d+)?\.(mp4|mov)$", re.I)
+
+
+def horodatage_commun(camera, ecran):
+    """L'horodatage commun d'une caméra « ... cam » et d'un écran « ... screen » du même enregistrement, sinon None."""
+    a, b = HORO.match(Path(camera).name), HORO.match(Path(ecran).name)
+    if not a or not b:
+        return None
+    ha, hb = re.sub(r"[_T]", " ", a.group(1)), re.sub(r"[_T]", " ", b.group(1))
+    cam = a.group(2).lower() in ("cam", "camera", "webcam")
+    scr = b.group(2).lower() in ("screen", "ecran", "display")
+    return ha if ha == hb and cam and scr else None
+
+
 # ------------------------------------------------------------------------------------------------ cadres
 def _extrait(fichier, t, largeur, sdr=""):
     """Une image (RGB numpy) du fichier à l'instant t (s depuis le début du fichier), mise à `largeur` de large."""
@@ -318,40 +342,138 @@ def cadre_camera(camera, w, sc):
         if v:
             mesures.append(v)
     note = None
+    # Caméra en largeur (webcam du Mac) : le cadre 9:8 ne peut pas être plus haut que l'image (zoom au moins HAUT / Hs),
+    # et la limite d'agrandissement se compte en px filmés (1920 px de large valent plus que 1080).
+    z_min = max(1.0, HAUT / Hs)
+    z_max = ZOOM_MAX if H0 >= W0 else max(ZOOM_MAX, AGRANDI_MAX / ech)
     if mesures:
         med = lambda i: sorted(m[i] for m in mesures)[len(mesures) // 2]
         cheveux, menton, cx = med(0), med(1), med(2)
         tete = max(60.0, menton - cheveux)
-        z = max(1.0, min(ZOOM_MAX, TETE_CIBLE / tete))
+        z = max(z_min, min(z_max, TETE_CIBLE / tete))
+        # le visage entier dans le cadre : pas plus serré que ce que permet la place sous ses cheveux
+        if (menton - cheveux) * z > HAUT - CHEVEUX_CIBLE * 0.5:
+            z = max(z_min, (HAUT - CHEVEUX_CIBLE * 0.5) / tete)
     else:
-        cheveux, menton, cx, z = Hs * 0.2, Hs * 0.45, 540.0, 1.0
+        cheveux, menton, cx, z = Hs * 0.2, Hs * 0.45, 540.0, z_min
         note = "visage introuvable sur la caméra : cadre centré en haut de l'image"
     cw, ch = 1080.0 / z, HAUT / z
-    if ch > Hs:   # caméra paysage très basse : on prend toute la hauteur
+    if ch > Hs:   # garde-fou : jamais plus haut que l'image
         ch = Hs; cw = ch * 1080.0 / HAUT
     x0 = max(0.0, min(cx - cw / 2, 1080.0 - cw))
     y0 = max(0.0, min(cheveux - CHEVEUX_CIBLE / z, Hs - ch))
     pair = lambda v: int(round(v / ech / 2)) * 2
-    c = dict(x=pair(x0), y=pair(y0), largeur=pair(cw), hauteur=pair(ch))
-    c["largeur"] = min(c["largeur"], W0 - c["x"]); c["hauteur"] = min(c["hauteur"], H0 - c["y"])
+    # exactement 9:8 en px pairs (18 k x 16 k) : la mise à 1080 x 960 ne déforme rien
+    k = max(1, int(min(cw / ech / 18, ch / ech / 16, W0 / 18, H0 / 16)))
+    c = dict(x=pair(x0), y=pair(y0), largeur=18 * k, hauteur=16 * k)
+    c["x"] = max(0, min(c["x"] + (pair(cw) - c["largeur"]) // 4 * 2, W0 - c["largeur"]))
+    c["y"] = max(0, min(c["y"], H0 - c["hauteur"]))
     vu = dict(cheveux_y=round((cheveux - y0) * z), menton_y=round((menton - y0) * z), zoom=round(z, 3), mesures=len(mesures))
+    if mesures and vu["cheveux_y"] < TETE_PLACE_MIN:
+        note = (f"ta tête est près du haut de l'image de ta caméra (cheveux à y {vu['cheveux_y']} de la moitié haute) : peu de place "
+                "pour la consigne du CTA au-dessus d'elle ; au prochain tournage, laisse plus d'espace au-dessus de ta tête")
+    if mesures and vu["menton_y"] > HAUT:
+        note = f"le bas de ton visage sort du cadre (menton à y {vu['menton_y']}) : regarde la planche"
     return c, vu, note
 
 
-def cadre_ecran(ecran, se):
-    """Remplir la moitié basse (léger recadrage au centre) si l'écran a presque son rapport, sinon l'ajuster entier sur
-    un fond de la couleur de ses bords. Jamais déformé."""
+def _composantes(m):
+    """Étiquettes des zones connexes (4 voisins) d'un masque booléen : (tableau d'étiquettes, nombre)."""
     import numpy as np
-    r_e, r_t = se["largeur"] / se["hauteur"], W / HAUT
+    try:
+        from scipy import ndimage
+        return ndimage.label(m)
+    except Exception:
+        pass
+    h, w = m.shape
+    lab = np.zeros((h, w), np.int32); n = 0
+    for y0 in range(h):
+        for x0 in range(w):
+            if not m[y0, x0] or lab[y0, x0]:
+                continue
+            n += 1; pile = [(y0, x0)]; lab[y0, x0] = n
+            while pile:
+                y, x = pile.pop()
+                for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                    if 0 <= yy < h and 0 <= xx < w and m[yy, xx] and not lab[yy, xx]:
+                        lab[yy, xx] = n; pile.append((yy, xx))
+    return lab, n
+
+
+def zone_mindmap(ecran, se, n_images=5):
+    """La zone du tableau de la mindmap dans un enregistrement de tout l'écran (ou d'une fenêtre avec sa barre d'outils) :
+    la plus grande étendue de fond blanc cassé (cartes et quadrillage compris), stable sur plusieurs images. Rend
+    (x, y, largeur, hauteur) en px de l'enregistrement, ou None quand le tableau remplit déjà presque toute l'image ou
+    qu'on ne le trouve pas (on garde alors l'image entière)."""
+    import numpy as np
+    larg = 384
+    masques = []
+    for k in range(n_images):
+        img = _extrait(ecran, se["duree"] * (k + 0.5) / n_images, larg)
+        if img is None:
+            continue
+        x = img.astype(int)
+        masques.append((x.min(2) >= ZONE_CLAIR) & (x.max(2) - x.min(2) <= ZONE_GRIS))
+    if not masques:
+        return None
+    h = min(m.shape[0] for m in masques)
+    m = np.mean([mm[:h] for mm in masques], axis=0) >= 0.5
+    # referme les trous laissés par le texte et les traits (1 px à cette échelle)
+    from PIL import Image, ImageFilter
+    im = Image.fromarray((m * 255).astype(np.uint8))
+    m = np.asarray(im.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))) > 127
+    lab, n = _composantes(m)
+    if not n:
+        return None
+    tailles = np.bincount(lab.ravel())[1:]
+    i = int(np.argmax(tailles)) + 1
+    ys, xs = np.where(lab == i)
+    y0, y1, x0, x1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
+    # rogne les bords où le tableau ne remplit pas la moitié de la ligne ou de la colonne (texte blanc d'une fenêtre
+    # voisine qui touche le tableau)
+    c = lab == i
+    for _ in range(3):
+        while x1 - x0 > 2 and c[y0:y1, x0].mean() < 0.5: x0 += 1
+        while x1 - x0 > 2 and c[y0:y1, x1 - 1].mean() < 0.5: x1 -= 1
+        while y1 - y0 > 2 and c[y0, x0:x1].mean() < 0.5: y0 += 1
+        while y1 - y0 > 2 and c[y1 - 1, x0:x1].mean() < 0.5: y1 -= 1
+    aire = (y1 - y0) * (x1 - x0)
+    tailles[i - 1] = int(c[y0:y1, x0:x1].sum())
+    if aire < ZONE_MIN * m.size or tailles[i - 1] < 0.6 * aire:
+        return None
+    if aire > 0.95 * m.size:
+        return None
+    ech = se["largeur"] / larg
+    pair = lambda v: int(round(v * ech / 2)) * 2
+    marge = 1   # une cellule à l'intérieur : jamais le bord de la fenêtre
+    zx, zy = pair(x0 + marge), pair(y0 + marge)
+    zl = min(pair(x1 - x0 - 2 * marge), se["largeur"] - zx)
+    zh = min(pair(y1 - y0 - 2 * marge), se["hauteur"] - zy)
+    return dict(x=zx, y=zy, largeur=zl, hauteur=zh)
+
+
+def cadre_ecran(ecran, se):
+    """Par défaut, la zone de la mindmap seule (un enregistrement de tout l'écran est recadré sur elle) ; puis remplir la
+    moitié basse (léger recadrage au centre) si elle a presque son rapport, sinon l'ajuster entière sur un fond de la
+    couleur de ses bords. Jamais déformé."""
+    import numpy as np
+    try:
+        zone = zone_mindmap(ecran, se)
+    except Exception:
+        zone = None
+    zl, zh = (zone["largeur"], zone["hauteur"]) if zone else (se["largeur"], se["hauteur"])
+    r_e, r_t = zl / zh, W / HAUT
     perte = 1 - min(r_e, r_t) / max(r_e, r_t)
     mode = "remplir" if perte <= REMPLIR_PERTE else "ajuster"
     fond = "#000000"
-    img = _extrait(ecran, se["duree"] / 2, min(1080, se["largeur"]))
+    img = _extrait(ecran, se["duree"] / 2, se["largeur"] if zone else min(1080, se["largeur"]))
     if img is not None:
+        if zone:
+            img = img[zone["y"]:zone["y"] + zh, zone["x"]:zone["x"] + zl]
         bord = np.concatenate([img[0], img[-1], img[:, 0], img[:, -1]]).astype(int)
         r, g, b = (int(np.median(bord[:, k])) for k in range(3))
         fond = f"#{r:02x}{g:02x}{b:02x}"
-    return dict(mode=mode, fond=fond, largeur=se["largeur"], hauteur=se["hauteur"], perte=round(perte, 3))
+    return dict(mode=mode, fond=fond, largeur=se["largeur"], hauteur=se["hauteur"], perte=round(perte, 3), zone=zone)
 
 
 # ------------------------------------------------------------------------------------------------ le fichier du dossier
@@ -407,7 +529,9 @@ def chaine_camera(d, sdr="", etalonnage=None):
 
 def chaine_cadre_ecran(d):
     e = d["cadre_ecran"]
-    sc = f"scale={W}:{HAUT}:force_original_aspect_ratio={'increase' if e['mode'] == 'remplir' else 'decrease'}:flags=lanczos:out_color_matrix=bt709:out_range=tv"
+    z = e.get("zone")
+    zone = f"crop={z['largeur']}:{z['hauteur']}:{z['x']}:{z['y']}," if z else ""
+    sc = zone + f"scale={W}:{HAUT}:force_original_aspect_ratio={'increase' if e['mode'] == 'remplir' else 'decrease'}:flags=lanczos:out_color_matrix=bt709:out_range=tv"
     fin = f"crop={W}:{HAUT}" if e["mode"] == "remplir" else f"pad={W}:{HAUT}:(ow-iw)/2:(oh-ih)/2:color={_couleur(e['fond'])}"
     return f"{sc},{fin},setsar=1,format=yuv420p"
 
@@ -469,14 +593,29 @@ def preparer(w, ecran, decalage=None):
     if not cam.is_file():
         raise Refus("VIDEO_INTROUVABLE", f"VIDÉO_INTROUVABLE : {info.get('video')}", 2)
     sc, se = sonde(cam), sonde(ecran)
+    horo = horodatage_commun(cam, ecran)
+    avert = []
     if decalage is None:
-        m = mesurer(cam, ecran)
-        L = m["decalage_s"]
-        # instant de l'écran (depuis sa première image) pour la première image de la caméra
-        debut = L + (se["son0"] or 0.0) - (sc["son0"] or 0.0) + sc["video0"] - se["video0"]
-        synchro = {k: m[k] for k in ("decalage_s", "precision_ms", "rapport_pic", "passages", "passages_d_accord", "ecart_max_ms",
-                                     "derive_ms", "commun_s")}
-        synchro["methode"] = "son"
+        try:
+            m = mesurer(cam, ecran)
+        except Refus as e:
+            if not horo:
+                raise
+            # même enregistrement (même horodatage) : calés d'office, la mesure n'était qu'un contrôle
+            m = None
+            debut = sc["video0"] - se["video0"]
+            synchro = {"methode": "horodatage", "horodatage": horo, "decalage_s": 0.0, "controle_son": e.message}
+        if m is not None:
+            L = m["decalage_s"]
+            # instant de l'écran (depuis sa première image) pour la première image de la caméra
+            debut = L + (se["son0"] or 0.0) - (sc["son0"] or 0.0) + sc["video0"] - se["video0"]
+            synchro = {k: m[k] for k in ("decalage_s", "precision_ms", "rapport_pic", "passages", "passages_d_accord", "ecart_max_ms",
+                                         "derive_ms", "commun_s")}
+            synchro["methode"] = "son"
+            if horo:
+                synchro["horodatage"] = horo
+                if abs(L) > 1.0 / FPS:
+                    avert.append(f"ta caméra et ton écran ont le même horodatage, mais le son les cale à {L:+.3f} s : je garde le son")
     else:
         debut = float(decalage)
         synchro = {"methode": "à la main", "decalage_s": debut}
@@ -488,7 +627,6 @@ def preparer(w, ecran, decalage=None):
              style=STYLE_FORMAT,
              _style="réglages du format pour les animations de Yoan (sous-titres sur la jointure) ; style-video.json passe devant",
              fait_le=datetime.now().astimezone().isoformat(timespec="seconds"))
-    avert = []
     if note:
         avert.append(note)
     if -debut > 1.0:
@@ -502,10 +640,13 @@ def preparer(w, ecran, decalage=None):
     for a in avert:
         dire(f"AVERTISSEMENT {a}")
     s = d["synchro"]
-    prec = f", sûr à {s['precision_ms']:g} ms près ({s['passages_d_accord']}/{len(s['passages'])} passages d'accord)" if s["methode"] == "son" else " (donné à la main)"
+    prec = (f", sûr à {s['precision_ms']:g} ms près ({s['passages_d_accord']}/{len(s['passages'])} passages d'accord)" if s["methode"] == "son"
+            else f" (même horodatage {s['horodatage']} ; le son n'a pas pu le contrôler)" if s["methode"] == "horodatage" else " (donné à la main)")
     dire(f"   caméra : cadre {camera['largeur']}x{camera['hauteur']} en ({camera['x']}, {camera['y']}), zoom {vu['zoom']}, "
          f"cheveux à y {vu['cheveux_y']}, menton à y {vu['menton_y']} de la moitié haute")
-    dire(f"   écran : {cadre['largeur']}x{cadre['hauteur']}, {cadre['mode']}" + (f" sur fond {cadre['fond']}" if cadre["mode"] == "ajuster" else ""))
+    z = cadre.get("zone")
+    dire(f"   écran : {cadre['largeur']}x{cadre['hauteur']}" + (f", zone de la mindmap {z['largeur']}x{z['hauteur']} en ({z['x']}, {z['y']})" if z else "")
+         + f", {cadre['mode']}" + (f" sur fond {cadre['fond']}" if cadre["mode"] == "ajuster" else ""))
     dire(f"PRÊT écran partagé : l'écran commence {debut:+.3f} s par rapport à la caméra{prec} ; {w / FICHIER}")
     return d
 

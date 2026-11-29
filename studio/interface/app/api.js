@@ -70,6 +70,7 @@ export function creerApiServeur() {
     archiver: () => appel("POST", "/api/archiver", {}),
     tournage: (id) => appel("GET", `/api/tournages/${enc(id)}`),
     receptionPlan: (id) => appel("GET", `/api/tournages/${enc(id)}/reception`),
+    ouvrirNotes: (id, n, ecran) => appel("POST", `/api/tournages/${enc(id)}/notes`, { n, ...ecran }),
     brief: (slug, corps) => appel("POST", `/api/cartes/${enc(slug)}/brief`, corps),
     retirerRush: (slug, id) => appel("POST", `/api/cartes/${enc(slug)}/rushs/retirer`, { id }),
     changerType: (slug, id, type) => appel("POST", `/api/cartes/${enc(slug)}/rushs/type`, { id, type }),

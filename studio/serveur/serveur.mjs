@@ -28,8 +28,9 @@ import { Conso } from "./conso.mjs";
 import { Publication } from "./publication.mjs";
 import { Stats } from "./stats.mjs";
 import { executer } from "./commandes.mjs";
+import { preparerNotes } from "./notes.mjs";
 import { lireSuivi, ecrireSuivi, verifierArrivees, bulles, suiviPublic, receptionDuPlan, resteARanger, tailleLisible, planEffectif, dejaFilme } from "./tournage.mjs";
-import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage } from "../rangement/lib/commun.mjs";
+import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage, sourceEnregistreur } from "../rangement/lib/commun.mjs";
 import { Ressources, ressourcesActives, motParLeServeur } from "./ressources.mjs";
 import { adresser, clientActif } from "./client.mjs";
 import { vignetteReel, apercuRessource } from "./vignettes.mjs";
@@ -336,7 +337,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       for (const resume of plans) {
         const t = { ...resume, prises: prisesDe.get(resume.id) || [] };
         const voix = voixAttendues(config, t);
-        const { fichiers, en_cours: enCours } = arriveesPertinentes(config.arrivees, new Date(Date.parse(t.cree_le) || 0), { audio: voix.length > 0 });
+        const { fichiers, en_cours: enCours } = arriveesPertinentes(config.arrivees, new Date(Date.parse(t.cree_le) || 0), { audio: voix.length > 0, media: config.media });
         for (const [f, recu] of [...enCours.map((f) => [f, false]), ...fichiers.map((f) => [f, true])]) {
           if (vus.has(f.nom) || doublon(f)) continue;
           // Un fichier va au plan le plus récent créé avant son arrivée : celui d'un plan plus récent, pas
@@ -345,7 +346,10 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           if (sien && sien.id !== t.id) continue;
           vus.add(f.nom);
           // Écran partagé (studio de Yoan) : un fichier au nom de l'enregistreur d'écran, pour un plan qui en attend un.
-          const ecrans = config.client?.ecran_partage && f.type === "video" && NOM_ENREGISTREUR.test(f.nom) ? slugsEcranPartage(t) : [];
+          // Enregistré source par source : la source caméra est la face caméra du reel, la source écran son écran.
+          const src = f.type === "video" ? sourceEnregistreur(f.nom) : null;
+          const camObs = config.client?.ecran_partage && src?.source === "cam" ? slugsEcranPartage(t) : [];
+          const ecrans = config.client?.ecran_partage && f.type === "video" && !camObs.length && src?.source !== "cam" && (NOM_ENREGISTREUR.test(f.nom) || src) ? slugsEcranPartage(t) : [];
           liste.push({
             nom: f.nom, attente: true, en_cours: !recu, tournage: t.id, cree_le: t.cree_le,
             libelle: f.type === "photo" ? "ta photo" : f.type === "audio" ? "ton mémo vocal" : ecrans.length ? "ton enregistrement d'écran" : "ta vidéo", taille_lisible: tailleLisible(f.taille),
@@ -355,6 +359,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
             // Un mémo vocal ne va que comme voix d'un reel qui l'attend.
             candidats: f.type === "audio" ? voix.map((slug) => ({ slug, type: "face" }))
               : ecrans.length ? ecrans.map((slug) => ({ slug, type: "ecran" }))
+              : camObs.length ? camObs.map((slug) => ({ slug, type: "face" }))
               : (t.contenus || []).map((slug) => ({ slug, type: f.type === "photo" ? "photo" : "b-roll" })),
           });
         }
@@ -1215,6 +1220,21 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           if (sans(v) !== sans(suivi.verification)) { suivi.verification = v; ecrireSuivi(config, id, suivi); }
         }
         return envoyerJson(res, 200, { reception: receptionDuPlan(config, plan), suivi: suiviPublic(suivi, rangementsTournage.has(id)) });
+      }
+      // « Ouvrir tes notes » (écran partagé, studio de Yoan) : les points du brief dans une petite fenêtre à part, en
+      // haut de l'écran sous la webcam, hors de la fenêtre de la mindmap que l'enregistreur capture.
+      if (m === "POST" && p[2] === "notes" && p.length === 3) {
+        const prise = (plan.prises || []).find((x) => x.n === Number(corps.n));
+        const slug = prise?.contenus?.[0]?.slug;
+        if (!config.client?.ecran_partage || !prise || prise.type !== "face" || prise.genre !== "ecran_partage" || !SLUG_RE.test(String(slug || ""))) {
+          throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas cette prise.", 404);
+        }
+        const md = lireTexte(path.join(config.depot, "contenus", slug, "script.md"), "") || "";
+        const { args, fenetre } = preparerNotes(config, slug, md, { largeur: corps.largeur, haut: corps.haut });
+        const r = await executer(process.env.STUDIO_OUVRIR || "/usr/bin/open", args, { delaiMs: 15000 });
+        if (r.code !== 0) throw new ErreurStudio("NOTES", "Je n'ai pas pu ouvrir tes notes.", 500);
+        journal("notes_ouvertes", { slug, fenetre });
+        return envoyerJson(res, 200, { fenetre });
       }
       if (m === "POST" && p[2] === "cocher" && p.length === 3) {
         // Une prise cochée, ou la dernière étape (« envoi ») : seule celle-ci lance la vérification des

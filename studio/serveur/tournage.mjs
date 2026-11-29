@@ -99,7 +99,7 @@ export function tailleLisible(octets) {
 // encore en réception, avec leur taille du moment (jamais de chemin : l'interface n'en montre pas).
 export function receptionDuPlan(config, t) {
   const { fichiers, en_cours: enCours, partiels } = arriveesPertinentes(config.arrivees, lireDate(t.cree_le) || new Date(0),
-    { audio: voixAttendues(config, t).length > 0 });
+    { audio: voixAttendues(config, t).length > 0, media: config.media });
   const vu = (f) => ({ nom: f.nom, type: f.type, taille: f.taille, taille_lisible: tailleLisible(f.taille) });
   return { recus: fichiers.map(vu), en_cours: enCours.map(vu), partiels: partiels.length, le: isoZurich() };
 }
@@ -124,7 +124,7 @@ export function verifierArrivees(config, t, suivi) {
   const attendues = aFilmer(config, t, suivi).filter((p) => !rangees.has(p.n));
   const attendu = { videos: attendues.filter((p) => p.type !== "photo").length + ecransEnPlus(config, t, suivi), photos: attendues.filter((p) => p.type === "photo").length };
   const { fichiers, partiels, en_cours: enCours } = arriveesPertinentes(config.arrivees, lireDate(t.cree_le) || new Date(0),
-    { audio: voixAttendues(config, t).length > 0 });
+    { audio: voixAttendues(config, t).length > 0, media: config.media });
   const recu = { videos: fichiers.filter((f) => f.type !== "photo").length, photos: fichiers.filter((f) => f.type === "photo").length };
   const manque = { videos: Math.max(0, attendu.videos - recu.videos), photos: Math.max(0, attendu.photos - recu.photos) };
   const en_trop = { videos: Math.max(0, recu.videos - attendu.videos), photos: Math.max(0, recu.photos - attendu.photos) };

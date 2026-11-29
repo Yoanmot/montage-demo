@@ -886,7 +886,7 @@ export function montageDe(config, slug, lu, tournage) {
   for (const chemin of videosEcran(config, slug)) {
     const n = path.basename(chemin);
     rushs.push({ id: `ecran/${n}`, url: urlMedia(slug, "ecran", n), type: "ecran", titre: "Enregistrement d'écran",
-      detail: "Il passe en bas de l'image, calé sur ta vidéo face caméra par le son.", range_par_toi: true });
+      detail: "Il passe en bas de l'image, calé sur ta vidéo face caméra.", range_par_toi: true });
   }
   const prisesPhotos = prises.filter((p) => p.type === "photo");
   const g = new Galerie(dossierGalerie(config));

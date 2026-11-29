@@ -285,12 +285,16 @@ export const CALME_S = () => Number(process.env.ARRIVEES_CALME_S ?? 20);
 // cours de réception (en_cours : même forme, taille du moment) et ceux à extension partielle (partiels : noms),
 // pour pouvoir dire « attends que l'envoi soit fini ». Un fichier en cours n'est jamais compté comme reçu.
 // audio : compter aussi les mémos vocaux (seulement quand le plan attend une voix, voir voixAttendues).
-export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), audio = false } = {}) {
-  const r = { fichiers: [], partiels: [], en_cours: [] };
+export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), audio = false, media = null } = {}) {
+  const r = { fichiers: [], partiels: [], en_cours: [], sorties: [] };
   if (!dossier || !fs.existsSync(dossier)) return r;
   const seuil = depuis instanceof Date ? depuis.getTime() : Number(depuis) || 0;
   const calme = CALME_S() * 1000;
-  for (const nom of fs.readdirSync(dossier)) {
+  const noms = fs.readdirSync(dossier);
+  // sorties : la sortie principale d'un tournage enregistré source par source (voir sourceEnregistreur), ni comptée,
+  // ni rangée, ni dans la Galerie ; laissée où elle est.
+  const sources = horodatagesSources(noms, media);
+  for (const nom of noms) {
     if (nom.startsWith('.')) continue;
     const chemin = path.join(dossier, nom);
     let st;
@@ -302,6 +306,7 @@ export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), 
     const cree = Math.max(st.birthtimeMs || 0, st.mtimeMs || 0);
     // La date de changement est toujours au moins l'instant d'arrivée : en dessous du seuil, rien de neuf.
     if (Math.max(cree, st.ctimeMs || 0) < seuil) continue;
+    if (estSortiePrincipale(nom, sources)) { r.sorties.push(nom); continue; }
     if (PARTIELS.has(ext)) { if (cree >= seuil) r.partiels.push(nom); continue; }
     if (!type) continue;
     const attrs = attributs(chemin);
@@ -328,9 +333,54 @@ export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), 
 // entre le jour et l'heure). L'iPhone, lui, nomme « IMG_1234.MOV ».
 export const NOM_ENREGISTREUR = /^\d{4}-\d{2}-\d{2}[ _T]\d{2}-\d{2}-\d{2}(\.\d+)?\.(mp4|mov)$/i;
 
-// Une vidéo qui a l'air d'un enregistrement d'écran : le nom de l'enregistreur, ou une image qui n'est pas en hauteur
-// (la fenêtre de la mindmap fait environ 1080 x 960 ; sa vidéo de l'iPhone est filmée en hauteur).
+// L'enregistreur avec une piste par source (studio de Yoan, 29/11/2026 : webcam du Mac et écran dans OBS) : un tournage
+// donne trois fichiers au même horodatage, « 2026-11-23 14-30-05 cam.mov » (la webcam, en largeur, avec son),
+// « 2026-11-23 14-30-05 screen.mov » (l'écran) et « 2026-11-23 14-30-05.mov » (la sortie principale, petite, qui
+// mélange les deux : jamais rangée). Le suffixe est le nom de la source dans l'enregistreur (nomLibre peut ajouter -2).
+const HORO = String.raw`\d{4}-\d{2}-\d{2}[ _T]\d{2}-\d{2}-\d{2}(?:\.\d+)?`;
+const NOM_SOURCE = new RegExp(String.raw`^(${HORO})[ _-](cam|camera|webcam|screen|ecran|display)(?:-\d+)?\.(mp4|mov)$`, 'i');
+const NOM_PRINCIPAL = new RegExp(String.raw`^(${HORO})\.(mp4|mov)$`, 'i');
+// { horodatage, source: 'cam' | 'screen' } pour un fichier d'une source, sinon null.
+export function sourceEnregistreur(nom) {
+  const m = NOM_SOURCE.exec(String(nom || '').normalize('NFC'));
+  if (!m) return null;
+  return { horodatage: m[1].replace(/[_T]/, ' '), source: /^(cam|camera|webcam)$/i.test(m[2]) ? 'cam' : 'screen' };
+}
+const horodatagePrincipal = (nom) => { const m = NOM_PRINCIPAL.exec(String(nom || '')); return m ? m[1].replace(/[_T]/, ' ') : null; };
+// Un nom que l'enregistreur donne (sortie principale ou une source).
+export const nomDeLEnregistreur = (nom) => NOM_ENREGISTREUR.test(String(nom || '')) || Boolean(sourceEnregistreur(nom));
+
+// Les horodatages déjà vus avec des sources à part : dans le dossier d'arrivée (noms) et dans Contenu (face/ et
+// ecran/ de chaque contenu, « À ranger »), pour qu'une sortie principale laissée dans les Téléchargements après le
+// rangement de sa caméra et de son écran ne revienne pas comme « ton enregistrement d'écran ».
+function horodatagesSources(noms, media) {
+  const vus = new Set();
+  const voir = (n) => { const s = sourceEnregistreur(n); if (s) vus.add(s.horodatage); };
+  noms.forEach(voir);
+  if (media && fs.existsSync(media)) {
+    let slugs = [];
+    try { slugs = fs.readdirSync(media); } catch { /* illisible */ }
+    for (const s of slugs) {
+      if (s.startsWith('.')) continue;
+      const dossiers = s === '_a-ranger' ? [path.join(media, s)] : [path.join(media, s, 'face'), path.join(media, s, 'ecran')];
+      for (const d of dossiers) { try { fs.readdirSync(d).forEach(voir); } catch { /* pas de dossier */ } }
+    }
+  }
+  return vus;
+}
+// La sortie principale d'un tournage enregistré source par source : son horodatage a une source à part.
+export function estSortiePrincipale(nom, horodatages) {
+  const h = horodatagePrincipal(nom);
+  return Boolean(h && horodatages.has(h));
+}
+
+// Une vidéo qui a l'air d'un enregistrement d'écran : la source écran de l'enregistreur, sa sortie principale (un
+// seul fichier : l'ancien réglage, caméra à l'iPhone), ou une image qui n'est pas en hauteur (la fenêtre de la mindmap
+// fait environ 1080 x 960 ; une vidéo de l'iPhone est filmée en hauteur). La source caméra de l'enregistreur (webcam,
+// en largeur) n'en est jamais une.
 export function aLairDunEcran(f) {
+  const src = sourceEnregistreur(f?.nom);
+  if (src) return src.source === 'screen';
   return NOM_ENREGISTREUR.test(String(f?.nom || '')) || (f?.orientation != null && f.orientation !== 'portrait');
 }
 

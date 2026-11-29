@@ -201,11 +201,126 @@ test("À ranger : l'enregistrement d'écran posé dans Téléchargements après 
   }
 });
 
+// Webcam du Mac et écran dans l'enregistreur, une piste par source (29/11/2026) : trois fichiers au même horodatage, la
+// caméra (« cam »), l'écran (« screen ») et la sortie principale (sans suffixe), jamais comptée ni montrée.
+const TRIO = ["2026-11-29 15-10-00 cam.mov", "2026-11-29 15-10-00 screen.mov", "2026-11-29 15-10-00.mov"];
+
+test("arrivées, webcam et écran dans l'enregistreur : deux vidéos attendues, la sortie principale ne compte pas", { skip: SKIP }, () => {
+  const m = monde();
+  const ancien = process.env.ARRIVEES_CALME_S;
+  process.env.ARRIVEES_CALME_S = "0";
+  try {
+    m.contenu(SLUG, { titre: "Ma mindmap des outils" });
+    m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n## Texte complet\nSalut\n");
+    const arrivees = path.join(m.racine, "Telechargements");
+    fs.mkdirSync(arrivees);
+    const config = { ...m.config, arrivees };
+    const t = plan(new Date(Date.now() - 600e3).toISOString());
+    video(path.join(arrivees, TRIO[2]));
+    video(path.join(arrivees, TRIO[0]));
+    let v = verifierArrivees(config, t, lireSuivi(config, t.id));
+    assert.deepEqual([v.attendu.videos, v.recu.videos, v.manque.videos, v.complet], [2, 1, 1, false], v.message);
+    video(path.join(arrivees, TRIO[1]));
+    v = verifierArrivees(config, t, lireSuivi(config, t.id));
+    assert.deepEqual([v.attendu.videos, v.recu.videos, v.en_trop.videos, v.complet], [2, 2, 0, true], v.message);
+    assert.match(v.message, /^Tout est arrivé\. Tu peux valider la fin du tournage\.$/);
+  } finally {
+    if (ancien === undefined) delete process.env.ARRIVEES_CALME_S; else process.env.ARRIVEES_CALME_S = ancien;
+    m.nettoyer();
+  }
+});
+
+test("À ranger, webcam et écran posés après la fin : la caméra proposée en face caméra, l'écran en écran, la sortie principale absente", { skip: SKIP }, async () => {
+  const ancien = process.env.ARRIVEES_CALME_S;
+  process.env.ARRIVEES_CALME_S = "0";
+  const arrivees = fs.realpathSync(fs.mkdtempSync(path.join(path.dirname(fs.realpathSync(process.env.TMPDIR || "/tmp")), "arrivees-")));
+  try {
+    const { m, api } = await studio({ arrivees });
+    const t = plan(new Date(Date.now() - 600e3).toISOString());
+    m.json(`depot/tournages/${t.id}.json`, t);
+    m.json(`studio/tournages/${t.id}.json`, { version: 1, coches: [], sautees: [], envoi: true, verification: null, valide_le: new Date().toISOString(), rangement: null });
+    for (const n of TRIO) video(path.join(arrivees, n));
+    const liste = (await api("GET", "/api/etat")).json.a_ranger.filter((f) => f.attente);
+    assert.deepEqual(liste.map((f) => f.nom).sort(), TRIO.slice(0, 2).sort(), JSON.stringify(liste));
+    const cam = liste.find((f) => f.nom === TRIO[0]), ecran = liste.find((f) => f.nom === TRIO[1]);
+    assert.deepEqual([cam.libelle, cam.candidats], ["ta vidéo", [{ slug: SLUG, type: "face" }]]);
+    assert.deepEqual([ecran.libelle, ecran.candidats], ["ton enregistrement d'écran", [{ slug: SLUG, type: "ecran" }]]);
+  } finally {
+    if (ancien === undefined) delete process.env.ARRIVEES_CALME_S; else process.env.ARRIVEES_CALME_S = ancien;
+    fs.rmSync(arrivees, { recursive: true, force: true });
+  }
+});
+
 // La carte de la prise dit comment se balader dans la mindmap (29/11/2026) : au trackpad, comme dans Miro, plus de
 // « branche suivante » ni d'Échap.
 test("écran partagé : la carte de la prise dit de se balader au trackpad", () => {
   const vue = fs.readFileSync(new URL("../../interface/app/vue.js", import.meta.url), "utf8");
-  const bloc = vue.slice(vue.indexOf("blocMindmap(b) {"), vue.indexOf("async vuePlan("));
+  const bloc = vue.slice(vue.indexOf("blocMindmap(b"), vue.indexOf("async vuePlan("));
   assert.match(bloc, /deux doigts pour te déplacer, pince pour zoomer, Cmd \+ 0 pour revoir toute la carte/);
   assert.doesNotMatch(bloc, /branche suivante|Échap/);
+});
+
+// « Ouvrir tes notes » (29/11/2026) : les points du brief dans une petite fenêtre à part, en haut de l'écran sous la
+// webcam, jamais dans la fenêtre de la mindmap (l'enregistreur capture celle-ci seule).
+const { notesDuScript, pageNotes, placeNotes } = await import("../notes.mjs");
+
+test("tes notes : la section en points du brief, sinon le texte complet, en gros texte sur fond sombre", () => {
+  const brief = "# Titre\n\n- Format : face caméra en écran partagé\n\n## Accroches proposées\n1. (résultat) Une\n\n## Texte complet\nPremière ligne.\nDeuxième ligne.\n\nAprès un blanc.\n\n## Plans à tourner\n- rien\n";
+  assert.deepEqual(notesDuScript(brief), { lignes: ["Première ligne.", "Deuxième ligne.", "", "Après un blanc."], source: "texte" });
+  const enPoints = brief.replace("## Plans à tourner", "## En points\n- Le coach recopie tout\n* Il voulait recruter\n1. Le petit assistant\n\n## Plans à tourner");
+  assert.deepEqual(notesDuScript(enPoints), { lignes: ["Le coach recopie tout", "Il voulait recruter", "Le petit assistant"], source: "points" });
+  assert.deepEqual(notesDuScript("## Bullet points\n- un\n- deux\n").lignes, ["un", "deux"]);
+  assert.deepEqual(notesDuScript("# rien\n"), { lignes: [], source: null });
+  const page = pageNotes(notesDuScript(enPoints.replace("tout", "<b>tout</b>")));
+  assert.match(page, /<title>Tes notes<\/title>/);
+  assert.match(page, /<li>Le coach recopie &lt;b&gt;tout&lt;\/b&gt;<\/li>/, "texte échappé");
+  assert.match(page, /background: #111214/);
+  assert.doesNotMatch(page, /<script|https?:|Première|Accroches|Plans/, "rien d'autre que les points, aucune requête");
+  assert.ok(!page.includes(String.fromCharCode(0x2014)));
+  // Centrée en haut, sous la barre des menus, étroite.
+  assert.deepEqual(placeNotes({ largeur: 1512, haut: 38 }), { largeur: 696, hauteur: 360, x: 408, y: 38 });
+  assert.deepEqual(placeNotes({}), { largeur: 696, hauteur: 360, x: 408, y: 40 });
+});
+
+test("tes notes : le bouton ouvre une fenêtre d'appli à part avec la taille et la place données", { skip: SKIP }, async () => {
+  const { m, api } = await studio();
+  const log = path.join(m.racine, "open.log");
+  const faux = m.ecrire("faux-open.sh", `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}"\n`);
+  fs.chmodSync(faux, 0o755);
+  const avant = { o: process.env.STUDIO_OUVRIR, c: process.env.STUDIO_CHROME };
+  process.env.STUDIO_OUVRIR = faux;
+  process.env.STUDIO_CHROME = "/Applications/Google Chrome.app";
+  try {
+    m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n## Texte complet\nSalut, voilà mon système.\nDeuxième morceau.\n");
+    const t = plan("2026-11-29T11:31:00+01:00");
+    t.prises.push({ n: 2, type: "face", contenus: [{ slug: SLUG, usages: [] }], lieu: "", materiel: [], ce_qu_on_voit: "", mouvements: [], duree_s: 30, deja_en_bibliotheque: null });
+    m.json(`depot/tournages/${t.id}.json`, t);
+    let r = await api("POST", `/api/tournages/${t.id}/notes`, { json: { n: 1, largeur: 1512, haut: 38 } });
+    assert.equal(r.statut, 200, JSON.stringify(r.json));
+    assert.deepEqual(r.json, { fenetre: true }, "aucun chemin renvoyé");
+    const args = fs.readFileSync(log, "utf8").trim().split("\n");
+    const fichier = path.join(m.config.home, "notes", `${SLUG}.html`);
+    assert.deepEqual(args.slice(0, 3), ["-na", "/Applications/Google Chrome.app", "--args"]);
+    assert.ok(args.includes(`--app=file://${fichier}`), args.join("\n"));
+    assert.ok(args.includes("--window-size=696,360") && args.includes("--window-position=408,38"), args.join("\n"));
+    assert.ok(args.includes(`--user-data-dir=${path.join(m.config.home, "fenetre-notes")}`), "profil à part : jamais dans la fenêtre de la mindmap");
+    assert.match(fs.readFileSync(fichier, "utf8"), /<p>Salut, voilà mon système\.<\/p><p>Deuxième morceau\.<\/p>/);
+    // Sans Chrome : le navigateur par défaut.
+    process.env.STUDIO_CHROME = "";
+    r = await api("POST", `/api/tournages/${t.id}/notes`, { json: { n: 1 } });
+    assert.deepEqual([r.statut, r.json.fenetre, fs.readFileSync(log, "utf8").trim()], [200, false, fichier]);
+    // Une face caméra simple, une prise inconnue : refusées.
+    for (const n of [2, 9]) assert.equal((await api("POST", `/api/tournages/${t.id}/notes`, { json: { n } })).statut, 404);
+  } finally {
+    for (const [k, v] of [["STUDIO_OUVRIR", avant.o], ["STUDIO_CHROME", avant.c]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
+
+test("écran partagé : la carte dit la webcam du Mac dans l'enregistreur, la fenêtre de la mindmap seule, et ouvre tes notes", () => {
+  const vue = fs.readFileSync(new URL("../../interface/app/vue.js", import.meta.url), "utf8");
+  const bloc = vue.slice(vue.indexOf("blocMindmap(b"), vue.indexOf("async vuePlan("));
+  assert.match(bloc, /"Ouvrir tes notes"/);
+  assert.match(bloc, /capture la fenêtre de ta mindmap seule, ta caméra du Mac et ton micro/);
+  assert.match(bloc, /Tes notes, à côté, restent hors de la vidéo/);
+  assert.doesNotMatch(bloc, /iPhone|OBS/, "plus l'iPhone par défaut, aucun nom d'outil");
 });

@@ -190,3 +190,81 @@ P.style_video(sys.argv[1]); print(json.dumps([P.STYLE["sousTitres"]["top"], P.ST
   assert.deepEqual([top2, sec2], [800, 960]);
   assert.ok(sec0 !== 960);
 });
+
+// Webcam du Mac et écran dans l'enregistreur, une piste par source (29/11/2026) : « <horodatage> cam.mov » en largeur et
+// « <horodatage> screen.mov », partis du même instant. Calés d'office (décalage 0), la synchro par le son contrôle.
+function montageDe(nom, camera, largeur, hauteur) {
+  const face = path.join(D, nom, 'face');
+  const w = path.join(face, `${path.parse(camera).name}-montage`);
+  fs.mkdirSync(w, { recursive: true });
+  const video = path.join(face, path.basename(camera));
+  fs.copyFileSync(camera, video);
+  fs.writeFileSync(path.join(w, 'info.json'), JSON.stringify({ video, fps: 30, largeur, hauteur, hdr: false }));
+  fs.copyFileSync(path.join(montage(`${nom}-modele`), 'edl.json'), path.join(w, 'edl.json'));
+  fs.copyFileSync(path.join(montage(`${nom}-modele2`), 'filtre.txt'), path.join(w, 'filtre.txt'));
+  return w;
+}
+const HORO = '2026-11-23 14-30-05';
+const trio = (dossier, { son = true, horoEcran = HORO } = {}) => {
+  fs.mkdirSync(path.join(D, dossier), { recursive: true });
+  const cam = path.join(D, dossier, `${HORO} cam.mov`), ecran = path.join(D, dossier, `${horoEcran} screen.mov`);
+  const audio = son ? ['-ss', '5', '-t', '20', '-i', f('voix.wav')] : ['-f', 'lavfi', '-t', '20', '-i', 'anullsrc=r=48000:cl=stereo'];
+  ff(['-f', 'lavfi', '-i', 'color=c=gray:s=640x360:r=30:d=20', ...audio, '-shortest', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', cam]);
+  ff(['-f', 'lavfi', '-i', 'color=c=blue:s=1100x940:r=30:d=20', ...audio, '-shortest', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', ecran]);
+  return { cam, ecran };
+};
+
+test('webcam et écran du même enregistreur : la synchro par le son trouve 0 ; pistes muettes, l\'horodatage suffit ; sinon refus', () => {
+  const avecSon = trio('trio-son');
+  const w = montageDe('trio-son', avecSon.cam, 640, 360);
+  const p = py([EP, 'preparer', w, avecSon.ecran]);
+  assert.equal(p.status, 0, p.stdout + p.stderr);
+  let d = JSON.parse(fs.readFileSync(path.join(w, 'ecran-partage.json'), 'utf8'));
+  assert.deepEqual([d.synchro.methode, d.synchro.horodatage], ['son', HORO]);
+  assert.ok(Math.abs(d.debut_ecran_s) < 0.002, `décalage ${d.debut_ecran_s}`);
+  // Caméra en largeur : cadre 9:8 jamais plus haut que l'image, jamais déformé.
+  assert.equal(d.camera.largeur * 8, d.camera.hauteur * 9);
+  assert.ok(d.camera.hauteur <= 360 && d.camera.x + d.camera.largeur <= 640, JSON.stringify(d.camera));
+  // Pistes muettes (le son de l'enregistreur coupé) : même horodatage, calés d'office.
+  const muet = trio('trio-muet', { son: false });
+  const wm = montageDe('trio-muet', muet.cam, 640, 360);
+  const pm = py([EP, 'preparer', wm, muet.ecran]);
+  assert.equal(pm.status, 0, pm.stdout + pm.stderr);
+  assert.match(pm.stdout, /\+0\.000 s par rapport à la caméra \(même horodatage 2026-11-23 14-30-05/);
+  d = JSON.parse(fs.readFileSync(path.join(wm, 'ecran-partage.json'), 'utf8'));
+  assert.deepEqual([d.synchro.methode, d.debut_ecran_s], ['horodatage', 0]);
+  // Un autre horodatage, muet : rien pour les caler, refus comme avant.
+  const autre = trio('trio-autre', { son: false, horoEcran: '2026-11-23 15-00-00' });
+  const wa = montageDe('trio-autre', autre.cam, 640, 360);
+  const pa = py([EP, 'preparer', wa, autre.ecran]);
+  assert.equal(pa.status, 3, pa.stdout);
+  assert.ok(!fs.existsSync(path.join(wa, 'ecran-partage.json')));
+});
+
+test('écran entier : recadré par défaut sur la zone de la mindmap (tableau blanc), le reste de l\'écran laissé de côté', () => {
+  // Un bureau sombre de 1512 x 982 avec une fenêtre : barre d'outils, puis le tableau blanc cassé (700 x 640 à (400, 200)),
+  // une carte sombre et un post-it jaune dessus ; une petite fenêtre claire mais colorée ailleurs.
+  const tout = f('ecran-entier.mov');
+  ff(['-f', 'lavfi', '-i', 'color=c=0x1e1f22:s=1512x982:r=30:d=8', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '8',
+    '-vf', ['drawbox=x=400:y=150:w=700:h=50:color=0x2b2b2e:t=fill', 'drawbox=x=400:y=200:w=700:h=640:color=0xf3f3ef:t=fill',
+      'drawbox=x=560:y=380:w=180:h=160:color=0x1c1c1e:t=fill', 'drawbox=x=900:y=700:w=150:h=110:color=0xffe28a:t=fill',
+      'drawbox=x=1200:y=300:w=250:h=300:color=0xf0c8b4:t=fill'].join(','),
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', tout]);
+  const w = montage('zone');
+  const p = py([EP, 'preparer', w, tout, '--decalage', '0']);
+  assert.equal(p.status, 0, p.stdout + p.stderr);
+  const e = JSON.parse(fs.readFileSync(path.join(w, 'ecran-partage.json'), 'utf8')).cadre_ecran;
+  const z = e.zone;
+  assert.ok(z, JSON.stringify(e));
+  assert.ok(z.x >= 400 && z.x <= 412 && z.y >= 200 && z.y <= 212, JSON.stringify(z));
+  assert.ok(z.x + z.largeur <= 1100 && z.x + z.largeur >= 1086 && z.y + z.hauteur <= 840 && z.y + z.hauteur >= 826, JSON.stringify(z));
+  assert.equal(e.mode, 'remplir', 'le tableau a presque le rapport de la moitié');
+  // Le graphe recadre l'écran sur cette zone avant de le mettre à la taille de la moitié.
+  const g = py(['-c', `import sys; sys.path.insert(0, ${JSON.stringify(path.dirname(EP))}); import ecran_partage as E
+print(E.chaine_cadre_ecran(E.lire(sys.argv[1])))`, w]);
+  assert.match(g.stdout, new RegExp(`^crop=${z.largeur}:${z.hauteur}:${z.x}:${z.y},scale=1080:960`));
+  // Sans tableau blanc (l'écran bleu des autres essais) : l'image entière, comme avant.
+  const w2 = montage('sans-zone');
+  assert.equal(py([EP, 'preparer', w2, f('ecran 2026-11-23.mp4')]).status, 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(w2, 'ecran-partage.json'), 'utf8')).cadre_ecran.zone, null);
+});

@@ -152,10 +152,13 @@ montage simple avec ses mots exacts.
   phrase ce qu'il faudrait filmer la prochaine fois.
 
 **Écran partagé** (le premier message du studio donne son enregistrement d'écran, ou dit qu'il manque) : sa caméra en
-haut, son écran en bas (une mindmap qu'il parcourt en parlant), filmés en même temps, séparément. Le principe : c'est un
-seul plan en deux moitiés qui avancent ensemble ; sa voix et son écran racontent, le montage les sert sans les couvrir.
+haut, son écran en bas (une mindmap qu'il parcourt en parlant), filmés en même temps, séparément. D'habitude, sa caméra
+est la webcam du Mac, enregistrée avec son écran dans le même enregistreur (même horodatage, sa caméra en largeur) ;
+parfois l'iPhone. Le principe : c'est un seul plan en deux moitiés qui avancent ensemble ; sa voix et son écran
+racontent, le montage les sert sans les couvrir.
 - La vidéo de la caméra reste la vidéo du montage : coupes et transcription sur elle, comme d'habitude. Puis, avant le
-  plan, la brique `ecran-partage` (son SKILL.md) cale l'écran sur elle par le son. Un refus (`SYNCHRO_...`) : tu
+  plan, la brique `ecran-partage` (son SKILL.md) cale l'écran sur elle (même horodatage : d'office, le son contrôle ;
+  sinon par le son) et recadre l'écran sur sa mindmap. Un refus (`SYNCHRO_...`) : tu
   t'arrêtes et tu lui dis la phrase du message en mots simples ; jamais de montage sur un calage pas sûr. Pas
   d'enregistrement d'écran rangé : demande-lui de l'ajouter (« Ajouter une vidéo », type « Enregistrement d'écran »), puis
   arrête-toi.

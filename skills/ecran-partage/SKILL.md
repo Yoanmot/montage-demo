@@ -2,8 +2,9 @@
 name: ecran-partage
 description: >-
   Brique du monteur de Yoan (@ia.yoan). Le format écran partagé : sa caméra en haut, son écran en bas (une mindmap
-  qu'il parcourt en parlant), filmés séparément en même temps (l'iPhone avec son micro, l'enregistrement d'écran du Mac
-  avec le micro du Mac). Cale les deux par le son, choisit le cadre de chaque moitié et écrit ecran-partage.json ; la
+  qu'il parcourt en parlant), filmés séparément en même temps (d'habitude la webcam du Mac et l'écran dans le même
+  enregistreur, une piste par source ; parfois l'iPhone avec son micro). Cale les deux (même horodatage, sinon par le
+  son), choisit le cadre de chaque moitié et écrit ecran-partage.json ; la
   brique rendu compose ensuite l'image dans l'aperçu, la planche et le rendu final, depuis les deux originaux, avant
   les coupes. Utiliser quand un contenu a un enregistrement d'écran (dossier ecran/) ou que le studio dit « écran
   partagé », juste après les coupes et avant le plan.
@@ -22,8 +23,11 @@ Après `couper-silences` (transcription et coupes faites sur la vidéo de la cam
 son est celui de la vidéo), avant le plan. Une dizaine de secondes. Elle écrit `<nom>-montage/ecran-partage.json` et
 ne fabrique rien. Dès que ce fichier existe, toutes les briques travaillent sur l'image composée :
 - **rendu** (aperçu, planche, rendu final) compose en 1080 x 1920 : la caméra recadrée sur son visage dans la moitié
-  haute (cadre fixe, cheveux vers y 350, menton vers y 820), l'écran dans la moitié basse (rempli s'il a presque le
-  rapport de la moitié, sinon ajusté entier sur un fond de la couleur de ses bords ; jamais déformé). L'étalonnage du
+  haute (cadre fixe 9:8, cheveux vers y 350 ; une webcam en largeur est prise sur toute sa hauteur, jamais agrandie
+  plus de 1,25 fois), l'écran dans la moitié basse : par défaut recadré sur la zone de sa mindmap (le tableau blanc,
+  trouvé sur plusieurs images ; un enregistrement de tout l'écran ou d'une fenêtre avec sa barre d'outils), puis rempli
+  s'il a presque le rapport de la moitié, sinon ajusté entier sur un fond de la couleur de ses bords ; jamais déformé.
+  Pas de tableau blanc trouvé : l'écran entier, comme avant. L'étalonnage du
   style ne touche que la caméra. Le son est celui de la caméra. Les coupes sont posées après la composition : chaque
   coupe coupe les deux moitiés au même instant ;
 - **animations-yoan** mesure sa tête sur l'image composée (titre du hook derrière elle, CTA au-dessus), place les
@@ -34,7 +38,13 @@ ne fabrique rien. Dès que ce fichier existe, toutes les briques travaillent sur
   de dézoom d'ouverture : le hook garde son cadre fixe).
 
 ## La synchro
-Les deux pistes son (micro de l'iPhone, micro du Mac) sont comparées sur toute leur longueur (corrélation pondérée,
+**Même enregistreur** (« 2026-11-23 14-30-05 cam.mov » et « 2026-11-23 14-30-05 screen.mov », même horodatage) : partis
+du même instant, calés d'office. Le son contrôle quand les deux pistes ont du son (il doit trouver 0 ; un écart de plus
+d'une image est averti, et le son l'emporte) ; pistes muettes : l'horodatage suffit (`même horodatage ... ; le son n'a
+pas pu le contrôler`). Mais une caméra sans son ne se monte pas (ni coupes ni sous-titres) : dis-lui que sa caméra n'a
+pas de son et qu'il faut ajouter son micro à l'enregistrement de sa caméra dans son enregistreur.
+
+**Sinon** (iPhone et un enregistrement d'écran) : les deux pistes son (micro de l'iPhone, micro du Mac) sont comparées sur toute leur longueur (corrélation pondérée,
 décalage cherché dans ±2 min), puis sur 2 à 5 passages de 12 s pris séparément : le calage n'est accepté que si le pic
 est au moins 3 fois au-dessus des autres et que les passages donnent le même décalage à 40 ms près. Un clap des mains
 au début aide, il n'est pas obligatoire. Sortie : `PRÊT écran partagé : l'écran commence +2.583 s par rapport à la
