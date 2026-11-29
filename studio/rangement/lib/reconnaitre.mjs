@@ -7,6 +7,7 @@ export const FACE = {
   SEUIL: 0.35,       // part minimale des mots dits (distincts, normalisés) qu'on retrouve dans le script
   MARGE: 0.12,       // écart minimal avec le deuxième script
   RAPPORT: 0.6,      // et le deuxième fait au plus 60 % du premier (le premier domine nettement)
+  COUVERTURE: 0.3,   // part minimale du texte du script entendue (seconde mesure, réglage du client « couverture »)
 };
 
 // Les nombres dits en lettres et écrits en chiffres se rejoignent (« seize heures » et « 16 h »).
@@ -83,21 +84,37 @@ export function principauxSansParole(decisions, prises, genre, aDeja) {
 
 // Part des mots dits qu'on retrouve dans chaque script ; décision avec seuil et marge sur le deuxième.
 // scripts : [{ slug, texte }]. Renvoie { decision: 'place'|'aucun'|'ambigu'|'sans_parole', slug?, scores: [...] }.
-export function reconnaitreFace(transcription, scripts, reglages = FACE) {
+// Chaque score porte aussi `couverture` : la part des mots du script qu'on a entendus.
+//
+// options.couverture (studio de Yoan, 29/11/2026) : une prise improvisée autour du texte (reprises, détails ajoutés,
+// 172 s dites pour un texte de 50 s) dilue la part des mots dits qu'on retrouve dans le script, sous le seuil, alors
+// que le bon script domine nettement (0,348 contre 0,098 sur le vrai tournage). Avec cette option, un script qui
+// domine sur les deux mesures (marge et rapport sur la part des mots dits, ET sur la part du script entendue) et dont
+// on a entendu au moins COUVERTURE de son texte est reconnu même sous le seuil. Sans l'option : comme avant.
+export function reconnaitreFace(transcription, scripts, reglages = FACE, { couverture = false } = {}) {
   const dits = racines(transcription);
   const T = new Set(dits);
   if (dits.length < reglages.MOTS_MIN) return { decision: 'sans_parole', mots: dits.length, scores: [] };
+  const arrondi = (x) => Math.round(x * 1000) / 1000;
   const scores = scripts.map(({ slug, texte }) => {
     const S = new Set(racines(texte));
     let communs = 0;
     for (const m of T) if (S.has(m)) communs++;
-    return { slug, score: S.size ? Math.round((communs / T.size) * 1000) / 1000 : 0 };
+    return { slug, score: S.size ? arrondi(communs / T.size) : 0, couverture: S.size ? arrondi(communs / S.size) : 0 };
   }).sort((a, b) => b.score - a.score);
   const [p, d] = scores;
-  if (!p || p.score < reglages.SEUIL) return { decision: 'aucun', mots: dits.length, scores };
-  if (d && (p.score - d.score < reglages.MARGE || d.score > reglages.RAPPORT * p.score)) {
-    return { decision: 'ambigu', mots: dits.length, scores };
+  const domine = (cle, a, b) => !b || (a[cle] - b[cle] >= reglages.MARGE && b[cle] <= reglages.RAPPORT * a[cle]);
+  if (!p || p.score < reglages.SEUIL) {
+    if (couverture && p && domine('score', p, d)) {
+      const [c1, c2] = [...scores].sort((a, b) => b.couverture - a.couverture);
+      const seuilC = reglages.COUVERTURE ?? FACE.COUVERTURE;
+      if (c1.slug === p.slug && c1.couverture >= seuilC && domine('couverture', c1, c2)) {
+        return { decision: 'place', slug: p.slug, par: 'couverture', mots: dits.length, scores };
+      }
+    }
+    return { decision: 'aucun', mots: dits.length, scores };
   }
+  if (!domine('score', p, d)) return { decision: 'ambigu', mots: dits.length, scores };
   return { decision: 'place', slug: p.slug, mots: dits.length, scores };
 }
 

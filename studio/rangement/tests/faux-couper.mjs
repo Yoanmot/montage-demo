@@ -13,6 +13,13 @@ const types = (JSON.parse(r.stdout || '{}').streams || []).map((s) => s.codec_ty
 if (!types.includes('video') || !types.includes('audio')) { console.log('ERREUR pas une vidéo avec du son'); process.exit(3); }
 const nom = path.parse(fichier).name;
 if (process.env.FAUX_COUPER_TRACE) fs.appendFileSync(process.env.FAUX_COUPER_TRACE, nom + '\n');
+// FAUX_COUPER_DUREES : la durée de ce que la brique a reçu à écouter (« <nom>\t<secondes> »).
+if (process.env.FAUX_COUPER_DUREES) {
+  const d = spawnSync(outil('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', fichier], { encoding: 'utf8' });
+  fs.appendFileSync(process.env.FAUX_COUPER_DUREES, `${nom}\t${Number(d.stdout.trim())}\n`);
+}
+// FAUX_COUPER_SONDAGE : l'intervalle entre deux questions au serveur que la vraie brique utiliserait.
+if (process.env.FAUX_COUPER_SONDAGE) fs.appendFileSync(process.env.FAUX_COUPER_SONDAGE, `${process.env.COUPER_SONDAGE_MS || ''}\n`);
 const texte = JSON.parse(process.env.FAUX_COUPER_TEXTES || '{}')[nom] || '';
 const dossier = path.join(path.dirname(fichier), `${nom}-montage`);
 fs.mkdirSync(dossier, { recursive: true });

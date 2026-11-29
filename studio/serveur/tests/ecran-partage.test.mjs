@@ -81,6 +81,16 @@ test("enregistrement d'écran : envoyé depuis le Mac, rangé dans le dossier du
   const rush = d.montage.rushs.find((x) => x.type === "ecran");
   assert.deepEqual([rush.id, rush.titre, rush.changer], [`ecran/${NOM}`, "Enregistrement d'écran", undefined]);
   assert.doesNotMatch(JSON.stringify(rush), /\/Users|Contenu\//, "aucun chemin affiché");
+  assert.equal(rush.range_par_toi, true, "envoyé par toi : l'étape ne dit pas « toutes seules »");
+  // Rangé par le rangement (29/11/2026 : reconnu par l'horodatage de sa caméra) : il ne compte plus comme rangé par toi.
+  const jp = path.join(m.media, "_journal-rangement.json");
+  const jj = JSON.parse(fs.readFileSync(jp, "utf8"));
+  jj.rangements.at(-1).commande = "ranger";
+  fs.writeFileSync(jp, JSON.stringify(jj));
+  const parRangement = (await api("GET", `/api/cartes/${SLUG}`)).json.montage.rushs.find((x) => x.type === "ecran");
+  assert.equal(parRangement.range_par_toi, undefined);
+  jj.rangements.at(-1).commande = "placer";
+  fs.writeFileSync(jp, JSON.stringify(jj));
   // le premier message du monteur le donne
   const msg = messageAction({ type: "montage", slug: SLUG }, m.config);
   assert.match(msg, new RegExp(`Ce reel est en écran partagé .*Son enregistrement d'écran : ${range.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\. Suis « Écran partagé »`));

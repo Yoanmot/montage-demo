@@ -885,8 +885,10 @@ export function montageDe(config, slug, lu, tournage) {
   // Écran partagé (studio de Yoan) : l'enregistrement d'écran, rangé à côté de la face caméra.
   for (const chemin of videosEcran(config, slug)) {
     const n = path.basename(chemin);
+    // Reconnu par le rangement (même horodatage que sa caméra, ou même texte) : l'étape peut dire « toutes seules ».
+    const parLeRangement = origineRangement(config, chemin) === "rangement";
     rushs.push({ id: `ecran/${n}`, url: urlMedia(slug, "ecran", n), type: "ecran", titre: "Enregistrement d'écran",
-      detail: "Il passe en bas de l'image, calé sur ta vidéo face caméra.", range_par_toi: true });
+      detail: "Il passe en bas de l'image, calé sur ta vidéo face caméra.", ...(parLeRangement ? {} : { range_par_toi: true }) });
   }
   const prisesPhotos = prises.filter((p) => p.type === "photo");
   const g = new Galerie(dossierGalerie(config));

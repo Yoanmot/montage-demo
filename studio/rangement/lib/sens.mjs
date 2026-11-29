@@ -25,12 +25,26 @@ function cleFichier(f) {
   return crypto.createHash('sha1').update(`${path.basename(f)}|${s.size}|${Math.round(s.mtimeMs)}`).digest('hex').slice(0, 20);
 }
 
+// Le début d'une vidéo (secondes) : copie sans réencodage, image et son, au même nom dans un dossier à part.
+// Renvoie le chemin, ou null si la copie échoue (on écoute alors la vidéo entière).
+export function debutDe(fichier, secondes, dossier) {
+  const vers = path.join(dossier, path.basename(fichier));
+  const r = spawnSync(outil('ffmpeg'), ['-nostdin', '-v', 'error', '-y', '-i', fichier, '-t', String(secondes),
+    '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy', vers], { encoding: 'utf8' });
+  if (r.status !== 0 || !fs.existsSync(vers)) { fs.rmSync(vers, { force: true }); return null; }
+  return vers;
+}
+
 // Transcrit une vidéo par la brique couper-silences, sans rien écrire à côté de la vidéo : on lui donne un lien
 // dans un dossier de travail temporaire (elle écrit son dossier <nom>-montage à côté du lien).
+// ecouteS (réglage du client, studio de Yoan 29/11/2026) : pour reconnaître le reel, le début suffit ; une vidéo plus
+// longue que ecouteS + 15 s n'est écoutée que sur ses ecouteS premières secondes (le serveur met environ 0,27 s par
+// seconde de son). Le monteur, lui, transcrit toujours la vidéo entière de son côté.
 // Renvoie { ok: true, texte } (texte vide = pas de parole) ou { ok: false, detail }.
-export async function transcrire(fichier, config) {
+export async function transcrire(fichier, config, { duree = null, ecouteS = null } = {}) {
+  const coupe = Number(ecouteS) > 0 && Number(duree) > Number(ecouteS) + 15 ? Number(ecouteS) : null;
   const cacheDir = path.join(config.home, 'cache-rangement', 'transcriptions');
-  const cache = path.join(cacheDir, `${cleFichier(fichier)}.json`);
+  const cache = path.join(cacheDir, `${cleFichier(fichier)}${coupe ? `-debut${coupe}` : ''}.json`);
   const deja = lireJson(cache, null);
   if (deja && typeof deja.texte === 'string') return { ok: true, texte: deja.texte, cache: true };
   const couper = cheminCouper(config);
@@ -38,18 +52,21 @@ export async function transcrire(fichier, config) {
   const travail = fs.mkdtempSync(path.join(os.tmpdir(), 'rangement-tr-'));
   try {
     const lien = path.join(travail, path.basename(fichier));
-    fs.symlinkSync(path.resolve(fichier), lien);
+    if (!(coupe && debutDe(fichier, coupe, travail))) fs.symlinkSync(path.resolve(fichier), lien);
+    // La brique demande au serveur où en est la transcription toutes les 4 s ; ici chaque seconde compte (Yoan attend
+    // son rangement), on demande chaque seconde.
+    const env = { ...process.env, COUPER_SONDAGE_MS: process.env.COUPER_SONDAGE_MS || '1000' };
     // Le serveur ne prend qu'une vidéo à la fois par compte (le monteur peut aussi être en train d'en envoyer une) :
     // on attend son tour, 10 minutes au plus.
     let r;
     for (let essai = 0; essai < 120; essai++) {
-      r = await lancer(process.execPath, [couper, 'transcrire', lien], { cwd: travail, delaiS: 660 });
+      r = await lancer(process.execPath, [couper, 'transcrire', lien], { cwd: travail, delaiS: 660, env });
       if (!(r.code === 5 && /déjà en cours/i.test(r.out))) break;
       await new Promise((ok) => setTimeout(ok, 5000));
     }
     const dossier = path.join(travail, `${path.parse(lien).name}-montage`);
     for (let essai = 0; r.code === 10 && essai < 2; essai++) {
-      r = await lancer(process.execPath, [couper, 'suivre', dossier], { cwd: travail, delaiS: 660 });
+      r = await lancer(process.execPath, [couper, 'suivre', dossier], { cwd: travail, delaiS: 660, env });
     }
     let texte;
     if (r.code === 0) {
@@ -61,7 +78,7 @@ export async function transcrire(fichier, config) {
       const ligne = (r.out + r.err).trim().split('\n').filter(Boolean).at(-1) || `code ${r.code}`;
       return { ok: false, detail: ligne.slice(0, 200) };
     }
-    ecrireJson(cache, { version: 1, fichier: path.basename(fichier), texte, le: new Date().toISOString() });
+    ecrireJson(cache, { version: 1, fichier: path.basename(fichier), ...(coupe ? { debut_s: coupe } : {}), texte, le: new Date().toISOString() });
     return { ok: true, texte };
   } finally {
     fs.rmSync(travail, { recursive: true, force: true });

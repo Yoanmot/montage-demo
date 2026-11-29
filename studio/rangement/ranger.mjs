@@ -26,8 +26,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { lireConfig, lireJson, isoZurich, sonder, typeFichier, clipId, nomLibre, prendreVerrou, lireDate, SLUG, estLien, arriveesPertinentes, deplacer,
-  voixAttendues, sonderAudio, voixEnVideo, aLairDunEcran, slugsEcranPartage, nomDeLEnregistreur, sourceEnregistreur, NOM_ENREGISTREUR } from './lib/commun.mjs';
-import { racines, texteDuScript, reconnaitreFace, apparier, validerVue, genreDe, principauxSansParole } from './lib/reconnaitre.mjs';
+  voixAttendues, sonderAudio, voixEnVideo, aLairDunEcran, slugsEcranPartage, nomDeLEnregistreur, sourceEnregistreur, NOM_ENREGISTREUR, CALME_S } from './lib/commun.mjs';
+import { racines, texteDuScript, reconnaitreFace, apparier, validerVue, genreDe, principauxSansParole, FACE } from './lib/reconnaitre.mjs';
 import { transcrire, vignettes, imagePhoto, regarder, promptVue } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives } from './lib/galerie.mjs';
@@ -128,11 +128,14 @@ async function arrivees(config, depuis, { audio = false } = {}) {
   for (const nom of sorties) lignes.push(`ECARTE ${nom} ${RAISONS.sortie_principale}`);
   for (const nom of partiels) lignes.push(`IGNORE ${nom} ${RAISONS.partiel}`);
   for (const f of enCours) lignes.push(`IGNORE ${f.nom} ${RAISONS.instable}`);
-  for (const f of trouves) candidats.push({ nom: f.nom, chemin: f.chemin, type: f.type, taille: f.taille });
+  for (const f of trouves) candidats.push({ nom: f.nom, chemin: f.chemin, type: f.type, taille: f.taille, airdrop: f.airdrop });
   const noms = new Set([...partiels, ...enCours.map((f) => f.nom), ...trouves.map((f) => f.nom)]);
-  // Taille stable : on remesure après l'attente (une seule attente pour tous les fichiers).
+  // Taille stable : on remesure après l'attente (une seule attente pour tous les fichiers). Un fichier qui n'arrive pas
+  // par AirDrop n'est une arrivée qu'après CALME_S secondes sans bouger (arriveesPertinentes) : sa taille est déjà
+  // stable, l'attente ne sert qu'à ceux d'AirDrop (29/11/2026 : 10 s de gagnées sur un tournage posé à la main).
   const attente = Number(process.env.RANGEMENT_ATTENTE_S ?? 10);
-  if (candidats.length && attente > 0) await new Promise((ok) => setTimeout(ok, attente * 1000));
+  const aSurveiller = candidats.some((c) => c.airdrop) || CALME_S() <= 0;
+  if (candidats.length && attente > 0 && aSurveiller) await new Promise((ok) => setTimeout(ok, attente * 1000));
   const fichiers = [];
   for (const c of candidats) {
     let st;
@@ -220,7 +223,25 @@ async function ranger(o) {
       return { slug, texte: texteDuScript(fs.readFileSync(p, 'utf8')) };
     }).filter((s) => s && racines(s.texte).length);
 
-    const ecoutes = await enParallele(videos, 1, async (v) => (v.son ? transcrire(v.chemin, config) : { ok: true, texte: '' }));
+    // Écouter (29/11/2026) : le début seulement si le client le règle (ecoute_s) ; une transcription à la fois (le serveur
+    // n'en prend qu'une par compte). La source écran d'une paire de l'enregistreur dit la même chose que sa caméra (même
+    // micro, même horodatage) : elle n'est pas écoutée, elle suit sa caméra. Elle n'est écoutée que si sa caméra n'a
+    // rien donné (pas de son, transcription impossible, pas de parole : micro réglé sur l'écran seulement).
+    const optsFace = { couverture: config.couverture };
+    const ecouter = (v) => (v.son ? transcrire(v.chemin, config, { duree: v.duree, ecouteS: config.ecouteS }) : Promise.resolve({ ok: true, texte: '' }));
+    const camDe = new Map();
+    if (config.ecranPartage) {
+      for (const v of videos) { const s = sourceEnregistreur(v.nom); if (s?.source === 'cam' && v.son) camDe.set(s.horodatage, v); }
+    }
+    const camDeLEcran = (v) => { const s = sourceEnregistreur(v.nom); return s?.source === 'screen' ? camDe.get(s.horodatage) || null : null; };
+    const entendu = new Map();
+    await enParallele(videos.filter((v) => !camDeLEcran(v)), 1, async (v) => { entendu.set(v, await ecouter(v)); });
+    for (const v of videos.filter(camDeLEcran)) {
+      const e = entendu.get(camDeLEcran(v));
+      const parle = e?.ok && reconnaitreFace(e.texte, scripts, FACE, optsFace).decision !== 'sans_parole';
+      entendu.set(v, parle ? { ...e, suit: camDeLEcran(v).nom } : await ecouter(v));
+    }
+    const ecoutes = videos.map((v) => entendu.get(v));
     const decisions = [];   // { f, type, slugs, raison, candidats, vu }
     const sansParole = [];
     videos.forEach((v, k) => {
@@ -230,7 +251,7 @@ async function ranger(o) {
         decisions.push({ f: v, raison: 'ecoute', candidats: scripts.map((s) => ({ slug: s.slug, type: 'face', score: 0 })) });
         return;
       }
-      const r = reconnaitreFace(e.texte, scripts);
+      const r = reconnaitreFace(e.texte, scripts, FACE, optsFace);
       v.reconnaissance = r;
       if (r.decision === 'sans_parole') { sansParole.push(v); return; }
       const cand = r.scores.filter((s) => s.score > 0).slice(0, 3).map((s) => ({ slug: s.slug, type: 'face', score: s.score }));
@@ -249,7 +270,11 @@ async function ranger(o) {
     const ecrans = config.ecranPartage ? slugsEcranPartage(t) : [];
     const sourcesObs = config.ecranPartage && videos.some((v) => sourceEnregistreur(v.nom));
     if (ecrans.length || sourcesObs) {
-      const cand = (type) => ecrans.map((slug) => ({ slug, type, score: 0.5 }));
+      // Les reels en écran partagé du plan, dans l'ordre de ce qu'on a entendu (vrais scores ; 0,5 sans écoute).
+      const cand = (type, f = null) => {
+        const sc = new Map((f?.reconnaissance?.scores || []).map((x) => [x.slug, x.score]));
+        return ecrans.map((slug) => ({ slug, type, score: sc.has(slug) ? sc.get(slug) : 0.5 })).sort((a, b) => b.score - a.score);
+      };
       for (const v of sansParole.filter((x) => nomDeLEnregistreur(x.nom))) {
         sansParole.splice(sansParole.indexOf(v), 1);
         const cam = sourceEnregistreur(v.nom)?.source === 'cam';
@@ -263,8 +288,8 @@ async function ranger(o) {
         } else if (d.type === 'face' && ecrans.includes(d.slugs?.[0]) && aLairDunEcran(d.f)) d.type = 'ecran';
         else if (!d.type && src) {
           d.raison = src.source === 'cam' ? d.raison : 'ecran_pas_reconnu';
-          d.candidats = cand(src.source === 'cam' ? 'face' : 'ecran'); d.ecran = src.source === 'screen'; d.obs = true;
-        } else if (!d.type && NOM_ENREGISTREUR.test(d.f.nom)) { d.raison = 'ecran_pas_reconnu'; d.candidats = cand('ecran'); d.ecran = true; }
+          d.candidats = cand(src.source === 'cam' ? 'face' : 'ecran', d.f); d.ecran = src.source === 'screen'; d.obs = true;
+        } else if (!d.type && NOM_ENREGISTREUR.test(d.f.nom)) { d.raison = 'ecran_pas_reconnu'; d.candidats = cand('ecran', d.f); d.ecran = true; }
       }
       // Même horodatage : la source reconnue entraîne l'autre dans le même reel (prévu en écran partagé).
       const reels = new Map();
@@ -289,7 +314,7 @@ async function ranger(o) {
       if (!voixEnVideo(m.chemin, video)) { say(`IGNORE ${m.nom} ${RAISONS.audio_illisible}`); continue; }
       const e = await transcrire(video, config);
       if (!e.ok) { note(`transcription impossible pour ${m.nom} : ${e.detail}`); say(`IGNORE ${m.nom} ${RAISONS.voix_ecoute}`); continue; }
-      const r = reconnaitreFace(e.texte, scriptsVoix);
+      const r = reconnaitreFace(e.texte, scriptsVoix, FACE, optsFace);
       if (r.decision !== 'place') { say(`IGNORE ${m.nom} ${RAISONS.voix_aucune}`); continue; }
       decisions.push({ f: { ...m, chemin: video, voix: m.chemin }, type: 'face', slugs: [r.slug] });
     }

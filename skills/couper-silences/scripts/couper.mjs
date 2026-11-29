@@ -21,6 +21,9 @@ import { fileURLToPath } from 'node:url';
 
 const API = 'https://195-15-255-230.sslip.io/v1';
 const FPS = 30;   // base de temps de tout le monteur (CONTRAT)
+// Intervalle entre deux questions au serveur pendant une transcription : 4 s, ou COUPER_SONDAGE_MS (le rangement du
+// studio demande 1 s : il attend la réponse pour ranger), jamais moins de 500 ms.
+const SONDAGE_MS = Math.max(500, Number(process.env.COUPER_SONDAGE_MS) || 4000);
 // Le code d'accès vit dans la racine du studio du client : STUDIO_RACINE (service, sessions), sinon la racine
 // de l'installation qui contient cette copie (<racine>/client.json posé par l'installeur, autre client que
 // Romain), sinon ~/.montage-yoan (Romain, inchangé).
@@ -133,7 +136,7 @@ async function cmdSuivre(w) {
     if (j.etat === 'fini') break;
     if (j.etat === 'erreur') fail(5, `ERREUR_TRANSCRIPTION : ${j.message}`);
     if ((Date.now() - debut) / 1000 > 540) fail(10, `PAS_FINI : relance « couper.mjs suivre "${w}" »`);
-    await new Promise((ok) => setTimeout(ok, 4000));
+    await new Promise((ok) => setTimeout(ok, SONDAGE_MS));
   }
   ecrire(path.join(w, 'draft.md'), nettoieDraft(j.draft));
   ecrire(path.join(w, 'words.json'), JSON.stringify(j.words));

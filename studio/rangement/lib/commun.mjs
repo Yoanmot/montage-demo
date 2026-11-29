@@ -70,6 +70,11 @@ export function lireConfig(fichier) {
     simulation: process.env.STUDIO_SIMULATION === '1' || c.publication?.simulation === true,
     // Le format écran partagé (studio de Yoan, contrat 5.2) : réglé dans le fichier du client, faux chez Romain.
     ecranPartage: CLIENT.ecran_partage === true,
+    // La reconnaissance des face caméra (studio de Yoan, 29/11/2026), réglée dans le fichier du client (« rangement ») :
+    // ecoute_s = n'écouter que le début d'une vidéo longue ; couverture = reconnaître aussi une prise improvisée par
+    // la part du texte entendue (voir reconnaitreFace). Absents chez Romain : vidéo entière, seuil seul, comme avant.
+    ecouteS: Number(CLIENT.rangement?.ecoute_s) > 0 ? Number(CLIENT.rangement.ecoute_s) : null,
+    couverture: CLIENT.rangement?.couverture === true,
     brut: c,
   };
 }
@@ -320,7 +325,7 @@ export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), 
       || attrs.has('com.apple.progress.fractionCompleted')
       || (attrs.has('com.apple.FinderInfo') && copieFinderEnCours(chemin))
       || (!airdrop && bouge);
-    (enCours ? r.en_cours : r.fichiers).push({ nom, chemin, type, taille: st.size, quand });
+    (enCours ? r.en_cours : r.fichiers).push({ nom, chemin, type, taille: st.size, quand, airdrop });
   }
   r.fichiers.sort((a, b) => a.quand - b.quand || a.nom.localeCompare(b.nom));
   r.en_cours.sort((a, b) => a.nom.localeCompare(b.nom));

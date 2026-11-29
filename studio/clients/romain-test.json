@@ -30,6 +30,10 @@
   "skill_carrousel": "carrousel",
   "reels_essai": false,
   "ecran_partage": false,
+  "rangement": {
+    "ecoute_s": null,
+    "couverture": false
+  },
   "branche_mise_a_jour": "studio-multi-clients",
   "config_claude": "/Users/Shared/studio-romain-test/claude",
   "simulation_forcee": true,

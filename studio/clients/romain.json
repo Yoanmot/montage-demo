@@ -29,6 +29,10 @@
   "monteur": "monteur",
   "reels_essai": false,
   "ecran_partage": false,
+  "rangement": {
+    "ecoute_s": null,
+    "couverture": false
+  },
   "branche_mise_a_jour": "main",
   "config_claude": null,
   "polices_locales": {},
