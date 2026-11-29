@@ -29,7 +29,7 @@ import { Publication } from "./publication.mjs";
 import { Stats } from "./stats.mjs";
 import { executer } from "./commandes.mjs";
 import { lireSuivi, ecrireSuivi, verifierArrivees, bulles, suiviPublic, receptionDuPlan, resteARanger, tailleLisible, planEffectif, dejaFilme } from "./tournage.mjs";
-import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues } from "../rangement/lib/commun.mjs";
+import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage } from "../rangement/lib/commun.mjs";
 import { Ressources, ressourcesActives, motParLeServeur } from "./ressources.mjs";
 import { adresser, clientActif } from "./client.mjs";
 import { vignetteReel, apercuRessource } from "./vignettes.mjs";
@@ -330,7 +330,11 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         try { return Boolean(vers) && fs.statSync(vers).size === f.taille; } catch { return false; }
       };
       const vus = new Set();
-      for (const t of plans) {
+      // Le résumé d'un plan (listeTournages) n'a pas ses prises : on les relit dans le plan lui-même (voix attendue,
+      // enregistrement d'écran attendu).
+      const prisesDe = plans.length ? new Map(lireDepot(config.depot).tournages.map((x) => [x.id || String(x.fichier || "").replace(/\.json$/, ""), x.prises || []])) : new Map();
+      for (const resume of plans) {
+        const t = { ...resume, prises: prisesDe.get(resume.id) || [] };
         const voix = voixAttendues(config, t);
         const { fichiers, en_cours: enCours } = arriveesPertinentes(config.arrivees, new Date(Date.parse(t.cree_le) || 0), { audio: voix.length > 0 });
         for (const [f, recu] of [...enCours.map((f) => [f, false]), ...fichiers.map((f) => [f, true])]) {
@@ -340,14 +344,17 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           const sien = tous.find((x) => (Date.parse(x.cree_le) || 0) <= f.quand);
           if (sien && sien.id !== t.id) continue;
           vus.add(f.nom);
+          // Écran partagé (studio de Yoan) : un fichier au nom de l'enregistreur d'écran, pour un plan qui en attend un.
+          const ecrans = config.client?.ecran_partage && f.type === "video" && NOM_ENREGISTREUR.test(f.nom) ? slugsEcranPartage(t) : [];
           liste.push({
             nom: f.nom, attente: true, en_cours: !recu, tournage: t.id, cree_le: t.cree_le,
-            libelle: f.type === "photo" ? "ta photo" : f.type === "audio" ? "ton mémo vocal" : "ta vidéo", taille_lisible: tailleLisible(f.taille),
-            raison: recu ? "arrivée sur ton Mac après ton tournage, pas encore rangée" : "en cours de réception",
+            libelle: f.type === "photo" ? "ta photo" : f.type === "audio" ? "ton mémo vocal" : ecrans.length ? "ton enregistrement d'écran" : "ta vidéo", taille_lisible: tailleLisible(f.taille),
+            raison: recu ? (ecrans.length ? "arrivé sur ton Mac après ton tournage, pas encore rangé" : "arrivée sur ton Mac après ton tournage, pas encore rangée") : "en cours de réception",
             // Les contenus du plan d'abord, pour la ranger à la main ; une vidéo arrivée en retard est le plus
             // souvent un plan de coupe (un enregistrement d'écran, par exemple) : le type se change avant de ranger.
             // Un mémo vocal ne va que comme voix d'un reel qui l'attend.
             candidats: f.type === "audio" ? voix.map((slug) => ({ slug, type: "face" }))
+              : ecrans.length ? ecrans.map((slug) => ({ slug, type: "ecran" }))
               : (t.contenus || []).map((slug) => ({ slug, type: f.type === "photo" ? "photo" : "b-roll" })),
           });
         }
@@ -1460,7 +1467,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           throw new ErreurStudio("INTROUVABLE", "Je ne trouve plus ce fichier.", 404);
         }
         const slug = exigerSlug(corps.slug);
-        if (!["face", "b-roll", "photo"].includes(corps.type)) throw new ErreurStudio("TYPE", MESSAGE_GENERIQUE, 400);
+        if (!["face", "b-roll", "photo", ...(config.client?.ecran_partage ? ["ecran"] : [])].includes(corps.type)) throw new ErreurStudio("TYPE", MESSAGE_GENERIQUE, 400);
         if (arrivee && (rangementsTournage.has(arrivee) || rangementEnCours)) throw new ErreurStudio("OCCUPE", "Je range déjà tes fichiers : attends un instant.", 409);
         await file.suivre("rangement", { slug }, () => placerManuel(config, { fichier, slug, type: corps.type, arrivee }));
         if (arrivee) majARanger({ frais: true });

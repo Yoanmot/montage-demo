@@ -1239,6 +1239,23 @@ export class Vue {
     }, arrive ? 2000 : 5000);
   }
 
+  // La mindmap d'une prise en écran partagé : son lien (ouvert dans le navigateur par le gestionnaire des liens
+  // externes du studio), puis la mise en place en quatre lignes. Sans lien lisible : on le dit, sans rien inventer.
+  blocMindmap(b) {
+    const lien = b.mindmap
+      ? el("a", { class: "bouton bouton-plein prise-mindmap-lien", href: b.mindmap, target: "_blank", rel: "noopener noreferrer" },
+        el("span", { html: icone("lien") }), el("span", {}, "Ouvrir ta mindmap"))
+      : null;
+    return el("div", { class: "prise-mindmap" },
+      lien || el("p", { class: "vide-doux" }, "Le lien de ta mindmap n'est pas dans ce plan : demande-le dans le chat."),
+      b.mindmap ? el("p", { class: "prise-mindmap-adresse" }, b.mindmap.replace(/^https:\/\//, "")) : null,
+      el("ol", { class: "prise-mindmap-etapes" },
+        el("li", {}, "Elle s'ouvre dans ton navigateur. Mets la fenêtre à environ 1080 x 960, ou en plein écran (Ctrl + Cmd + F)."),
+        el("li", {}, "Lance l'enregistrement de cette fenêtre avec ton micro, puis la vidéo à l'iPhone, posé face à toi."),
+        el("li", {}, "Un clap des mains au début, puis tu parles : flèche droite pour ouvrir la branche suivante, Échap pour voir toute la carte."),
+        el("li", {}, "Après : mets ta vidéo de l'iPhone et ton enregistrement d'écran dans tes Téléchargements, je range les deux.")));
+  }
+
   // Le plan de tournage (lot 12) : une carte par prise, cochable ; la dernière étape (tout envoyé par
   // AirDrop) fait vérifier les fichiers arrivés ; « Valider la fin du tournage » range tout. Les coches et
   // la vérification sont écrites par le serveur, jamais par le modèle.
@@ -1308,6 +1325,9 @@ export class Vue {
       const corps = [];
       if (b.type === "face") {
         if (b.voix) corps.push(el("p", { class: "prise-geste" }, "Enregistre ton texte en mémo vocal, ou en vidéo avec l'appareil photo, téléphone posé : seul le son sert, on ne te voit pas. Au calme. Tu peux le lire. Envoie-le sur ton Mac avec le reste."));
+        // Écran partagé avec mindmap (studio de Yoan) : le lien de sa mindmap, qui s'ouvre dans son navigateur, puis
+        // comment filmer les deux en même temps et où poser l'enregistrement d'écran pour qu'il soit rangé.
+        if (b.ecran_partage) corps.push(this.blocMindmap(b));
         if (b.script) {
           // Lot 14 : un bloc par morceau dit d'une traite (Romain fait une pause entre deux morceaux).
           // Découpage écrit dans le script quand il y est, sinon regroupement de repli (morceaux.js).
@@ -1346,8 +1366,8 @@ export class Vue {
     };
     const toutes = t.bulles || [];
     // La voix d'un reel en plans filmés avec sa voix est une prise face caméra : section à part (2026-11-20).
-    const sections = [["face", "Face caméra"], ["voix", "Ta voix"], ["b-roll", "B-roll"], ["photo", "Photo"]]
-      .map(([type, nom]) => [nom, toutes.filter((b) => (b.type === "face" && b.voix ? "voix" : b.type) === type)])
+    const sections = [["face", "Face caméra"], ["ecran", "Face caméra en écran partagé"], ["voix", "Ta voix"], ["b-roll", "B-roll"], ["photo", "Photo"]]
+      .map(([type, nom]) => [nom, toutes.filter((b) => (b.type === "face" && b.voix ? "voix" : b.type === "face" && b.ecran_partage ? "ecran" : b.type) === type)])
       .filter(([, liste]) => liste.length)
       .map(([nom, liste]) => el("section", { class: "prises-section" }, el("h2", { class: "prises-titre" }, nom), el("div", { class: "prises" }, ...liste.map(cartePrise))));
 
@@ -1360,7 +1380,9 @@ export class Vue {
     const ver = !fini && suivi.envoi ? suivi.verification : null;
     const derniere = el("article", { class: `prise prise-envoi${suivi.envoi || fini ? " faite" : ""}` },
       el("label", { class: "prise-tete" }, envoi, el("span", { class: "prise-idee" }, "Envoie toutes tes vidéos et tes photos sur ton Mac par AirDrop")),
-      el("p", { class: "prise-note" }, fini ? "Fait." : "Coche quand l'envoi est fini : je regarde si tout est arrivé."),
+      el("p", { class: "prise-note" }, fini ? "Fait." : toutes.some((b) => b.ecran_partage && !b.deja)
+        ? "Mets aussi tes enregistrements d'écran dans tes Téléchargements. Coche quand tout est là : je regarde si tout est arrivé."
+        : "Coche quand l'envoi est fini : je regarde si tout est arrivé."),
       ver ? el("p", { class: `verif ${ver.complet ? "verif-ok" : "verif-manque"}`, role: "status" },
         el("span", { html: icone(ver.complet ? "coche" : "attention") }), el("span", {}, ver.complet ? ver.message : `Tu ne peux pas encore valider la fin du tournage. ${ver.message}`)) : null,
       !fini ? lignesReception : null);

@@ -26,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { lireConfig, lireJson, isoZurich, sonder, typeFichier, clipId, nomLibre, prendreVerrou, lireDate, SLUG, estLien, arriveesPertinentes, deplacer,
-  voixAttendues, sonderAudio, voixEnVideo } from './lib/commun.mjs';
+  voixAttendues, sonderAudio, voixEnVideo, aLairDunEcran, slugsEcranPartage, NOM_ENREGISTREUR } from './lib/commun.mjs';
 import { racines, texteDuScript, reconnaitreFace, apparier, validerVue, genreDe, principauxSansParole } from './lib/reconnaitre.mjs';
 import { transcrire, vignettes, imagePhoto, regarder, promptVue } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
@@ -52,6 +52,8 @@ const RAISONS = {
   audio_illisible: "je n'arrive pas à lire ce mémo vocal, il n'est peut-être pas arrivé en entier",
   voix_ecoute: "je n'ai pas pu écouter ce mémo vocal, il t'attend dans ta Galerie, à placer",
   voix_aucune: "je n'ai pas reconnu le texte d'un de tes reels dans ce mémo vocal, il t'attend dans ta Galerie, à placer",
+  ecran_sans_voix: "c'est ton enregistrement d'écran, mais je n'y entends pas ta voix : dis-moi pour quelle vidéo il est",
+  ecran_pas_reconnu: "c'est ton enregistrement d'écran, mais je n'ai pas reconnu ton texte : dis-moi pour quelle vidéo il est",
 };
 
 const say = (l) => process.stdout.write(l + '\n');
@@ -231,6 +233,24 @@ async function ranger(o) {
       else decisions.push({ f: v, raison: r.decision === 'ambigu' ? 'face_ambigu' : 'face_aucun', candidats: cand });
     });
 
+    // 3 ter. Écran partagé (studio de Yoan, 29/11/2026) : un reel prévu en écran partagé arrive en deux vidéos, sa
+    // vidéo de l'iPhone et l'enregistrement de son écran (posé par lui dans ses Téléchargements). Les deux disent le
+    // même texte : celle qui a l'air d'un enregistrement d'écran (nom de l'enregistreur, image pas en hauteur) va dans
+    // ecran/ du reel, l'autre dans face/ comme d'habitude. Sans voix reconnue, un fichier au nom de l'enregistreur ne
+    // part jamais dans la Galerie comme un plan : il attend dans « À ranger », proposé comme enregistrement d'écran.
+    const ecrans = config.ecranPartage ? slugsEcranPartage(t) : [];
+    if (ecrans.length) {
+      const candEcran = ecrans.map((slug) => ({ slug, type: 'ecran', score: 0.5 }));
+      for (const d of decisions) {
+        if (d.type === 'face' && ecrans.includes(d.slugs?.[0]) && aLairDunEcran(d.f)) d.type = 'ecran';
+        else if (!d.type && NOM_ENREGISTREUR.test(d.f.nom)) { d.raison = 'ecran_pas_reconnu'; d.candidats = candEcran; d.ecran = true; }
+      }
+      for (const v of sansParole.filter((x) => NOM_ENREGISTREUR.test(x.nom))) {
+        sansParole.splice(sansParole.indexOf(v), 1);
+        decisions.push({ f: v, raison: 'ecran_sans_voix', candidats: candEcran, ecran: true });
+      }
+    }
+
     // 3 bis. Mémos vocaux : la voix d'un reel en plans filmés avec sa voix. Changé en vidéo (le monteur part d'une
     // vidéo), écouté, comparé aux seuls textes des reels qui attendent leur voix. Pas reconnu : il reste où il est
     // (dans ses Téléchargements, montré dans « À ranger ») ; jamais mis de côté ni rangé au hasard.
@@ -292,12 +312,12 @@ async function ranger(o) {
       const slugsValides = (d.slugs || []).filter((s) => SLUG.test(s));
       if (d.type && slugsValides.length) {
         const fiche = simulation ? null : placer(media, config, d.f, d.type, slugsValides, { tournage: t.id, prise: d.prise, vu: d.vu });
-        // face et photo : un fichier réel dans un seul contenu (le premier) ; b-roll : un lien par contenu servi
+        // face, écran et photo : un fichier réel dans un seul contenu (le premier) ; b-roll : un lien par contenu servi
         for (const s of d.type === 'b-roll' ? slugsValides : slugsValides.slice(0, 1)) say(`PLACE ${d.f.nom} -> ${s}/${d.type}`);
         // Le même fichier envoyé deux fois (AirDrop refait) : la fiche existante sert, il ne compte pas deux fois au bilan.
         if (fiche?.doublon) say(`DOUBLON ${d.f.nom} ${fiche.id}`);
         else places++;
-      } else if (d.f.type === 'photo' || (d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && !quelquesMots(d.f))) {
+      } else if (!d.ecran && (d.f.type === 'photo' || (d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && !quelquesMots(d.f)))) {
         // Une photo ou un b-roll rattaché à rien (lot 15) : il entre dans la Galerie, où il resservira.
         const type = d.f.type === 'photo' ? 'photo' : 'b-roll';
         if (!simulation) {
@@ -309,12 +329,12 @@ async function ranger(o) {
       } else {
         // Une vidéo où l'on entend quelques mots, rattachée à rien : peut-être une face caméra courte (jamais dans la
         // Galerie) ; elle attend dans « Arrivés, à placer », où Romain dit si c'est une face caméra ou un plan.
-        const peutEtreFace = d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && quelquesMots(d.f);
+        const peutEtreFace = !d.ecran && d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && quelquesMots(d.f);
         const raison = peutEtreFace ? RAISONS.quelques_mots : (RAISONS[d.raison] || RAISONS.vue_aucune);
         if (!simulation) {
           const nom = media.mettreDeCote(d.f.chemin, {
             raison, code: peutEtreFace ? 'quelques_mots' : d.raison, candidats: d.candidats || [], tournage: t.id,
-            type_probable: d.f.type === 'photo' ? 'photo' : peutEtreFace ? null : (d.f.reconnaissance?.decision === 'sans_parole' ? 'b-roll' : 'face'),
+            type_probable: d.ecran ? 'ecran' : d.f.type === 'photo' ? 'photo' : peutEtreFace ? null : (d.f.reconnaissance?.decision === 'sans_parole' ? 'b-roll' : 'face'),
             pris_le: isoZurich(d.f.date), duree_s: d.f.duree_s || null, vu: d.vu || null,
             vignette: vignetteARanger(media, config, d.f),
           });

@@ -654,7 +654,7 @@ export function aRanger(config) {
     const i = infos.get(e.name) || {};
     const video = EXT_VIDEO.has(ext);
     const type = i.type_probable || i.type;
-    const genre = type === "face" ? "ta vidéo face caméra" : type === "b-roll" ? "ton plan"
+    const genre = type === "face" ? "ta vidéo face caméra" : type === "b-roll" ? "ton plan" : type === "ecran" ? "ton enregistrement d'écran"
       : type === "photo" || !video ? "ta photo" : "ta vidéo";
     const f = {
       nom: e.name,
@@ -901,7 +901,7 @@ export function montageDe(config, slug, lu, tournage) {
   const manquants = [];
   if (!faces.length && prises.some((p) => p.type === "face")) manquants.push({ titre: nomFace, detail: "Pas encore arrivé." });
   if (prises.some((p) => p.genre === "ecran_partage") && !videosEcran(config, slug).length) {
-    manquants.push({ titre: "Enregistrement d'écran", detail: "Pas encore là : ajoute-le avec « Ajouter une vidéo », type « Enregistrement d'écran »." });
+    manquants.push({ titre: "Enregistrement d'écran", detail: "Pas encore là : mets-le dans tes Téléchargements et range ton tournage, ou ajoute-le avec « Ajouter une vidéo », type « Enregistrement d'écran »." });
   }
   for (const p of prises) {
     if (p.type === "face" || servies.has(p.n)) continue;

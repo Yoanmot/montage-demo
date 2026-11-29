@@ -4,6 +4,8 @@
 import { el, icone, annoncer } from "./outils.js";
 
 const TYPES = [["face", "vidéo face caméra"], ["b-roll", "plan filmé en plus"], ["photo", "photo"]];
+// Écran partagé (studio de Yoan) : seulement chez un client qui a le format.
+const ECRAN = ["ecran", "enregistrement d'écran"];
 const MIME = "application/x-studio-clip";
 
 export class Rangement {
@@ -96,7 +98,7 @@ export class Rangement {
     const ch = this.choix.get(f.nom);
     // Une photo ou un plan d'avant la Galerie, mis de côté par le rangement : il peut entrer dans la Galerie d'un clic.
     let versGalerie = null;
-    if (!face) {
+    if (!face && f.type !== "ecran") {
       versGalerie = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("galerie")}<span>Mettre dans la Galerie</span>` });
       versGalerie.addEventListener("click", async () => {
         versGalerie.disabled = true;
@@ -132,8 +134,8 @@ export class Rangement {
 
   menu(f) {
     let { cands, autres } = this.candidatsDe(f);
-    // Une face caméra ne va que dans un reel.
-    const face = f.type === "face";
+    // Une face caméra (ou un enregistrement d'écran) ne va que dans un reel.
+    const face = f.type === "face" || f.type === "ecran";
     if (face) { cands = cands.filter((x) => x.carte.format === "reel"); autres = autres.filter((c) => c.format === "reel"); }
     const sel = el("select", { class: "champ", "aria-label": face ? "Mettre dans quel reel" : "Mettre dans quel contenu" },
       el("option", { value: "" }, face ? "Mettre dans le reel..." : "Mettre dans..."),
@@ -152,7 +154,8 @@ export class Rangement {
 
   confirmation(f, ch) {
     const carte = this.studio.cartes.get(ch.slug);
-    const type = el("select", { class: "champ", "aria-label": "C'est quoi" }, ...TYPES.map(([v, t]) => el("option", { value: v, selected: v === ch.type || null }, t)));
+    const types = this.studio.config?.ecran_partage ? [...TYPES, ECRAN] : TYPES;
+    const type = el("select", { class: "champ", "aria-label": "C'est quoi" }, ...types.map(([v, t]) => el("option", { value: v, selected: v === ch.type || null }, t)));
     type.addEventListener("change", () => { ch.type = type.value; });
     const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button", html: `${icone("coche")}<span>Ranger</span>` });
     const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler");

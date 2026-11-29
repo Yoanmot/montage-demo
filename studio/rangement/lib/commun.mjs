@@ -68,6 +68,8 @@ export function lireConfig(fichier) {
       modeleRangement: c.claude?.modele_rangement || modeleClient('modele_rangement')
         || (c.claude?.modele_rangement === undefined ? 'sonnet' : null) },
     simulation: process.env.STUDIO_SIMULATION === '1' || c.publication?.simulation === true,
+    // Le format écran partagé (studio de Yoan, contrat 5.2) : réglé dans le fichier du client, faux chez Romain.
+    ecranPartage: CLIENT.ecran_partage === true,
     brut: c,
   };
 }
@@ -318,6 +320,33 @@ export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), 
   r.fichiers.sort((a, b) => a.quand - b.quand || a.nom.localeCompare(b.nom));
   r.en_cours.sort((a, b) => a.nom.localeCompare(b.nom));
   return r;
+}
+
+// ---------- L'enregistrement d'écran d'un reel en écran partagé (studio de Yoan, 29/11/2026) ----------
+
+// Le nom que l'enregistreur d'écran du Mac donne par défaut (« 2026-11-29 15-02-41.mp4 », aussi « _ » ou « T »
+// entre le jour et l'heure). L'iPhone, lui, nomme « IMG_1234.MOV ».
+export const NOM_ENREGISTREUR = /^\d{4}-\d{2}-\d{2}[ _T]\d{2}-\d{2}-\d{2}(\.\d+)?\.(mp4|mov)$/i;
+
+// Une vidéo qui a l'air d'un enregistrement d'écran : le nom de l'enregistreur, ou une image qui n'est pas en hauteur
+// (la fenêtre de la mindmap fait environ 1080 x 960 ; sa vidéo de l'iPhone est filmée en hauteur).
+export function aLairDunEcran(f) {
+  return NOM_ENREGISTREUR.test(String(f?.nom || '')) || (f?.orientation != null && f.orientation !== 'portrait');
+}
+
+// Les contenus du plan t tournés en écran partagé (prise face caméra « genre: ecran_partage », contrat 5.1).
+export function slugsEcranPartage(t) {
+  return [...new Set((t?.prises || []).filter((p) => p.type === 'face' && p.genre === 'ecran_partage' && !p.deja_en_bibliotheque)
+    .flatMap((p) => (p.contenus || []).map((c) => c.slug)).filter((s) => SLUG.test(String(s || ''))))];
+}
+
+// Ceux qui attendent encore leur enregistrement d'écran (rien dans <media>/<slug>/ecran/).
+export function ecransAttendus(config, t) {
+  return slugsEcranPartage(t).filter((s) => {
+    let noms = [];
+    try { noms = fs.readdirSync(path.join(config.media, s, 'ecran')); } catch { /* pas encore de dossier */ }
+    return !noms.some((n) => !n.startsWith('.') && typeFichier(n) === 'video');
+  });
 }
 
 // ---------- La voix d'un reel en plans filmés avec sa voix (2026-11-20) ----------

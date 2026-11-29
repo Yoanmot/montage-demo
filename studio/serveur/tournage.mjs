@@ -11,7 +11,7 @@ import path from "node:path";
 import { lireJson, ecrireJson, lireTexte, lister, isoZurich, lireDate, EXT_IMAGE, existe } from "./outils.mjs";
 import { decouperScript, accrochesDe, accrocheDansTexte, aFinir, genreDuContenu } from "./lecture.mjs";
 import { estOriginale } from "./stades.mjs";
-import { arriveesPertinentes, voixAttendues } from "../rangement/lib/commun.mjs";
+import { arriveesPertinentes, voixAttendues, ecransAttendus } from "../rangement/lib/commun.mjs";
 import { enTeteEnMorceaux } from "../interface/app/morceaux.js";
 import { contact } from "./client.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, memePhrase } from "../rangement/lib/galerie.mjs";
@@ -104,6 +104,16 @@ export function receptionDuPlan(config, t) {
   return { recus: fichiers.map(vu), en_cours: enCours.map(vu), partiels: partiels.length, le: isoZurich() };
 }
 
+// Les enregistrements d'écran encore attendus (studio de Yoan, 29/11/2026) : un reel en écran partagé arrive en deux
+// vidéos, la sienne de l'iPhone et l'enregistrement de son écran, posé par lui dans ses Téléchargements. Sa prise face
+// caméra (pas sautée) compte donc une vidéo de plus tant que le dossier écran du reel est vide. Rien chez Romain.
+function ecransEnPlus(config, t, suivi) {
+  if (!config.client?.ecran_partage) return 0;
+  const sautees = new Set(suivi.sautees);
+  const prises = (planEffectif(config, t).prises || []).filter((p) => !sautees.has(p.n));
+  return ecransAttendus(config, { prises }).length;
+}
+
 // Vérifie ce qui est arrivé : compare le nombre de vidéos et de photos attendues (prises à filmer, pas
 // encore rangées) à ce que le dossier d'arrivée contient depuis la création du plan (mêmes règles que le
 // rangement : vidéos et photos du téléphone seulement, jamais les autres fichiers ; un fichier encore en
@@ -112,7 +122,7 @@ export function receptionDuPlan(config, t) {
 export function verifierArrivees(config, t, suivi) {
   const rangees = dejaRangees(config, t);
   const attendues = aFilmer(config, t, suivi).filter((p) => !rangees.has(p.n));
-  const attendu = { videos: attendues.filter((p) => p.type !== "photo").length, photos: attendues.filter((p) => p.type === "photo").length };
+  const attendu = { videos: attendues.filter((p) => p.type !== "photo").length + ecransEnPlus(config, t, suivi), photos: attendues.filter((p) => p.type === "photo").length };
   const { fichiers, partiels, en_cours: enCours } = arriveesPertinentes(config.arrivees, lireDate(t.cree_le) || new Date(0),
     { audio: voixAttendues(config, t).length > 0 });
   const recu = { videos: fichiers.filter((f) => f.type !== "photo").length, photos: fichiers.filter((f) => f.type === "photo").length };
@@ -154,7 +164,7 @@ export function resteARanger(config, t, suivi) {
   const photosDeCote = deCote.filter((f) => f.type_probable === "photo").length;
   const videosDeCote = deCote.length - photosDeCote;
   return {
-    videos: Math.max(0, attendues.filter((p) => p.type !== "photo").length - videosDeCote),
+    videos: Math.max(0, attendues.filter((p) => p.type !== "photo").length + ecransEnPlus(config, t, suivi) - videosDeCote),
     photos: Math.max(0, attendues.filter((p) => p.type === "photo").length - photosDeCote),
   };
 }
@@ -199,6 +209,13 @@ export function bulles(config, t, titres = new Map()) {
       b.script = x.script;
       b.accroche = x.accroche;
       b.decoupage = x.decoupage;
+      // Écran partagé avec mindmap (studio de Yoan, contrat 5.1) : le lien public de sa mindmap, qu'il ouvre sur son Mac
+      // pendant qu'il filme. Seulement une adresse https (jamais un chemin), et seulement chez un client qui a le format.
+      if (p.genre === "ecran_partage" && config.client?.ecran_partage) {
+        b.ecran_partage = true;
+        b.titre = "Face caméra en écran partagé";
+        b.mindmap = lienMindmap(p.mindmap);
+      }
     } else if (p.type === "b-roll") {
       b.titre = "B-roll";
       const mouv = (p.mouvements || []).filter(Boolean);
@@ -215,6 +232,15 @@ export function bulles(config, t, titres = new Map()) {
     }
     return b;
   });
+}
+
+// Le lien d'une mindmap tel que le plan le donne : une adresse https seulement, sinon rien (le studio n'ouvre jamais un
+// chemin ni une autre sorte d'adresse).
+export function lienMindmap(v) {
+  try {
+    const u = new URL(String(v || ""));
+    return u.protocol === "https:" && !u.username && !u.password ? u.href : null;
+  } catch { return null; }
 }
 
 // Le suivi tel que l'interface le lit (le bouton n'est actif qu'après une vérification complète, la

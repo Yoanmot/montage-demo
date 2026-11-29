@@ -14,6 +14,7 @@ const { demarrer } = await import("../studio.mjs");
 const { monde } = await import("./aide.mjs");
 const { outil } = await import("../../rangement/lib/commun.mjs");
 const { messageAction } = await import("../file.mjs");
+const { bulles, verifierArrivees, lireSuivi } = await import("../tournage.mjs");
 
 const SKIP = process.platform !== "darwin" && "macOS seulement";
 const SLUG = "ma-mindmap-des-outils";
@@ -38,8 +39,8 @@ function requete(port, cookie, methode, chemin, { json, brut, entetes = {} } = {
   });
 }
 
-async function studio() {
-  const m = monde();
+async function studio(ajout = {}) {
+  const m = monde({ config: ajout });
   m.contenu(SLUG, { titre: "Ma mindmap des outils" });
   m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n## Texte complet\nSalut\n");
   const s = await demarrer({ env: { ...m.env }, silencieux: true });
@@ -105,4 +106,97 @@ test("plan de tournage en écran partagé sans enregistrement d'écran : dit dan
     m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n- Écran partagé : mindmap https://exemple.org/m/x/\n\n## Texte complet\nSalut\n");
     assert.match(messageAction({ type: "montage", slug: SLUG }, m.config), /prévoit ce reel en écran partagé/);
   } finally { m.nettoyer(); }
+});
+
+// Premier vrai usage (29/11/2026) : la carte de la prise montre le lien de sa mindmap, et l'enregistrement d'écran posé
+// dans ses Téléchargements est attendu (une vidéo de plus) et rangé à la main comme « enregistrement d'écran ».
+const LIEN = `https://ressources.yoanmottier.com/m/${SLUG}/`;
+const plan = (cree, prise = {}) => ({ version: 1, id: "2026-11-29-1131", cree_le: cree, contenus: [SLUG], duree_estimee_min: 10,
+  prises: [{ n: 1, type: "face", genre: "ecran_partage", mindmap: LIEN, contenus: [{ slug: SLUG, usages: [] }], lieu: "ton bureau",
+    materiel: ["iPhone"], ce_qu_on_voit: "toi et ta mindmap", mouvements: [], duree_s: 60, deja_en_bibliotheque: null, ...prise }] });
+
+test("plan de tournage : la prise en écran partagé donne le lien de sa mindmap (une adresse https seulement)", () => {
+  const m = monde();
+  try {
+    m.contenu(SLUG, { titre: "Ma mindmap des outils" });
+    m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n## Texte complet\nSalut\n");
+    let [b] = bulles(m.config, plan("2026-11-29T11:31:00+01:00"));
+    assert.deepEqual([b.ecran_partage, b.mindmap, b.titre], [true, LIEN, "Face caméra en écran partagé"]);
+    assert.equal(b.script, "Salut", "le texte reste sur la carte");
+    for (const faux of ["javascript:alert(1)", "/Users/Shared/studio-yoan/site/m/x/index.html", "http://exemple.org/m/x/", "", null]) {
+      [b] = bulles(m.config, plan("2026-11-29T11:31:00+01:00", { mindmap: faux }));
+      assert.equal(b.mindmap, null, String(faux));
+      assert.equal(b.ecran_partage, true);
+    }
+    // Un client sans le format (Romain) : la prise reste une face caméra simple.
+    [b] = bulles({ ...m.config, client: { ...m.config.client, ecran_partage: false } }, plan("2026-11-29T11:31:00+01:00"));
+    assert.deepEqual([b.ecran_partage, b.mindmap, b.titre], [undefined, undefined, "Face caméra"]);
+    // Une face caméra simple : rien de plus.
+    [b] = bulles(m.config, plan("2026-11-29T11:31:00+01:00", { genre: undefined, mindmap: undefined }));
+    assert.equal(b.mindmap, undefined);
+  } finally { m.nettoyer(); }
+});
+
+test("arrivées : un reel en écran partagé attend deux vidéos, la sienne et l'enregistrement d'écran", { skip: SKIP }, () => {
+  const m = monde();
+  const ancien = process.env.ARRIVEES_CALME_S;
+  process.env.ARRIVEES_CALME_S = "0";
+  try {
+    m.contenu(SLUG, { titre: "Ma mindmap des outils" });
+    m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n## Texte complet\nSalut\n");
+    const arrivees = path.join(m.racine, "Telechargements");
+    fs.mkdirSync(arrivees);
+    const config = { ...m.config, arrivees };
+    const t = plan(new Date(Date.now() - 600e3).toISOString());
+    video(path.join(arrivees, "IMG_5001.MOV"));
+    let v = verifierArrivees(config, t, lireSuivi(config, t.id));
+    assert.deepEqual([v.attendu.videos, v.manque.videos, v.complet], [2, 1, false], v.message);
+    video(path.join(arrivees, NOM));
+    v = verifierArrivees(config, t, lireSuivi(config, t.id));
+    assert.deepEqual([v.attendu.videos, v.manque.videos, v.en_trop.videos, v.complet], [2, 0, 0, true], v.message);
+    // Enregistrement déjà rangé : il n'est plus attendu.
+    m.ecrire(`Contenu/${SLUG}/ecran/autre.mp4`, "x");
+    assert.equal(verifierArrivees(config, t, lireSuivi(config, t.id)).attendu.videos, 1);
+    // Chez un client sans le format : une seule vidéo, comme avant.
+    fs.rmSync(path.join(m.media, SLUG, "ecran"), { recursive: true });
+    assert.equal(verifierArrivees({ ...config, client: { ...config.client, ecran_partage: false } }, t, lireSuivi(config, t.id)).attendu.videos, 1);
+  } finally {
+    if (ancien === undefined) delete process.env.ARRIVEES_CALME_S; else process.env.ARRIVEES_CALME_S = ancien;
+    m.nettoyer();
+  }
+});
+
+test("À ranger : un fichier mis de côté se range comme enregistrement d'écran", { skip: SKIP }, async () => {
+  const { m, api } = await studio();
+  fs.mkdirSync(path.join(m.media, "_a-ranger"), { recursive: true });
+  video(path.join(m.media, "_a-ranger", NOM));
+  const r = await api("POST", "/api/rangement/placer", { json: { fichier: NOM, slug: SLUG, type: "ecran" } });
+  assert.equal(r.statut, 200, JSON.stringify(r.json));
+  assert.ok(fs.existsSync(path.join(m.media, SLUG, "ecran", NOM)));
+  assert.ok(!fs.existsSync(path.join(m.media, "_a-ranger", NOM)));
+});
+
+test("À ranger : l'enregistrement d'écran posé dans Téléchargements après la fin du tournage est montré comme tel", { skip: SKIP }, async () => {
+  const ancien = process.env.ARRIVEES_CALME_S;
+  process.env.ARRIVEES_CALME_S = "0";
+  const arrivees = fs.realpathSync(fs.mkdtempSync(path.join(path.dirname(fs.realpathSync(process.env.TMPDIR || "/tmp")), "arrivees-")));
+  try {
+    const { m, api } = await studio({ arrivees });
+    const t = plan(new Date(Date.now() - 600e3).toISOString());
+    m.json(`depot/tournages/${t.id}.json`, t);
+    m.json(`studio/tournages/${t.id}.json`, { version: 1, coches: [], sautees: [], envoi: true, verification: null, valide_le: new Date().toISOString(), rangement: null });
+    video(path.join(arrivees, NOM));
+    video(path.join(arrivees, "IMG_5002.MOV"));
+    const liste = (await api("GET", "/api/etat")).json.a_ranger.filter((f) => f.attente);
+    const ecran = liste.find((f) => f.nom === NOM);
+    assert.ok(ecran, JSON.stringify(liste));
+    assert.equal(ecran.libelle, "ton enregistrement d'écran");
+    assert.deepEqual(ecran.candidats, [{ slug: SLUG, type: "ecran" }]);
+    const autre = liste.find((f) => f.nom === "IMG_5002.MOV");
+    assert.equal(autre.libelle, "ta vidéo");
+    assert.deepEqual(autre.candidats.map((c) => c.type), ["b-roll"]);
+  } finally {
+    if (ancien === undefined) delete process.env.ARRIVEES_CALME_S; else process.env.ARRIVEES_CALME_S = ancien;
+    fs.rmSync(arrivees, { recursive: true, force: true });
+  }
 });
