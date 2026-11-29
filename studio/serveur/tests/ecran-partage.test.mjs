@@ -200,3 +200,12 @@ test("À ranger : l'enregistrement d'écran posé dans Téléchargements après 
     fs.rmSync(arrivees, { recursive: true, force: true });
   }
 });
+
+// La carte de la prise dit comment se balader dans la mindmap (29/11/2026) : au trackpad, comme dans Miro, plus de
+// « branche suivante » ni d'Échap.
+test("écran partagé : la carte de la prise dit de se balader au trackpad", () => {
+  const vue = fs.readFileSync(new URL("../../interface/app/vue.js", import.meta.url), "utf8");
+  const bloc = vue.slice(vue.indexOf("blocMindmap(b) {"), vue.indexOf("async vuePlan("));
+  assert.match(bloc, /deux doigts pour te déplacer, pince pour zoomer, Cmd \+ 0 pour revoir toute la carte/);
+  assert.doesNotMatch(bloc, /branche suivante|Échap/);
+});

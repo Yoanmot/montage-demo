@@ -1252,7 +1252,7 @@ export class Vue {
       el("ol", { class: "prise-mindmap-etapes" },
         el("li", {}, "Elle s'ouvre dans ton navigateur. Mets la fenêtre à environ 1080 x 960, ou en plein écran (Ctrl + Cmd + F)."),
         el("li", {}, "Lance l'enregistrement de cette fenêtre avec ton micro, puis la vidéo à l'iPhone, posé face à toi."),
-        el("li", {}, "Un clap des mains au début, puis tu parles : flèche droite pour ouvrir la branche suivante, Échap pour voir toute la carte."),
+        el("li", {}, "Un clap des mains au début, puis tu parles en te baladant dans ta carte au trackpad : deux doigts pour te déplacer, pince pour zoomer, Cmd + 0 pour revoir toute la carte."),
         el("li", {}, "Après : mets ta vidéo de l'iPhone et ton enregistrement d'écran dans tes Téléchargements, je range les deux.")));
   }
 
