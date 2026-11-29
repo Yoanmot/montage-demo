@@ -2,9 +2,8 @@
 // l'écran juste sous la webcam, avec les points du brief pour improviser. Elle n'est jamais dans la fenêtre de la
 // mindmap : l'enregistreur ne capture que celle-ci, les notes restent hors de la vidéo.
 //
-// La page est un fichier autonome (aucun script, aucune requête) écrit dans <home>/notes/<slug>.html, ouvert dans une
-// fenêtre d'appli de Chrome à son profil à part (sa taille et sa place sont alors celles qu'on lui donne), sinon dans le
-// navigateur par défaut. Ce qu'elle montre : la section en points du brief quand il y en a une (« En points », « Points
+// La page est un fichier autonome (aucun script, aucune requête) écrit dans <home>/notes/<slug>.html, ouvert par
+// fenetres.mjs dans une fenêtre d'appli de Chrome à son profil à part, sinon dans le navigateur par défaut. Ce qu'elle montre : la section en points du brief quand il y en a une (« En points », « Points
 // à dire », « Bullet points »), sinon le texte complet, un morceau par ligne.
 import fs from "node:fs";
 import path from "node:path";
@@ -72,35 +71,19 @@ export function pageNotes({ lignes, source }) {
 </style>
 </head>
 <body>
+<div id="haut"></div>
 ${corps}
 </body>
 </html>
 `;
 }
 
-// La place de la fenêtre : centrée en haut de l'écran (la webcam est au milieu du bord du haut), sous la barre des menus.
-export function placeNotes(ecran = {}) {
-  const largeurEcran = Math.round(Number(ecran.largeur)) || 1512;
-  const largeur = Math.max(420, Math.min(720, Math.round(largeurEcran * 0.46)));
-  const hauteur = 360;
-  const haut = Math.max(0, Math.min(120, Math.round(Number(ecran.haut)) || 40));
-  return { largeur, hauteur, x: Math.max(0, Math.round((largeurEcran - largeur) / 2)), y: haut };
-}
-
-const CHROMES = ["/Applications/Google Chrome.app", path.join(process.env.HOME || "", "Applications", "Google Chrome.app")];
-
-// Écrit la page et donne la commande qui l'ouvre ({ fichier, args, fenetre }) : avec Chrome, une fenêtre d'appli à part.
-export function preparerNotes(config, slug, md, ecran = {}) {
+// Écrit la page dans <home>/notes/<slug>.html et rend son adresse, avec « #haut » : la fenêtre s'ouvre toujours sur
+// le début des notes (au 29/11, une fenêtre s'était ouverte défilée en bas du texte), sans aucun script.
+export function preparerNotes(config, slug, md) {
   const dossier = path.join(config.home, "notes");
   fs.mkdirSync(dossier, { recursive: true });
   const fichier = path.join(dossier, `${slug}.html`);
   fs.writeFileSync(fichier, pageNotes(notesDuScript(md)));
-  const chrome = process.env.STUDIO_CHROME !== undefined ? process.env.STUDIO_CHROME || null : CHROMES.find((c) => fs.existsSync(c)) || null;
-  const place = placeNotes(ecran);
-  const url = `file://${fichier.split("/").map(encodeURIComponent).join("/")}`;
-  const args = chrome
-    ? ["-na", chrome, "--args", `--app=${url}`, `--user-data-dir=${path.join(config.home, "fenetre-notes")}`, "--no-first-run",
-      "--no-default-browser-check", `--window-size=${place.largeur},${place.hauteur}`, `--window-position=${place.x},${place.y}`]
-    : [fichier];
-  return { fichier, args, fenetre: Boolean(chrome) };
+  return { fichier, url: `file://${fichier.split("/").map(encodeURIComponent).join("/")}#haut` };
 }

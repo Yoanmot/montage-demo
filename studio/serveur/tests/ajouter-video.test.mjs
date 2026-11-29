@@ -138,7 +138,9 @@ test("refus : jeton, origine, contenu, format, type, taille, envoi coupé ; rien
   m.json("depot/tournages/2026-11-29-1131.json", { version: 1, id: "2026-11-29-1131", cree_le: "2026-11-29T11:31:00+01:00", contenus: [SLUG],
     duree_estimee_min: 10, prises: [{ n: 1, type: "face", genre: "ecran_partage", mindmap: "https://exemple.org/m/x/", contenus: [{ slug: SLUG, usages: [] }],
       lieu: "", materiel: [], ce_qu_on_voit: "", mouvements: [], duree_s: 60, deja_en_bibliotheque: null }] });
-  assert.equal((await api("POST", "/api/tournages/2026-11-29-1131/notes", { json: { n: 1 } })).statut, 404);
+  for (const quoi of ["notes", "mindmap", "ecran-tournage"]) {
+    assert.equal((await api("POST", `/api/tournages/2026-11-29-1131/${quoi}`, { json: { n: 1 } })).statut, 404, quoi);
+  }
   r = await api("POST", route({ nom: "a.mov", type: "b-roll", verifier: "1", taille: String(21 * 1024 ** 3) }));
   assert.deepEqual([r.statut, r.json.erreur], [413, "TROP_GROS"]);
   assert.match(r.json.message, /20 Go/);

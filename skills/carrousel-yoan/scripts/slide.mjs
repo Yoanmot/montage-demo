@@ -393,7 +393,7 @@ for (const s of spec.slides) {
     await writeFile(htmlPath, slideHtml(s));
     const out = resolve(outdir, `slide-${kk(s.k)}.png`);
     const dom = execFileSync(CHROME, [
-      '--headless=new', `--user-data-dir=${profil}`, '--no-first-run', '--no-default-browser-check',
+      '--headless=new', `--user-data-dir=${profil}`, '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check',
       '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--virtual-time-budget=5000',
       `--screenshot=${out}`, `--window-size=${T.canvas.largeur},${T.canvas.hauteur}`, '--dump-dom',
       urlFichier(htmlPath),

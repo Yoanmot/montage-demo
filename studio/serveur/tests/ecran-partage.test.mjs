@@ -260,11 +260,12 @@ test("écran partagé : la carte de la prise dit de se balader au trackpad", () 
   assert.doesNotMatch(bloc, /branche suivante|Échap/);
 });
 
-// « Ouvrir tes notes » (29/11/2026) : les points du brief dans une petite fenêtre à part, en haut de l'écran sous la
+// « Tes notes » (29/11/2026) : les points du brief dans une petite fenêtre à part, en haut de l'écran sous la
 // webcam, jamais dans la fenêtre de la mindmap (l'enregistreur capture celle-ci seule).
-const { notesDuScript, pageNotes, placeNotes } = await import("../notes.mjs");
+const { notesDuScript, pageNotes, preparerNotes } = await import("../notes.mjs");
+const { zoneDeTournage, dispositionTournage, fermerFenetre, profilFenetre } = await import("../fenetres.mjs");
 
-test("tes notes : la section en points du brief, sinon le texte complet, en gros texte sur fond sombre", () => {
+test("tes notes : la section en points du brief, sinon le texte complet, en gros texte sur fond sombre, ouverte en haut", () => {
   const brief = "# Titre\n\n- Format : face caméra en écran partagé\n\n## Accroches proposées\n1. (résultat) Une\n\n## Texte complet\nPremière ligne.\nDeuxième ligne.\n\nAprès un blanc.\n\n## Plans à tourner\n- rien\n";
   assert.deepEqual(notesDuScript(brief), { lignes: ["Première ligne.", "Deuxième ligne.", "", "Après un blanc."], source: "texte" });
   const enPoints = brief.replace("## Plans à tourner", "## En points\n- Le coach recopie tout\n* Il voulait recruter\n1. Le petit assistant\n\n## Plans à tourner");
@@ -277,42 +278,128 @@ test("tes notes : la section en points du brief, sinon le texte complet, en gros
   assert.match(page, /background: #111214/);
   assert.doesNotMatch(page, /<script|https?:|Première|Accroches|Plans/, "rien d'autre que les points, aucune requête");
   assert.ok(!page.includes(String.fromCharCode(0x2014)));
-  // Centrée en haut, sous la barre des menus, étroite.
-  assert.deepEqual(placeNotes({ largeur: 1512, haut: 38 }), { largeur: 696, hauteur: 360, x: 408, y: 38 });
-  assert.deepEqual(placeNotes({}), { largeur: 696, hauteur: 360, x: 408, y: 40 });
+  // Le début des notes à l'ouverture (au 29/11, la fenêtre s'était ouverte défilée en bas) : une ancre en tête de page.
+  assert.match(page, /<body>\n<div id="haut"><\/div>\n<ul>/);
+  const m = monde();
+  try {
+    const { fichier, url } = preparerNotes(m.config, SLUG, enPoints);
+    assert.equal(url, `file://${fichier}#haut`);
+  } finally { m.nettoyer(); }
 });
 
-test("tes notes : le bouton ouvre une fenêtre d'appli à part avec la taille et la place données", { skip: SKIP }, async () => {
+// L'écran de tournage (29/11/2026) : la place des deux fenêtres se calcule sur l'écran de la webcam.
+const MAC_YOAN = [{ f: [0, 0, 1512, 982], v: [0, 0, 1512, 944], integre: true }];
+const recouvre = (a, b) => a.x < b.x + b.largeur && b.x < a.x + a.largeur && a.y < b.y + b.hauteur && b.y < a.y + a.hauteur;
+const dedans = (f, z) => f.x >= z.x && f.y >= z.y && f.x + f.largeur <= z.x + z.largeur && f.y + f.hauteur <= z.y + z.hauteur;
+
+test("écran de tournage : notes en bandeau sous la caméra, mindmap juste dessous en 9:8, rien qui se chevauche", () => {
+  const z = zoneDeTournage(MAC_YOAN);
+  assert.deepEqual(z, { x: 0, y: 38, largeur: 1512, hauteur: 944, integre: true }, "sous la barre des menus de l'écran du Mac");
+  const d = dispositionTournage(z);
+  assert.deepEqual(d.notes, { largeur: 696, hauteur: 208, x: 408, y: 38 });
+  assert.deepEqual(d.mindmap, { largeur: 788, hauteur: 728, x: 362, y: 254 });
+  // Écran externe à la barre des menus, le Mac posé à gauche en dessous : les fenêtres vont sur l'écran du Mac (la webcam).
+  const externe = [{ f: [0, 0, 2560, 1440], v: [0, 0, 2560, 1415], integre: false }, { f: [-1512, -982, 1512, 982], v: [-1512, -982, 1512, 944], integre: true }];
+  const zm = zoneDeTournage(externe);
+  assert.deepEqual(zm, { x: -1512, y: 1478, largeur: 1512, hauteur: 944, integre: true });
+  // Mac fermé, écran externe seul : l'écran externe, et la mindmap à sa taille pleine (1080 x 960 de page).
+  const grand = zoneDeTournage([externe[0]]);
+  assert.deepEqual(grand, { x: 0, y: 25, largeur: 2560, hauteur: 1415, integre: false });
+  assert.deepEqual(dispositionTournage(grand).mindmap, { largeur: 1080, hauteur: 988, x: 740, y: 273 });
+  // Sans lecture des écrans : ce que la fenêtre du studio voit.
+  assert.deepEqual(zoneDeTournage([], { largeur: 1440, haut: 25, hauteur: 875 }), { x: 0, y: 25, largeur: 1440, hauteur: 875, integre: null });
+  for (const zone of [z, zm, grand, zoneDeTournage([{ f: [0, 0, 1280, 800], v: [0, 0, 1280, 775], integre: true }]), zoneDeTournage([{ f: [0, 0, 1000, 1400], v: [0, 0, 1000, 1375], integre: true }])]) {
+    const { notes, mindmap } = dispositionTournage(zone);
+    assert.ok(dedans(notes, zone) && dedans(mindmap, zone), JSON.stringify({ zone, notes, mindmap }));
+    assert.ok(!recouvre(notes, mindmap), "aucun chevauchement");
+    assert.ok(mindmap.y >= notes.y + notes.hauteur, "la mindmap sous les notes");
+    assert.ok(Math.abs(notes.x + notes.largeur / 2 - (zone.x + zone.largeur / 2)) <= 1, "notes centrées sous la caméra");
+    const page = { l: mindmap.largeur, h: mindmap.hauteur - 28 };
+    assert.ok(Math.abs(page.l / page.h - 9 / 8) < 0.01 && page.l <= 1080 && page.h <= 960, JSON.stringify(page));
+  }
+});
+
+test("écran de tournage : le bouton ouvre les deux fenêtres à part, à leur place, et rouvrir referme les précédentes", { skip: SKIP }, async () => {
   const { m, api } = await studio();
-  const log = path.join(m.racine, "open.log");
-  const faux = m.ecrire("faux-open.sh", `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}"\n`);
+  const journaux = path.join(m.racine, "chrome");
+  fs.mkdirSync(journaux);
+  // Un faux Chrome : il note ses arguments et reste ouvert comme une vraie fenêtre jusqu'à ce qu'on le referme.
+  const faux = m.ecrire("faux-chrome.sh", `#!/bin/sh\nprintf '%s\\n' "$$" "$@" > "${journaux}/$$.log"\ntrap 'kill $! 2>/dev/null; exit 0' TERM\nsleep 60 &\nwait\n`);
   fs.chmodSync(faux, 0o755);
-  const avant = { o: process.env.STUDIO_OUVRIR, c: process.env.STUDIO_CHROME };
-  process.env.STUDIO_OUVRIR = faux;
-  process.env.STUDIO_CHROME = "/Applications/Google Chrome.app";
+  const log = path.join(m.racine, "open.log");
+  const fauxOpen = m.ecrire("faux-open.sh", `#!/bin/sh\nprintf '%s\\n' "$@" >> "${log}"\n`);
+  fs.chmodSync(fauxOpen, 0o755);
+  const avant = { o: process.env.STUDIO_OUVRIR, c: process.env.STUDIO_CHROME, e: process.env.STUDIO_ECRANS };
+  Object.assign(process.env, { STUDIO_OUVRIR: fauxOpen, STUDIO_CHROME: faux, STUDIO_ECRANS: JSON.stringify(MAC_YOAN) });
+  const lancees = () => fs.readdirSync(journaux).map((f) => fs.readFileSync(path.join(journaux, f), "utf8").trim().split("\n"))
+    .map(([pid, ...args]) => ({ pid: Number(pid), args }));
+  const vivant = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const attendreLancees = async (n) => { for (let i = 0; i < 50 && lancees().length < n; i++) await new Promise((r) => setTimeout(r, 50)); return lancees(); };
   try {
     m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n## Texte complet\nSalut, voilà mon système.\nDeuxième morceau.\n");
     const t = plan("2026-11-29T11:31:00+01:00");
     t.prises.push({ n: 2, type: "face", contenus: [{ slug: SLUG, usages: [] }], lieu: "", materiel: [], ce_qu_on_voit: "", mouvements: [], duree_s: 30, deja_en_bibliotheque: null });
+    t.prises.push({ ...t.prises[0], n: 3, mindmap: "file:///etc/passwd" });
     m.json(`depot/tournages/${t.id}.json`, t);
-    let r = await api("POST", `/api/tournages/${t.id}/notes`, { json: { n: 1, largeur: 1512, haut: 38 } });
+    let r = await api("POST", `/api/tournages/${t.id}/ecran-tournage`, { json: { n: 1 } });
     assert.equal(r.statut, 200, JSON.stringify(r.json));
     assert.deepEqual(r.json, { fenetre: true }, "aucun chemin renvoyé");
-    const args = fs.readFileSync(log, "utf8").trim().split("\n");
+    let l = await attendreLancees(2);
+    assert.equal(l.length, 2);
     const fichier = path.join(m.config.home, "notes", `${SLUG}.html`);
-    assert.deepEqual(args.slice(0, 3), ["-na", "/Applications/Google Chrome.app", "--args"]);
-    assert.ok(args.includes(`--app=file://${fichier}`), args.join("\n"));
-    assert.ok(args.includes("--window-size=696,360") && args.includes("--window-position=408,38"), args.join("\n"));
-    assert.ok(args.includes(`--user-data-dir=${path.join(m.config.home, "fenetre-notes")}`), "profil à part : jamais dans la fenêtre de la mindmap");
+    const notes = l.find((x) => x.args.includes(`--app=file://${fichier}#haut`));
+    const carte = l.find((x) => x.args.includes(`--app=${LIEN}`));
+    assert.ok(notes && carte, JSON.stringify(l));
+    assert.ok(notes.args.includes("--window-size=696,208") && notes.args.includes("--window-position=408,38"), notes.args.join(" "));
+    assert.ok(carte.args.includes("--window-size=788,728") && carte.args.includes("--window-position=362,254"), carte.args.join(" "));
+    assert.ok(notes.args.includes(`--user-data-dir=${profilFenetre(m.config, "notes")}`));
+    assert.ok(carte.args.includes(`--user-data-dir=${profilFenetre(m.config, "mindmap")}`), "chacune son profil, jamais le Chrome habituel");
+    assert.ok(notes.args.includes("--use-mock-keychain") && carte.args.includes("--use-mock-keychain"), "jamais le trousseau du Mac");
+    assert.ok(notes.args.includes("--no-first-run") && !l.some((x) => x.args.some((a) => /fullscreen|kiosk/.test(a))), "jamais en plein écran");
     assert.match(fs.readFileSync(fichier, "utf8"), /<p>Salut, voilà mon système\.<\/p><p>Deuxième morceau\.<\/p>/);
-    // Sans Chrome : le navigateur par défaut.
-    process.env.STUDIO_CHROME = "";
+    assert.ok(vivant(notes.pid) && vivant(carte.pid));
+    // Rouvrir : les deux précédentes sont refermées (par leur PID), deux nouvelles, jamais de doublon.
+    fs.rmSync(journaux, { recursive: true }); fs.mkdirSync(journaux);
+    r = await api("POST", `/api/tournages/${t.id}/ecran-tournage`, { json: { n: 1 } });
+    assert.equal(r.statut, 200);
+    l = await attendreLancees(2);
+    assert.ok(!vivant(notes.pid) && !vivant(carte.pid), "les fenêtres d'avant sont refermées");
+    assert.equal(l.length, 2);
+    // « Ouvrir tes notes » seule : seule la fenêtre des notes est remplacée, la mindmap reste.
+    const [n2, c2] = [l.find((x) => x.args.some((a) => a.startsWith("--app=file:"))), l.find((x) => x.args.includes(`--app=${LIEN}`))];
+    fs.rmSync(journaux, { recursive: true }); fs.mkdirSync(journaux);
     r = await api("POST", `/api/tournages/${t.id}/notes`, { json: { n: 1 } });
-    assert.deepEqual([r.statut, r.json.fenetre, fs.readFileSync(log, "utf8").trim()], [200, false, fichier]);
+    assert.deepEqual([r.statut, r.json], [200, { fenetre: true }]);
+    l = await attendreLancees(1);
+    assert.equal(l.length, 1);
+    assert.ok(!vivant(n2.pid) && vivant(c2.pid));
+    // Un PID noté qui n'est plus ce Chrome-là n'est jamais touché.
+    await fermerFenetre(m.config, "mindmap");
+    assert.ok(!vivant(c2.pid));
+    const etranger = (await import("node:child_process")).spawn("/bin/sleep", ["30"], { stdio: "ignore" });
+    fs.writeFileSync(path.join(m.config.home, "fenetres", "mindmap.json"), JSON.stringify({ pid: etranger.pid }));
+    await fermerFenetre(m.config, "mindmap");
+    assert.ok(vivant(etranger.pid), "un autre processus n'est pas refermé");
+    etranger.kill();
+    // Sans lien de mindmap lisible : l'écran de tournage et la mindmap sont refusés, les notes s'ouvrent.
+    for (const quoi of ["ecran-tournage", "mindmap"]) {
+      r = await api("POST", `/api/tournages/${t.id}/${quoi}`, { json: { n: 3 } });
+      assert.deepEqual([r.statut, r.json.erreur], [409, "SANS_MINDMAP"]);
+      assert.match(r.json.message, /demande-le dans le chat/);
+    }
     // Une face caméra simple, une prise inconnue : refusées.
-    for (const n of [2, 9]) assert.equal((await api("POST", `/api/tournages/${t.id}/notes`, { json: { n } })).statut, 404);
+    for (const quoi of ["ecran-tournage", "mindmap", "notes"]) for (const n of [2, 9]) {
+      assert.equal((await api("POST", `/api/tournages/${t.id}/${quoi}`, { json: { n } })).statut, 404);
+    }
+    // Sans Chrome : le navigateur par défaut, les deux adresses.
+    process.env.STUDIO_CHROME = "";
+    r = await api("POST", `/api/tournages/${t.id}/ecran-tournage`, { json: { n: 1 } });
+    assert.deepEqual([r.statut, r.json.fenetre], [200, false]);
+    assert.deepEqual(fs.readFileSync(log, "utf8").trim().split("\n"), [`file://${fichier}#haut`, LIEN]);
   } finally {
-    for (const [k, v] of [["STUDIO_OUVRIR", avant.o], ["STUDIO_CHROME", avant.c]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    process.env.STUDIO_CHROME = faux;
+    for (const role of ["notes", "mindmap"]) await fermerFenetre(m.config, role);
+    for (const [k, v] of [["STUDIO_OUVRIR", avant.o], ["STUDIO_CHROME", avant.c], ["STUDIO_ECRANS", avant.e]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
 
@@ -320,6 +407,11 @@ test("écran partagé : la carte dit la webcam du Mac dans l'enregistreur, la fe
   const vue = fs.readFileSync(new URL("../../interface/app/vue.js", import.meta.url), "utf8");
   const bloc = vue.slice(vue.indexOf("blocMindmap(b"), vue.indexOf("async vuePlan("));
   assert.match(bloc, /"Ouvrir tes notes"/);
+  // L'écran de tournage (29/11) : un bouton principal, ouvert par le studio (plus de lien vers le navigateur habituel).
+  assert.match(bloc, /"Préparer ton écran de tournage"/);
+  assert.match(bloc, /Ne mets jamais ces fenêtres en plein écran : le bouton vert les envoie sur un autre bureau\. Le studio peut rester derrière\./);
+  assert.match(bloc, /La fenêtre à choisir commence par « Mindmap »/);
+  assert.doesNotMatch(bloc, /target: "_blank"|href: b\.mindmap/);
   assert.match(bloc, /capture la fenêtre de ta mindmap seule, ta caméra du Mac et ton micro/);
   assert.match(bloc, /Tes notes, à côté, restent hors de la vidéo/);
   assert.doesNotMatch(bloc, /iPhone|OBS/, "plus l'iPhone par défaut, aucun nom d'outil");

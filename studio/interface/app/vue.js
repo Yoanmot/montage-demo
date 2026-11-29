@@ -1239,29 +1239,41 @@ export class Vue {
     }, arrive ? 2000 : 5000);
   }
 
-  // La mindmap d'une prise en écran partagé : son lien (ouvert dans le navigateur par le gestionnaire des liens
-  // externes du studio), puis la mise en place en quatre lignes. Sans lien lisible : on le dit, sans rien inventer.
+  // La mindmap d'une prise en écran partagé (29/11) : « Préparer ton écran de tournage » fait ouvrir par le serveur
+  // tes notes (bandeau en haut, sous la caméra) et ta mindmap (juste dessous), deux fenêtres à part placées ensemble ;
+  // « Ouvrir ta mindmap » et « Ouvrir tes notes » rouvrent l'une des deux à la même place. Sans lien lisible : on le
+  // dit, sans rien inventer, et seules les notes s'ouvrent.
   blocMindmap(b, id) {
-    const lien = b.mindmap
-      ? el("a", { class: "bouton bouton-plein prise-mindmap-lien", href: b.mindmap, target: "_blank", rel: "noopener noreferrer" },
-        el("span", { html: icone("lien") }), el("span", {}, "Ouvrir ta mindmap"))
+    // Ce que la fenêtre du studio voit de son écran : seulement un repli, le serveur lit les écrans du Mac.
+    const ecran = () => ({ largeur: window.screen?.width || null, haut: window.screen?.availTop ?? null,
+      hauteur: window.screen?.availHeight || null, gauche: window.screen?.availLeft ?? null });
+    const bouton = (classe, ico, texte, appel, annonce) => {
+      const x = el("button", { class: `bouton ${classe}`, type: "button" }, el("span", { html: icone(ico) }), el("span", {}, texte));
+      x.addEventListener("click", async () => {
+        x.disabled = true;
+        try {
+          const r = await appel(id, b.n, ecran());
+          annoncer(r?.fenetre === false ? "C'est ouvert dans ton navigateur : place les fenêtres toi-même, sans plein écran." : annonce);
+        } catch (e) { annoncer(e.message, "erreur"); } finally { x.disabled = false; }
+      });
+      return x;
+    };
+    const preparer = b.mindmap
+      ? bouton("bouton-plein prise-ecran-tournage", "camera", "Préparer ton écran de tournage", this.api.ecranTournage,
+        "Ton écran de tournage est prêt : tes notes en haut, sous ta caméra, et ta mindmap juste dessous.")
       : null;
-    // Tes notes (29/11) : une petite fenêtre à part, en haut de l'écran sous la caméra, hors de la fenêtre enregistrée.
-    const notes = el("button", { class: "bouton prise-notes", type: "button" }, el("span", { html: icone("brief") }), el("span", {}, "Ouvrir tes notes"));
-    notes.addEventListener("click", async () => {
-      notes.disabled = true;
-      try {
-        await this.api.ouvrirNotes(id, b.n, { largeur: window.screen?.width || null, haut: window.screen?.availTop || null });
-        annoncer("Tes notes sont ouvertes en haut de ton écran, sous ta caméra.");
-      } catch (e) { annoncer(e.message, "erreur"); } finally { notes.disabled = false; }
-    });
+    const mindmap = b.mindmap
+      ? bouton("prise-mindmap-lien", "lien", "Ouvrir ta mindmap", this.api.ouvrirMindmap, "Ta mindmap est ouverte, sous tes notes.")
+      : null;
+    const notes = bouton("prise-notes", "brief", "Ouvrir tes notes", this.api.ouvrirNotes, "Tes notes sont ouvertes en haut de ton écran, sous ta caméra.");
     return el("div", { class: "prise-mindmap" },
-      el("div", { class: "prise-mindmap-boutons" }, lien, notes),
-      lien ? null : el("p", { class: "vide-doux" }, "Le lien de ta mindmap n'est pas dans ce plan : demande-le dans le chat."),
+      preparer,
+      el("div", { class: "prise-mindmap-boutons" }, mindmap, notes),
+      b.mindmap ? null : el("p", { class: "vide-doux" }, "Le lien de ta mindmap n'est pas dans ce plan : demande-le dans le chat."),
       b.mindmap ? el("p", { class: "prise-mindmap-adresse" }, b.mindmap.replace(/^https:\/\//, "")) : null,
       el("ol", { class: "prise-mindmap-etapes" },
-        el("li", {}, "Ouvre ta mindmap et tes notes. Tes notes se placent en haut de ton écran, juste sous ta caméra : mets la fenêtre de ta mindmap en dessous, un peu plus large que haute, sans plein écran (il cacherait tes notes)."),
-        el("li", {}, "Dans ton enregistreur, capture la fenêtre de ta mindmap seule, ta caméra du Mac et ton micro, puis lance l'enregistrement. Tes notes, à côté, restent hors de la vidéo."),
+        el("li", {}, "Prépare ton écran de tournage : tes notes s'ouvrent en bandeau en haut de ton écran, juste sous ta caméra, et ta mindmap juste en dessous. Ne mets jamais ces fenêtres en plein écran : le bouton vert les envoie sur un autre bureau. Le studio peut rester derrière."),
+        el("li", {}, "Dans ton enregistreur, capture la fenêtre de ta mindmap seule, ta caméra du Mac et ton micro, puis lance l'enregistrement. La fenêtre à choisir commence par « Mindmap ». Tes notes, à côté, restent hors de la vidéo."),
         el("li", {}, "Tu parles en te baladant dans ta carte au trackpad : deux doigts pour te déplacer, pince pour zoomer, Cmd + 0 pour revoir toute la carte."),
         el("li", {}, "Après : mets les vidéos de ton enregistreur dans tes Téléchargements. Je range ta caméra et ton écran, et je laisse de côté la vidéo d'ensemble.")));
   }

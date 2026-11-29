@@ -29,7 +29,8 @@ import { Publication } from "./publication.mjs";
 import { Stats } from "./stats.mjs";
 import { executer } from "./commandes.mjs";
 import { preparerNotes } from "./notes.mjs";
-import { lireSuivi, ecrireSuivi, verifierArrivees, bulles, suiviPublic, receptionDuPlan, resteARanger, tailleLisible, planEffectif, dejaFilme } from "./tournage.mjs";
+import { dispositionTournage, ecransDuMac, ouvrirFenetre, zoneDeTournage } from "./fenetres.mjs";
+import { lireSuivi, ecrireSuivi, verifierArrivees, bulles, suiviPublic, receptionDuPlan, resteARanger, tailleLisible, planEffectif, dejaFilme, lienMindmap } from "./tournage.mjs";
 import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage, sourceEnregistreur } from "../rangement/lib/commun.mjs";
 import { Ressources, ressourcesActives, motParLeServeur } from "./ressources.mjs";
 import { adresser, clientActif } from "./client.mjs";
@@ -1221,19 +1222,36 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         }
         return envoyerJson(res, 200, { reception: receptionDuPlan(config, plan), suivi: suiviPublic(suivi, rangementsTournage.has(id)) });
       }
-      // « Ouvrir tes notes » (écran partagé, studio de Yoan) : les points du brief dans une petite fenêtre à part, en
-      // haut de l'écran sous la webcam, hors de la fenêtre de la mindmap que l'enregistreur capture.
-      if (m === "POST" && p[2] === "notes" && p.length === 3) {
+      // L'écran de tournage (écran partagé, studio de Yoan, 29/11) : « Préparer ton écran de tournage » ouvre ensemble
+      // tes notes (bandeau en haut, sous la caméra) et ta mindmap (juste dessous), deux fenêtres d'appli à part placées
+      // par le serveur sur l'écran de la webcam ; « Ouvrir tes notes » et « Ouvrir ta mindmap » ouvrent l'une des deux à
+      // la même place. Rouvrir referme la précédente (fenetres.mjs). Chez un client sans ce format : 404.
+      if (m === "POST" && ["notes", "mindmap", "ecran-tournage"].includes(p[2]) && p.length === 3) {
         const prise = (plan.prises || []).find((x) => x.n === Number(corps.n));
         const slug = prise?.contenus?.[0]?.slug;
         if (!config.client?.ecran_partage || !prise || prise.type !== "face" || prise.genre !== "ecran_partage" || !SLUG_RE.test(String(slug || ""))) {
           throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas cette prise.", 404);
         }
-        const md = lireTexte(path.join(config.depot, "contenus", slug, "script.md"), "") || "";
-        const { args, fenetre } = preparerNotes(config, slug, md, { largeur: corps.largeur, haut: corps.haut });
-        const r = await executer(process.env.STUDIO_OUVRIR || "/usr/bin/open", args, { delaiMs: 15000 });
-        if (r.code !== 0) throw new ErreurStudio("NOTES", "Je n'ai pas pu ouvrir tes notes.", 500);
-        journal("notes_ouvertes", { slug, fenetre });
+        const lien = lienMindmap(prise.mindmap);
+        if (p[2] !== "notes" && !lien) {
+          throw new ErreurStudio("SANS_MINDMAP", "Le lien de ta mindmap n'est pas dans ce plan : demande-le dans le chat.", 409);
+        }
+        const place = dispositionTournage(zoneDeTournage(await ecransDuMac(),
+          { largeur: corps.largeur, haut: corps.haut, hauteur: corps.hauteur, gauche: corps.gauche }));
+        const ouvertes = [];
+        try {
+          if (p[2] !== "mindmap") {
+            const md = lireTexte(path.join(config.depot, "contenus", slug, "script.md"), "") || "";
+            ouvertes.push(await ouvrirFenetre(config, "notes", preparerNotes(config, slug, md).url, place.notes));
+          }
+          if (p[2] !== "notes") ouvertes.push(await ouvrirFenetre(config, "mindmap", lien, place.mindmap));
+        } catch (e) {
+          journal("ecran_tournage_erreur", { slug, quoi: p[2], erreur: String(e.message || e) });
+          throw new ErreurStudio("FENETRES", p[2] === "notes" ? "Je n'ai pas pu ouvrir tes notes." : p[2] === "mindmap"
+            ? "Je n'ai pas pu ouvrir ta mindmap." : "Je n'ai pas pu préparer ton écran de tournage.", 500);
+        }
+        const fenetre = ouvertes.every((o) => o.fenetre);
+        journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place });
         return envoyerJson(res, 200, { fenetre });
       }
       if (m === "POST" && p[2] === "cocher" && p.length === 3) {

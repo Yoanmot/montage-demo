@@ -19,7 +19,7 @@ export function cheminChrome() {
 // Ouvre fichierHtml, attend fonction(arg) (texte d'une fonction asynchrone exécutée dans la page), renvoie sa valeur.
 export async function dansLaPage(fichierHtml, fonction, arg, { largeur = 1080, hauteur = 1920, delai = 120000 } = {}) {
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'captions-'));
-  const chrome = spawn(cheminChrome(), ['--headless', '--remote-debugging-port=0', `--user-data-dir=${profil}`,
+  const chrome = spawn(cheminChrome(), ['--headless', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--use-mock-keychain', '--password-store=basic',
     '--allow-file-access-from-files', '--hide-scrollbars', '--mute-audio', '--no-first-run', `--window-size=${largeur},${hauteur}`, 'about:blank'],
   { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
   // Fermeture garantie (2026-11-14 : un chrome-headless-shell restait ouvert quand le script était interrompu) :

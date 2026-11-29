@@ -21,7 +21,7 @@ img{display:block;width:1024px;height:1024px}
 </style></head><body><img src="file://$SVG"></body></html>
 EOF
 "$CHROME" --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000 \
-  --allow-file-access-from-files --user-data-dir="$T/profil" --window-size=1024,1024 \
+  --allow-file-access-from-files --user-data-dir="$T/profil" --use-mock-keychain --password-store=basic --window-size=1024,1024 \
   --screenshot="$T/icone-1024.png" "file://$T/page.html" >/dev/null 2>&1
 [ -s "$T/icone-1024.png" ] || { echo "ECHEC rendu du SVG"; exit 1; }
 

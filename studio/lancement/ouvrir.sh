@@ -83,9 +83,10 @@ for a in "/Applications/Google Chrome.app" "$HOME/Applications/Google Chrome.app
 done
 if [ -n "$chrome" ]; then
   # Profil à part : la fenêtre du studio ne se mélange pas aux onglets du client, et garde ses réglages
-  # (micro pour la dictée, taille de la fenêtre).
+  # (micro pour la dictée, taille de la fenêtre). Trousseau factice : sinon macOS affiche « Trousseau introuvable »
+  # à chaque ouverture (Chrome Safe Storage d'un profil à part ; vu chez Yoan le 29/11/2026).
   open -na "$chrome" --args --app="$url" --user-data-dir="$STUDIO_HOME/fenetre" \
-    --no-first-run --no-default-browser-check --window-size=1440,920
+    --no-first-run --no-default-browser-check --use-mock-keychain --password-store=basic --window-size=1440,920
 else
   open "$url"
 fi

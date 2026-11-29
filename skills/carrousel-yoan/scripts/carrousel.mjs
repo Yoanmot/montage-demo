@@ -162,7 +162,7 @@ function navigateur() {
 function chromeDom(html, largeur, hauteur, profil) {
   const f = join(profil, `mesure-${process.pid}.html`);
   writeFileSync(f, html);
-  return execFileSync(navigateur(), ['--headless=new', `--user-data-dir=${join(profil, 'p')}`, '--no-first-run',
+  return execFileSync(navigateur(), ['--headless=new', `--user-data-dir=${join(profil, 'p')}`, '--use-mock-keychain', '--password-store=basic', '--no-first-run',
     '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', '--virtual-time-budget=4000',
     `--window-size=${largeur},${hauteur}`, '--dump-dom', urlFichier(f)], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }).toString();
 }
@@ -224,7 +224,7 @@ function planche(dossier, fichiers, T) {
   try {
     const f = join(profil, 'planche.html');
     writeFileSync(f, html);
-    execFileSync(navigateur(), ['--headless=new', `--user-data-dir=${join(profil, 'p')}`, '--no-first-run', '--no-default-browser-check',
+    execFileSync(navigateur(), ['--headless=new', `--user-data-dir=${join(profil, 'p')}`, '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check',
       '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${lw},${lh}`,
       `--screenshot=${png}`, urlFichier(f)], { stdio: 'ignore', timeout: 60000 });
     const jpg = join(dossier, 'planche.jpg');

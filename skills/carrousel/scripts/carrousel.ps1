@@ -81,7 +81,7 @@ function Shoot-Brut($browser, $html, $png, $hauteur) {
   if ($html.StartsWith("/")) { $url = ([Uri]("file://" + $html)).AbsoluteUri }   # tests sur Mac
   $a = @("--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
          "--disable-extensions", "--allow-file-access-from-files", "--force-device-scale-factor=1",
-         "--user-data-dir=$profil", "--window-size=1080,$hauteur", "--virtual-time-budget=4000", "--screenshot=$png", $url)
+         "--user-data-dir=$profil", "--use-mock-keychain", "--password-store=basic", "--window-size=1080,$hauteur", "--virtual-time-budget=4000", "--screenshot=$png", $url)
   $argLine = ($a | ForEach-Object { '"' + $_ + '"' }) -join " "
   for ($essai = 1; $essai -le 2; $essai++) {
     if (Exists $png) { [IO.File]::Delete($png) }
