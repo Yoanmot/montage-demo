@@ -14,7 +14,7 @@ import { comptesParFormat } from "./etapes.js";
 import { planning, lireQuand } from "./programmes.js";
 import { AjoutVideos } from "./ajout.js";
 import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
-import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids } from "./galerie.js";
+import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids, unites, media as mediaGalerie, titreDe as titreGalerie, nomType as typeGalerie, enAnalyse } from "./galerie.js";
 
 // Réglages de cet écran retenus par ce Mac (la période du tableau de bord) : le navigateur seulement, rien d'écrit
 // ailleurs ; sans stockage possible, la valeur par défaut.
@@ -61,6 +61,7 @@ export class Vue {
     this.ajouts = new Map();   // slug -> AjoutVideos (un envoi continue quand la vue se recharge)
     this.choix = new Map();    // slug -> ChoixGalerie (Galerie d'abord : le choix en cours survit aux mises à jour)
     this.fins = new Map();     // slug -> { id: "garder" | "supprimer" } (fin de montage, Galerie d'abord)
+    this.ajoutsPlan = new Map(); // plan -> AjoutGalerie (ajout depuis la page d'un tournage, Galerie d'abord)
     // La Galerie (lot 15) : sa vue, et ce qui reste ouvert d'un affichage à l'autre (sélecteurs, envois d'une slide).
     this.galerie = new VueGalerie(this);
     this.ouvertsGalerie = new Map();   // clé (slide ou plan) -> "selecteur" | "ajout"
@@ -196,6 +197,12 @@ export class Vue {
   // La Galerie a changé (lot 15) : sa vue se relit ; un dossier ouvert qui s'en sert aussi (photos des slides, plans).
   galerieChangee(d) {
     const s = this.studio;
+    // Galerie d'abord : la page d'un tournage montre en direct ce qui arrive (pas pendant une confirmation de retrait).
+    if (s.config?.galerie_d_abord && s.sel.genre === "transverse" && s.sel.quoi === "tournage" && s.sel.id && !this.edition) {
+      clearTimeout(this._minuteur);
+      this._minuteur = setTimeout(() => this.afficher(), 300);
+      return undefined;
+    }
     if (s.sel.genre === "transverse" && (s.sel.quoi === "galerie" || s.sel.quoi === "ranger")) return this.transverseChangee();
     if (s.sel.genre === "dossier" && !this.edition && (!d?.slug || d.slug === s.sel.cle) && ["brief", "montage"].includes(s.sel.fichier)) {
       clearTimeout(this._minuteur);
@@ -1366,6 +1373,70 @@ export class Vue {
       choix);
   }
 
+  // Galerie d'abord : ce qui est arrivé dans la Galerie pendant ce tournage, au fur et à mesure (vignette, type, durée,
+  // heure d'arrivée, « en cours d'analyse »), avec le compte ; « Ajouter » et le glisser-déposer rattachent au tournage ;
+  // « Retirer » envoie un fichier arrivé par erreur dans la Corbeille du Mac. Pour voir, avant de valider, qu'il ne manque rien.
+  recusDuTournage(id, g, suivi, ecranPartage) {
+    const f = suivi.fenetre || null;
+    const fini = Boolean(suivi.valide_le);
+    const fenetre = fini ? "Tournage fermé : ce que tu reçois maintenant ne va plus dans ta Galerie, sauf une vidéo filmée pendant le tournage et envoyée en retard."
+      : f?.ouverte_le ? "Tournage ouvert : ce que tu reçois sur ton Mac va dans ta Galerie, jusqu'à « Valider la fin du tournage »."
+        : "Dès ta première prise cochée (ou « Préparer ton écran de tournage »), ce que tu reçois sur ton Mac va dans ta Galerie.";
+    const fichiers = g?.fichiers || [];
+    const pluriels = { face: ["face caméra", "faces caméra"], ecran: ["écran", "écrans"], "b-roll": ["b-roll", "b-rolls"], photo: ["photo", "photos"], son: ["son", "sons"] };
+    const compte = Object.entries(pluriels).map(([t, [un, pl]]) => { const n = fichiers.filter((x) => x.type === t).length; return n ? pluriel(n, un, pl) : null; }).filter(Boolean).join(", ");
+    const heure = (iso) => (iso ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" }).format(new Date(iso)) : "");
+    const cartes = unites(fichiers).map((u) => {
+      const x = u.paire ? u.cam : u.f;
+      const regarde = u.membres.some(enAnalyse);
+      const m = mediaGalerie(x, { pastilles: false });
+      if (u.paire && u.ecran.vignette_url) m.append(el("span", { class: "gal-paire-mini" }, el("img", { src: u.ecran.vignette_url, alt: "", loading: "lazy" })));
+      const type = u.paire ? "Écran partagé" : regarde && x.type_raison === "provisoire" ? "Vidéo" : typeGalerie(x);
+      const retirer = el("button", { class: "lien-texte recu-retirer", type: "button" }, "Retirer");
+      const ouvrir = el("button", { class: "recu-ouvrir", type: "button", "aria-label": `${titreGalerie(x)}, ${type.toLowerCase()}` }, m,
+        el("span", { class: "recu-titre" }, titreGalerie(x)),
+        el("span", { class: "recu-meta" }, [type, x.duree_s ? minutes(x.duree_s) : null, `arrivé à ${heure(x.arrive_le)}`].filter(Boolean).join(" · ")),
+        regarde ? el("span", { class: "recu-meta recu-analyse" }, "en cours d'analyse") : null);
+      ouvrir.addEventListener("click", () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: x.id }));
+      const li = el("li", { class: "recu" }, ouvrir, retirer);
+      retirer.addEventListener("click", () => {
+        this.edition = "retrait";
+        const oui = el("button", { class: "bouton bouton-danger bouton-petit", type: "button" }, "Oui, à la Corbeille");
+        const non = el("button", { class: "bouton bouton-petit", type: "button" }, "Garder");
+        const z = el("div", { class: "recu-confirmer", role: "group" }, el("p", {}, u.paire ? "Arrivés par erreur ? Ta caméra et ton écran partent dans la Corbeille de ton Mac." : "Arrivé par erreur ? Il part dans la Corbeille de ton Mac."), el("div", { class: "gal-boutons" }, oui, non));
+        non.addEventListener("click", () => { this.edition = null; this.afficher(); });
+        oui.addEventListener("click", async () => {
+          oui.disabled = true; non.disabled = true;
+          try { for (const i of u.ids) await this.api.supprimerGalerie(i); annoncer("C'est dans la Corbeille de ton Mac."); }
+          catch (e) { annoncer(e.message, "erreur"); }
+          this.edition = null; this.afficher();
+        });
+        retirer.replaceWith(z);
+        non.focus();
+      });
+      return li;
+    });
+    let ajout = this.ajoutsPlan.get(id);
+    if (!ajout) { ajout = new AjoutGalerie({ api: this.api, tournage: id, apres: () => this.afficher(), sons: () => false }); this.ajoutsPlan.set(id, ajout); }
+    const ajouter = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("plus")}<span>Ajouter</span>` });
+    ajouter.addEventListener("click", () => ajout.choisir());
+    const carte = el("article", { class: `prise prise-envoi${fichiers.length ? " faite" : ""}` },
+      el("div", { class: "prise-tete" }, el("span", { class: "prise-sans-case", "aria-hidden": "true" }), el("span", { class: "prise-idee" }, "Envoie tes vidéos et tes photos sur ton Mac")),
+      el("p", { class: "prise-note" }, ecranPartage
+        ? "Par AirDrop, et mets les vidéos de ton enregistreur dans tes Téléchargements : tout arrive ici tout seul, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."
+        : "Par AirDrop : tout arrive ici tout seul, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."),
+      el("p", { class: "recu-fenetre" }, fenetre),
+      el("div", { class: "recu-tete" }, el("strong", {}, fichiers.length ? `Reçus pendant ce tournage : ${fichiers.length}` : "Rien de reçu pour l'instant"),
+        compte ? el("span", { class: "recu-compte" }, compte) : null, ajouter),
+      ...(g?.reception || []).map((r) => el("p", { class: "recap-charge", role: "status" }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
+        `${r.type === "photo" ? "Une photo" : "Une vidéo"} en cours de réception : ${poids(r.taille)} reçus pour l'instant.`)),
+      g?.en_analyse ? el("p", { class: "recu-meta", role: "status" }, `Je regarde encore ${pluriel(g.en_analyse, "fichier", "fichiers")} : type et titre arrivent tout seuls.`) : null,
+      cartes.length ? el("ul", { class: "recus" }, ...cartes) : null,
+      ajout.racine);
+    ajout.brancher(carte);
+    return carte;
+  }
+
   blocMindmap(b, id) {
     // Ce que la fenêtre du studio voit de son écran : seulement un repli, le serveur lit les écrans du Mac.
     const ecran = () => ({ largeur: window.screen?.width || null, haut: window.screen?.availTop ?? null,
@@ -1532,15 +1603,8 @@ export class Vue {
       try { redessiner(await this.api.cocherPlan(id, "envoi", envoi.checked)); } catch (e) { annoncer(e.message, "erreur"); this.afficher(); }
     });
     const ver = !fini && suivi.envoi ? suivi.verification : null;
-    // Galerie d'abord : pas de case ni de vérification ; ce qui est déjà arrivé dans la Galerie, et ce qui arrive.
-    const arriveeGda = !gda ? null : el("article", { class: `prise prise-envoi${g?.total ? " faite" : ""}` },
-      el("div", { class: "prise-tete" }, el("span", { class: "prise-sans-case", "aria-hidden": "true" }), el("span", { class: "prise-idee" }, "Envoie tes vidéos et tes photos sur ton Mac")),
-      el("p", { class: "prise-note" }, toutes.some((b) => b.ecran_partage && !b.deja)
-        ? "Par AirDrop, et mets les vidéos de ton enregistreur dans tes Téléchargements : tout arrive tout seul dans ta Galerie, rattaché à ce tournage. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."
-        : "Par AirDrop : tout arrive tout seul dans ta Galerie, rattaché à ce tournage. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."),
-      g?.total ? el("p", { class: "verif verif-ok", role: "status" }, el("span", { html: icone("coche") }), el("span", {}, `Dans ta Galerie pour ce tournage : ${dansGalerie}.${g.en_analyse ? ` Je regarde encore ${pluriel(g.en_analyse, "fichier", "fichiers")}.` : ""}`)) : null,
-      ...(g?.reception || []).map((f) => el("p", { class: "recap-charge", role: "status" }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
-        `${f.type === "photo" ? "Une photo" : "Une vidéo"} en cours de réception : ${poids(f.taille)} reçus pour l'instant.`)));
+    // Galerie d'abord : pas de case ni de vérification ; ce qui est arrivé dans la Galerie pendant ce tournage, en direct.
+    const arriveeGda = !gda ? null : this.recusDuTournage(id, g, suivi, toutes.some((b) => b.ecran_partage && !b.deja));
     const derniere = arriveeGda || el("article", { class: `prise prise-envoi${suivi.envoi || fini ? " faite" : ""}` },
       el("label", { class: "prise-tete" }, envoi, el("span", { class: "prise-idee" }, "Envoie toutes tes vidéos et tes photos sur ton Mac par AirDrop")),
       el("p", { class: "prise-note" }, fini ? "Fait." : toutes.some((b) => b.ecran_partage && !b.deja)

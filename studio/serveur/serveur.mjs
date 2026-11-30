@@ -496,6 +496,13 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // Galerie (arrivees.mjs) et s'y analyse en fond ; le client choisit lui-même les fichiers de chaque vidéo. Le
   // rangement automatique ne part plus chez lui ; chez Romain (faux), rien ne change.
   const arrivees = gda ? new ArriveesGalerie({ config, journal }) : null;
+  function ouvrirFenetreTournage(id) {
+    const s = lireSuivi(config, id);
+    if (s.valide_le || s.fenetre?.ouverte_le) return;
+    s.fenetre = { ouverte_le: isoZurich(), fermee_le: null };
+    ecrireSuivi(config, id, s);
+    arrivees?.chercher();
+  }
   if (arrivees) {
     arrivees.on("entre", () => { apresGalerie(); rafraichir(); });
     arrivees.on("analyse", () => { apresGalerie(); rafraichir(); });
@@ -838,6 +845,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     const slug = url.searchParams.get("slug") || null;
     if (son && slug) return refuser(400, "TYPE", "Un son va dans ta Galerie : ajoute-le depuis la Galerie.");
     const slide = url.searchParams.get("slide") || null;
+    // Galerie d'abord : ajouté depuis la page d'un tournage, rattaché à ce plan.
+    const planAjout = gda && /^[A-Za-z0-9-]{1,64}$/.test(url.searchParams.get("tournage") || "") ? url.searchParams.get("tournage") : null;
     if (slug && !existe(path.join(config.depot, "contenus", String(slug)))) return refuser(404, "INTROUVABLE", "Je ne trouve pas ce contenu.");
     if (slide && (!slug || !/^\d{1,2}$/.test(slide) || Number(slide) < 1)) return refuser(400, "SLIDE", "Je ne trouve pas cette slide.");
     if (slide && genre !== "photo") return refuser(400, "TYPE", "Une slide prend une photo, pas une vidéo.");
@@ -856,7 +865,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     const recu = await recevoirFlux(req, res, { nom, taille, refuser, slug });
     if (!recu) return undefined;
     try {
-      const r = await outilGalerie(config, ["ajouter", recu.chemin, "--envoi", ...(slug ? ["--slug", slug] : []), ...(slide ? ["--slide", slide] : [])]);
+      const r = await outilGalerie(config, ["ajouter", recu.chemin, "--envoi", ...(slug ? ["--slug", slug] : []), ...(slide ? ["--slide", slide] : []), ...(planAjout ? ["--plan", planAjout] : [])]);
       const doublon = r.champs.doublon === "1";
       journal("galerie_ajout", { type: r.champs.type, taille, slug: slug || undefined, ...(doublon ? { doublon } : {}) });
       // Un fichier déjà dans la Galerie (envoyé deux fois) : il n'entre pas une deuxième fois, sa description reste.
@@ -1405,6 +1414,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
             ? "Je n'ai pas pu ouvrir ta mindmap." : "Je n'ai pas pu préparer ton écran de tournage.", 500);
         }
         const fenetre = ouvertes.every((o) => o.fenetre);
+        // Galerie d'abord : préparer son écran de tournage ouvre la fenêtre de tournage (ce qui arrive va dans la Galerie).
+        if (gda) ouvrirFenetreTournage(id);
         journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place, reprises: ouvertes.map((o) => Boolean(o.reprise)) });
         return envoyerJson(res, 200, { fenetre });
       }
@@ -1420,6 +1431,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           const n = Number(corps.cle);
           if (!nums.has(n)) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas cette prise.", 404);
           suivi.coches = coche ? [...new Set([...suivi.coches, n])].sort((a, b) => a - b) : suivi.coches.filter((x) => x !== n);
+          // Galerie d'abord : la première prise cochée ouvre la fenêtre de tournage.
+          if (gda && coche && !suivi.valide_le && !suivi.fenetre?.ouverte_le) suivi.fenetre = { ouverte_le: isoZurich(), fermee_le: null };
         }
         ecrireSuivi(config, id, suivi);
         rafraichir();
@@ -1451,7 +1464,13 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         // Galerie d'abord (studio de Yoan) : ses fichiers arrivent tout seuls dans la Galerie ; la fin du tournage se pose
         // au clic, sans vérification ni rangement.
         const suivi = lireSuivi(config, id);
-        if (!suivi.valide_le) { suivi.valide_le = isoZurich(); suivi.envoi = true; ecrireSuivi(config, id, suivi); }
+        if (!suivi.valide_le) {
+          suivi.valide_le = isoZurich(); suivi.envoi = true;
+          // La fenêtre de tournage se ferme : ce qui arrive maintenant ne va plus dans la Galerie (sauf un envoi en retard
+          // filmé pendant le tournage).
+          if (suivi.fenetre?.ouverte_le) suivi.fenetre = { ...suivi.fenetre, fermee_le: suivi.fenetre.fermee_le || suivi.valide_le };
+          ecrireSuivi(config, id, suivi);
+        }
         rafraichir();
         diffuser("tournages", { tournages: listeTournages(config) });
         return envoyerJson(res, 200, reponse(suivi));

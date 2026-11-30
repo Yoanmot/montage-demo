@@ -50,7 +50,7 @@ function args(argv) {
   const o = { pos: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre', '--type'].includes(a)) o[a.slice(2)] = argv[++i];
+    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre', '--type', '--plan'].includes(a)) o[a.slice(2)] = argv[++i];
     else if (a === '--envoi') o.envoi = true;
     else if (a === '--a-ranger') o.aRanger = true;
     else o.pos.push(a);
@@ -143,7 +143,9 @@ function ajouter() {
         const voulu = TYPES_VIDEO.includes(o.type) && fiche.type !== 'photo' ? o.type : null;
         fiche = galerie.completer(fiche.id, (f) => {
           f.analyse = { etat: 'a_faire', le: isoZurich() };
-          f.origine = { ...(f.origine || {}), jour: jourDe(new Date(f.pris_le || Date.now())) };
+          f.origine = { ...(f.origine || {}), jour: jourDe(new Date(f.pris_le || Date.now())),
+            // Ajouté depuis la page d'un tournage : rattaché à ce plan.
+            ...(o.plan && /^[A-Za-z0-9-]{1,64}$/.test(o.plan) ? { tournage: o.plan } : {}) };
           if (voulu) { f.type = voulu; f.type_par = 'toi'; f.type_raison = 'choisi'; }
           else if (f.type !== 'photo') { const t = typeParLeNom(nom, 'video'); f.type = t.type; f.type_raison = t.raison; f.type_par = 'studio'; }
         }) || fiche;
@@ -363,7 +365,8 @@ function entrer() {
     media.ouvrir('galerie', null);
     try {
       for (const x of prets) {
-        const tournage = tournageAuMoment(config, x.quand);
+        // --plan : le plan dont la fenêtre de tournage l'a fait entrer (le serveur le sait) ; sinon le plan en cours.
+        const tournage = o.plan && /^[A-Za-z0-9-]{1,64}$/.test(o.plan) ? o.plan : tournageAuMoment(config, x.quand);
         const fiche = galerie.entrer(x.reel, { ...x.infos, type: x.t.type, type_raison: x.t.raison, nom_origine: x.nom, arrive_le: x.quand,
           origine: { genre: 'arrivee', tournage, jour: jourDe(x.infos.date || new Date(x.quand)), paire: x.src?.horodatage || null, source: x.src?.source || null } }, { media });
         say(fiche.doublon ? `DOUBLON ${fiche.id} ${x.nom}` : `ENTRE ${fiche.id} ${fiche.type} ${x.nom}`);

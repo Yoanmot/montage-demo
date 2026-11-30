@@ -13,8 +13,21 @@ import { EventEmitter } from "node:events";
 import { CODE } from "./config.mjs";
 import { lireJson, ecrireJson, isoZurich } from "./outils.mjs";
 import { executer } from "./commandes.mjs";
-import { arriveesPertinentes } from "../rangement/lib/commun.mjs";
-import { Galerie, dossierGalerie } from "../rangement/lib/galerie.mjs";
+import { spawnSync } from "node:child_process";
+import { arriveesPertinentes, sonder, lireDate } from "../rangement/lib/commun.mjs";
+import { Galerie, dossierGalerie, fenetresTournage, planDeLArrivee } from "../rangement/lib/galerie.mjs";
+
+// La date de prise de vue d'une vidéo (métadonnée de création de QuickTime) ou d'une photo (EXIF, lue par sips), jamais la
+// date du fichier. null si on ne la trouve pas.
+export function datePrise(chemin, type) {
+  if (type === "video") { const m = sonder(chemin); return m?.source_date ? m.date.getTime() : null; }
+  const r = spawnSync("/usr/bin/sips", ["-g", "creation", chemin], { encoding: "utf8" });
+  const x = /creation:\s*(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}:\d{2})/.exec(r.stdout || "");
+  if (!x) return null;
+  // EXIF sans fuseau : l'heure du Mac (Zurich chez Yoan).
+  const d = new Date(`${x[1]}-${x[2]}-${x[3]}T${x[4]}`);
+  return Number.isFinite(d.getTime()) ? d.getTime() : null;
+}
 
 // Le dossier d'arrivée est relu toutes les 2 s (et à chaque changement vu par le système) ; réglable pour les tests.
 const pasMs = () => Number(process.env.GALERIE_ARRIVEES_PAS_MS || 2000);
@@ -91,13 +104,26 @@ export class ArriveesGalerie extends EventEmitter {
         const reception = lu.en_cours.map((f) => ({ type: f.type, taille: f.taille }));
         if (JSON.stringify(reception) !== JSON.stringify(this.reception)) { this.reception = reception; this.emit("reception", reception); }
         // Tout ce qui est arrivé en entier entre d'un coup (un seul lancement de l'outil pour un envoi AirDrop entier).
-        const cles = new Map();
+        // La fenêtre de tournage : seul ce qui arrive pendant un tournage (ou filmé pendant et envoyé peu après) entre ;
+        // le reste (photos perso, documents...) est ignoré sans bruit, une fois pour toutes (tant qu'il ne change pas).
+        const fenetres = fenetresTournage(this.config);
+        const x = this.etat();
+        let vus = false;
+        const parPlan = new Map();
         for (const f of lu.fichiers) {
-          try { const st = fs.statSync(f.chemin); const cle = `${st.size}:${Math.round(st.ctimeMs)}`; if (e.vus[f.nom] !== cle) cles.set(f.nom, { f, cle }); } catch { /* parti */ }
+          let cle;
+          try { const st = fs.statSync(f.chemin); cle = `${st.size}:${Math.round(st.ctimeMs)}`; } catch { continue; }
+          if (e.vus[f.nom] === cle) continue;
+          const plan = planDeLArrivee(fenetres, f.quand, fenetres.length ? datePrise(f.chemin, f.type) : null);
+          if (!plan) { x.vus[f.nom] = cle; vus = true; this.journal("galerie_hors_tournage", { type: f.type }); continue; }
+          if (!parPlan.has(plan)) parPlan.set(plan, new Map());
+          parPlan.get(plan).set(f.nom, { f, cle });
         }
-        if (!cles.size || this.arrete) continue;
+        if (vus) ecrireJson(this.etatP, x);
+        for (const [plan, cles] of parPlan) {
+        if (this.arrete) break;
         const debut = Date.now();
-        const r = await executer(process.execPath, [path.join(CODE, "rangement", "galerie.mjs"), "entrer", ...[...cles.values()].map((x) => x.f.chemin), "--config", this.config.fichier], {
+        const r = await executer(process.execPath, [path.join(CODE, "rangement", "galerie.mjs"), "entrer", ...[...cles.values()].map((y) => y.f.chemin), "--plan", plan, "--config", this.config.fichier], {
           cwd: CODE, env: { ...process.env, STUDIO_CONFIG: this.config.fichier, ...(this.config.client?.id ? { STUDIO_CLIENT: this.config.client.id } : {}) }, delaiMs: 5 * 60000,
         });
         const sortie = r.sortie || "";
@@ -119,6 +145,7 @@ export class ArriveesGalerie extends EventEmitter {
           else this.journal("galerie_arrivee_reportee", { code: r.code });
         }
         if (vus) ecrireJson(this.etatP, x);
+        }
       } while (this.encore && !this.arrete);
     } finally {
       this.occupe = false;

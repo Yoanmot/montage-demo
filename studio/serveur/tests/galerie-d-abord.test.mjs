@@ -37,12 +37,12 @@ const A = "c-est-dommage", B = "ton-site", C = "ce-coach";
 const nettoyages = [];
 after(async () => { for (const f of nettoyages.reverse()) await f(); });
 
-function requete(port, cookie, methode, chemin, { json } = {}) {
+function requete(port, cookie, methode, chemin, { json, brut } = {}) {
   return new Promise((resolve, reject) => {
-    const data = json === undefined ? null : Buffer.from(JSON.stringify(json));
+    const data = json === undefined ? brut || null : Buffer.from(JSON.stringify(json));
     const req = http.request({ host: "127.0.0.1", port, method: methode, path: chemin, headers: {
       Host: `127.0.0.1:${port}`, Origin: `http://127.0.0.1:${port}`, Cookie: cookie,
-      ...(data ? { "Content-Type": "application/json", "Content-Length": data.length } : {}),
+      ...(data ? { "Content-Type": brut ? "application/octet-stream" : "application/json", "Content-Length": data.length } : {}),
     } }, (res) => {
       const m = [];
       res.on("data", (x) => m.push(x));
@@ -56,13 +56,14 @@ function requete(port, cookie, methode, chemin, { json } = {}) {
 
 // Une petite vidéo verticale (mire, 3 s). flou : nette seulement entre 1,4 et 1,7 s (le reste flou).
 // duree : une durée différente par fichier (deux fichiers identiques seraient un doublon).
-function video(chemin, { flou = false, l = 720, h = 1280, duree = 3 } = {}) {
+function video(chemin, { flou = false, l = 720, h = 1280, duree = 3, prise = null } = {}) {
   const args = flou
     ? ["-f", "lavfi", "-i", `testsrc2=size=${l}x${h}:rate=30:duration=3`, "-filter_complex",
       "[0]split=3[x][y][z];[x]trim=0:1.4,setpts=PTS-STARTPTS,boxblur=12[a];[y]trim=1.4:1.7,setpts=PTS-STARTPTS[b];[z]trim=1.7:3,setpts=PTS-STARTPTS,boxblur=12[c];[a][b][c]concat=n=3[v]",
       "-map", "[v]"]
     : ["-f", "lavfi", "-i", `testsrc2=size=${l}x${h}:rate=30:duration=${duree}`];
-  const r = spawnSync(outil("ffmpeg"), ["-nostdin", "-v", "error", "-y", ...args, "-c:v", "libx264", "-pix_fmt", "yuv420p", chemin], { encoding: "utf8" });
+  const r = spawnSync(outil("ffmpeg"), ["-nostdin", "-v", "error", "-y", ...args, "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    ...(prise ? ["-metadata", `creation_time=${new Date(prise).toISOString()}`] : []), chemin], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   return chemin;
 }
@@ -76,7 +77,8 @@ function airdrop(source, dossier, nom) {
   return path.join(dossier, nom);
 }
 
-async function studio(client = "yoan", { avant = null } = {}) {
+// fenetre : la fenêtre de tournage du plan 1417 déjà ouverte (une prise cochée il y a une heure) ; faux : pas encore.
+async function studio(client = "yoan", { avant = null, fenetre = true } = {}) {
   const m0 = monde();
   const arrivees = path.join(m0.racine, "Telechargements");
   fs.mkdirSync(arrivees);
@@ -95,6 +97,7 @@ async function studio(client = "yoan", { avant = null } = {}) {
     contenus: [A, B], prises: [{ n: 1, type: "face", contenus: [{ slug: A, usages: [] }] }, { n: 2, type: "b-roll", contenus: [{ slug: A, usages: [{ phrase: "pourquoi", mouvement: 1 }] }], mouvements: ["ton écran"] },
       { n: 3, type: "face", genre: "ecran_partage", contenus: [{ slug: B, usages: [] }] },
       { n: 4, type: "b-roll", contenus: [{ slug: A, usages: [{ phrase: "encore", mouvement: 1 }] }], mouvements: ["ton micro"] }] });
+  if (fenetre) m0.json("studio/tournages/2026-11-30-1417.json", { version: 1, coches: [1], sautees: [], envoi: false, fenetre: { ouverte_le: new Date(Date.now() - 3600e3).toISOString(), fermee_le: null } });
   // Les sessions de description (file des actions) notent leur message dans le journal de ce monde.
   process.env.FAUX_CLAUDE_JOURNAL = m0.journalClaude;
   const s = await demarrer({ env: { ...m0.env, STUDIO_CLIENT: client }, silencieux: true });
@@ -186,15 +189,13 @@ test("Yoan : une vidéo AirDrop entre dans la Galerie en quelques secondes, ratt
   assert.equal(v.pas_utilises, 2);
 });
 
-test("Yoan : caméra et écran de l'enregistreur forment une paire ; la sortie principale reste où elle est ; hors plan : le jour", { skip: SKIP }, async () => {
+test("Yoan : caméra et écran de l'enregistreur forment une paire ; la sortie principale reste où elle est", { skip: SKIP }, async () => {
   const src = fs.mkdtempSync(path.join(fs.realpathSync("/tmp"), "galerie-src-"));
   nettoyages.push(() => fs.rmSync(src, { recursive: true, force: true }));
   const cam = video(path.join(src, "cam.mov"), { l: 1280, h: 720 });
   const ecran = video(path.join(src, "ecran.mov"), { l: 1280, h: 720, duree: 3.4 });
   const ensemble = video(path.join(src, "ensemble.mov"), { l: 640, h: 360, duree: 3.2 });
   const { m, g, api } = await studio("yoan");
-  // Pas de plan en cours : on retire le plan.
-  fs.rmSync(path.join(m.depot, "tournages"), { recursive: true, force: true });
   await new Promise((r) => setTimeout(r, 300));
   for (const [n, f] of [["2026-11-30 15-10-00 cam.mov", cam], ["2026-11-30 15-10-00 screen.mov", ecran], ["2026-11-30 15-10-00.mov", ensemble]]) {
     const tmp = path.join(m.racine, `.${n}`);
@@ -208,13 +209,12 @@ test("Yoan : caméra et écran de l'enregistreur forment une paire ; la sortie p
   const camF = g.fiches().find((f) => /cam/.test(f.nom_origine)), ecranF = g.fiches().find((f) => /screen/.test(f.nom_origine));
   assert.deepEqual([camF.type, ecranF.type], ["face", "ecran"]);
   assert.equal(camF.origine.paire, ecranF.origine.paire);
-  assert.equal(camF.origine.tournage, null);
-  assert.match(camF.origine.jour, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(camF.origine.tournage, "2026-11-30-1417");
   const v = (await api("GET", "/api/galerie")).json;
   const vc = v.fichiers.find((x) => x.id === camF.id), ve = v.fichiers.find((x) => x.id === ecranF.id);
   assert.equal(vc.paire.id, ecranF.id);
   assert.equal(ve.titre, `Écran de « ${camF.titre_auto} »`);
-  assert.equal(v.tournages[0].cle, `jour:${camF.origine.jour}`);
+  assert.equal(v.tournages[0].cle, "plan:2026-11-30-1417");
 });
 
 // ---------------------------------------------------------------- le choix, l'état, le monteur, la fin de montage
@@ -353,4 +353,56 @@ test("Romain : rien n'entre tout seul dans la Galerie, pas de choix multiple ni 
   assert.equal((await api("GET", `/api/cartes/${A}`)).json.fin_montage, undefined);
   assert.equal((await api("GET", "/api/etat")).json.cartes.find((c) => c.slug === C).fichiers.includes("montage"), false, "Romain : pas d'onglet Montage sans vidéo");
   assert.equal((await api("GET", "/api/galerie")).json.galerie_d_abord, undefined);
+});
+
+// ---------------------------------------------------------------- la fenêtre de tournage
+
+test("Yoan : rien n'entre hors tournage ; la première prise cochée ouvre la fenêtre, « Valider la fin » la ferme ; un AirDrop tardif filmé pendant entre", { skip: SKIP }, async () => {
+  const src = fs.mkdtempSync(path.join(fs.realpathSync("/tmp"), "galerie-src-"));
+  nettoyages.push(() => fs.rmSync(src, { recursive: true, force: true }));
+  const { m, g, api } = await studio("yoan", { fenetre: false });
+  // Hors tournage : une vidéo et une photo perso, ignorées sans bruit (restent, rien « à ranger »).
+  airdrop(video(path.join(src, "perso.mov"), { duree: 2.2 }), m.arrivees, "IMG_0100.MOV");
+  const photo = path.join(src, "voiture.jpg");
+  assert.equal(spawnSync(outil("ffmpeg"), ["-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x480", "-frames:v", "1", photo]).status, 0);
+  airdrop(photo, m.arrivees, "IMG_0101.JPG");
+  await attendreQue(() => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(m.home, "galerie-arrivees.json"), "utf8")).vus).length === 2; } catch { return false; } }, { delaiMs: 8000 });
+  assert.equal(g.fiches().length, 0);
+  assert.ok(fs.existsSync(path.join(m.arrivees, "IMG_0100.MOV")) && fs.existsSync(path.join(m.arrivees, "IMG_0101.JPG")));
+  assert.deepEqual((await api("GET", "/api/etat")).json.a_ranger, []);
+  let t = (await api("GET", "/api/tournages/2026-11-30-1417")).json;
+  assert.equal(t.suivi.fenetre, null);
+  // Première prise cochée : la fenêtre s'ouvre ; ce qui arrive entre, rattaché à ce plan, et la page du plan le montre.
+  t = (await api("POST", "/api/tournages/2026-11-30-1417/cocher", { json: { cle: 1, coche: true } })).json;
+  assert.ok(t.suivi.fenetre.ouverte_le);
+  const ouverte = Date.parse(t.suivi.fenetre.ouverte_le);
+  airdrop(video(path.join(src, "face.mov"), { duree: 2.6 }), m.arrivees, "IMG_7961.MOV");
+  await attendreQue(() => g.fiches().length === 1, { delaiMs: 8000 });
+  assert.equal(g.fiches()[0].origine.tournage, "2026-11-30-1417");
+  t = (await api("GET", "/api/tournages/2026-11-30-1417")).json;
+  assert.deepEqual(t.galerie.fichiers.map((x) => x.id), [g.fiches()[0].id]);
+  assert.ok(t.galerie.fichiers[0].arrive_le);
+  // « Valider la fin du tournage » : la fenêtre se ferme.
+  t = (await api("POST", "/api/tournages/2026-11-30-1417/valider", {})).json;
+  assert.ok(t.suivi.fenetre.fermee_le);
+  // (l'heure de réception d'un AirDrop est à la seconde : on laisse passer la seconde de la fermeture)
+  await new Promise((r) => setTimeout(r, 2100));
+  // Après : une vidéo filmée maintenant n'entre pas ; une filmée pendant la fenêtre (envoi en retard) entre.
+  airdrop(video(path.join(src, "apres.mov"), { duree: 2.3, prise: Date.now() + 5000 }), m.arrivees, "IMG_0200.MOV");
+  airdrop(video(path.join(src, "tard.mov"), { duree: 2.4, prise: ouverte }), m.arrivees, "IMG_7992.MOV");
+  await attendreQue(() => g.fiches().length === 2, { delaiMs: 8000 });
+  await new Promise((r) => setTimeout(r, 800));
+  assert.deepEqual(g.fiches().map((f) => f.nom_origine).sort(), ["IMG_7961.MOV", "IMG_7992.MOV"]);
+  assert.ok(fs.existsSync(path.join(m.arrivees, "IMG_0200.MOV")));
+  assert.equal(g.fiches().find((f) => f.nom_origine === "IMG_7992.MOV").origine.tournage, "2026-11-30-1417");
+  // « Ajouter » à la main marche toujours, et depuis la page du plan le fichier est rattaché à ce tournage.
+  const corps = fs.readFileSync(video(path.join(src, "main.mov"), { duree: 2.7 }));
+  const route = `/api/galerie/envoyer?${new URLSearchParams({ nom: "IMG_7999.MOV", tournage: "2026-11-30-1417" })}`;
+  assert.equal((await api("POST", `${route}&verifier=1&taille=${corps.length}`)).statut, 200);
+  const ajout = await api("POST", route, { brut: corps });
+  assert.equal(ajout.statut, 200, JSON.stringify(ajout.json));
+  assert.equal(g.fiche(ajout.json.id).origine.tournage, "2026-11-30-1417");
+  // Retirer un fichier arrivé par erreur depuis la page du plan : Corbeille.
+  assert.equal((await api("POST", `/api/galerie/${ajout.json.id}/supprimer`, {})).statut, 200);
+  assert.ok(fs.existsSync(path.join(m.corbeille, "IMG_7999.MOV")));
 });

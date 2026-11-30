@@ -444,9 +444,14 @@ export async function reglerSon(config, id, { nom = null, genre = null } = {}) {
 // Ce qui est dans la Galerie pour un plan de tournage (fichiers arrivés pendant ce tournage), et ce qui arrive en ce
 // moment : la dernière étape du plan le montre à la place de la vérification et du rangement.
 export function galerieDuPlan(config, id, reception = []) {
-  const fiches = galerieDe(config).index().fichiers.filter((f) => f.origine?.tournage === id);
+  const index = galerieDe(config).index().fichiers;
+  const fiches = index.filter((f) => f.origine?.tournage === id);
   const par = (t) => fiches.filter((f) => f.type === t).length;
+  const paires = lesPaires(index);
   return {
+    // Les fichiers reçus pendant ce tournage, le dernier arrivé d'abord (la page du plan les montre en direct).
+    fichiers: fiches.sort((a, b) => String(b.arrive_le || b.ajoute_le).localeCompare(String(a.arrive_le || a.ajoute_le)))
+      .map((f) => ({ ...resume(f, new Map(), null, paires), arrive_le: f.arrive_le || f.ajoute_le || null })),
     total: fiches.length, videos: fiches.filter((f) => f.type !== "photo" && f.type !== "son").length, photos: par("photo"),
     face: par("face"), ecran: par("ecran"), brolls: par("b-roll"),
     en_analyse: fiches.filter((f) => f.analyse && !["faite", "erreur"].includes(f.analyse.etat)).length,

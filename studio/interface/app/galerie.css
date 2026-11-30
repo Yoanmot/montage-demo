@@ -262,3 +262,22 @@
 /* Les types de la Galerie d'abord sont plus nombreux : la barre passe à la ligne au lieu de déborder (téléphone). */
 .vue-galerie .gal-outils .segment, .gal-multi .gal-outils .segment { flex-wrap: wrap; max-width: 100%; }
 .telechargement + .bloc { margin-top: 28px; }
+
+/* Page d'un tournage (Galerie d'abord) : ce qui est reçu, en direct. Préfixe recu-. */
+.recu-fenetre { margin: 4px 0 0; font-size: 12.5px; color: var(--encre-3); }
+.recu-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; font-size: 14px; }
+.recu-tete .bouton { margin-left: auto; }
+.recu-compte { font-size: 13px; color: var(--encre-3); }
+.recus { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.recu { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.recu-ouvrir { all: unset; box-sizing: border-box; display: grid; gap: 4px; cursor: pointer; border-radius: var(--rayon-mini); min-width: 0; }
+.recu-ouvrir:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+.recu-ouvrir .gal-media { position: relative; aspect-ratio: 9 / 16; border-radius: var(--rayon-mini); }
+.recu-titre { font-size: 12.5px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.recu-meta { font-size: 11.5px; color: var(--encre-3); line-height: 1.35; }
+.recu-analyse { color: var(--encre-2); font-weight: 650; }
+.recu-retirer { justify-self: start; font-size: 12px; }
+.recu-confirmer { display: grid; gap: 6px; padding: 8px; border-radius: var(--rayon-mini); border: 1px solid var(--rouge); background: var(--fond); }
+.recu-confirmer p { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.prise-envoi .gal-ajout { margin: 10px 0 0; }
+.prise-envoi.ajout-survol { outline: 2px dashed var(--encre); outline-offset: 2px; }

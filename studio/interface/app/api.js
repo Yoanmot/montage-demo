@@ -145,9 +145,9 @@ function envoyerFichier(slug, fichier, type, onProgres = () => {}) {
 }
 
 // Un fichier du Mac vers la Galerie (lot 15) : mêmes contrôles d'abord, puis le fichier en flux, avec sa progression.
-function envoyerGalerie(fichier, { slug = null, slide = null } = {}, onProgres = () => {}) {
+function envoyerGalerie(fichier, { slug = null, slide = null, tournage = null } = {}, onProgres = () => {}) {
   let xhr = null; let arrete = false;
-  const route = (q) => `/api/galerie/envoyer?${new URLSearchParams({ nom: fichier.name, ...(slug ? { slug } : {}), ...(slide ? { slide: String(slide) } : {}), ...q })}`;
+  const route = (q) => `/api/galerie/envoyer?${new URLSearchParams({ nom: fichier.name, ...(slug ? { slug } : {}), ...(slide ? { slide: String(slide) } : {}), ...(tournage ? { tournage } : {}), ...q })}`;
   const fin = (async () => {
     await appel("POST", route({ verifier: "1", taille: String(fichier.size) }));
     if (arrete) throw new ErreurStudio("ARRETE", "Envoi arrêté.", 0);

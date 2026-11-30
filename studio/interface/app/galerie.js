@@ -53,12 +53,12 @@ function arrivee(f) {
 }
 // Une phrase qui finit par un point, sans doubler celui d'une abréviation (« 16 nov. »).
 const point = (t) => (/[.!?]$/.test(t) ? t : `${t}.`);
-const titreDe = (f) => f.titre || f.titre_provisoire || (f.type === "son" ? "Son" : f.description === "erreur" ? "Pas encore décrit" : "Description en cours");
+export const titreDe = (f) => f.titre || f.titre_provisoire || (f.type === "son" ? "Son" : f.description === "erreur" ? "Pas encore décrit" : "Description en cours");
 // Galerie d'abord (studio de Yoan) : la face caméra et l'écran sont des types de la Galerie.
 const NOMS_TYPES = { face: "Face caméra", ecran: "Écran", "b-roll": "B-roll", photo: "Photo", son: "Son" };
-const nomType = (f) => (f.type === "son" ? GENRES_SON[f.son?.genre] || "Son" : NOMS_TYPES[f.type] || "B-roll");
+export const nomType = (f) => (f.type === "son" ? GENRES_SON[f.son?.genre] || "Son" : NOMS_TYPES[f.type] || "B-roll");
 // Le fichier est encore regardé (vignette, visage, ce qu'il dit) : son type n'est pas encore sûr.
-const enAnalyse = (f) => ["a_faire", "en_cours", "image"].includes(f.analyse);
+export const enAnalyse = (f) => ["a_faire", "en_cours", "image"].includes(f.analyse);
 const jourLong = new Intl.DateTimeFormat("fr-CH", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Zurich" });
 // Le nom d'un tournage de la Galerie : celui de son plan, sinon « Tournage du dimanche 30 novembre » (le jour d'arrivée),
 // avec « sans plan » si un plan porte le même nom.
@@ -110,7 +110,7 @@ export function mentionAussi(f) {
 }
 
 // L'image d'un fichier, avec ses pastilles (« dans 2 contenus », durée) et l'état « je le décris ».
-function media(f, { pastilles = true } = {}) {
+export function media(f, { pastilles = true } = {}) {
   const m = el("span", { class: "gal-media" },
     f.vignette_url ? el("img", { src: f.vignette_url, alt: "", loading: "lazy", draggable: "false" })
       : el("span", { class: "gal-media-vide", html: icone(f.type === "photo" ? "photo" : f.type === "son" ? "son" : "film") }));
@@ -125,8 +125,9 @@ function media(f, { pastilles = true } = {}) {
 
 export class AjoutGalerie {
   // sons : une fonction qui dit si la Galerie garde aussi des sons (réglage du client, lu au moment du choix).
-  constructor({ api, slug = null, slide = null, photosSeulement = false, apres = null, libelle = "Ajouter", sons = () => false }) {
-    Object.assign(this, { api, slug, slide, photosSeulement, apres, libelle });
+  // tournage : ajouté depuis la page d'un plan de tournage (Galerie d'abord), rattaché à ce plan.
+  constructor({ api, slug = null, slide = null, photosSeulement = false, apres = null, libelle = "Ajouter", sons = () => false, tournage = null }) {
+    Object.assign(this, { api, slug, slide, photosSeulement, apres, libelle, tournage });
     this.sons = () => !photosSeulement && !slug && Boolean(sons());
     this.lignes = [];
     this.envoi = null;
@@ -201,7 +202,7 @@ export class AjoutGalerie {
         if (p) p.value = n;
         if (t) t.textContent = n >= 100 ? "Je le garde..." : `${n} %`;
       };
-      const tache = this.api.envoyerGalerie(l.f, { slug: this.slug, slide: this.slide }, maj);
+      const tache = this.api.envoyerGalerie(l.f, { slug: this.slug, slide: this.slide, tournage: this.tournage }, maj);
       this.envoi = { arreter: () => { arrete = true; tache.arreter(); } };
       this.dessiner();
       try { const r = await tache.fin; l.etat = "fait"; if (r?.doublon) l.doublon = true; else if (r?.type === "son") sons++; else faits++; }

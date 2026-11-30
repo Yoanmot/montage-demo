@@ -260,6 +260,7 @@ export function lienMindmap(v) {
 export function suiviPublic(suivi, enCours = false) {
   return {
     coches: suivi.coches, sautees: suivi.sautees, memes: suivi.memes || {}, envoi: suivi.envoi, verification: suivi.verification,
+    fenetre: suivi.fenetre || null,
     valide_le: suivi.valide_le, rangement: enCours ? { en_cours: true } : suivi.rangement,
     peut_valider: Boolean(suivi.envoi && suivi.verification?.complet && !enCours),
     a_finir: !enCours && aFinir(suivi),

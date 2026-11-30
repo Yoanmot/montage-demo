@@ -79,6 +79,36 @@ export function tournageAuMoment(config, quand) {
   return plans.sort((a, b) => b.cree - a.cree)[0]?.id || null;
 }
 
+// La fenêtre de tournage (Galerie d'abord, Yoan 30/11/2026) : seul ce qui arrive pendant un tournage entre tout seul
+// dans la Galerie. Elle s'ouvre à la première action de tournage sur un plan (première prise cochée, « Préparer ton écran
+// de tournage » : suivi.fenetre.ouverte_le) et se ferme à « Valider la fin du tournage » (fermee_le). Rend [{ id,
+// ouverte, fermee }] en ms (fermee null : encore ouverte).
+export function fenetresTournage(config) {
+  const d = path.join(config.home, 'tournages');
+  let noms = [];
+  try { noms = fs.readdirSync(d).filter((n) => n.endsWith('.json')); } catch { return []; }
+  const r = [];
+  for (const n of noms) {
+    const s = lireJson(path.join(d, n), null);
+    const o = lireDate(s?.fenetre?.ouverte_le)?.getTime();
+    if (!o) continue;
+    r.push({ id: n.replace(/\.json$/, ''), ouverte: o, fermee: lireDate(s.fenetre.fermee_le)?.getTime() || null });
+  }
+  return r.sort((a, b) => b.ouverte - a.ouverte);
+}
+// Après la fermeture, un envoi en retard entre encore pendant ce délai si sa prise de vue tombe dans la fenêtre.
+export const RETARD_FENETRE_MS = 6 * 3600e3;
+// Le plan auquel va un fichier arrivé à `quand`, pris à `prise` (date de prise de vue de la vidéo ou de la photo, lue
+// dans ses métadonnées ; null si inconnue) : celui dont la fenêtre était ouverte à son arrivée, sinon celui qu'il a filmé
+// pendant sa fenêtre et envoyé moins de 6 h après la fermeture. null : hors tournage, il n'entre pas.
+export function planDeLArrivee(fenetres, quand, prise, { retardMs = RETARD_FENETRE_MS } = {}) {
+  const ouvert = fenetres.find((f) => quand >= f.ouverte && (f.fermee == null || quand <= f.fermee));
+  if (ouvert) return ouvert.id;
+  if (prise == null) return null;
+  const tardif = fenetres.find((f) => f.fermee != null && quand > f.fermee && quand <= f.fermee + retardMs && prise >= f.ouverte && prise <= f.fermee);
+  return tardif ? tardif.id : null;
+}
+
 // Le jour (Zurich) d'une date : « 2026-11-30 ».
 export const jourDe = (d) => isoZurich(d instanceof Date ? d : new Date(d)).slice(0, 10);
 export const ECART_MIN = 3;   // un b-roll ne revient pas à moins de 3 vidéos postées d'écart (Yoan, 2026-11-21)
