@@ -44,8 +44,9 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual(cles(r), ["appli", "branche_mise_a_jour", "claude", "config_claude", "contact", "ecran_partage", "head_of_content", "id", "label_launchd",
     "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "ressources", "skill_carrousel", "theme", "zernio"]);
   // Reconnaissance au rangement (29/11/2026) : début de la vidéo et part du texte entendue chez Yoan ; Romain comme avant.
-  assert.deepEqual(r.rangement, { ecoute_s: null, couverture: false });
-  assert.deepEqual(y.rangement, { ecoute_s: 60, couverture: true });
+  // 30/11/2026 : indices (plan, morceaux courts, voisins, demander plutôt que la Galerie) et délai des arrivées en retard.
+  assert.deepEqual(r.rangement, { ecoute_s: null, couverture: false, indices: false, retard_h: null });
+  assert.deepEqual(y.rangement, { ecoute_s: 60, couverture: true, indices: true, retard_h: 24 });
   // Polices hors dépôt (lot 10) : Satoshi chez Yoan, depuis son fichier à lui ; rien chez Romain.
   assert.deepEqual(r.polices_locales || {}, {});
   assert.deepEqual(Object.keys(y.polices_locales), ["Satoshi-Black.woff2"]);

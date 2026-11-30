@@ -27,7 +27,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { lireConfig, lireJson, isoZurich, sonder, typeFichier, clipId, nomLibre, prendreVerrou, lireDate, SLUG, estLien, arriveesPertinentes, deplacer,
   voixAttendues, sonderAudio, voixEnVideo, aLairDunEcran, slugsEcranPartage, nomDeLEnregistreur, sourceEnregistreur, NOM_ENREGISTREUR, CALME_S } from './lib/commun.mjs';
-import { racines, texteDuScript, reconnaitreFace, apparier, validerVue, genreDe, principauxSansParole, FACE } from './lib/reconnaitre.mjs';
+import { racines, texteDuScript, reconnaitreFace, apparier, validerVue, genreDe, principauxSansParole, voisins, reelVoisin, FACE } from './lib/reconnaitre.mjs';
 import { transcrire, vignettes, imagePhoto, regarder, promptVue } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives } from './lib/galerie.mjs';
@@ -56,6 +56,10 @@ const RAISONS = {
   ecran_pas_reconnu: "c'est ton enregistrement d'écran, mais je n'ai pas reconnu ton texte : dis-moi pour quelle vidéo il est",
   camera_sans_voix: "c'est ta caméra, mais je n'y entends pas ta voix (ton micro est-il bien enregistré avec ta caméra ?) : dis-moi pour quelle vidéo elle est",
   sortie_principale: "c'est la vidéo d'ensemble de ton enregistreur : ta caméra et ton écran sont à part, je la laisse où elle est",
+  // Studio de Yoan, 30/11/2026 (réglage « indices ») : ce qu'il demande au lieu de ranger au hasard.
+  parle_sans_texte: "tu parles dans cette vidéo sans dire le texte d'un de tes reels : c'est sûrement un plan filmé en plus, je te propose le plus probable",
+  morceau_ou_plan: "j'entends une phrase de ton texte, mais ce reel a déjà sa face caméra : c'est un plan filmé en plus, ou un morceau de ta face caméra ?",
+  plan_a_choisir: "je n'ai pas reconnu ce plan sur l'image : je te propose ceux qu'il te reste pour les vidéos tournées juste avant et juste après",
 };
 
 const say = (l) => process.stdout.write(l + '\n');
@@ -185,6 +189,13 @@ async function ranger(o) {
   // attendue (un fichier filmé quand même entre dans la Galerie) ; un plan passé « à tourner » après coup est attendu.
   try { t.prises = prisesEffectives(config, t); } catch (e) { note(`plans du brief illisibles : ${e.message}`); }
   note(`tournage ${t.id} (${t.contenus?.length || 0} contenus)`);
+  // Ce que le client a dit dans son plan (studio de Yoan, 30/11/2026, réglage « indices ») : les prises qu'il ne fait pas
+  // ne sont plus attendues, et un plan qu'il a gardé pour une autre vidéo (« c'est le même plan que la prise N ») sert
+  // aussi les contenus de la prise sautée. Fichier écrit par le serveur du studio (tournages/<id>.json), jamais deviné.
+  const suivi = config.indices ? lireJson(path.join(config.home, 'tournages', `${t.id}.json`), null) : null;
+  const sautees = new Set(Array.isArray(suivi?.sautees) ? suivi.sautees.filter(Number.isInteger) : []);
+  const memes = new Map(Object.entries(suivi?.memes && typeof suivi.memes === 'object' ? suivi.memes : {})
+    .map(([n, m]) => [Number(n), Number(m)]).filter(([n, m]) => Number.isInteger(n) && Number.isInteger(m) && sautees.has(n)));
   if (!simulation) media.ouvrir('ranger', t.id);
   const travail = fs.mkdtempSync(path.join(os.tmpdir(), 'rangement-'));
   let vus = null;   // noms des arrivées lues au début du rangement
@@ -227,7 +238,7 @@ async function ranger(o) {
     // n'en prend qu'une par compte). La source écran d'une paire de l'enregistreur dit la même chose que sa caméra (même
     // micro, même horodatage) : elle n'est pas écoutée, elle suit sa caméra. Elle n'est écoutée que si sa caméra n'a
     // rien donné (pas de son, transcription impossible, pas de parole : micro réglé sur l'écran seulement).
-    const optsFace = { couverture: config.couverture };
+    const optsFace = { couverture: config.couverture, court: config.indices };
     const ecouter = (v) => (v.son ? transcrire(v.chemin, config, { duree: v.duree, ecouteS: config.ecouteS }) : Promise.resolve({ ok: true, texte: '' }));
     const camDe = new Map();
     if (config.ecranPartage) {
@@ -258,6 +269,43 @@ async function ranger(o) {
       if (r.decision === 'place') decisions.push({ f: v, type: 'face', slugs: [r.slug], candidats: cand });
       else decisions.push({ f: v, raison: r.decision === 'ambigu' ? 'face_ambigu' : 'face_aucun', candidats: cand });
     });
+
+    // Studio de Yoan, 30/11/2026 (réglage « indices ») : le vrai tournage du 30/11 a montré deux trous.
+    //  - Un reel dit en plusieurs morceaux (« Étape un... », « Étape deux... » filmés chacun sur l'écran) : des morceaux
+    //    trop courts pour l'ancien seuil, reconnus maintenant (reconnaitreFace, option court) ; un morceau qui hésite
+    //    entre deux reels va à celui tourné juste avant ET juste après lui.
+    //  - Un morceau court d'un reel qui a déjà sa face caméra complète est peut-être un plan filmé en plus qui dit une
+    //    phrase du texte : il n'est pas rangé, il est demandé.
+    if (config.indices) {
+      const rec = reconnus(decisions);
+      for (const d of decisions) {
+        if (d.raison !== 'face_ambigu') continue;
+        const v = voisins(bornes(d.f), rec);
+        const s = reelVoisin(v);
+        if (s && s === d.f.reconnaissance?.scores?.[0]?.slug) Object.assign(d, { type: 'face', slugs: [s], raison: null, par: 'voisins' });
+      }
+      const dureeFace = (slug) => Number(t.prises.find((p) => p.type === 'face' && (p.contenus || []).some((c) => c.slug === slug))?.duree_s) || 0;
+      const seuilLong = (slug) => Math.max(20, 0.5 * dureeFace(slug));
+      for (const d of decisions) {
+        if (d.type !== 'face' || !d.slugs?.length || sourceEnregistreur(d.f.nom)) continue;
+        const s = d.slugs[0];
+        if (Number(d.f.duree) >= seuilLong(s)) continue;
+        const complete = aSaFace(config.media, s)
+          || decisions.some((x) => x !== d && x.type === 'face' && x.slugs?.[0] === s && Number(x.f.duree) >= seuilLong(s));
+        if (!complete) continue;
+        const dits = new Set(racines(entendu.get(d.f)?.texte || ''));
+        const plans = t.prises.filter((p) => p.type === 'b-roll' && !p.deja_en_bibliotheque && !p.en_galerie && !sautees.has(p.n)
+          && (p.contenus || []).some((c) => c.slug === s)).map((p) => {
+          const ph = new Set(racines((p.contenus || []).filter((c) => c.slug === s).flatMap((c) => (c.usages || []).map((u) => u.phrase)).join(' ')));
+          let communs = 0;
+          for (const m of ph) if (dits.has(m)) communs++;
+          return { p, part: ph.size ? communs / ph.size : 0 };
+        }).sort((a, b) => b.part - a.part);
+        const plan = plans[0]?.part >= 0.6 ? plans[0].p : null;
+        Object.assign(d, { type: null, raison: 'morceau_ou_plan', demander: true, typeProbable: null,
+          candidats: plan ? [{ slug: s, type: 'b-roll', score: 0.5, prise: plan.n }, { slug: s, type: 'face', score: 0.5 }] : [{ slug: s, type: 'face', score: 0.5 }, { slug: s, type: 'b-roll', score: 0.5 }] });
+      }
+    }
 
     // 3 ter. Écran partagé (studio de Yoan, 29/11/2026) : un reel prévu en écran partagé arrive en deux vidéos, sa
     // caméra et l'enregistrement de son écran, posés par lui dans ses Téléchargements. Deux façons de filmer :
@@ -320,7 +368,11 @@ async function ranger(o) {
     }
 
     // 4. B-rolls et photos : ordre de tournage et durée, puis confirmation par l'image.
-    const aFilmer = (type) => t.prises.filter((p) => p.type === type && !p.deja_en_bibliotheque && !p.en_galerie);
+    // Réglage « indices » (studio de Yoan, 30/11/2026) : les prises qu'il ne fait pas sont retirées avant l'appariement
+    // (le 30/11, l'ordre attendait pour le premier plan une prise sautée), et la décision se prend une fois toutes les
+    // images regardées (deuxième passe, voir plus bas) au lieu de clip par clip.
+    const aFilmer = (type) => t.prises.filter((p) => p.type === type && !p.deja_en_bibliotheque && !p.en_galerie && !sautees.has(p.n));
+    const regards = [];   // indices : { f, type, prises, attendue, vue, infos }
     for (const [type, liste] of [['b-roll', sansParole], ['photo', photos]]) {
       if (!liste.length) continue;
       const prises = aFilmer(type);
@@ -335,15 +387,9 @@ async function ranger(o) {
         const images = type === 'photo' ? imagePhoto(f.chemin, `${prefixe}.jpg`) : vignettes(f.chemin, f.duree, prefixe);
         f.images = images;
         const candidat = (p, score) => (p.contenus || []).map((c) => ({ slug: c.slug, type, score }));
-        if (!images.length) { decisions.push({ f, raison: 'vue_impossible', candidats: candidat(attendue, 0.5) }); return; }
-        const numeros = prises.map((p) => p.n);
-        let vue = null;
-        for (let essai = 0; essai < 2 && !vue?.ok; essai++) {   // une sortie vide ou fausse se refait une fois
-          const r = await regarder(promptVue(type, prises, attendue.n), images, config);
-          vue = r.ok ? validerVue(r.texte, numeros, { exigerMouvements: type !== 'photo' }) : { ok: false, pourquoi: r.detail };
-          if (!vue.ok) note(`regard du modèle refusé pour ${f.nom} : ${vue.pourquoi}`);
-        }
-        if (!vue.ok) { decisions.push({ f, raison: 'vue_impossible', candidats: candidat(attendue, 0.5) }); return; }
+        const vue = images.length ? await regarderClip(config, type, prises, attendue.n, images, f) : { ok: false };
+        if (config.indices) { regards.push({ f, type, prises, attendue, vue }); return; }
+        if (!images.length || !vue.ok) { decisions.push({ f, raison: 'vue_impossible', candidats: candidat(attendue, 0.5) }); return; }
         const infos = { ce_qu_on_voit: vue.ce_qu_on_voit, mouvements: vue.mouvements };
         if (vue.prise === attendue.n) {
           decisions.push({ f, type, prise: attendue, slugs: (attendue.contenus || []).map((c) => c.slug), vu: infos });
@@ -356,6 +402,64 @@ async function ranger(o) {
       });
     }
 
+    if (config.indices) {
+      // Une vidéo où il parle sans dire le texte d'un reel : souvent un plan filmé en plus où il dicte, commente ou lit
+      // quelque chose (le 30/11 : deux plans de dictée, rangés comme « face caméra pas reconnue »). On la regarde aussi,
+      // et l'image propose un plan ; elle reste à ranger (ses mots ne disent pas où elle va), avec cette proposition.
+      const brolls = aFilmer('b-roll');
+      const parlants = brolls.length ? decisions.filter((d) => d.raison === 'face_aucun' && !d.ecran && !d.obs && d.f.type === 'video' && !d.f.voix) : [];
+      await enParallele(parlants, 2, async (d, k) => {
+        const images = vignettes(d.f.chemin, d.f.duree, path.join(travail, `${path.parse(d.f.nom).name}-parle-${k}`));
+        d.f.images = images;
+        const vue = images.length ? await regarderClip(config, 'b-roll', brolls, null, images, d.f) : { ok: false };
+        if (vue.ok) d.vu = { ce_qu_on_voit: vue.ce_qu_on_voit, mouvements: vue.mouvements };
+        // Le plan que l'image désigne ; sinon les plans des reels tournés juste avant et juste après elle.
+        const p = vue.ok && vue.prise != null ? brolls.find((x) => x.n === vue.prise) : null;
+        const v = voisins(bornes(d.f), reconnus(decisions));
+        const autour = [v.avant?.slug, v.apres?.slug].filter(Boolean);
+        const proposes = p ? [p] : brolls.filter((x) => (x.contenus || []).some((c) => autour.includes(c.slug))).slice(0, 3);
+        if (!proposes.length) return;
+        Object.assign(d, { raison: 'parle_sans_texte', typeProbable: null, demander: true,
+          candidats: [...proposes.flatMap((x) => (x.contenus || []).map((c) => ({ slug: c.slug, type: 'b-roll', score: 0.5, prise: x.n }))), ...(d.candidats || [])] });
+      });
+
+      // Deuxième passe sur les plans regardés : l'image et l'ordre d'accord, on range ; l'image nomme une autre prise
+      // d'un reel tourné juste avant ou juste après, on range là ; sinon on demande, en proposant. La Galerie ne prend
+      // un plan sans contenu que si toutes les prises du plan ont déjà le leur.
+      const remplies = new Set();
+      const contenusDe = (p) => (p.contenus || []).map((c) => c.slug);
+      const candidat = (p, type) => contenusDe(p).map((slug) => ({ slug, type, score: 0.5, prise: p.n }));
+      const ranger_ = (r, p, par) => { remplies.add(p.n); r.fait = true; decisions.push({ f: r.f, type: r.type, prise: p, slugs: contenusDe(p), vu: r.infos, par }); };
+      for (const r of regards) r.infos = r.vue?.ok ? { ce_qu_on_voit: r.vue.ce_qu_on_voit, mouvements: r.vue.mouvements } : null;
+      for (const r of regards) if (r.vue?.ok && r.vue.prise === r.attendue.n) ranger_(r, r.attendue, 'ordre+image');
+      for (const r of regards.filter((x) => !x.fait && x.vue?.ok && x.vue.prise != null)) {
+        const p = r.prises.find((x) => x.n === r.vue.prise);
+        const v = voisins(bornes(r.f), reconnus(decisions));
+        const autour = [v.avant?.slug, v.apres?.slug].filter(Boolean);
+        if (p && !remplies.has(p.n) && contenusDe(p).some((s) => autour.includes(s))) ranger_(r, p, 'image+voisins');
+        else {
+          r.fait = true;
+          decisions.push({ f: r.f, raison: 'vue_desaccord', demander: true, vu: r.infos,
+            candidats: [...(p ? candidat(p, r.type) : []), ...candidat(r.attendue, r.type)] });
+        }
+      }
+      for (const r of regards.filter((x) => !x.fait)) {
+        const libres = r.prises.filter((p) => !remplies.has(p.n));
+        if (!libres.length) {
+          decisions.push({ f: r.f, raison: r.vue?.ok ? (r.type === 'photo' ? 'photo_aucune' : 'vue_aucune') : 'vue_impossible', vu: r.infos, candidats: [] });
+          continue;
+        }
+        // Les prises encore libres des reels tournés juste avant et juste après d'abord, puis celle de l'ordre.
+        const v = voisins(bornes(r.f), reconnus(decisions));
+        const autour = [v.avant?.slug, v.apres?.slug].filter(Boolean);
+        const proposees = [...libres.filter((p) => contenusDe(p).some((s) => autour.includes(s))), ...(libres.includes(r.attendue) ? [r.attendue] : [])];
+        const vues = new Set();
+        const candidats = proposees.filter((p) => !vues.has(p.n) && vues.add(p.n)).slice(0, 3).flatMap((p) => candidat(p, r.type));
+        decisions.push({ f: r.f, raison: r.vue?.ok ? 'plan_a_choisir' : 'vue_impossible', demander: true, vu: r.infos,
+          candidats: candidats.length ? candidats : candidat(r.attendue, r.type) });
+      }
+    }
+
     // 5. Appliquer, dans l'ordre de prise.
     decisions.sort((a, b) => a.f.date - b.f.date || a.f.nom.localeCompare(b.f.nom));
     // Reel sans parole : son plan principal devient sa vidéo du reel (2026-11-20).
@@ -363,6 +467,15 @@ async function ranger(o) {
       fs.existsSync(path.join(config.depot, 'contenus', s, 'script.md')) ? fs.readFileSync(path.join(config.depot, 'contenus', s, 'script.md'), 'utf8') : null);
     principauxSansParole(decisions, t.prises, genre, (s) => aSaFace(config.media, s));
     for (const d of decisions) {
+      // Un plan gardé pour une autre vidéo (« c'est le même plan que la prise N ») : le clip de la prise N sert aussi les
+      // contenus de la prise sautée.
+      if (d.type === 'b-roll' && d.prise) {
+        for (const [n, m] of memes) {
+          if (m !== d.prise.n) continue;
+          const sautee = t.prises.find((p) => p.n === n);
+          for (const c of sautee?.contenus || []) if (!d.slugs.includes(c.slug)) d.slugs.push(c.slug);
+        }
+      }
       const slugsValides = (d.slugs || []).filter((s) => SLUG.test(s));
       if (d.type && slugsValides.length) {
         const fiche = simulation ? null : placer(media, config, d.f, d.type, slugsValides, { tournage: t.id, prise: d.prise, vu: d.vu });
@@ -371,7 +484,7 @@ async function ranger(o) {
         // Le même fichier envoyé deux fois (AirDrop refait) : la fiche existante sert, il ne compte pas deux fois au bilan.
         if (fiche?.doublon) say(`DOUBLON ${d.f.nom} ${fiche.id}`);
         else places++;
-      } else if (!d.ecran && !d.obs && (d.f.type === 'photo' || (d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && !quelquesMots(d.f)))) {
+      } else if (!d.ecran && !d.obs && !d.demander && (d.f.type === 'photo' || (d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && !quelquesMots(d.f)))) {
         // Une photo ou un b-roll rattaché à rien (lot 15) : il entre dans la Galerie, où il resservira.
         const type = d.f.type === 'photo' ? 'photo' : 'b-roll';
         if (!simulation) {
@@ -383,12 +496,12 @@ async function ranger(o) {
       } else {
         // Une vidéo où l'on entend quelques mots, rattachée à rien : peut-être une face caméra courte (jamais dans la
         // Galerie) ; elle attend dans « Arrivés, à placer », où Romain dit si c'est une face caméra ou un plan.
-        const peutEtreFace = !d.ecran && !d.obs && d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && quelquesMots(d.f);
+        const peutEtreFace = !d.ecran && !d.obs && !d.demander && d.f.type === 'video' && d.f.reconnaissance?.decision === 'sans_parole' && quelquesMots(d.f);
         const raison = peutEtreFace ? RAISONS.quelques_mots : (RAISONS[d.raison] || RAISONS.vue_aucune);
         if (!simulation) {
           const nom = media.mettreDeCote(d.f.chemin, {
             raison, code: peutEtreFace ? 'quelques_mots' : d.raison, candidats: d.candidats || [], tournage: t.id,
-            type_probable: d.ecran ? 'ecran' : d.obs ? 'face' : d.f.type === 'photo' ? 'photo' : peutEtreFace ? null : (d.f.reconnaissance?.decision === 'sans_parole' ? 'b-roll' : 'face'),
+            type_probable: d.typeProbable !== undefined ? d.typeProbable : d.ecran ? 'ecran' : d.obs ? 'face' : d.f.type === 'photo' ? 'photo' : peutEtreFace ? null : (d.f.reconnaissance?.decision === 'sans_parole' ? 'b-roll' : 'face'),
             pris_le: isoZurich(d.f.date), duree_s: d.f.duree_s || null, vu: d.vu || null,
             vignette: vignetteARanger(media, config, d.f),
           });
@@ -413,6 +526,29 @@ async function ranger(o) {
     say(`FIN places=${places} a_ranger=${aRanger}${enGalerie ? ` galerie=${enGalerie}` : ""}`);
     liberer();
   }
+}
+
+// Le regard du modèle sur les images d'un clip, comparées aux prises du plan (une sortie vide ou fausse se refait une
+// fois). attendue : la prise que l'ordre de tournage désigne, ou null.
+async function regarderClip(config, type, prises, attendue, images, f) {
+  const numeros = prises.map((p) => p.n);
+  let vue = null;
+  for (let essai = 0; essai < 2 && !vue?.ok; essai++) {
+    const r = await regarder(promptVue(type, prises, attendue), images, config);
+    vue = r.ok ? validerVue(r.texte, numeros, { exigerMouvements: type !== 'photo' }) : { ok: false, pourquoi: r.detail };
+    if (!vue.ok) note(`regard du modèle refusé pour ${f.nom} : ${vue.pourquoi}`);
+  }
+  return vue;
+}
+
+// Début et fin d'une vidéo (ms), pour trouver ses voisines de tournage.
+function bornes(f) {
+  const debut = +f.date || 0;
+  return { debut, fin: debut + (Number(f.duree) || 0) * 1000 };
+}
+// Les vidéos reconnues par ce qu'on y dit (face caméra rangée), avec leur reel.
+function reconnus(decisions) {
+  return decisions.filter((d) => d.type === 'face' && d.slugs?.length).map((d) => ({ slug: d.slugs[0], ...bornes(d.f) }));
 }
 
 // Une vidéo sans assez de mots pour être reconnue, mais où l'on parle un peu (5 mots pleins ou plus, sans les petits

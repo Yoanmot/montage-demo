@@ -33,7 +33,9 @@
   "planning_programmes": false,
   "rangement": {
     "ecoute_s": null,
-    "couverture": false
+    "couverture": false,
+    "indices": false,
+    "retard_h": null
   },
   "branche_mise_a_jour": "studio-multi-clients",
   "config_claude": "/Users/Shared/studio-romain-test/claude",

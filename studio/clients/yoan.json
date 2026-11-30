@@ -31,7 +31,9 @@
   "planning_programmes": true,
   "rangement": {
     "ecoute_s": 60,
-    "couverture": true
+    "couverture": true,
+    "indices": true,
+    "retard_h": 24
   },
   "branche_mise_a_jour": "studio-multi-clients",
   "config_claude": "/Users/Shared/studio-yoan/claude",

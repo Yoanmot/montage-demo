@@ -402,10 +402,12 @@ export function creerApiMaquette() {
       else s.coches = coche ? [...new Set([...s.coches, cle])] : s.coches.filter((x) => x !== cle);
       return planDe(t);
     },
-    async sauterPrise(id, n, sautee) {
+    async sauterPrise(id, n, sautee, meme = null) {
       await attendre(150);
       const t = d.tournages.find((x) => x.id === id); const s = suiviDe(t);
       s.sautees = sautee ? [...new Set([...s.sautees, n])] : s.sautees.filter((x) => x !== n);
+      s.memes = { ...(s.memes || {}) }; delete s.memes[n];
+      if (sautee && meme != null) s.memes[n] = meme;
       s.coches = s.coches.filter((x) => x !== n);
       if (s.envoi) s.verification = verifier(t, s);
       return planDe(t);

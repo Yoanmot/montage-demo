@@ -32,7 +32,9 @@
   "planning_programmes": false,
   "rangement": {
     "ecoute_s": null,
-    "couverture": false
+    "couverture": false,
+    "indices": false,
+    "retard_h": null
   },
   "branche_mise_a_jour": "main",
   "config_claude": null,

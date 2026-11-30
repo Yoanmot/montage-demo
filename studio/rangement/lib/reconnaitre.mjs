@@ -8,7 +8,15 @@ export const FACE = {
   MARGE: 0.12,       // écart minimal avec le deuxième script
   RAPPORT: 0.6,      // et le deuxième fait au plus 60 % du premier (le premier domine nettement)
   COUVERTURE: 0.3,   // part minimale du texte du script entendue (seconde mesure, réglage du client « couverture »)
+  // Un morceau court (réglage du client « indices », studio de Yoan 30/11/2026) : une phrase du texte dite seule, par
+  // exemple « Étape deux, tu tapes Vercel... » sur l'écran filmé. Moins de MOTS_MIN mots, mais au moins MOTS_COURT
+  // mots distincts, dont SEUIL_COURT au moins dans un seul script qui domine : c'est un morceau de ce reel.
+  MOTS_COURT: 6,
+  SEUIL_COURT: 0.5,
 };
+
+// Deux vidéos filmées à moins de VOISIN_S secondes l'une de l'autre (fin de l'une, début de l'autre) sont voisines.
+export const VOISIN_S = 600;
 
 // Les nombres dits en lettres et écrits en chiffres se rejoignent (« seize heures » et « 16 h »).
 const NOMBRES = { zero: '0', deux: '2', trois: '3', quatre: '4', cinq: '5', six: '6', sept: '7',
@@ -91,10 +99,16 @@ export function principauxSansParole(decisions, prises, genre, aDeja) {
 // que le bon script domine nettement (0,348 contre 0,098 sur le vrai tournage). Avec cette option, un script qui
 // domine sur les deux mesures (marge et rapport sur la part des mots dits, ET sur la part du script entendue) et dont
 // on a entendu au moins COUVERTURE de son texte est reconnu même sous le seuil. Sans l'option : comme avant.
-export function reconnaitreFace(transcription, scripts, reglages = FACE, { couverture = false } = {}) {
+//
+// options.court (studio de Yoan, 30/11/2026) : une vidéo de moins de MOTS_MIN mots n'est plus d'office « sans parole ».
+// Avec au moins MOTS_COURT mots distincts, elle est comparée aux scripts avec un seuil plus haut (SEUIL_COURT) et la
+// même domination : reconnue, elle porte `court: true` ; ses mots ne ressemblent à aucun script : « sans parole »
+// comme avant (un plan où l'on dicte ou commente quelque chose).
+export function reconnaitreFace(transcription, scripts, reglages = FACE, { couverture = false, court = false } = {}) {
   const dits = racines(transcription);
   const T = new Set(dits);
-  if (dits.length < reglages.MOTS_MIN) return { decision: 'sans_parole', mots: dits.length, scores: [] };
+  const estCourt = dits.length < reglages.MOTS_MIN;
+  if (estCourt && !(court && T.size >= (reglages.MOTS_COURT ?? FACE.MOTS_COURT))) return { decision: 'sans_parole', mots: dits.length, scores: [] };
   const arrondi = (x) => Math.round(x * 1000) / 1000;
   const scores = scripts.map(({ slug, texte }) => {
     const S = new Set(racines(texte));
@@ -104,6 +118,11 @@ export function reconnaitreFace(transcription, scripts, reglages = FACE, { couve
   }).sort((a, b) => b.score - a.score);
   const [p, d] = scores;
   const domine = (cle, a, b) => !b || (a[cle] - b[cle] >= reglages.MARGE && b[cle] <= reglages.RAPPORT * a[cle]);
+  if (estCourt) {
+    if (!p || p.score < (reglages.SEUIL_COURT ?? FACE.SEUIL_COURT)) return { decision: 'sans_parole', mots: dits.length, scores, court: true };
+    if (!domine('score', p, d)) return { decision: 'ambigu', mots: dits.length, scores, court: true };
+    return { decision: 'place', slug: p.slug, mots: dits.length, scores, court: true };
+  }
   if (!p || p.score < reglages.SEUIL) {
     if (couverture && p && domine('score', p, d)) {
       const [c1, c2] = [...scores].sort((a, b) => b.couverture - a.couverture);
@@ -154,6 +173,35 @@ export function apparier(clips, prises, { SAUT = 0.7, REPRISE = 0.6 } = {}) {
 
 // Réponse du modèle sur un clip : validée sur son contenu (leçon du 2026-11-15), pas seulement sur sa forme.
 // Renvoie { ok: true, prise, ce_qu_on_voit, mouvements } ou { ok: false, pourquoi }.
+// Le reel tourné juste avant et juste après une vidéo (studio de Yoan, 30/11/2026). Yoan tourne un reel d'un bloc :
+// sa face caméra puis ses plans, ou ses plans autour. Une vidéo qu'on n'arrive pas à rattacher par ses mots ou par
+// l'image a de bonnes chances d'être au reel reconnu juste avant ou juste après elle.
+// clip : { debut, fin } (ms) ; reconnus : [{ slug, debut, fin }] (vidéos reconnues par ce qu'il dit).
+// Renvoie { avant: { slug, ecart_s } | null, apres: { slug, ecart_s } | null }, chacun à moins de ecartMax secondes.
+export function voisins(clip, reconnus, ecartMax = VOISIN_S) {
+  let avant = null, apres = null;
+  for (const r of reconnus) {
+    if (r === clip || (r.debut === clip.debut && r.fin === clip.fin)) continue;
+    if (r.debut < clip.debut) {
+      const e = Math.max(0, (clip.debut - r.fin) / 1000);
+      if (e <= ecartMax && (!avant || r.debut > avant.debut)) avant = { slug: r.slug, ecart_s: Math.round(e), debut: r.debut };
+    } else {
+      const e = Math.max(0, (r.debut - clip.fin) / 1000);
+      if (e <= ecartMax && (!apres || r.debut < apres.debut)) apres = { slug: r.slug, ecart_s: Math.round(e), debut: r.debut };
+    }
+  }
+  const net = (x) => (x ? { slug: x.slug, ecart_s: x.ecart_s } : null);
+  return { avant: net(avant), apres: net(apres) };
+}
+
+// Le reel des deux voisins quand ils disent la même chose : les deux le même reel, ou un seul voisin à moins de
+// 3 minutes. Sinon null (deux reels différents autour : on ne choisit pas).
+export function reelVoisin({ avant, apres }) {
+  if (avant && apres) return avant.slug === apres.slug ? avant.slug : null;
+  const seul = avant || apres;
+  return seul && seul.ecart_s <= 180 ? seul.slug : null;
+}
+
 export function validerVue(texte, numerosPossibles, { exigerMouvements = true } = {}) {
   let j = null;
   const s = String(texte || '');

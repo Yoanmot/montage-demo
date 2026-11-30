@@ -327,6 +327,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       const plans = tous.filter((t) => (t.a_finir || t.valide) && !rangementsTournage.has(t.id)
         && Date.now() - (Date.parse(t.cree_le) || 0) < 14 * 86400e3);
       const ranges = plans.length ? dejaRanges() : new Map();
+      const retardMs = Number(config.client?.rangement?.retard_h) > 0 ? Number(config.client.rangement.retard_h) * 3600e3 : 0;
       const doublon = (f) => {
         const vers = ranges.get(f.chemin);
         try { return Boolean(vers) && fs.statSync(vers).size === f.taille; } catch { return false; }
@@ -345,6 +346,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // encore validé, attend la fin de ce plan-là.
           const sien = tous.find((x) => (Date.parse(x.cree_le) || 0) <= f.quand);
           if (sien && sien.id !== t.id) continue;
+          // Studio de Yoan, 30/11/2026 (réglage « rangement.retard_h ») : dix photos d'une voiture reçues le 29/11 étaient
+          // montrées comme les photos en retard d'un plan fini de ranger dix jours plus tôt. Une fois un plan rangé, seul
+          // ce qui arrive dans les retard_h heures qui suivent est encore à lui ; le reste n'est pas un rush, on n'y touche
+          // pas. Absent (Romain) : 14 jours, comme avant.
+          if (retardMs && !t.a_finir) {
+            const fini = Date.parse(lireSuivi(config, t.id).rangement?.fini_le || "") || 0;
+            if (fini && f.quand > fini + retardMs) continue;
+          }
           vus.add(f.nom);
           // Écran partagé (studio de Yoan) : un fichier au nom de l'enregistreur d'écran, pour un plan qui en attend un.
           // Enregistré source par source : la source caméra est la face caméra du reel, la source écran son écran.
@@ -1280,8 +1289,19 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const n = Number(corps.n);
         if (!nums.has(n)) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas cette prise.", 404);
         const suivi = lireSuivi(config, id);
+        // « C'est le même plan que la prise N » (studio de Yoan, 30/11/2026) : un plan sauté parce qu'un autre plan du
+        // tournage le remplace ; le rangement range alors ce plan-là aussi dans les contenus de la prise sautée.
+        const prise = (x) => (plan.prises || []).find((q) => q.n === x);
+        let meme = corps.meme == null ? null : Number(corps.meme);
+        if (meme != null && (corps.sautee !== true || !Number.isInteger(meme) || meme === n || prise(n)?.type !== "b-roll"
+          || prise(meme)?.type !== "b-roll" || suivi.sautees.includes(meme))) throw new ErreurStudio("PRISE", "Choisis un autre plan de ce tournage, pas sauté.", 400);
         suivi.sautees = corps.sautee === true ? [...new Set([...suivi.sautees, n])].sort((a, b) => a - b) : suivi.sautees.filter((x) => x !== n);
         suivi.coches = suivi.coches.filter((x) => x !== n);
+        const memes = { ...(suivi.memes || {}) };
+        delete memes[n];
+        if (corps.sautee === true) for (const [k, v] of Object.entries(memes)) if (v === n) delete memes[k];   // celle qui en remplaçait une autre est sautée à son tour
+        if (meme != null) memes[n] = meme;
+        suivi.memes = memes;
         if (suivi.envoi) suivi.verification = verifierArrivees(config, plan, suivi);
         ecrireSuivi(config, id, suivi);
         return envoyerJson(res, 200, reponse(suivi));

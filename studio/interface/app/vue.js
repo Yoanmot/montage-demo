@@ -1244,6 +1244,29 @@ export class Vue {
   // tes notes (bandeau en haut, sous la caméra) et ta mindmap (juste dessous), deux fenêtres à part placées ensemble ;
   // « Ouvrir ta mindmap » et « Ouvrir tes notes » rouvrent l'une des deux à la même place. Sans lien lisible : on le
   // dit, sans rien inventer, et seules les notes s'ouvrent.
+  // Une prise que Yoan ne fait pas (30/11/2026) : un plan d'écran ou de geste peut être le même qu'un autre plan du
+  // tournage (il le garde pour les deux vidéos). Il le dit ici ; le rangement range alors cet autre plan dans les deux.
+  priseSautee(b, id, suivi, toutes, libre, redessiner) {
+    const meme = (suivi.memes || {})[b.n] ?? null;
+    const autres = b.type === "b-roll" ? toutes.filter((x) => x.type === "b-roll" && x.n !== b.n && !x.deja && !(suivi.sautees || []).includes(x.n)) : [];
+    const titreDe = (x) => [...new Set((x.contenus || []).map((c) => c.titre))].join(" · ") || x.titre;
+    const court = (t, n = 80) => (t.length <= n ? t : `${t.slice(0, n).replace(/\s+\S*$/, "")}…`);
+    const nomPlan = (x) => `${titreDe(x)} : ${court(String((x.mouvements || []).map((m) => m.texte).filter(Boolean)[0] || ""))}`.replace(/ : $/, "");
+    if (!autres.length) return el("p", { class: "prise-etat" }, "Tu ne la fais pas.");
+    const choix = el("select", { class: "champ prise-meme", disabled: !libre || null, "aria-label": "Le même plan qu'une autre prise" },
+      el("option", { value: "" }, "Non, je ne la fais pas"),
+      ...autres.map((x) => el("option", { value: String(x.n), selected: meme === x.n || null }, `Oui : ${nomPlan(x)}`)));
+    choix.addEventListener("change", async () => {
+      choix.disabled = true;
+      try { redessiner(await this.api.sauterPrise(id, b.n, true, choix.value ? Number(choix.value) : null)); } catch (e) { annoncer(e.message, "erreur"); this.afficher(); }
+    });
+    return el("div", { class: "prise-etat prise-meme-bloc" },
+      el("p", {}, meme != null && autres.some((x) => x.n === meme)
+        ? `Tu ne la refais pas : le plan filmé pour « ${titreDe(autres.find((x) => x.n === meme))} » sert aussi à cette vidéo, je le range dans les deux.`
+        : "Tu ne la fais pas. Tu as déjà ce plan dans une autre prise de ce tournage ?"),
+      choix);
+  }
+
   blocMindmap(b, id) {
     // Ce que la fenêtre du studio voit de son écran : seulement un repli, le serveur lit les écrans du Mac.
     const ecran = () => ({ largeur: window.screen?.width || null, haut: window.screen?.availTop ?? null,
@@ -1384,7 +1407,7 @@ export class Vue {
           el("span", { class: "prise-idee" }, titres.join(" · ") || b.titre),
           sauter ? el("span", { class: "prise-outils" }, sauter) : null),
         b.galerie ? el("p", { class: "prise-etat" }, "Pris dans ta Galerie : rien à tourner.")
-          : b.deja ? el("p", { class: "prise-etat" }, "Déjà filmé : rien à refaire.") : sautee ? el("p", { class: "prise-etat" }, "Tu ne la fais pas.")
+          : b.deja ? el("p", { class: "prise-etat" }, "Déjà filmé : rien à refaire.") : sautee ? this.priseSautee(b, id, suivi, toutes, libre, redessiner)
             : b.ajoutee ? el("p", { class: "prise-etat" }, "Ajouté après coup : tu as choisi d'en tourner un nouveau.") : null,
         corps.length ? el("div", { class: "prise-corps" }, ...corps) : null);
     };

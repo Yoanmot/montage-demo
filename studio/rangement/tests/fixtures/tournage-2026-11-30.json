@@ -1,0 +1,517 @@
+{
+ "_": "Le vrai tournage de Yoan du 30/11/2026 (plan 2026-11-30-1417) : le plan, ses briefs, le genre de chaque contenu, ce qu'il a coché ou sauté, et pour chacune des 11 vidéos sa date de prise, sa durée et ce que la transcription y a entendu (60 premières secondes). Vidéos : jamais dans le dépôt.",
+ "plan": {
+  "version": 1,
+  "id": "2026-11-30-1417",
+  "cree_le": "2026-11-30T14:17:00+01:00",
+  "contenus": [
+   "c-est-dommage-que-ca-existe",
+   "ca-fait-des-mois-que-je-n-utilise-plus",
+   "ce-coach-bloque-en-2010-contre-ce-coach",
+   "deux-coachs-le-meme-coaching-pas-la-meme",
+   "ton-site-de-coach-sans-agence-en-4"
+  ],
+  "duree_estimee_min": 45,
+  "prises": [
+   {
+    "n": 1,
+    "type": "face",
+    "contenus": [
+     {
+      "slug": "c-est-dommage-que-ca-existe",
+      "usages": []
+     }
+    ],
+    "lieu": "là où tu tournes d'habitude",
+    "materiel": [],
+    "ce_qu_on_voit": "toi face caméra, le texte de « C'est dommage que ça existe que dans ChatGPT »",
+    "mouvements": [],
+    "duree_s": 75,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 2,
+    "type": "face",
+    "contenus": [
+     {
+      "slug": "ca-fait-des-mois-que-je-n-utilise-plus",
+      "usages": []
+     }
+    ],
+    "lieu": "là où tu tournes d'habitude",
+    "materiel": [],
+    "ce_qu_on_voit": "toi face caméra, le texte de « Ça fait des mois que je n'utilise plus mon clavier »",
+    "mouvements": [],
+    "duree_s": 90,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 3,
+    "type": "face",
+    "contenus": [
+     {
+      "slug": "deux-coachs-le-meme-coaching-pas-la-meme",
+      "usages": []
+     }
+    ],
+    "lieu": "là où tu tournes d'habitude",
+    "materiel": [],
+    "ce_qu_on_voit": "toi face caméra en coach à l'ancienne, placé à gauche du cadre, de la place au-dessus de ta tête, un haut pour ce coach-là : tu dis toutes les lignes [à gauche] dans l'ordre, une pause entre chaque ; à la verticale, plan taille",
+    "mouvements": [],
+    "duree_s": 50,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 4,
+    "type": "face",
+    "contenus": [
+     {
+      "slug": "ton-site-de-coach-sans-agence-en-4",
+      "usages": []
+     }
+    ],
+    "lieu": "là où tu tournes d'habitude",
+    "materiel": [],
+    "ce_qu_on_voit": "toi face caméra, le texte de « Ton site de coach sans agence, en 4 étapes », à dire vite et sans digresser",
+    "mouvements": [],
+    "duree_s": 50,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 5,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "deux-coachs-le-meme-coaching-pas-la-meme",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "[à droite]"
+       }
+      ]
+     }
+    ],
+    "lieu": "là où tu tournes d'habitude",
+    "materiel": [],
+    "ce_qu_on_voit": "une seule prise, sans couper ; même endroit et même cadrage que le coach à l'ancienne, un autre haut ; à la verticale, plan taille",
+    "mouvements": [
+     "toi en coach qui utilise l'IA, placé à droite du cadre : tu dis toutes les lignes [à droite] dans l'ordre, une pause entre chaque, comme si tu répondais à l'autre"
+    ],
+    "duree_s": 50,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 6,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "deux-coachs-le-meme-coaching-pas-la-meme",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "[à gauche]"
+       }
+      ]
+     }
+    ],
+    "lieu": "là où tu tournes d'habitude",
+    "materiel": [],
+    "ce_qu_on_voit": "une seule prise, sans couper ; même endroit, même cadrage, tu remets le haut du coach à l'ancienne ; à la verticale, plan taille ; ton deuxième passage à gauche, fait juste après le coach IA pour que tes réponses s'enchaînent avec les siennes",
+    "mouvements": [
+     "toi en coach à l'ancienne, placé à gauche du cadre : tu dis toutes les lignes [à gauche] dans l'ordre, une pause entre chaque"
+    ],
+    "duree_s": 50,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 7,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "c-est-dommage-que-ca-existe",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "C'est vraiment bien ça. Dommage que ça existe que dans ChatGPT."
+       }
+      ]
+     }
+    ],
+    "lieu": "ton bureau",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "une seule prise, sans couper ; à la verticale, de trois quarts, ton visage et l'écran dans le cadre",
+    "mouvements": [
+     "ChatGPT ouvert, tu dictes une demande avec son micro, le texte s'affiche, et tu lâches la phrase en regardant l'écran"
+    ],
+    "duree_s": 10,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 8,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "ca-fait-des-mois-que-je-n-utilise-plus",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "tu parles, et ça écrit à ta place, partout sur ton ordi"
+       }
+      ]
+     }
+    ],
+    "lieu": "ton bureau",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "une seule prise, sans couper ; à la verticale, plan large, toi et l'écran dans le cadre",
+    "mouvements": [
+     "tu parles à ton ordinateur, mains loin du clavier, et le texte s'écrit à l'écran"
+    ],
+    "duree_s": 7,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 9,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "ce-coach-bloque-en-2010-contre-ce-coach",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "Ce coach bloqué en 2010"
+       }
+      ]
+     }
+    ],
+    "lieu": "ton bureau",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "sans parler à la caméra, un seul plan continu ; à la verticale, l'écran et tes mains visibles, de la place en haut pour le titre et en bas pour le chrono",
+    "mouvements": [
+     "tu tapes au clavier à ta vitesse normale un long retour à un client, en disant les mots à voix haute au rythme où tu les tapes"
+    ],
+    "duree_s": 45,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 10,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "ce-coach-bloque-en-2010-contre-ce-coach",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "vs ce coach en 2026"
+       }
+      ]
+     }
+    ],
+    "lieu": "ton bureau",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "une seule prise, sans couper ; exactement le même cadrage, même bureau, même tenue que la prise d'avant",
+    "mouvements": [
+     "tu dictes la même phrase à voix normale avec ton appli, mains loin du clavier, et le texte s'écrit à l'écran"
+    ],
+    "duree_s": 15,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 11,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "c-est-dommage-que-ca-existe",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "il te sort un texte propre, avec la ponctuation et tout"
+       }
+      ]
+     }
+    ],
+    "lieu": "ton ordinateur",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "serré sur l'écran, à la verticale",
+    "mouvements": [
+     "le micro de ChatGPT transcrit ce que tu dis en texte ponctué"
+    ],
+    "duree_s": 6,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 12,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "c-est-dommage-que-ca-existe",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "Un message à un client, un mail, une note entre deux séances"
+       }
+      ]
+     }
+    ],
+    "lieu": "ton ordinateur",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "serré sur l'écran, à la verticale ; un contact de test ou un pote d'accord, aucun vrai client visible",
+    "mouvements": [
+     "tu dictes avec ton appli un message dans une conversation, le texte s'écrit pendant que tu parles"
+    ],
+    "duree_s": 8,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 13,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "ton-site-de-coach-sans-agence-en-4",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "Étape un, tu vas sur Claude Code."
+       }
+      ]
+     }
+    ],
+    "lieu": "ton ordinateur",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "serré sur l'écran, à la verticale",
+    "mouvements": [
+     "Claude Code qui s'ouvre"
+    ],
+    "duree_s": 4,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 14,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "ton-site-de-coach-sans-agence-en-4",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "Étape deux, tu t'inscris sur Vercel"
+       }
+      ]
+     }
+    ],
+    "lieu": "ton ordinateur",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "serré sur l'écran, à la verticale",
+    "mouvements": [
+     "la page d'inscription de Vercel, tu cliques pour créer le compte"
+    ],
+    "duree_s": 5,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 15,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "ton-site-de-coach-sans-agence-en-4",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "Étape trois, tu connectes ton Vercel à Claude Code."
+       }
+      ]
+     }
+    ],
+    "lieu": "ton ordinateur",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "serré sur l'écran, à la verticale",
+    "mouvements": [
+     "la connexion entre Vercel et Claude Code, jusqu'à l'accès autorisé"
+    ],
+    "duree_s": 5,
+    "deja_en_bibliotheque": null
+   },
+   {
+    "n": 16,
+    "type": "b-roll",
+    "contenus": [
+     {
+      "slug": "ton-site-de-coach-sans-agence-en-4",
+      "usages": [
+       {
+        "mouvement": 1,
+        "phrase": "tu regardes ton site se faire"
+       }
+      ]
+     }
+    ],
+    "lieu": "ton ordinateur",
+    "materiel": [
+     "ordinateur"
+    ],
+    "ce_qu_on_voit": "serré sur l'écran, à la verticale",
+    "mouvements": [
+     "tu colles un prompt dans Claude Code, puis la page qui apparaît en ligne"
+    ],
+    "duree_s": 8,
+    "deja_en_bibliotheque": null
+   }
+  ]
+ },
+ "suivi": {
+  "coches": [
+   1,
+   2,
+   4,
+   7,
+   9,
+   10,
+   11,
+   13,
+   14,
+   15,
+   16
+  ],
+  "sautees": [
+   3,
+   5,
+   6,
+   8,
+   12
+  ]
+ },
+ "scripts": {
+  "c-est-dommage-que-ca-existe": "# C'est dommage que ça existe que dans ChatGPT\n\n- Semaine : à fixer · jour prévu : à fixer\n- Format : étalon 2 (découverte d'un outil), ouvert par une petite scène face caméra\n- Objectif : conversion · pilier : conseil\n- Mécanique reprise de : aucune (idée proposée dans le chat du 22/11)\n- Accroche retenue : à choisir (le texte ci-dessous commence par la 1)\n- Durée estimée : ≈75 s (60 à 90 s en impro) · mots écrits : 165 · 2,2 mots écrits par seconde\n- Découpage : un morceau par ligne\n- Tourné : à remplir (improvisé large | serré)\n- Preuve utilisée : « Ajouté dans les chats » du 22/11 (ton appli de dictée gratuite sur ordinateur, le micro de ChatGPT que tu trouves très précis)\n\n## Accroches proposées\n1. (petite scène) C'est vraiment bien ça. Dommage que ça existe que dans ChatGPT.\n2. (contre-pied) Le meilleur truc de ChatGPT, c'est pas ses réponses, c'est son micro.\n3. (question) T'as déjà dicté un message à ChatGPT ? T'as vu à quel point c'est précis ?\n4. (situation à lui) Tu dictes tes questions à ChatGPT, mais tes messages clients, tu les tapes encore à la main.\n5. (découverte humble) Le micro de ChatGPT, je l'ai mis partout sur mon ordi.\n\n## Texte complet\nC'est vraiment bien ça. Dommage que ça existe que dans ChatGPT.\n\nÇa, c'est ce que j'aurais dit si j'avais pas créé un outil qui le fait partout.\nParce que honnêtement, le micro de ChatGPT, c'est probablement le truc le plus précis que j'ai testé pour dicter.\nTu parles normalement, et il te sort un texte propre, avec la ponctuation et tout.\nPar contre, dès que tu sors de ChatGPT, bah tu te retrouves à tout retaper à la main.\n\nDu coup j'ai fait une appli qui fait exactement ça, mais partout sur ton ordi.\nUn message à un client, un mail, une note entre deux séances : tu parles, et c'est écrit.\nEt pour moi le vrai avantage, c'est que ça reste tes mots.\nTu parles comme tu parles à tes clients, et c'est exactement ce qu'ils lisent.\n\nElle est gratuite, elle marche sur Mac et sur PC, et elle tourne directement sur ton ordi.\nSi tu veux la tester, commente DICTEE et je te l'envoie.\n\n## Plans à tourner\n\n- Vidéo, 10 s : toi à ton bureau, ChatGPT ouvert, tu dictes une demande avec son micro, le texte s'affiche, et tu lâches la phrase en regardant l'écran ; à la verticale, de trois quarts, ton visage et l'écran dans le cadre. Pour « C'est vraiment bien ça. Dommage que ça existe que dans ChatGPT. »\n- Vidéo, 6 s : ton écran, le micro de ChatGPT qui transcrit ce que tu dis en texte ponctué ; serré sur l'écran. Pour « il te sort un texte propre, avec la ponctuation et tout ».\n- Vidéo, 8 s : tu dictes avec ton appli un message dans une conversation (un contact de test ou un pote d'accord, aucun vrai client visible), le texte s'écrit pendant que tu parles ; serré sur l'écran. Pour « Un message à un client, un mail, une note entre deux séances ».\n\n## Légende\n\nLe micro de ChatGPT, tu l'as sûrement déjà essayé. Maintenant imagine-le partout sur ton ordi 👇\n\nTes messages sonnent comme toi. Tu ne cherches plus tes mots, tu ne lisses plus tes phrases : tes clients lisent ta vraie façon de parler.\n\nEt tout ce que tu écrivais à la main, tu le fais en parlant, sans changer d'appli, sans copier coller depuis ChatGPT.\n\nL'appli est gratuite, sur Mac et sur PC, et elle tourne sur ta machine.\n\nCommente DICTEE et je te l'envoie.\n\n## À vérifier\n- La fin « commente DICTEE et je te l'envoie » : l'envoi automatique n'est pas encore en service, donc tu l'envoies toi-même en message ; si tu préfères le lien dans la description, comme pour « Ce coach bloqué en 2010 », je change la fin.\n- « Elle tourne directement sur ton ordi » : tu m'as dit qu'elle est locale, je l'ai compris comme ça.\n- « Partout sur ton ordi » : je pars du principe qu'elle écrit dans n'importe quelle appli (messagerie, mail, notes) ; dis-moi s'il y a des endroits où elle ne marche pas.\n",
+  "ca-fait-des-mois-que-je-n-utilise-plus": "# Ça fait des mois que je n'utilise plus mon clavier\n\n- Semaine : à fixer · jour prévu : à fixer\n- Format : étalon 2 (découverte d'un outil), raconté comme à quelqu'un que tu connais : ta découverte avec Wispr Flow, tout ce que ça t'apporte, puis pourquoi tu as refait la même chose en gratuit\n- Objectif : conversion · pilier : conseil\n- Mécanique reprise de : aucune (idée proposée dans le chat du 22/11)\n- Accroche retenue : à choisir (le texte ci-dessous commence par la 1)\n- Durée estimée : ≈1 min 30 (1 min 10 à 1 min 50 en impro) · mots écrits : 200 · 2,2 mots écrits par seconde\n- Découpage : un morceau par ligne\n- Tourné : à remplir (improvisé large | serré)\n- Preuve utilisée : « Ajouté dans les chats » du 22/11 (plusieurs mois sans clavier, découvert avec Wispr Flow, pas envie de payer un abonnement, ton appli Sovo gratuite et locale sur Mac et PC, le contexte donné à l'IA en parlant, ta voix dans tes messages)\n\n## Accroches proposées\n1. (aveu étonné) Ça fait plusieurs mois que j'utilise plus mon clavier. Et je comprends toujours pas pourquoi tout le monde fait pas pareil.\n2. (contre-pied) Le truc qui m'a fait gagner le plus de temps sur mon ordi, c'est d'arrêter de taper.\n3. (question) Tu tapes encore tous tes messages à la main ? Moi j'ai arrêté il y a des mois.\n4. (chiffre) Tu parles à peu près quatre fois plus vite que tu tapes. Et pourtant, tu tapes encore tout.\n5. (découverte humble) Si t'es coach, j'ai un truc tout simple à te montrer, et je l'utilise tous les jours depuis des mois.\n\n## Texte complet\n\nÇa fait plusieurs mois que j'utilise plus mon clavier. Et je comprends toujours pas pourquoi tout le monde fait pas pareil.\n\nEnfaite, il y a quelques temps j'ai découvert Wispr Flow, une appli de dictée. En gros tu parles, et ça écrit à ta place, partout sur ton ordi.\nEt franchement, depuis, j'ai quasiment plus tapé un message.\nDéjà tu vas beaucoup plus vite, eux ils annoncent à peu près quatre fois plus vite qu'au clavier.\nMais ce que j'ai pas vu venir, c'est avec l'IA : quand tu parles à ChatGPT ou Claude, si tu veux avoir des bon résultats, tu dois lui donner assez de contexte pour pas la laisser inventer des trucs, et le fait de dicter ses prompts au lieu de les écrires ça te permet de lui donner plus d’infos parce que tu essayes pas de structurer tes pensés, tu laisse partir les phrases naturellement.\n\nPar contre Wispr Flow, c'est une quinzaine d'euros par mois, et honnêtement je voulais pas payer ça pour ce genre de truc.\nDu coup j'ai recréé la même chose, en gratuit, et ça tourne en local, directement sur ton ordi.\nSi tu la veux, t’as juste à commenter CLONE et je te l'envoie.\n\n## Plans à tourner\n\n- Vidéo, 7 s : toi à ton bureau, tu parles à ton ordinateur, mains loin du clavier, et le texte s'écrit à l'écran ; à la verticale, plan large, toi et l'écran dans le cadre. Pour « tu parles, et ça écrit à ta place, partout sur ton ordi ».\n\n## Légende\n\nÇa fait des mois que je ne tape plus sur mon clavier, et je ne reviendrai pas en arrière 👇\n\nTu vas environ quatre fois plus vite. Tout ce que tu tapais un doigt après l'autre, tu le dis en quelques secondes.\n\nL'IA te comprend mieux. Quand tu parles, tu donnes tout le contexte sans y penser, et plus elle en a, meilleures sont ses réponses.\n\nTes messages sonnent comme toi. Tes clients lisent ta vraie façon de parler, pas un texte retravaillé trois fois.\n\nEt pas d'abonnement : Sovo est gratuite, sur Mac et sur PC, et rien ne sort de ton ordi.\n\nCommente CLONE et je te l'envoie.\n\n## À vérifier\n- « Une quinzaine de balles par mois » : tu m'as dit 20, mais leur page de prix affiche 15 dollars par mois (12 en payant à l'année), vu le 22/11. J'ai mis ce qu'ils affichent.\n- « Quatre fois plus vite » : ce n'est pas une étude, c'est le chiffre que Wispr Flow met sur son site (45 mots par minute au clavier contre 220 en parlant, vu le 22/11). C'est pour ça que le texte dit « ils annoncent ».\n",
+  "ce-coach-bloque-en-2010-contre-ce-coach": "# Ce coach bloqué en 2010 contre ce coach en 2026\n\n- Semaine : à fixer · jour prévu : à fixer\n- Format : plans filmés avec texte à l'écran (deux plans à la suite, la même phrase tapée puis dictée, un chrono en bas)\n- Objectif : conversion · pilier : conseil\n- Mécanique reprise de : aucune (idée proposée dans le chat du 22/11, simplifiée par toi le 22/11)\n- Accroche retenue : à choisir (le texte ci-dessous commence par la 1)\n- Durée estimée : plans de ≈45 s tapé et ≈15 s dicté, plus ≈3 s de fin (le rythme final se décide au montage)\n- Tourné : à remplir\n- Preuve utilisée : « Ajouté dans les chats » du 22/11 (ton appli de dictée, gratuite, sur ordinateur)\n\n## Accroches proposées\n1. (comparaison) Ce coach bloqué en 2010\n2. (question) Tu tapes encore tes retours clients ?\n3. (même personne, deux époques) Même retour client, deux époques\n4. (chrono) Le même retour client, chrono en main\n5. (situation à lui) 22 h, encore 15 retours clients à écrire\n\n## Texte à l'écran\nCe coach bloqué en 2010\nvs ce coach en 2026 (en haut, au moment de la transition)\nCommente SOVOAPP et je t'envoie mon app gratuite qui permet de faire ça (sur la fin)\n\n## Plans à tourner\n- Vidéo, 45 s : toi à ton bureau devant ton ordinateur, tu tapes au clavier à ta vitesse normale, sans te ralentir exprès, un long retour à un client (par exemple : « Super séance hier, franchement t'as bien géré la fatigue sur les dernières séries. La semaine prochaine on remonte un peu la charge sur le squat, on garde le même volume, et surtout pense à bien dormir et à manger assez la veille, tu vas sentir la différence dès l'échauffement. »), et tu dis les mots à voix haute au rythme où tu les tapes ; à la verticale, l'écran et tes mains visibles, de la place en haut pour le titre et en bas pour le chrono. Pour « Ce coach bloqué en 2010 ».\n- Vidéo, 15 s : exactement le même cadrage, même bureau, même tenue, tu dictes la même phrase à voix normale avec ton appli, mains loin du clavier, et le texte s'écrit à l'écran pendant que tu parles. Pour « vs ce coach en 2026 ».\n\n## Légende\nPourquoi perdre du temps à écrire quand tu peux parler ? 👇\n\nTu parles environ trois fois plus vite que tu ne tapes. Chaque message, chaque légende, chaque note, c'est du temps que tu récupères sans rien changer à ce que tu dis.\n\nEt ça sonne comme toi. Quand tu parles, tu ne cherches pas tes mots, tu ne lisses pas tes phrases : tes clients lisent ta vraie façon de parler, pas un texte coincé.\n\nTu ne perds plus tes idées non plus. Elle te vient entre deux séances ? Tu la dis, elle est écrite.\n\nEt le soir, tu fermes l'ordi plus tôt.\n\nCommente SOVOAPP et je t'envoie mon app gratuite qui permet de faire ça. Mac ou Windows, et rien ne sort de ton ordi.\n\n## À vérifier\n- « Trois fois plus vite » : c'est l'ordre de grandeur habituel entre parler et taper ; ton chrono le confirmera ou on ajuste.\n- La phrase du retour client : c'est un exemple, mets la tienne si tu préfères ; ce qui compte, c'est la même phrase sur les deux plans.\n",
+  "deux-coachs-le-meme-coaching-pas-la-meme": "# Deux coachs, le même coaching, pas la même semaine\n\n- Semaine : à fixer · jour prévu : à fixer\n- Format : face caméra en face-à-face, comme la vidéo d'origine : tu joues les deux coachs, le coach à l'ancienne à gauche et le coach qui utilise l'IA à droite, une conversation entre eux : ils se répondent, les différences et les points communs alternent, jamais deux fois la même phrase, sans narrateur ; deux prises seulement, une par coach\n- Objectif : portée · pilier : identité\n- Mécanique reprise de : Df7qHojPSMf, @craig_ptbusinessmentor, https://www.instagram.com/reel/Df7qHojPSMf/ (alternance phrase par phrase entre deux coachs à la première personne, accroche écrite seulement à l'écran, une étiquette au-dessus de chaque coach, le spectateur se range d'un côté)\n- Accroche retenue : à choisir (le texte ci-dessous commence par la 1)\n- Durée estimée : ≈1 min 35 (1 min 15 à 1 min 55 en impro) · mots dits : 210 · 2,2 mots écrits par seconde\n- Découpage : un morceau par ligne ; l'accroche (1re ligne) ne se dit pas : ce sont deux étiquettes à l'écran, la première au-dessus du coach de gauche, la seconde au-dessus du coach de droite ; ensuite chaque ligne est dite par le coach entre crochets\n- Tourné : à remplir (improvisé large | serré)\n- Preuve utilisée : « Ajouté dans les chats » du 17/11 (montage à la main : 2 à 3 heures ; ton monteur), du 19/11 (ta grille : reporter le tracking WhatsApp en S, programmer les séances et écrire les retours en D) et du 22/11 (idées tirées des conversations clients)\n\n## Accroches proposées\n1. (deux étiquettes) Ce coach à l'ancienne / Ce coach qui utilise l'IA intelligemment\n2. (deux étiquettes, le geste) Ce coach qui fait tout à la main / Ce coach qui a mis l'IA au bon endroit\n3. (deux étiquettes, le moment) Ce coach qui bosse le dimanche soir / Ce coach qui a fini sa semaine\n4. (deux étiquettes, le détail cru) Ce coach qui recopie ses bilans / Ce coach qui les lit\n5. (deux étiquettes, le temps) Ce coach qui court après le temps / Ce coach qui a mis l'IA autour de son coaching\n\n## Texte complet\nCe coach à l'ancienne / Ce coach qui utilise l'IA intelligemment\n[à gauche] Moi, les bilans de mes clients arrivent sur WhatsApp, et le soir je recopie tout à la main dans mon tableau, les poids, les pas, tout.\n[à droite] Ah moi aussi ils arrivent sur WhatsApp, mais ils se rangent tout seuls dans mon tableau. J'ai juste à les lire.\n\n[à gauche] Par contre mes programmes, je les écris moi-même, un par un, pour chaque client.\n[à droite] Ça pareil, c'est le truc que je lâcherai jamais. Mes programmes, c'est moi qui les fais.\n\n[à droite] Et tes idées de contenu, tu les trouves où ?\n[à gauche] Honnêtement, je m'assois devant mon téléphone et je cherche ce que je pourrais bien poster.\n[à droite] Moi je reprends ce que mes clients me demandent déjà en message et en appel, du coup j'ai une liste qui se remplit toute seule.\n\n[à gauche] Et quand un client m'écrit, je lui réponds moi-même, avec mes mots.\n[à droite] Bah évidemment, c'est mon client, c'est à moi de lui répondre, pas à quelqu'un d'autre.\n\n[à gauche] Le montage de mes vidéos par contre, ça me prend deux à trois heures à chaque fois.\n[à droite] Mes vidéos, elles sont montées pendant que je suis à la salle. Je regarde, je valide, et je poste.\n\n[à gauche] Bon, je te laisse, il me reste toute ma semaine à finir ce soir.\n[à droite] Moi j'ai fini, je vais m'entraîner.\n\n## Plans à tourner\n- Vidéo, ≈50 s : toi en coach à l'ancienne, placé à gauche du cadre (de la place au-dessus de ta tête pour l'étiquette), tu dis toutes les lignes [à gauche] dans l'ordre, une pause entre chaque, comme si tu répondais à l'autre ; à la verticale, plan taille, un haut pour ce coach-là. Pour toutes les lignes « [à gauche] ».\n- Vidéo, ≈50 s : même endroit, même cadrage, toi en coach qui utilise l'IA, placé à droite du cadre, un autre haut, tu dis toutes les lignes [à droite] dans l'ordre, une pause entre chaque, comme si tu répondais à l'autre ; à la verticale, plan taille. Pour toutes les lignes « [à droite] ».\n\n## Légende\nCe qui sépare ces deux coachs, c'est pas leur coaching. C'est tout ce qu'il y a autour.\n\nRecopier des chiffres le soir, chercher quoi poster, passer deux heures sur une vidéo : rien de tout ça ne rend ton coaching meilleur. Ça te prend juste tes soirées.\n\nSelon moi, la vraie question c'est pas « est-ce que je dois me mettre à l'IA ». C'est « qu'est-ce que je fais encore à la main alors que ça n'a pas besoin de moi ».\n\nTu te reconnais plutôt à gauche ou à droite ? Dis-le moi en commentaire.\n",
+  "ton-site-de-coach-sans-agence-en-4": "# Ton site de coach sans agence, en 4 étapes\n\n- Semaine : semaines/2026-11-23.md · jour prévu : à fixer\n- Format : étalon 2 (outil), en tuto à étapes comptées très rapide\n- Objectif : conversion · pilier : conseil\n- Mécanique reprise de : Dfm7yvkKUNO, @therealbrianmark, https://www.instagram.com/reel/Dfm7yvkKUNO/ (étapes numérotées dites très vite, une action par étape, relance « ces étapes-là, une seule fois », fin sur un mot à commenter)\n- Accroche retenue : à choisir (le texte ci-dessous commence par la 1)\n- Durée estimée : ≈50 s (40 à 60 s en impro), à dire vite et sans digresser : la vidéo d'origine fait 29 s · mots écrits : 112 · 2,2 mots écrits par seconde\n- Découpage : un morceau par ligne\n- Tourné : à remplir (improvisé large | serré)\n- Preuve utilisée : sa grille du 19/11 (« créer son site en S, meilleur choix que payer une agence »), son site de ressources\n\n## Accroches proposées\n1. (question) Tu penses encore qu'un site pour ton coaching, ça va te coûter des milliers d'euros ? Regarde, quatre étapes.\n2. (contre-courant) Payer une agence pour le site de ton coaching, aujourd'hui, t'en as plus besoin.\n3. (démonstration) Ton site de coach, je te le fais en quatre étapes, devant toi, sans agence.\n4. (manifeste) Ta page de coach, tu peux la faire toi-même ce soir. Sans agence.\n5. (liste) Quatre étapes, et ton site de coach est en ligne, sans écrire une ligne de code.\n\n## Texte complet\n\nSi t’es coach et que t’aimerais avoir un site pour ton coaching, voila comment tu peux y remedier en 4 étapes.\nÉtape un, tu vas sur Claude Code.\nÉtape deux, tu t'inscris sur Vercel.\nÉtape trois, tu connectes ton Vercel à Claude Code.\nCes trois-là, tu les fais une seule fois.\nÉtape quatre, tu colles ce prompt dans Claude Code, tu réponds à ses quelques questions, et tu regardes ton site se faire.\n\nSi tu veux plus de détails, commente MONSITE et je t’envoie les prompts et la marche à suivre détaillé en DM.\n\n## Plans à tourner\n\n- Vidéo, 4 s : ton écran, Claude Code qui s'ouvre ; serré sur l'écran, à la verticale. Pour « Étape un, tu vas sur Claude Code. »\n- Vidéo, 5 s : ton écran, la page d'inscription de Vercel, tu cliques pour créer le compte ; serré sur l'écran. Pour « Étape deux, tu t'inscris sur Vercel ».\n- Vidéo, 5 s : ton écran, la connexion entre Vercel et Claude Code, jusqu'à l'accès autorisé ; serré sur l'écran. Pour « Étape trois, tu connectes ton Vercel à Claude Code. »\n- Vidéo, 8 s : ton écran, tu colle un prompt dans Claude Code, puis la page qui apparaît en ligne ; serré sur l'écran. Pour « tu regardes ton site se faire ».\n\n## Légende\n\nun site pour ton coaching, c'est plus forcément des milliers d'euros d'agence et trois semaines d'attente.\ntu le construis toi-même, avec tes mots à toi, et tu le changes le jour où ton offre change, sans attendre personne.\ncommente MONSITE et je t’envoie la marche à suivre\n\n## À vérifier\n- Le coût, à ne jamais dire « gratuit » : Claude Code demande un abonnement Claude payant (Pro, environ 20 $ par mois), et l'offre gratuite de Vercel est réservée à un usage personnel non commercial ; un site qui vend ton coaching relève de leur offre Pro (20 $ par mois). D'où « pas des milliers d'euros » plutôt que « rien ».\n- Étape trois : la connexion passe par le connecteur officiel de Vercel dans Claude Code (une commande, puis tu autorises l'accès à ton compte). Montre-la telle que tu la fais.\n- Le nom de domaine : Vercel en vend, le prix dépend de l'extension (.com, .fr).\n- « C'est comme ça que j'ai fait le site où je mets mes ressources » : à garder seulement si c'est bien comme ça que tu l'as fait.\n- « Trois semaines d'attente » dans la légende : une ancre de marché, à retirer si ça ne te parle pas.\n"
+ },
+ "genres": {
+  "c-est-dommage-que-ca-existe": "face-camera",
+  "ca-fait-des-mois-que-je-n-utilise-plus": "face-camera",
+  "ce-coach-bloque-en-2010-contre-ce-coach": "plans-texte",
+  "deux-coachs-le-meme-coaching-pas-la-meme": "face-camera",
+  "ton-site-de-coach-sans-agence-en-4": "face-camera"
+ },
+ "videos": {
+  "IMG_7954.MOV": {
+   "pris_le": "2026-11-30T14:54:07+0100",
+   "duree_s": 14.27,
+   "texte": "Pourquoi mon chat est-il plus con que la moyenne ?"
+  },
+  "IMG_7961.MOV": {
+   "pris_le": "2026-11-30T15:02:35+0100",
+   "duree_s": 121.1,
+   "texte": "Putain, c'est vraiment bien ça. Dommage que ça existe que dans ChatGPT. Ça, c'est ce que j'aurais dit si j'avais pas créé justement une app qui permet de te le faire partout. Parce qu'honnêtement, le micro de ChatGPT, c'est potentiellement le truc le plus précis que tu peux retrouver pour la transcription. Tu parles normalement, il te sort un texte propre avec les ponctuations et tout. Par contre, dès que tu sors de ChatGPT, bah tu te retrouves à tout taper à la main. Par contre, dès que tu sors de ChatGPT, bah tu te retrouves à tout retaper à la main. Du coup, j'ai fait une appli qui fait exactement ça, mais partout sur ton ordi. Un message à un client, un mail,"
+  },
+  "IMG_7962.MOV": {
+   "pris_le": "2026-11-30T15:06:57+0100",
+   "duree_s": 21.27,
+   "texte": "Là-dessus, faut que tu choisisses la charge en fonction de ton rep range, mais si tu peux aller plus loin de ton rep range, vas-y."
+  },
+  "IMG_7968.MOV": {
+   "pris_le": "2026-11-30T15:13:50+0100",
+   "duree_s": 152.91,
+   "texte": "Ça fait plusieurs mois que j'utilise même plus mon clavier et je comprends même pas pourquoi tout le monde fait pas pareil. En fait, il y a quelque temps, j'ai découvert une appli qui s'appelle Whisper Flow, qui te permet juste de rester appuyé sur une touche, de parler naturellement et ça écrit à ta place partout sur ton ordi. Et franchement, depuis, j'ai quasiment plus tapé un seul message. Déjà, ça permet d'aller beaucoup plus vite. Eux, ils annoncent à peu près quatre fois plus vite qu'au clavier. Mais là où je m'en sers le plus, c'est surtout avec l'IA. C'est-à-dire que vu que moi, j'utilise Claude directement dans mon terminal et que j'ai pas accès au petit dictaphone qu'il y a dans ChatGPT ou dans Claude Desktop classique. Bah du coup, ça me permet de quand même donner beaucoup de contexte à l'IA, parce que je le rappelle, mais plus tu donnes de contexte à l'IA, plus t'auras des bons résultats. Et..."
+  },
+  "IMG_7974.MOV": {
+   "pris_le": "2026-11-30T15:20:07+0100",
+   "duree_s": 7.67,
+   "texte": "Si t'es coach et que t'aimerais avoir un site pour ton coaching, voilà comment tu peux y remédier en quatre étapes."
+  },
+  "IMG_7977.MOV": {
+   "pris_le": "2026-11-30T15:21:40+0100",
+   "duree_s": 3.87,
+   "texte": "Première étape, t'installes Claude et tu vas directement sur Claude Code."
+  },
+  "IMG_7982.MOV": {
+   "pris_le": "2026-11-30T15:24:08+0100",
+   "duree_s": 6.97,
+   "texte": "Étape trois, tu vas dans tes paramètres Claude, tu vas dans « Connecteurs », tu tapes « Vercel » et tu fais « Connecter à Claude »."
+  },
+  "IMG_7983.MOV": {
+   "pris_le": "2026-11-30T15:24:52+0100",
+   "duree_s": 5.1,
+   "texte": "Deuxième étape, tu tapes Vercel, tu vas sur ce lien-là et tu t'inscris directement."
+  },
+  "IMG_7985.MOV": {
+   "pris_le": "2026-11-30T15:27:17+0100",
+   "duree_s": 12.53,
+   "texte": "Quatrième et dernière étape, tu retournes sur Claude, tu colles ce prompt, tu fais « Entrée ». Ensuite, à partir de là, il va te poser quelques questions, t'y réponds et puis tu regardes ton site se faire."
+  },
+  "IMG_7988.MOV": {
+   "pris_le": "2026-11-30T15:28:38+0100",
+   "duree_s": 6.17,
+   "texte": "Si tu veux plus de détails, commente mon site et je t'enverrai le prompt et la marche à suivre détaillée en DM."
+  },
+  "IMG_7992.MOV": {
+   "pris_le": "2026-11-30T15:36:54+0100",
+   "duree_s": 85.34,
+   "texte": "La séance était pas mal en soi. Après, j'ai l'impression que depuis une semaine, t'optimises pas au mieux les facteurs externes. Genre là, si tu regardes le sheet de tracking, les trois dernières semaines, le sommeil, il était au top. Et là, depuis quelques jours, j'ai l'impression que tu te laisses un peu aller. Donc, essaye de faire gaffe à ça. La séance était pas mal en soi. Après, j'ai l'impression qu'au niveau des facteurs externes, euh, tu peux faire beaucoup mieux. Si tu regardes le sheet de tracking, genre, euh, il y a trois semaines, tu-- le sommeil, tu l'optimisais de ouf. Et là, depuis quelques jours, c'est, euh, c'est beaucoup moins opti. Donc, je pense que... La séance était pas mal en soi."
+  }
+ },
+ "attendu": {
+  "IMG_7954.MOV": [
+   "c-est-dommage-que-ca-existe",
+   "b-roll"
+  ],
+  "IMG_7961.MOV": [
+   "c-est-dommage-que-ca-existe",
+   "face"
+  ],
+  "IMG_7968.MOV": [
+   "ca-fait-des-mois-que-je-n-utilise-plus",
+   "face"
+  ],
+  "IMG_7974.MOV": [
+   "ton-site-de-coach-sans-agence-en-4",
+   "face"
+  ],
+  "IMG_7977.MOV": [
+   "ton-site-de-coach-sans-agence-en-4",
+   "face"
+  ],
+  "IMG_7982.MOV": [
+   "ton-site-de-coach-sans-agence-en-4",
+   "face"
+  ],
+  "IMG_7983.MOV": [
+   "ton-site-de-coach-sans-agence-en-4",
+   "face"
+  ],
+  "IMG_7985.MOV": [
+   "ton-site-de-coach-sans-agence-en-4",
+   "face"
+  ],
+  "IMG_7988.MOV": [
+   "ton-site-de-coach-sans-agence-en-4",
+   "face"
+  ],
+  "IMG_7962.MOV": [
+   "a_ranger",
+   null
+  ],
+  "IMG_7992.MOV": [
+   "a_ranger",
+   null
+  ]
+ }
+}

@@ -30,7 +30,19 @@ export function lireSuivi(config, id) {
     coches: Array.isArray(s.coches) ? s.coches.filter(Number.isInteger) : [],
     sautees: Array.isArray(s.sautees) ? s.sautees.filter(Number.isInteger) : [],
     envoi: s.envoi === true,
+    memes: memesValides(s),
   };
+}
+
+// « C'est le même plan que la prise N » (studio de Yoan, 30/11/2026) : une prise sautée parce qu'un autre plan du même
+// tournage la remplace. { "<prise sautée>": <prise qui la remplace> } ; seulement pour une prise sautée.
+function memesValides(s) {
+  const sautees = new Set(Array.isArray(s.sautees) ? s.sautees : []);
+  const r = {};
+  for (const [n, m] of Object.entries(s.memes && typeof s.memes === "object" ? s.memes : {})) {
+    if (Number.isInteger(Number(n)) && Number.isInteger(m) && sautees.has(Number(n)) && !sautees.has(m) && m !== Number(n)) r[n] = m;
+  }
+  return r;
 }
 
 export function ecrireSuivi(config, id, suivi) {
@@ -247,7 +259,7 @@ export function lienMindmap(v) {
 // dernière étape cochée).
 export function suiviPublic(suivi, enCours = false) {
   return {
-    coches: suivi.coches, sautees: suivi.sautees, envoi: suivi.envoi, verification: suivi.verification,
+    coches: suivi.coches, sautees: suivi.sautees, memes: suivi.memes || {}, envoi: suivi.envoi, verification: suivi.verification,
     valide_le: suivi.valide_le, rangement: enCours ? { en_cours: true } : suivi.rangement,
     peut_valider: Boolean(suivi.envoi && suivi.verification?.complet && !enCours),
     a_finir: !enCours && aFinir(suivi),

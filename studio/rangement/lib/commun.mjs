@@ -75,6 +75,11 @@ export function lireConfig(fichier) {
     // la part du texte entendue (voir reconnaitreFace). Absents chez Romain : vidéo entière, seuil seul, comme avant.
     ecouteS: Number(CLIENT.rangement?.ecoute_s) > 0 ? Number(CLIENT.rangement.ecoute_s) : null,
     couverture: CLIENT.rangement?.couverture === true,
+    // indices (studio de Yoan, 30/11/2026) : en plus des mots et de l'image, le rangement tient compte de ce que le
+    // client a dit dans son plan (prises qu'il ne fait pas, plan gardé pour une autre vidéo), des morceaux courts de
+    // texte et du reel tourné juste avant ou juste après ; dans le doute il demande au lieu de ranger dans la Galerie.
+    // Absent chez Romain : comme avant.
+    indices: CLIENT.rangement?.indices === true,
     brut: c,
   };
 }

@@ -50,7 +50,7 @@ export function creerApiServeur() {
     reprendre: (id) => appel("POST", `/api/propositions/${enc(id)}/reprendre`, {}),
     accroche: (slug, n, empreinte) => appel("POST", `/api/cartes/${enc(slug)}/accroche`, { n, empreinte }),
     cocherPlan: (id, cle, coche) => appel("POST", `/api/tournages/${enc(id)}/cocher`, { cle, coche }),
-    sauterPrise: (id, n, sautee) => appel("POST", `/api/tournages/${enc(id)}/sauter`, { n, sautee }),
+    sauterPrise: (id, n, sautee, meme = null) => appel("POST", `/api/tournages/${enc(id)}/sauter`, { n, sautee, ...(meme != null ? { meme } : {}) }),
     validerTournage: (id) => appel("POST", `/api/tournages/${enc(id)}/valider`, {}),
     ouvrirLien: (url) => appel("POST", "/api/lien", { url }),
     valider: (slug) => appel("POST", `/api/cartes/${enc(slug)}/valider`, {}),
