@@ -46,6 +46,8 @@ function preparer({ finiIlYA_h }) {
   fs.mkdirSync(arrivees, { recursive: true });
   const brut = JSON.parse(fs.readFileSync(m.config.fichier, "utf8"));
   brut.arrivees = arrivees;
+  // Le rangement tel qu'il était avant la Galerie d'abord (30/11/2026) : réglage coupé pour ce studio, le code reste.
+  brut.galerie_d_abord = false;
   fs.writeFileSync(m.config.fichier, JSON.stringify(brut, null, 2));
   m.contenu(SLUG, { titre: "Ta tier list" });
   m.contenu(AUTRE, { titre: "Ça fait des mois" });

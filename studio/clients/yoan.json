@@ -32,6 +32,14 @@
   "reutiliser_brolls": true,
   "galerie_sons": true,
   "actions_directes": true,
+  "galerie_d_abord": true,
+  "galerie_types": [
+    { "id": "face", "nom": "Face caméra" },
+    { "id": "ecran", "nom": "Écran" },
+    { "id": "b-roll", "nom": "B-roll" },
+    { "id": "photo", "nom": "Photo" },
+    { "id": "son", "nom": "Son" }
+  ],
   "rangement": {
     "ecoute_s": 60,
     "couverture": true,

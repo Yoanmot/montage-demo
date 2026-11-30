@@ -22,15 +22,26 @@
 //                                                                          -> SON <id> ; renomme un son ou change son genre
 //   node galerie.mjs reindexer [--config C]
 //
+// Galerie d'abord (studio de Yoan, réglage « galerie_d_abord ») :
+//   node galerie.mjs entrer <chemin>... [--config C]                      -> ENTRE <id> <type> <nom> ; DOUBLON <id> <nom> ;
+//                                                                            LAISSE <code> <nom> : les fichiers arrivés (dossier
+//                                                                            d'arrivée seulement) entrent tels quels
+//   node galerie.mjs type <id> <face|ecran|b-roll> [--config C]           -> TYPE <id> <type> ; les liens des contenus suivent
+//   node galerie.mjs choisir <slug> <id> [<id>...] [--config C]           -> POSE ... ; les fichiers choisis par le client
+//   node galerie.mjs trier <slug> --depuis <choix.json> [--config C]      -> CORBEILLE <id> / GARDE <id> ; fin de montage
+//   node galerie.mjs ajouter ... --type <face|ecran|b-roll>                -> le type choisi par le client à l'envoi
+//
 // Sortie : une ligne par effet, puis « OK ... » ; un refus : « BLOQUE <CODE> <phrase> » et le code 2.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { lireConfig, lireJson, prendreVerrou, SLUG, typeFichier, isoZurich, outil } from './lib/commun.mjs';
+import { lireConfig, lireJson, ecrireJson, prendreVerrou, SLUG, typeFichier, isoZurich, outil, sonder, sourceEnregistreur, venuDInternet, quarantaine } from './lib/commun.mjs';
+import { typeParLeNom } from './lib/analyse.mjs';
 import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes, plansEffectifs, relierStock, ecrireChoixPlan,
-  infosEntree, lienVersId, reservationsStock, brollsPartages, sonsActifs, estSon, sousDossier, resumeSon, chercherSons } from './lib/galerie.mjs';
+  infosEntree, lienVersId, reservationsStock, brollsPartages, sonsActifs, estSon, sousDossier, resumeSon, chercherSons,
+  galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression } from './lib/galerie.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const bloque = (code, phrase) => { say(`BLOQUE ${code} ${phrase}`); return 2; };
@@ -39,7 +50,7 @@ function args(argv) {
   const o = { pos: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre'].includes(a)) o[a.slice(2)] = argv[++i];
+    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre', '--type'].includes(a)) o[a.slice(2)] = argv[++i];
     else if (a === '--envoi') o.envoi = true;
     else if (a === '--a-ranger') o.aRanger = true;
     else o.pos.push(a);
@@ -73,7 +84,8 @@ function lister() {
   const sorties = postes(config.depot);
   const reservations = reservationsStock(config.depot);
   const pour = o.pour && SLUG.test(o.pour) ? o.pour : null;
-  const fichiers = galerie.index().fichiers.map((f) => {
+  // Ni les faces caméra ni les écrans (Galerie d'abord) : ce ne sont pas des plans à reprendre dans une autre vidéo.
+  const fichiers = galerie.index().fichiers.filter((f) => f.type !== 'face' && f.type !== 'ecran').map((f) => {
     const { fichier, vignettes: v, ...reste } = f;
     return { ...reste, ecart: ecart(f, config.depot, { pour, sorties, reservations, partage }) };
   });
@@ -125,6 +137,17 @@ function ajouter() {
             : vignettes(fichier, infos.duree, path.join(galerie.vignettesD, id));
         },
       });
+      // Galerie d'abord (studio de Yoan) : une vidéo ajoutée est regardée comme une arrivée (vignette nette, type, titre),
+      // sauf le type choisi par le client à l'envoi (--type : face, ecran, b-roll), qui reste le sien.
+      if (!fiche.doublon && galerieDAbord(config) && fiche.type !== 'son') {
+        const voulu = TYPES_VIDEO.includes(o.type) && fiche.type !== 'photo' ? o.type : null;
+        fiche = galerie.completer(fiche.id, (f) => {
+          f.analyse = { etat: 'a_faire', le: isoZurich() };
+          f.origine = { ...(f.origine || {}), jour: jourDe(new Date(f.pris_le || Date.now())) };
+          if (voulu) { f.type = voulu; f.type_par = 'toi'; f.type_raison = 'choisi'; }
+          else if (f.type !== 'photo') { const t = typeParLeNom(nom, 'video'); f.type = t.type; f.type_raison = t.raison; f.type_par = 'studio'; }
+        }) || fiche;
+      }
       say(fiche.doublon ? `DOUBLON ${fiche.id} ${fiche.type} déjà dans la Galerie` : `AJOUTE ${fiche.id} ${fiche.type}`);
       if (o.slug) {
         if (slide()) for (const autre of photosDeLaSlide(o.slug, slide())) if (autre !== fiche.id) galerie.delier(config.media, o.slug, autre, { slide: slide(), media });
@@ -295,6 +318,136 @@ function regler() {
   }
 }
 
+// ---------------------------------------------------------------- la Galerie d'abord (studio de Yoan)
+
+// Un fichier arrivé dans le dossier d'arrivée (ses Téléchargements : AirDrop, enregistreur) entre dans la Galerie tel
+// quel, rattaché au plan de tournage en cours à son arrivée (sinon à son jour). Seulement un fichier posé directement
+// dans le dossier d'arrivée, une vidéo ou une photo, jamais un téléchargement venu d'internet. Le serveur ne le donne
+// qu'une fois arrivé en entier (arriveesPertinentes).
+function entrer() {
+  if (!galerieDAbord(config)) return bloque('TYPE', "la Galerie d'abord n'est pas réglée pour ce studio");
+  const sources = o.pos.slice(1);
+  if (!sources.length) return bloque('FICHIER', 'je ne trouve pas ce fichier');
+  const racine = config.arrivees && fs.existsSync(config.arrivees) ? fs.realpathSync(config.arrivees) : null;
+  // Plusieurs fichiers d'un coup (un envoi AirDrop en entier) : un seul lancement, un seul verrou. Un fichier refusé est
+  // dit (« LAISSE <code> <nom> ») et les autres entrent.
+  const prets = [];
+  for (const source of sources) {
+    const nom = path.basename(String(source));
+    const laisse = (code) => say(`LAISSE ${code} ${nom}`);
+    if (!fs.existsSync(source) || !fs.statSync(source).isFile() || fs.lstatSync(source).isSymbolicLink()) { laisse('FICHIER'); continue; }
+    const reel = fs.realpathSync(source);
+    if (!racine || path.dirname(reel) !== racine) { laisse('FICHIER'); continue; }
+    const genre = typeFichier(nom);
+    if ((genre !== 'photo' && genre !== 'video') || nom.startsWith('.')) { laisse('FORMAT'); continue; }
+    if (venuDInternet(reel)) { laisse('FORMAT'); continue; }
+    const infos = infosEntree(reel, nom);
+    if (!infos) { laisse('ILLISIBLE'); continue; }
+    // L'instant d'arrivée : celui de la réception AirDrop (quarantaine), sinon la dernière écriture du fichier.
+    const st = fs.statSync(reel);
+    const q = quarantaine(reel);
+    const quand = q && /sharingd/i.test(q.agent) && q.quand ? q.quand : Math.max(st.mtimeMs, st.ctimeMs);
+    prets.push({ reel, nom, infos, quand, t: typeParLeNom(nom, genre), src: sourceEnregistreur(nom) });
+  }
+  if (!prets.length) return 0;
+  return avecVerrouMedia(() => {
+    const media = new Media(config.media);
+    media.galerie = galerie;
+    media.ouvrir('galerie', null);
+    try {
+      for (const x of prets) {
+        const tournage = tournageAuMoment(config, x.quand);
+        const fiche = galerie.entrer(x.reel, { ...x.infos, type: x.t.type, type_raison: x.t.raison, nom_origine: x.nom, arrive_le: x.quand,
+          origine: { genre: 'arrivee', tournage, jour: jourDe(x.infos.date || new Date(x.quand)), paire: x.src?.horodatage || null, source: x.src?.source || null } }, { media });
+        say(fiche.doublon ? `DOUBLON ${fiche.id} ${x.nom}` : `ENTRE ${fiche.id} ${fiche.type} ${x.nom}`);
+      }
+    } finally { media.fermer(); }
+    say(`OK n=${prets.length}`);
+    return 0;
+  });
+}
+
+// Le client corrige le type d'une vidéo (face caméra, écran, b-roll) : les liens des contenus passent dans le bon dossier.
+function changerType() {
+  const [, id, type] = o.pos;
+  if (!ID_GALERIE.test(String(id || '')) || !galerie.fiche(id)) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
+  if (!TYPES_VIDEO.includes(type)) return bloque('TYPE', 'face, ecran ou b-roll');
+  return avecVerrouMedia(() => {
+    const media = new Media(config.media);
+    media.galerie = galerie;
+    media.ouvrir('galerie', null);
+    try {
+      const f = galerie.changerType(id, type, { mediaRacine: config.media, media, par: o.par === 'studio' ? 'studio' : 'toi' });
+      say(`TYPE ${id} ${f.type}`);
+    } catch (e) {
+      if (e.code === 'TYPE') return bloque('TYPE', "ce n'est pas une vidéo");
+      throw e;
+    } finally { media.fermer(); }
+    say(`OK id=${id}`);
+    return 0;
+  });
+}
+
+// Le choix du client dans « Choisir dans la Galerie » (onglet Montage) : chaque fichier est posé dans le contenu, au
+// dossier de son type (face/, ecran/, b-roll/, photos/), par lien. Son choix : la règle des 3 vidéos ne bloque pas.
+function choisir() {
+  const [, slug, ...ids] = o.pos;
+  if (!contenuExiste(slug)) return bloque('CONTENU', 'je ne trouve pas ce contenu');
+  if (!ids.length || ids.some((x) => !ID_GALERIE.test(x) || !galerie.fiche(x))) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
+  if (ids.some((x) => galerie.fiche(x).type === 'son')) return bloque('TYPE', "un son se demande au monteur");
+  return avecVerrouMedia(() => {
+    const media = new Media(config.media);
+    media.galerie = galerie;
+    media.ouvrir('galerie', null);
+    try {
+      for (const x of [...new Set(ids)]) {
+        const f = galerie.fiche(x);
+        galerie.lier(config.media, slug, x, { source: 'toi', media });
+        say(`POSE ${x} -> ${slug}/${sousDossier(f.type)}`);
+      }
+    } finally { media.fermer(); }
+    say(`OK slug=${slug} n=${ids.length}`);
+    return 0;
+  });
+}
+
+// La fin de montage (Galerie d'abord) : pour chaque fichier du contenu, « garder » (il reste dans la Galerie) ou
+// « supprimer » (il part dans la Corbeille du Mac, récupérable). Un fichier dont se sert un autre contenu pas encore
+// posté n'est jamais supprimé (« GARDE <id> utilise <slug> »). Le bilan est écrit dans STUDIO_HOME/fin-montage/<slug>.json.
+function trier() {
+  const slug = o.pos[1];
+  if (!contenuExiste(slug)) return bloque('CONTENU', 'je ne trouve pas ce contenu');
+  let choix;
+  try { choix = JSON.parse(fs.readFileSync(o.depuis, 'utf8'))?.choix; } catch { return bloque('USAGE', 'choix illisibles'); }
+  if (!choix || typeof choix !== 'object') return bloque('USAGE', 'choix illisibles');
+  const ids = Object.keys(choix);
+  if (ids.some((x) => !ID_GALERIE.test(x) || !['garder', 'supprimer'].includes(choix[x]))) return bloque('USAGE', 'choix illisibles');
+  return avecVerrouMedia(() => {
+    const media = new Media(config.media);
+    media.galerie = galerie;
+    media.ouvrir('galerie', null);
+    const bilan = [];
+    try {
+      for (const x of ids) {
+        const f = galerie.fiche(x);
+        if (!f) { bilan.push({ id: x, choix: 'absent' }); say(`ABSENT ${x}`); continue; }
+        const base = { id: x, type: f.type, nom_origine: f.nom_origine || null, taille: f.taille || 0 };
+        if (choix[x] === 'garder') { bilan.push({ ...base, choix: 'garder' }); say(`GARDE ${x}`); continue; }
+        const autres = bloquantsSuppression(f, config.depot).filter((s) => s !== slug);
+        if (autres.length) { bilan.push({ ...base, choix: 'garder', utilise: autres[0] }); say(`GARDE ${x} utilise ${autres[0]}`); continue; }
+        const r = galerie.mettreALaCorbeille(x, { mediaRacine: config.media, depot: config.depot, corbeille: config.corbeille, pour: slug, media });
+        bilan.push({ ...base, choix: 'corbeille' });
+        say(`CORBEILLE ${x} ${r.taille}`);
+      }
+    } finally { media.fermer(); }
+    const fin = path.join(config.home, 'fin-montage', `${slug}.json`);
+    fs.mkdirSync(path.dirname(fin), { recursive: true });
+    ecrireJson(fin, { version: 1, slug, le: isoZurich(), fichiers: bilan });
+    say(`OK slug=${slug} corbeille=${bilan.filter((b) => b.choix === 'corbeille').length} garde=${bilan.filter((b) => b.choix === 'garder').length}`);
+    return 0;
+  });
+}
+
 let code;
 try {
   const cmd = o.pos[0];
@@ -310,6 +463,10 @@ try {
   else if (cmd === 'relier-stock') code = relier();
   else if (cmd === 'sons') code = sons();
   else if (cmd === 'son') code = regler();
+  else if (cmd === 'entrer') code = entrer();
+  else if (cmd === 'type') code = changerType();
+  else if (cmd === 'choisir') code = choisir();
+  else if (cmd === 'trier') code = trier();
   else if (cmd === 'reindexer') { galerie.sousVerrou(() => {}); say(`OK fichiers=${galerie.index().fichiers.length} le=${isoZurich()}`); code = 0; }
   else code = bloque('USAGE', 'lister | montrer | ajouter | poser | retirer | supprimer | decrire | plan | plans | relier-stock | sons | son | reindexer');
 } catch (e) {

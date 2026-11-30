@@ -13,7 +13,7 @@ import { ressourcesActives, dossiersDeContenus, ressourceDuDossier } from "./res
 import { videoMonteeDe, versionVideo } from "./vignettes.mjs";
 import { autresFichiers } from "./autres.mjs";
 import { listePlateformes } from "../publication/plateformes.mjs";
-import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript } from "../rangement/lib/galerie.mjs";
+import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, galerieDAbord } from "../rangement/lib/galerie.mjs";
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 
 export function urlMedia(...segments) {
@@ -336,7 +336,7 @@ function carteContenu(config, slug, depotLu, etatLocal) {
       ...lister(faceDir).map((e) => path.join(faceDir, e.name)),
     ]),
   };
-  carte.fichiers = fichiersDuDossier(config, slug, contenu.format, fichiers);
+  carte.fichiers = fichiersDuDossier(config, slug, contenu.format, fichiers, { pret: ["valide", "tournage_prevu"].includes(r.stade) });
   if (contenu.format === "reel") {
     const genre = genreDe(etat, lireTexte(path.join(dossier, "script.md"), null));
     if (genre !== "face-camera") carte.genre = genre;
@@ -403,7 +403,9 @@ function carteProposition(p) {
 
 // Les fichiers d'un dossier dans l'arborescence (contrat, section 10, lot 9), chacun seulement quand
 // ce qu'il montre existe sur le disque.
-function fichiersDuDossier(config, slug, format, f) {
+// pret : le brief est validé (ou dans un plan de tournage) ; chez un client « Galerie d'abord » (studio de Yoan), l'onglet
+// Montage est déjà là, pour choisir les fichiers de la vidéo dans la Galerie.
+function fichiersDuDossier(config, slug, format, f, { pret = false } = {}) {
   const base = path.join(config.media, slug);
   const r = ["idee"];
   if (format === "carrousel") {
@@ -414,7 +416,7 @@ function fichiersDuDossier(config, slug, format, f) {
   if (f.script) r.push("brief");
   const rushs = (f.face || []).some(estOriginale) || clipsBroll(path.join(base, "b-roll")).length > 0
     || imagesDe(path.join(base, "photos")).length > 0 || videosEcran(config, slug).length > 0;
-  if (rushs || f.planche || (f.face || []).some(estMonte)) r.push("montage");
+  if (rushs || f.planche || (f.face || []).some(estMonte) || (pret && galerieDAbord(config))) r.push("montage");
   if ((f.face || []).some(estMonte)) r.push("video");
   return r;
 }
@@ -815,14 +817,21 @@ export function montageDe(config, slug, lu, tournage) {
   // rangés là où irait la face caméra.
   const genre = genreDuContenu(config, slug);
   const nomFace = genre === "plans-voix" ? "Ta voix" : genre === "plans-texte" ? "Ta vidéo du reel" : "Plan face caméra";
+  // Galerie d'abord (studio de Yoan) : les fichiers de ce contenu sont ceux qu'il a choisis dans sa Galerie.
+  const gda = galerieDAbord(config);
+  const g = new Galerie(dossierGalerie(config));
+  const deLaGalerie = (n) => { const l = lienVersId(n); return l ? g.fiche(l.id) : null; };
   faces.forEach((n, i) => {
     // Une vidéo rangée à la main n'a pas été « reconnue » : le dire serait faux (rush mis de côté puis placé).
-    const parToi = origineRangement(config, path.join(faceDir, n)) === "toi";
+    const fg = gda ? deLaGalerie(n) : null;
+    const parToi = Boolean(fg) || origineRangement(config, path.join(faceDir, n)) === "toi";
     rushs.push({
       id: `face/${n}`, url: urlMedia(slug, "face", n), type: "face",
       titre: faces.length > 1 ? `${nomFace} (prise ${i + 1})` : nomFace,
-      detail: parToi ? "Rangée ici par toi." : genre === "plans-texte" ? "Ton plan principal, filmé sans parler."
+      detail: fg ? (fg.titre_auto ? `« ${fg.titre_auto} »` : "Choisie par toi dans ta Galerie.") : parToi ? "Rangée ici par toi." : genre === "plans-texte" ? "Ton plan principal, filmé sans parler."
         : genre === "plans-voix" ? "Reconnue à ce que tu dis dans ton texte." : "Reconnu à ce que tu dis dans ton texte.",
+      ...(fg?.vignettes?.length ? { vignette_url: urlVignette(fg) } : {}),
+      ...(fg ? { galerie: true } : {}),
       ...(parToi ? { range_par_toi: true } : {}),
       // Changer le type (19/11) : en plan filmé en plus, tant que le montage n'a rien fait de cette vidéo.
       ...(existe(path.join(faceDir, `${n.replace(/\.[^.]+$/, "")}-montage`)) ? {} : { changer: { vers: "b-roll" } }),
@@ -844,6 +853,7 @@ export function montageDe(config, slug, lu, tournage) {
       .sort((a, b) => a.n - b.n)[0];
     if (principale) servies.add(principale.n);
   }
+  let brollsSansPrise = 0;
   for (const e of clipsBroll(path.join(base, "b-roll"))) {
     const id = e.name.replace(/\.[^.]+$/, "");
     const clip = index[id] || null;
@@ -852,7 +862,7 @@ export function montageDe(config, slug, lu, tournage) {
       || prises.find((p) => p.deja_en_bibliotheque === id)
       || prises.find((p) => p.type === "b-roll" && clip && egaux(p.mouvements, clip.mouvements))
       || null;
-    if (prise) servies.add(prise.n);
+    if (prise) servies.add(prise.n); else brollsSansPrise++;
     const morceaux = [];
     const lieu = String(prise?.lieu || clip?.lieu || "").trim();
     if (lieu) morceaux.push(majuscule(lieu));
@@ -881,17 +891,24 @@ export function montageDe(config, slug, lu, tournage) {
     else if (v && existe(path.join(config.media, v))) r.vignette_url = urlMedia(...v.split("/"));
     rushs.push(r);
   }
+  // Galerie d'abord : un b-roll choisi dans la Galerie ne dit pas pour quelle prise du plan il a été tourné ; chacun sert
+  // une prise b-roll attendue, dans l'ordre du plan (comme les photos), pour que « Pas encore arrivé » ne la redemande pas.
+  if (gda && brollsSansPrise) {
+    prises.filter((p) => p.type === "b-roll" && !servies.has(p.n) && !p.deja_en_bibliotheque).sort((a, b) => a.n - b.n)
+      .slice(0, brollsSansPrise).forEach((p) => servies.add(p.n));
+  }
   const photos = imagesDe(path.join(base, "photos"));
   // Écran partagé (studio de Yoan) : l'enregistrement d'écran, rangé à côté de la face caméra.
   for (const chemin of videosEcran(config, slug)) {
     const n = path.basename(chemin);
     // Reconnu par le rangement (même horodatage que sa caméra, ou même texte) : l'étape peut dire « toutes seules ».
     const parLeRangement = origineRangement(config, chemin) === "rangement";
+    const eg = gda ? deLaGalerie(n) : null;
     rushs.push({ id: `ecran/${n}`, url: urlMedia(slug, "ecran", n), type: "ecran", titre: "Enregistrement d'écran",
-      detail: "Il passe en bas de l'image, calé sur ta vidéo face caméra.", ...(parLeRangement ? {} : { range_par_toi: true }) });
+      detail: "Il passe en bas de l'image, calé sur ta vidéo face caméra.", ...(parLeRangement ? {} : { range_par_toi: true }),
+      ...(eg ? { galerie: true, ...(eg.vignettes?.length ? { vignette_url: urlVignette(eg) } : {}) } : {}) });
   }
   const prisesPhotos = prises.filter((p) => p.type === "photo");
-  const g = new Galerie(dossierGalerie(config));
   photos.forEach((n, i) => rushs.push({
     id: `photos/${n}`, url: urlMedia(slug, "photos", n), type: "photo",
     // Une photo de la Galerie (lot 15) : « Pas la bonne » la retire de ce contenu seulement.
@@ -903,7 +920,8 @@ export function montageDe(config, slug, lu, tournage) {
   const manquants = [];
   if (!faces.length && prises.some((p) => p.type === "face")) manquants.push({ titre: nomFace, detail: "Pas encore arrivé." });
   if (prises.some((p) => p.genre === "ecran_partage") && !videosEcran(config, slug).length) {
-    manquants.push({ titre: "Enregistrement d'écran", detail: "Pas encore là : mets-le dans tes Téléchargements et range ton tournage, ou ajoute-le avec « Ajouter une vidéo », type « Enregistrement d'écran »." });
+    manquants.push({ titre: "Enregistrement d'écran", detail: gda ? "Pas encore dans cette vidéo : prends-le dans ta Galerie avec « Choisir dans la Galerie » (il y arrive avec ta caméra)."
+      : "Pas encore là : mets-le dans tes Téléchargements et range ton tournage, ou ajoute-le avec « Ajouter une vidéo », type « Enregistrement d'écran »." });
   }
   for (const p of prises) {
     if (p.type === "face" || servies.has(p.n)) continue;

@@ -30,9 +30,57 @@ export function nomDeSon(nomFichier) {
   if (!t) t = 'Son';
   return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 80);
 }
-// Le dossier d'un contenu où arrive le lien d'un fichier de la Galerie.
-export const sousDossier = (type) => (type === 'photo' ? 'photos' : type === 'son' ? 'sons' : 'b-roll');
-const SOUS_DOSSIERS = ['b-roll', 'photos', 'sons'];
+// Le dossier d'un contenu où arrive le lien d'un fichier de la Galerie. La face caméra et l'enregistrement d'écran
+// (Galerie d'abord, studio de Yoan) vont là où le rangement les mettait : face/ et ecran/.
+export const sousDossier = (type) => (type === 'photo' ? 'photos' : type === 'son' ? 'sons' : type === 'face' ? 'face'
+  : type === 'ecran' ? 'ecran' : 'b-roll');
+const SOUS_DOSSIERS = ['b-roll', 'photos', 'sons', 'face', 'ecran'];
+
+// ---------------------------------------------------------------- la Galerie d'abord (studio de Yoan, 30/11/2026)
+
+// Réglage « galerie_d_abord » du fichier du client : tout ce qui arrive (AirDrop, Téléchargements, enregistreur) entre
+// dans la Galerie, et le client choisit lui-même les fichiers de chaque vidéo. Faux chez Romain : le rangement
+// automatique range comme avant.
+// « galerie_d_abord: false » dans studio.config.json le coupe pour ce studio (retour au rangement, tests du rangement).
+export const galerieDAbord = (config) => config?.brut?.galerie_d_abord !== false
+  && (config?.galerieDAbord === true || (config?.galerieDAbord !== false && config?.client?.galerie_d_abord === true));
+// Les types de la Galerie, lus dans le fichier du client (« galerie_types » : [{ id, nom }]) ; sans liste, ceux d'avant
+// (photo, b-roll, et son quand le client garde des sons). Les vidéos se partagent face, ecran et b-roll.
+export const TYPES_VIDEO = ['face', 'ecran', 'b-roll'];
+const NOMS_TYPES = { face: 'Face caméra', ecran: 'Écran', 'b-roll': 'B-roll', photo: 'Photo', son: 'Son' };
+export function typesGalerie(config) {
+  const l = config?.typesGalerie || config?.client?.galerie_types;
+  if (Array.isArray(l) && l.length) {
+    const r = l.filter((t) => t && /^[a-z][a-z-]{1,19}$/.test(String(t.id || ''))).map((t) => ({ id: t.id, nom: String(t.nom || NOMS_TYPES[t.id] || t.id) }));
+    if (r.length) return r;
+  }
+  return [{ id: 'b-roll', nom: 'B-roll' }, { id: 'photo', nom: 'Photo' }, ...(sonsActifs(config) ? [{ id: 'son', nom: 'Son' }] : [])];
+}
+
+// Le plan de tournage auquel se rattache un fichier arrivé à l'instant `quand` (ms) : le plus récent créé avant lui,
+// pas encore fini (7 jours au plus après sa création), ou fini depuis moins de `retard_h` heures (24 par défaut : un
+// envoi en retard). Aucun : null (le fichier se rattache à son jour de tournage).
+export function tournageAuMoment(config, quand) {
+  const dossier = path.join(config.depot, 'tournages');
+  let noms = [];
+  try { noms = fs.readdirSync(dossier).filter((n) => n.endsWith('.json')); } catch { return null; }
+  const retardMs = (Number(config.client?.rangement?.retard_h ?? config.retardH) > 0 ? Number(config.client?.rangement?.retard_h ?? config.retardH) : 24) * 3600e3;
+  const plans = [];
+  for (const n of noms) {
+    const t = lireJson(path.join(dossier, n), null);
+    const id = t?.id || n.replace(/\.json$/, '');
+    const cree = lireDate(t?.cree_le)?.getTime();
+    if (!cree || cree > quand) continue;
+    const suivi = config.home ? lireJson(path.join(config.home, 'tournages', `${id}.json`), null) : null;
+    const fini = lireDate(suivi?.valide_le)?.getTime() || null;
+    const ouvert = fini ? quand <= fini + retardMs : quand - cree <= 7 * 86400e3;
+    if (ouvert) plans.push({ id, cree });
+  }
+  return plans.sort((a, b) => b.cree - a.cree)[0]?.id || null;
+}
+
+// Le jour (Zurich) d'une date : « 2026-11-30 ».
+export const jourDe = (d) => isoZurich(d instanceof Date ? d : new Date(d)).slice(0, 10);
 export const ECART_MIN = 3;   // un b-roll ne revient pas à moins de 3 vidéos postées d'écart (Yoan, 2026-11-21)
 
 export function dossierGalerie(config) {
@@ -269,6 +317,119 @@ export class Galerie {
       this.ecrireFiche(f);
       media?.noter({ op: 'galerie_ajout', id, fichier: dest, vignettes: vigs.map((v) => path.join(this.racine, v)) });
       return f;
+    });
+  }
+
+  // La Galerie d'abord (studio de Yoan) : un fichier arrivé entre tout de suite. Il est DÉPLACÉ dans fichiers/ (même
+  // disque : un simple renommage), sa fiche est écrite sans vignette ni empreinte ; l'analyse (analyser.mjs) les complète
+  // en fond. Un doublon (même taille, même contenu) n'entre pas et reste où il était. infos : { type, type_raison,
+  // nom_origine, date, duree_s, orientation, origine, arrive_le }.
+  entrer(source, infos, { media = null } = {}) {
+    return this.sousVerrou(() => {
+      const deja = this.memeFichier(source);
+      if (deja) return { ...deja, doublon: true };
+      const date = infos.date instanceof Date ? infos.date : (lireDate(infos.date) || new Date());
+      let id;
+      do { id = clipId(date); } while (fs.existsSync(path.join(this.fichesD, `${id}.json`)));
+      const ext = path.extname(infos.nom_origine || source).toLowerCase();
+      const dest = path.join(this.fichiersD, `${id}${ext}`);
+      fs.mkdirSync(this.fichiersD, { recursive: true });
+      if (media) media.deplacer(source, dest, 'galerie'); else deplacer(source, dest);
+      lectureSeule(dest);
+      const f = {
+        version: 1, id, type: infos.type, type_raison: infos.type_raison || null, type_par: 'studio', fichier: path.relative(this.racine, dest),
+        nom_origine: infos.nom_origine || path.basename(source), taille: fs.statSync(dest).size, empreinte: null,
+        duree_s: infos.type === 'photo' ? null : (infos.duree_s ?? null), orientation: infos.orientation || null,
+        pris_le: isoZurich(date), ajoute_le: isoZurich(), arrive_le: infos.arrive_le ? isoZurich(new Date(infos.arrive_le)) : isoZurich(),
+        origine: infos.origine || { genre: 'arrivee' },
+        vignettes: [], analyse: { etat: 'a_faire', le: isoZurich() }, titre_auto: null,
+        description: null, description_erreur: null, utilisations: [],
+      };
+      this.ecrireFiche(f);
+      media?.noter({ op: 'galerie_ajout', id, fichier: dest, vignettes: [] });
+      return f;
+    });
+  }
+
+  // Complète une fiche sous le verrou (analyse en fond) : fn(fiche) la modifie ; rien si elle est partie entre-temps.
+  completer(id, fn) {
+    return this.sousVerrou(() => {
+      const f = this.fiche(id);
+      if (!f) return null;
+      fn(f);
+      this.ecrireFiche(f);
+      return f;
+    });
+  }
+
+  // Change le type d'une vidéo (face caméra, écran, b-roll) : la fiche, puis le lien de chaque contenu qui s'en sert passe
+  // dans le dossier du nouveau type (face/, ecran/, b-roll/). par : « toi » quand c'est le client. Code TYPE pour une
+  // photo, un son, ou un type qui n'est pas une vidéo.
+  changerType(id, type, { mediaRacine = null, media = null, par = 'toi' } = {}) {
+    return this.sousVerrou(() => {
+      const f = this.fiche(id);
+      if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
+      if (!TYPES_VIDEO.includes(f.type) || !TYPES_VIDEO.includes(type)) throw Object.assign(new Error('pas une vidéo'), { code: 'TYPE' });
+      const avant = f.type;
+      if (avant !== type && mediaRacine) {
+        for (const slug of [...new Set((f.utilisations || []).map((u) => u.slug))]) {
+          const de = path.join(mediaRacine, slug, sousDossier(avant));
+          let noms = [];
+          try { noms = fs.readdirSync(de); } catch { continue; }
+          for (const n of noms) {
+            if (lienVersId(n)?.id !== id || lienVersId(n)?.slide) continue;
+            const vers = path.join(mediaRacine, slug, sousDossier(type), n);
+            fs.mkdirSync(path.dirname(vers), { recursive: true });
+            if (!fs.existsSync(vers)) fs.renameSync(path.join(de, n), vers); else fs.rmSync(path.join(de, n), { force: true });
+            media?.noter({ op: 'lien_galerie_type', de: path.join(de, n), vers, id });
+          }
+        }
+        f.utilisations = (f.utilisations || []).map((u) => ({ ...u, type }));
+      }
+      f.type = type;
+      f.type_par = par;
+      f.type_le = isoZurich();
+      this.ecrireFiche(f);
+      return f;
+    });
+  }
+
+  // Fin de montage (Galerie d'abord) : le fichier part dans la Corbeille du Mac (récupérable), jamais effacé. Refusé
+  // (code UTILISE) si un autre contenu pas encore posté s'en sert ; `pour` (le contenu dont le montage est fini) ne compte
+  // pas. Les liens des contenus (celui-ci et ceux déjà postés) sont retirés, la fiche et les vignettes partent ; une ligne
+  // est gardée dans corbeille.json. Renvoie { vers, taille }.
+  mettreALaCorbeille(id, { mediaRacine, depot, corbeille, pour = null, media = null, maintenant = Date.now() }) {
+    return this.sousVerrou(() => {
+      const f = this.fiche(id);
+      if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
+      const bloquant = bloquantsSuppression(f, depot, { maintenant }).filter((s) => s !== pour);
+      if (bloquant.length) throw Object.assign(new Error(bloquant[0]), { code: 'UTILISE', slug: bloquant[0] });
+      for (const slug of [...new Set([...(f.utilisations || []).map((u) => u.slug), ...(pour ? [pour] : [])])]) {
+        for (const sous of SOUS_DOSSIERS) {
+          const dossier = path.join(mediaRacine, slug, sous);
+          let noms = [];
+          try { noms = fs.readdirSync(dossier); } catch { continue; }
+          for (const n of noms) {
+            const p = path.join(dossier, n);
+            if (lienVersId(n)?.id === id && !estLien(p)) { fs.rmSync(p, { force: true }); media?.noter({ op: 'lien_galerie_retrait', chemin: p, id }); }
+          }
+        }
+      }
+      fs.mkdirSync(corbeille, { recursive: true });
+      const nom = path.basename(f.nom_origine || f.fichier);
+      const { name, ext } = path.parse(nom);
+      let vers = path.join(corbeille, nom);
+      for (let k = 2; fs.existsSync(vers); k++) vers = path.join(corbeille, `${name} ${k}${ext}`);
+      deplacer(this.chemin(f), vers);
+      try { fs.chmodSync(vers, 0o644); } catch { /* il redevient un fichier ordinaire */ }
+      for (const v of f.vignettes || []) fs.rmSync(path.join(this.racine, v), { force: true });
+      fs.rmSync(path.join(this.fichesD, `${id}.json`), { force: true });
+      const journalP = path.join(this.racine, 'corbeille.json');
+      const j = lireJson(journalP, null) || { version: 1, fichiers: [] };
+      j.fichiers.push({ id, type: f.type, nom_origine: f.nom_origine || null, taille: f.taille || 0, vers, pour, le: isoZurich() });
+      ecrireJson(journalP, j);
+      media?.noter({ op: 'galerie_corbeille', id, vers });
+      return { vers, taille: f.taille || 0 };
     });
   }
 

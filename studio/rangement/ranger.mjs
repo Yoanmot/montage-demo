@@ -63,6 +63,8 @@ const RAISONS = {
 };
 
 const say = (l) => process.stdout.write(l + '\n');
+// Le nom d'un lien de la Galerie dans un contenu : <identifiant de Galerie>.<ext> (jamais un nom donné par un téléphone).
+const ID_LIEN = /^\d{8}-\d{6}-[a-z0-9]{4}\.[A-Za-z0-9]{2,5}$/;
 const note = (l) => process.stderr.write(l + '\n');
 
 function args(argv) {
@@ -766,8 +768,9 @@ function retirer(o) {
   const liberer = prendreVerrou(config.media);
   if (!liberer) return bloque('OCCUPE', 'un rangement est déjà en cours, réessaie dans un instant');
   try {
-    // Un fichier de la Galerie (lot 15) : seul le lien du contenu part, le fichier reste dans la Galerie.
-    const lg = type !== 'face' && type !== 'ecran' && !estLien(chemin) && fs.existsSync(chemin) ? lienVersId(nom) : null;
+    // Un fichier de la Galerie (lot 15) : seul le lien du contenu part, le fichier reste dans la Galerie. Une face caméra
+    // ou un écran de la Galerie (Galerie d'abord, studio de Yoan : nommés par leur identifiant de Galerie) aussi.
+    const lg = !estLien(chemin) && fs.existsSync(chemin) && (type !== 'face' && type !== 'ecran' || ID_LIEN.test(nom)) ? lienVersId(nom) : null;
     const g = lg ? galerieDe(config, media) : null;
     if (lg && g.fiche(lg.id)) {
       media.ouvrir('retirer', null);

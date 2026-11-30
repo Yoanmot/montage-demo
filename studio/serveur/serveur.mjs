@@ -40,9 +40,10 @@ import { nomJoint, genreJoint, refusJoint, dossierJoints, placerJoint, ligneJoin
 import { telechargerVideo, telechargerSlides } from "./telecharger.mjs";
 import {
   vueGalerie, ficheGalerie, galerieSansChemins, outilGalerie, aDecrire, retoucherDescription, galerieDe, cheminVignette, ID_GALERIE,
-  phraseFormat, reglerSon,
+  phraseFormat, reglerSon, finDeMontage, galerieDuPlan,
 } from "./galerie.mjs";
-import { lienVersId, plansDuScript, sonsActifs, estSon } from "../rangement/lib/galerie.mjs";
+import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO } from "../rangement/lib/galerie.mjs";
+import { ArriveesGalerie } from "./arrivees.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -270,6 +271,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // que --pousser) part derrière, un à la fois. S'il échoue (pas d'internet), l'enregistrement reste sur le Mac et le
   // prochain envoi l'emporte. Sans le réglage : rien ne change (on tire, puis l'outil tire et pousse lui-même).
   const actionsDirectes = config.client?.actions_directes === true;
+  // Galerie d'abord (réglage « galerie_d_abord » du client, studio de Yoan) : voir plus bas (arrivees).
+  const gda = galerieDAbord(config);
   const ENV_DIFFERE = { HOC_ENVOI: "differe" };
   let fond = Promise.resolve();
   let envoiAttendu = false;
@@ -366,6 +369,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     return r;
   }
   function rushsEnAttente() {
+    // Galerie d'abord (studio de Yoan) : ce qui arrive entre tout seul dans la Galerie, rien n'attend d'être rangé.
+    if (gda) return [];
     if (Date.now() - attentesCache.le < 3000) return attentesCache.liste;
     const liste = [];
     try {
@@ -428,7 +433,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   function majARanger({ frais = false } = {}) {
     if (frais) attentesCache.le = 0;
     let fichiers = [];
-    try { fichiers = aRanger(config); } catch { /* dossier absent */ }
+    // Galerie d'abord : rien n'est « à ranger » (tout entre dans la Galerie), l'écran ni le compteur ne parlent de rangement.
+    try { if (!gda) fichiers = aRanger(config); } catch { /* dossier absent */ }
     fichiers = [...fichiers, ...rushsEnAttente()];
     const j = JSON.stringify(fichiers);
     if (j !== aRangerJson) {
@@ -486,6 +492,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   let veilleMedia = null;
   let veilleGalerie = null;
   let rangementEnCours = false;
+  // Galerie d'abord (réglage « galerie_d_abord » du client, studio de Yoan, 30/11/2026) : ce qui arrive entre dans la
+  // Galerie (arrivees.mjs) et s'y analyse en fond ; le client choisit lui-même les fichiers de chaque vidéo. Le
+  // rangement automatique ne part plus chez lui ; chez Romain (faux), rien ne change.
+  const arrivees = gda ? new ArriveesGalerie({ config, journal }) : null;
+  if (arrivees) {
+    arrivees.on("entre", () => { apresGalerie(); rafraichir(); });
+    arrivees.on("analyse", () => { apresGalerie(); rafraichir(); });
+    arrivees.on("reception", (reception) => diffuser("galerie", { le: isoZurich(), reception }));
+  }
   const rangementsTournage = new Set(); // plans dont le rangement tourne (lot 12)
 
   // Lot 12 : plus de rangement à l'arrivée des fichiers. Il part au clic de Romain sur « Valider la fin du
@@ -604,6 +619,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     // envoi en cours, et toutes les 10 s tant qu'un plan validé n'est pas fini de ranger (ci-dessous).
   }
   const attentes = setInterval(() => {
+    if (gda) return;
     // Seulement s'il y a un plan dont les arrivées comptent (validé de moins de 14 jours, ou à finir).
     let plans = null;
     try { plans = tournagesJson ? JSON.parse(tournagesJson) : null; } catch { /* relu au prochain passage */ }
@@ -731,6 +747,20 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
 
     const recu = await recevoirFlux(req, res, { nom, taille, refuser, slug });
     if (!recu) return undefined;
+    // Galerie d'abord (studio de Yoan) : « Ajouter une vidéo » de l'onglet Montage passe par la Galerie (elle y reste) et
+    // le fichier est posé dans cette vidéo, au type choisi par le client.
+    if (gda) {
+      try {
+        const r = await outilGalerie(config, ["ajouter", recu.chemin, "--envoi", "--slug", slug, ...(type === "photo" ? [] : ["--type", type])]);
+        journal("envoi_galerie", { slug, type, taille });
+        if (r.champs.doublon !== "1") arrivees?.analyser(r.champs.id);
+        apresGalerie({ slug });
+        rafraichir();
+        return envoyerJson(res, 200, { nom });
+      } finally {
+        fs.rmSync(recu.dossier, { recursive: true, force: true });
+      }
+    }
     try {
       if (rangementEnCours) throw new ErreurStudio("OCCUPE", RANGEMENT_OCCUPE, 409);
       try {
@@ -831,7 +861,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       journal("galerie_ajout", { type: r.champs.type, taille, slug: slug || undefined, ...(doublon ? { doublon } : {}) });
       // Un fichier déjà dans la Galerie (envoyé deux fois) : il n'entre pas une deuxième fois, sa description reste.
       // Un son n'a pas de description écrite par une session (son nom vient du nom du fichier).
-      if (!doublon && r.champs.type !== "son") file.ajouterDescription(r.champs.id);
+      // Galerie d'abord : une vidéo ou une photo ajoutée s'analyse comme une arrivée (type, vignette, titre) ; sa
+      // description (b-roll, photo) part ensuite d'elle-même.
+      if (!doublon && r.champs.type !== "son") { if (arrivees) arrivees.analyser(r.champs.id); else file.ajouterDescription(r.champs.id); }
       apresGalerie({ slug });
       return envoyerJson(res, 200, { id: r.champs.id, type: r.champs.type, ...(doublon ? { doublon: true } : {}) });
     } finally {
@@ -974,6 +1006,10 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           planning_programmes: Boolean(config.client?.planning_programmes),
           // Les sons dans la Galerie (studio de Yoan, 30/11) : catégorie « Sons », import de fichiers audio.
           galerie_sons: Boolean(config.client?.galerie_sons),
+          // La Galerie d'abord (studio de Yoan, 30/11) : tout arrive dans la Galerie, le client choisit les fichiers de
+          // chaque vidéo ; plus de rangement. Les types de la Galerie viennent du fichier du client.
+          galerie_d_abord: gda,
+          galerie_types: typesGalerie(config),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },
@@ -1000,6 +1036,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "GET" && p.length === 2) {
         const d = detail(config, slug, etatLocal());
         if (!d) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce contenu.", 404);
+        // Galerie d'abord : la fin de montage (garder ou supprimer chaque fichier), une fois la vidéo fabriquée.
+        if (gda && d.format !== "carrousel") d.fin_montage = finDeMontage(config, slug, { actif: pont.actif(`${slug}:monteur`), actions: file.liste(), cartes: [...cartes.values()] });
         return envoyerJson(res, 200, d);
       }
       if (m === "POST" && p[2] === "telecharger" && p.length === 3) {
@@ -1127,7 +1165,10 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (!["face", "b-roll"].includes(nouveau) || nouveau === mm[1]) throw new ErreurStudio("TYPE", MESSAGE_GENERIQUE, 400);
         exigerMontageLibre(slug, { stadeExact: true });
         if (rangementEnCours || verrouPris(config.media)) throw new ErreurStudio("OCCUPE", RANGEMENT_OCCUPE, 409);
-        await file.suivre("rangement", { slug }, () => changerTypeRush(config, { slug, type: mm[1], nom: mm[2], nouveau }));
+        // Galerie d'abord : un fichier choisi dans la Galerie change de type là-bas, et son lien suit (face/ <-> b-roll/).
+        const lgType = gda ? lienVersId(mm[2]) : null;
+        if (lgType && galerieDe(config).fiche(lgType.id)) await outilGalerie(config, ["type", lgType.id, nouveau]);
+        else await file.suivre("rangement", { slug }, () => changerTypeRush(config, { slug, type: mm[1], nom: mm[2], nouveau }));
         await copierBibliotheque().catch(() => {});
         apresGalerie({ slug });
         rafraichir();
@@ -1147,7 +1188,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         }
         const type = mm[1] === "photos" ? "photo" : mm[1];
         // Un fichier de la Galerie (lot 15) : seul son lien part, il reste dans la Galerie (l'interface le dit).
-        const lg = type !== "face" && type !== "ecran" ? lienVersId(mm[2]) : null;
+        const lg = type !== "face" && type !== "ecran" || gda ? lienVersId(mm[2]) : null;
         const deGalerie = Boolean(lg && galerieDe(config).fiche(lg.id));
         await file.suivre("rangement", { slug }, () => retirerRush(config, { slug, type, nom: mm[2] }));
         await copierBibliotheque().catch(() => {});
@@ -1201,6 +1242,47 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         pont.envoyer(chat, { texte, envoi: messagePourModele(chat, typeDeChat(chat), envoi), romain: true, besoin: { slug } });
         rafraichir();
         return envoyerJson(res, 200, {});
+      }
+      // Galerie d'abord (studio de Yoan) : « Choisir dans la Galerie » de l'onglet Montage. Les fichiers cochés par le client
+      // (face caméra, écran, b-roll, photo) sont posés dans le contenu au dossier de leur type, par lien, comme le faisait
+      // le rangement : l'état du contenu et le monteur les voient sans autre changement.
+      if (m === "POST" && p[2] === "galerie" && p[3] === "choisir" && p.length === 4) {
+        if (!gda) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce contenu.", 404);
+        const ids = Array.isArray(corps.ids) ? [...new Set(corps.ids.map(String))] : [];
+        if (!ids.length || ids.length > 60 || ids.some((x) => !ID_GALERIE.test(x))) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
+        exigerMontageLibre(slug);
+        const r = await outilGalerie(config, ["choisir", slug, ...ids]);
+        const poses = [...r.sortie.matchAll(/^POSE \S+ -> \S+\/(\S+)$/gm)].map((x) => x[1]);
+        journal("galerie_choisir", { slug, n: ids.length, dossiers: poses });
+        apresGalerie({ slug });
+        rafraichir();
+        return envoyerJson(res, 200, { poses: poses.length });
+      }
+      // Galerie d'abord : la fin de montage. La vidéo est fabriquée et vérifiée (stade « monté » ou après, plus de montage
+      // en cours) ; pour chaque fichier de la Galerie posé dans ce contenu, « garder » ou « supprimer » (Corbeille du Mac,
+      // récupérable). Chemin mécanique, sans Claude (outil de la Galerie, « trier »).
+      if (m === "POST" && p[2] === "fin-montage" && p.length === 3) {
+        if (!gda) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce contenu.", 404);
+        const fin = finDeMontage(config, slug, { actif: pont.actif(`${slug}:monteur`), actions: file.liste(), cartes: [...cartes.values()] });
+        if (!fin?.ouvert) throw new ErreurStudio("PAS_ENCORE", "Ta vidéo n'est pas encore fabriquée : tes fichiers servent encore au montage.", 409);
+        const choix = corps.choix && typeof corps.choix === "object" && !Array.isArray(corps.choix) ? corps.choix : {};
+        const permis = new Set(fin.fichiers.map((x) => x.id));
+        const voulu = {};
+        for (const x of fin.fichiers) {
+          const c = choix[x.id];
+          voulu[x.id] = c === "supprimer" && x.supprimable ? "supprimer" : c === "garder" || c === "supprimer" ? "garder" : x.propose;
+        }
+        if (Object.keys(choix).some((k) => !permis.has(k))) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
+        const tmp = path.join(config.home, "envois", `fin-${slug}-${Date.now()}.json`);
+        fs.mkdirSync(path.dirname(tmp), { recursive: true });
+        ecrireJson(tmp, { choix: voulu });
+        try {
+          const r = await outilGalerie(config, ["trier", slug, "--depuis", tmp]);
+          journal("fin_montage", { slug, corbeille: Number(r.champs.corbeille || 0), garde: Number(r.champs.garde || 0) });
+        } finally { fs.rmSync(tmp, { force: true }); }
+        apresGalerie({ slug });
+        rafraichir();
+        return envoyerJson(res, 200, finDeMontage(config, slug, { actif: pont.actif(`${slug}:monteur`), actions: file.liste(), cartes: [...cartes.values()] }));
       }
       // Lot 15 : poser un fichier de la Galerie dans ce contenu (une photo sur une slide de carrousel, un b-roll dans un
       // reel), ou l'en retirer. Le fichier reste dans la Galerie ; le contenu le reçoit par lien physique.
@@ -1272,6 +1354,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       const plan = planEffectif(config, { ...brut, id });
       const nums = new Set((plan.prises || []).map((x) => x.n));
       const reponse = (suivi) => {
+        // Galerie d'abord : ni vérification ni rangement ; ce qui est déjà dans la Galerie pour ce plan, et ce qui arrive.
+        if (gda) return { ...lisible, bulles: bulles(config, plan, titres), suivi: { ...suiviPublic(suivi, false), peut_valider: !suivi.valide_le, a_finir: false },
+          galerie: galerieDuPlan(config, id, arrivees?.enReception() || []), reception: null };
         const pub = suiviPublic(suivi, rangementsTournage.has(id));
         // Ce qui arrive en ce moment, quand l'écran doit le montrer : envoi coché pas encore validé, ou plan à finir.
         const suivre = (suivi.envoi && !suivi.valide_le) || pub.a_finir;
@@ -1287,6 +1372,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           const sans = ({ le, ...x }) => JSON.stringify(x);
           if (sans(v) !== sans(suivi.verification)) { suivi.verification = v; ecrireSuivi(config, id, suivi); }
         }
+        if (gda) return envoyerJson(res, 200, { reception: null, galerie: galerieDuPlan(config, id, arrivees?.enReception() || []), suivi: { ...suiviPublic(suivi, false), peut_valider: !suivi.valide_le, a_finir: false } });
         return envoyerJson(res, 200, { reception: receptionDuPlan(config, plan), suivi: suiviPublic(suivi, rangementsTournage.has(id)) });
       }
       // L'écran de tournage (écran partagé, studio de Yoan, 29/11) : « Préparer ton écran de tournage » ouvre ensemble
@@ -1359,6 +1445,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         suivi.memes = memes;
         if (suivi.envoi) suivi.verification = verifierArrivees(config, plan, suivi);
         ecrireSuivi(config, id, suivi);
+        return envoyerJson(res, 200, reponse(suivi));
+      }
+      if (m === "POST" && p[2] === "valider" && p.length === 3 && gda) {
+        // Galerie d'abord (studio de Yoan) : ses fichiers arrivent tout seuls dans la Galerie ; la fin du tournage se pose
+        // au clic, sans vérification ni rangement.
+        const suivi = lireSuivi(config, id);
+        if (!suivi.valide_le) { suivi.valide_le = isoZurich(); suivi.envoi = true; ecrireSuivi(config, id, suivi); }
+        rafraichir();
+        diffuser("tournages", { tournages: listeTournages(config) });
         return envoyerJson(res, 200, reponse(suivi));
       }
       if (m === "POST" && p[2] === "valider" && p.length === 3) {
@@ -1663,7 +1758,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "POST" && p[1] === "envoyer" && p.length === 2) return recevoirEnvoiGalerie(req, res, url);
       if (m === "GET" && p.length === 1) {
         const pour = url.searchParams.get("pour");
-        return envoyerJson(res, 200, vueGalerie(config, { actions: actionsFile(), pour: pour && SLUG_RE.test(pour) ? pour : null, cartes: [...cartes.values()] }));
+        return envoyerJson(res, 200, vueGalerie(config, { actions: actionsFile(), pour: pour && SLUG_RE.test(pour) ? pour : null, cartes: [...cartes.values()],
+          reception: arrivees?.enReception() || [] }));
       }
       // Un fichier mis de côté par le rangement (photo ou b-roll d'avant la Galerie) : il entre dans la Galerie.
       if (m === "POST" && p[1] === "a-ranger" && p.length === 2) {
@@ -1704,6 +1800,24 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         await reglerSon(config, id, { nom: corps.nom ?? null, genre: corps.genre ?? null });
         journal("galerie_son", { genre: corps.genre || undefined });
         apresGalerie();
+        return envoyerJson(res, 200, ficheGalerie(config, id, { actions: actionsFile(), cartes: [...cartes.values()] }));
+      }
+      // Galerie d'abord (studio de Yoan) : le client corrige le type d'une vidéo (face caméra, écran, b-roll). Les liens des
+      // contenus qui s'en servent changent de dossier ; refusé si l'un d'eux est déjà au montage.
+      if (m === "POST" && p[2] === "type" && p.length === 3) {
+        if (!gda) throw new ErreurStudio("TYPE", "Ce n'est pas le bon genre de fichier pour ici.", 400);
+        const f = g.fiche(id);
+        if (!f) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
+        if (!TYPES_VIDEO.includes(String(corps.type)) || !TYPES_VIDEO.includes(f.type)) throw new ErreurStudio("TYPE", "Ce n'est pas le bon genre de fichier pour ici.", 400);
+        for (const slug of new Set((f.utilisations || []).map((u) => u.slug))) {
+          if (!existe(path.join(config.depot, "contenus", slug))) continue;
+          try { exigerMontageLibre(slug, { stadeExact: (f.utilisations || []).some((u) => u.slug === slug && u.type === "face") }); }
+          catch { throw new ErreurStudio("TROP_TARD", "Ce fichier sert déjà à un montage commencé : son type ne change plus d'ici.", 409); }
+        }
+        if (corps.type !== f.type) await outilGalerie(config, ["type", id, String(corps.type)]);
+        journal("galerie_type", { type: corps.type });
+        apresGalerie();
+        rafraichir();
         return envoyerJson(res, 200, ficheGalerie(config, id, { actions: actionsFile(), cartes: [...cartes.values()] }));
       }
       if (m === "POST" && p[2] === "redecrire" && p.length === 3) {
@@ -1876,6 +1990,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
 
   function ecouter() {
     brancherVeilleurs();
+    arrivees?.demarrer();
     rafraichir();
     // Reprise : un fichier entré dans la Galerie sans description (arrêt pendant un rangement) repart dans la file.
     try { if (existe(config.galerie)) apresGalerie(); } catch { /* Galerie illisible */ }
@@ -1887,6 +2002,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
 
   async function fermer() {
     ressources.fermer();
+    arrivees?.arreter();
     clearInterval(periodique);
     clearInterval(ping);
     clearInterval(attentes);

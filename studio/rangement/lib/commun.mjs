@@ -87,6 +87,13 @@ export function lireConfig(fichier) {
     // galerieSons (studio de Yoan, 30/11/2026) : la Galerie garde aussi des sons (bruitages et musiques) pour le montage.
     // Faux chez Romain : un fichier audio y est refusé comme avant.
     galerieSons: CLIENT.galerie_sons === true,
+    // galerieDAbord (studio de Yoan, 30/11/2026) : tout ce qui arrive entre dans la Galerie, le client choisit lui-même
+    // les fichiers de chaque vidéo ; types de la Galerie lus dans le fichier du client. Faux chez Romain : comme avant.
+    galerieDAbord: c.galerie_d_abord !== false && CLIENT.galerie_d_abord === true,
+    typesGalerie: Array.isArray(CLIENT.galerie_types) ? CLIENT.galerie_types : null,
+    retardH: Number(CLIENT.rangement?.retard_h) > 0 ? Number(CLIENT.rangement.retard_h) : null,
+    // La Corbeille du Mac (fin de montage, Galerie d'abord) : réglable pour un bac à sable.
+    corbeille: deplier(c.corbeille || '~/.Trash'),
     brut: c,
   };
 }
@@ -302,15 +309,16 @@ export const CALME_S = () => Number(process.env.ARRIVEES_CALME_S ?? 20);
 // cours de réception (en_cours : même forme, taille du moment) et ceux à extension partielle (partiels : noms),
 // pour pouvoir dire « attends que l'envoi soit fini ». Un fichier en cours n'est jamais compté comme reçu.
 // audio : compter aussi les mémos vocaux (seulement quand le plan attend une voix, voir voixAttendues).
-export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), audio = false, media = null } = {}) {
+export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), audio = false, media = null, sourcesConnues = null } = {}) {
   const r = { fichiers: [], partiels: [], en_cours: [], sorties: [] };
   if (!dossier || !fs.existsSync(dossier)) return r;
   const seuil = depuis instanceof Date ? depuis.getTime() : Number(depuis) || 0;
   const calme = CALME_S() * 1000;
   const noms = fs.readdirSync(dossier);
   // sorties : la sortie principale d'un tournage enregistré source par source (voir sourceEnregistreur), ni comptée,
-  // ni rangée, ni dans la Galerie ; laissée où elle est.
-  const sources = horodatagesSources(noms, media);
+  // ni rangée, ni dans la Galerie ; laissée où elle est. sourcesConnues (Galerie d'abord) : les noms des sources déjà
+  // entrées dans la Galerie, pour reconnaître la sortie principale restée seule dans les Téléchargements.
+  const sources = horodatagesSources([...noms, ...(sourcesConnues || [])], media);
   for (const nom of noms) {
     if (nom.startsWith('.')) continue;
     const chemin = path.join(dossier, nom);

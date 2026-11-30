@@ -177,8 +177,8 @@ racontent, le montage les sert sans les couvrir.
   plan, la brique `ecran-partage` (son SKILL.md) cale l'écran sur elle (même horodatage : d'office, le son contrôle ;
   sinon par le son) et recadre l'écran sur sa mindmap. Un refus (`SYNCHRO_...`) : tu
   t'arrêtes et tu lui dis la phrase du message en mots simples ; jamais de montage sur un calage pas sûr. Pas
-  d'enregistrement d'écran rangé : demande-lui de l'ajouter (« Ajouter une vidéo », type « Enregistrement d'écran »), puis
-  arrête-toi.
+  d'enregistrement d'écran dans le contenu : demande-lui de le prendre dans sa Galerie (« Choisir dans la Galerie », dans
+  l'onglet Montage de la vidéo ; il y arrive tout seul avec sa caméra), puis arrête-toi.
 - Une coupe coupe les deux moitiés au même instant : elle se voit, et c'est normal dans ce format (pas de geste forcé
   pour la cacher ; un faisceau sur un vrai changement de sujet, au plus). Choisis les prises en le sachant.
 - Ce qu'on garde de son style : le hook (titre derrière sa tête, hook secondaire), ses sous-titres (posés sur la

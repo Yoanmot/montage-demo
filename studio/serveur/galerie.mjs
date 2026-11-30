@@ -7,14 +7,16 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { CODE } from "./config.mjs";
-import { lireJson, existe, isoZurich } from "./outils.mjs";
+import { lireJson, existe, isoZurich, lister } from "./outils.mjs";
+import { estMonte } from "./stades.mjs";
 import { executer, lireVerdict } from "./commandes.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { contact, clientActif } from "./client.mjs";
 import {
-  Galerie, dossierGalerie, ID_GALERIE, ecart, postes, plansEffectifs, photosDesSlides, validerDescription, consigneDescription,
-  bloquantsSuppression, reservationsStock, brollsPartages, sonsActifs,
+  Galerie, dossierGalerie, ID_GALERIE, ecart, postes, lienVersId, plansEffectifs, photosDesSlides, validerDescription, consigneDescription,
+  bloquantsSuppression, reservationsStock, brollsPartages, sonsActifs, galerieDAbord, typesGalerie, TYPES_VIDEO,
 } from "../rangement/lib/galerie.mjs";
+import { titreProvisoire } from "../rangement/lib/analyse.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
 
 export { ID_GALERIE, dossierGalerie };
@@ -49,25 +51,63 @@ function texteRecherche(f) {
     f.origine?.ligne, f.origine?.vu].filter(Boolean).join(" ");
 }
 
-function resume(f, enFile, reservations = null) {
+// Le titre d'un fichier : le nom d'un son ; la description d'un b-roll ou d'une photo ; la première phrase d'une face
+// caméra (Galerie d'abord) ; sinon rien (l'interface dit « Description en cours »).
+function titreFichier(f) {
+  if (f.type === "son") return f.son?.nom || null;
+  if (f.description?.titre && (f.type === "b-roll" || f.type === "photo")) return f.description.titre;
+  return f.titre_auto || f.description?.titre || null;
+}
+
+// La Galerie d'abord (studio de Yoan) : ce qu'on dit en plus d'un fichier arrivé : son tournage (plan, sinon jour), où en
+// est son analyse, son type et qui l'a choisi, l'autre moitié d'un enregistrement caméra + écran, un titre provisoire.
+function enPlus(f, paires) {
+  const o = f.origine || {};
+  const autre = o.paire ? (paires.get(o.paire) || []).find((x) => x.id !== f.id) || null : null;
+  let titre = titreFichier(f);
+  if (!titre && f.type === "ecran" && autre) { const t = titreFichier(autre); if (t) titre = `Écran de « ${t} »`; }
+  return {
+    ...(titre ? { titre } : { titre: null, titre_provisoire: titreProvisoire(f.type, f.pris_le) }),
+    tournage_cle: o.tournage ? `plan:${o.tournage}` : o.jour ? `jour:${o.jour}` : f.pris_le ? `jour:${String(f.pris_le).slice(0, 10)}` : null,
+    tournage_plan: o.tournage || null, tournage_jour: o.jour || (f.pris_le ? String(f.pris_le).slice(0, 10) : null),
+    analyse: f.analyse?.etat || null, type_par: f.type_par || null, type_raison: f.type_raison || null,
+    parole: f.parole?.debut ? f.parole.debut.slice(0, 160) : null,
+    ...(autre ? { paire: { id: autre.id, type: autre.type, source: autre.origine?.source || null } } : {}),
+  };
+}
+
+function resume(f, enFile, reservations = null, paires = null) {
   // Un brief qui compte dessus (plan pris dans la Galerie, lien posé seulement avant le montage) l'utilise déjà.
   const slugs = [...new Set([...(f.utilisations || []).map((u) => u.slug), ...((reservations?.get(f.id)) || []).map((r) => r.slug)])];
   // Un son n'a pas de description écrite par une session : son nom et son genre (bruitage ou musique) en tiennent lieu.
   const son = f.type === "son";
+  // Une face caméra ou un écran (Galerie d'abord) non plus : son titre vient de ce qu'il dit.
+  const sansDescription = son || f.type === "face" || f.type === "ecran";
   return {
-    id: f.id, type: f.type, titre: son ? f.son?.nom || null : f.description?.titre || null,
+    id: f.id, type: f.type, titre: titreFichier(f),
+    ...(paires ? enPlus(f, paires) : {}),
     ...(son ? { son: { nom: f.son?.nom || null, genre: f.son?.genre || null, par: f.son?.par || "studio" } } : {}), taille: f.taille || 0, duree_s: f.duree_s ?? null,
     orientation: f.orientation || null, pris_le: f.pris_le || null, ajoute_le: f.ajoute_le || null,
     utilise: slugs.length, contenus: slugs,
-    description: son ? "sans" : enFile.has(f.id) ? "en_cours" : f.description ? "faite" : f.description_erreur ? "erreur" : "a_faire",
+    description: sansDescription ? "sans" : enFile.has(f.id) ? "en_cours" : f.description ? "faite" : f.description_erreur ? "erreur" : "a_faire",
     url: urlFichier(f), vignette_url: urlVignette(f), recherche: texteRecherche(f),
   };
 }
 
 // GET /api/galerie : tous les fichiers (le plus récent d'abord), les compteurs et la place prise.
-export function vueGalerie(config, { actions = [], pour = null, cartes = [] } = {}) {
+// Les fichiers d'un même enregistrement caméra + écran (Galerie d'abord) : horodatage -> fiches.
+function lesPaires(fichiers) {
+  const r = new Map();
+  for (const f of fichiers) if (f.origine?.paire) r.set(f.origine.paire, [...(r.get(f.origine.paire) || []), f]);
+  return r;
+}
+
+export function vueGalerie(config, { actions = [], pour = null, cartes = [], reception = [] } = {}) {
   const g = galerieDe(config);
   const enFile = descriptions(actions);
+  const gda = galerieDAbord(config);
+  const index = g.index().fichiers;
+  const paires = gda ? lesPaires(index) : null;
   const sorties = pour ? postes(config.depot) : null;
   const reservations = reservationsStock(config.depot);
   const partage = brollsPartages(config);
@@ -75,18 +115,37 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [] } = 
   // Pour un contenu (sélecteur du brief, du montage, d'une slide) : ce qui peut y resservir, et sinon pourquoi.
   // Chez un client qui partage ses b-rolls (réglage « reutiliser_brolls », studio de Yoan) : le sélecteur sert à son
   // propre choix, tout b-roll y est sélectionnable ; les autres vidéos qui s'en servent sont dites, sans bloquer.
-  const fichiers = g.index().fichiers.map((f) => {
-    const r = resume(f, enFile, reservations);
+  const fichiers = index.map((f) => {
+    const r = resume(f, enFile, reservations, paires);
     if (!pour) return r;
+    // Galerie d'abord : le choix du client pour sa vidéo ; ce qui y est déjà est dit (il ne se choisit pas deux fois).
+    if (gda) r.dans_ce_contenu = (f.utilisations || []).some((u) => u.slug === pour);
     const e = ecart(f, config.depot, { pour, sorties, reservations, partage });
-    if (partage && f.type === "b-roll") {
+    if ((partage && f.type === "b-roll") || (gda && f.type !== "son")) {
       const aussi = r.contenus.filter((s) => s !== pour).map((s) => ({ slug: s, titre: titres.get(s) || s }));
       return { ...r, reutilisable: true, raison: null, attendre: 0, aussi_dans: aussi };
     }
     return { ...r, reutilisable: e.reutilisable, raison: e.raison, attendre: e.attendre };
   });
+  // Galerie d'abord : les tournages (plan, sinon jour d'arrivée), du plus récent au plus ancien, et ce qui arrive.
+  const extra = {};
+  if (gda) {
+    const t = new Map();
+    for (const f of fichiers) {
+      if (!f.tournage_cle) continue;
+      const x = t.get(f.tournage_cle) || { cle: f.tournage_cle, plan: f.tournage_plan, jour: f.tournage_jour, n: 0, dernier: "" };
+      x.n++;
+      if (String(f.ajoute_le || "") > x.dernier) x.dernier = String(f.ajoute_le || "");
+      t.set(f.tournage_cle, x);
+    }
+    extra.tournages = [...t.values()].sort((a, b) => b.dernier.localeCompare(a.dernier));
+    extra.types = Object.fromEntries(typesGalerie(config).map((x) => [x.id, fichiers.filter((f) => f.type === x.id).length]));
+    extra.reception = reception.map((x) => ({ type: x.type, taille: x.taille }));
+    extra.en_analyse = fichiers.filter((f) => f.analyse && f.analyse !== "faite" && f.analyse !== "erreur").length;
+  }
   return {
     ...(pour && partage ? { brolls_partages: true } : {}),
+    ...(gda ? { galerie_d_abord: true, ...extra } : {}),
     fichiers,
     total: fichiers.length,
     photos: fichiers.filter((f) => f.type === "photo").length,
@@ -136,12 +195,15 @@ export function ficheGalerie(config, id, { actions = [], cartes = [] } = {}) {
     const t = lireJson(path.join(config.depot, "tournages", `${f.origine.tournage}.json`), null);
     tournage = t ? { id: f.origine.tournage, cree_le: t.cree_le || null } : { id: f.origine.tournage, cree_le: null };
   }
+  const paires = galerieDAbord(config) ? lesPaires(g.index().fichiers) : null;
   return {
-    ...resume(f, descriptions(actions), reservations),
+    ...resume(f, descriptions(actions), reservations, paires),
+    ...(paires ? { types_possibles: TYPES_VIDEO.includes(f.type) ? typesGalerie(config).filter((t) => TYPES_VIDEO.includes(t.id)) : [],
+      parole_entiere: f.parole?.debut || null } : {}),
     description_detail: f.description || null,
     description_erreur: f.description_erreur?.message || null,
     nom_origine: f.nom_origine || null,
-    origine: { genre: f.origine?.genre || "ajout", ligne: f.origine?.ligne || null, tournage },
+    origine: { genre: f.origine?.genre || "ajout", ligne: f.origine?.ligne || null, tournage, jour: f.origine?.jour || null },
     utilisations,
     supprimable: bloquants.length ? { ok: false, slug: bloquants[0], titre: b?.titre || bloquants[0], format: b?.format || null } : { ok: true },
     ecart: ecart(f, config.depot, { sorties, reservations }),
@@ -199,7 +261,8 @@ export function galerieSansChemins(config) {
     version: 1,
     regle: { ecart_min_videos: 3 },
     // Les sons servent au montage seulement : pas dans la copie du head of content (ses plans et ses photos).
-    fichiers: g.index().fichiers.filter((f) => f.type !== "son").map((f) => {
+    // Ni ses faces caméra ni ses écrans (Galerie d'abord) : ce ne sont pas des plans à proposer.
+    fichiers: g.index().fichiers.filter((f) => f.type === "b-roll" || f.type === "photo").map((f) => {
       const { fichier, vignettes, nom_origine, ...reste } = f;
       return { ...reste, ecart: ecart(f, config.depot, { sorties, reservations }) };
     }),
@@ -344,7 +407,10 @@ export function retoucherDescription(config, id, description) {
 
 // Les fichiers qui attendent leur description (ni décrits, ni en échec) : la file les prend un par un.
 export function aDecrire(config) {
-  return galerieDe(config).index().fichiers.filter((f) => f.type !== "son" && !f.description && !f.description_erreur).map((f) => f.id);
+  // Galerie d'abord : seulement un b-roll ou une photo dont l'analyse est finie (avant, son type n'est pas sûr) ; une
+  // face caméra ou un écran ne se décrit pas (son titre vient de ce qu'il dit).
+  return galerieDe(config).index().fichiers.filter((f) => (f.type === "b-roll" || f.type === "photo") && !f.description && !f.description_erreur
+    && (!f.analyse || f.analyse.etat === "faite" || f.analyse.etat === "erreur")).map((f) => f.id);
 }
 
 // L'action de description est finie quand la fiche porte une description écrite par elle (ou que le fichier est parti).
@@ -371,4 +437,61 @@ export async function reglerSon(config, id, { nom = null, genre = null } = {}) {
   if (nom != null) args.push("--nom", String(nom));
   if (genre != null) args.push("--genre", String(genre));
   await outilGalerie(config, args, { delaiMs: 60000 });
+}
+
+// ---------------------------------------------------------------- la Galerie d'abord (studio de Yoan)
+
+// Ce qui est dans la Galerie pour un plan de tournage (fichiers arrivés pendant ce tournage), et ce qui arrive en ce
+// moment : la dernière étape du plan le montre à la place de la vérification et du rangement.
+export function galerieDuPlan(config, id, reception = []) {
+  const fiches = galerieDe(config).index().fichiers.filter((f) => f.origine?.tournage === id);
+  const par = (t) => fiches.filter((f) => f.type === t).length;
+  return {
+    total: fiches.length, videos: fiches.filter((f) => f.type !== "photo" && f.type !== "son").length, photos: par("photo"),
+    face: par("face"), ecran: par("ecran"), brolls: par("b-roll"),
+    en_analyse: fiches.filter((f) => f.analyse && !["faite", "erreur"].includes(f.analyse.etat)).length,
+    reception: reception.map((x) => ({ type: x.type, taille: x.taille })),
+  };
+}
+
+// La fin de montage d'un reel (Galerie d'abord) : ouverte quand la vidéo est fabriquée (une vidéo montée dans face/) et
+// qu'aucun montage ne tourne. Pour chaque fichier de la Galerie posé dans ce contenu : ce qui est proposé (face caméra
+// et écran : supprimer ; b-roll et photo : garder), et s'il peut partir (pas s'il sert à un autre contenu pas encore
+// posté, dit avec son titre). `fait` : le bilan du dernier tri (STUDIO_HOME/fin-montage/<slug>.json).
+export function finDeMontage(config, slug, { actif = false, actions = [], cartes = [] } = {}) {
+  if (!galerieDAbord(config)) return null;
+  const faceDir = path.join(config.media, slug, "face");
+  const monte = lister(faceDir).some((e) => !e.isDirectory() && estMonte(e.name));
+  const montage = actif || actions.some((a) => a.slug === slug && a.type === "montage" && ["en_cours", "en_file"].includes(a.statut));
+  const titres = new Map(cartes.filter((c) => c.slug).map((c) => [c.slug, c.titre || c.slug]));
+  const g = galerieDe(config);
+  const paires = lesPaires(g.index().fichiers);
+  const reservations = reservationsStock(config.depot);
+  const vus = new Set();
+  const fichiers = [];
+  for (const sous of ["face", "ecran", "b-roll", "photos"]) {
+    for (const e of lister(path.join(config.media, slug, sous))) {
+      const l = e.isDirectory() ? null : lienVersId(e.name);
+      if (!l || vus.has(l.id)) continue;
+      const f = g.fiche(l.id);
+      if (!f) continue;
+      vus.add(l.id);
+      const autres = bloquantsSuppression(f, config.depot, { reservations }).filter((x) => x !== slug);
+      const r = resume(f, new Map(), reservations, paires);
+      fichiers.push({
+        id: f.id, type: f.type, titre: r.titre || r.titre_provisoire || null, vignette_url: r.vignette_url, taille: f.taille || 0, duree_s: f.duree_s ?? null,
+        propose: (f.type === "face" || f.type === "ecran") && !autres.length ? "supprimer" : "garder",
+        supprimable: !autres.length, ...(autres.length ? { utilise_par: { slug: autres[0], titre: titres.get(autres[0]) || autres[0] } } : {}),
+      });
+    }
+  }
+  const ordre = ["face", "ecran", "b-roll", "photo"];
+  fichiers.sort((a, b) => ordre.indexOf(a.type) - ordre.indexOf(b.type));
+  const fait = lireJson(path.join(config.home, "fin-montage", `${slug}.json`), null);
+  return {
+    ouvert: monte && !montage, monte, montage_en_cours: montage, fichiers,
+    fait: fait?.le ? { le: fait.le, corbeille: (fait.fichiers || []).filter((x) => x.choix === "corbeille").length,
+      garde: (fait.fichiers || []).filter((x) => x.choix === "garder").length,
+      liberes: (fait.fichiers || []).filter((x) => x.choix === "corbeille").reduce((n, x) => n + (Number(x.taille) || 0), 0) } : null,
+  };
 }

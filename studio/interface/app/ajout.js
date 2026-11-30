@@ -20,9 +20,21 @@ const NOM_ENREGISTREMENT = /^\d{4}-\d{2}-\d{2}[ _]\d{2}-\d{2}-\d{2}\.[a-z0-9]+$/
 // Enregistré source par source (29/11) : « 2026-11-29 15-10-00 screen.mov » est l'écran, « ... cam.mov » la webcam.
 const NOM_SOURCE = /^\d{4}-\d{2}-\d{2}[ _]\d{2}-\d{2}-\d{2}[ _-](cam|camera|webcam|screen|ecran|display)(-\d+)?\.[a-z0-9]+$/i;
 
+// Les mots de la zone : « ranger » chez Romain ; chez un client « Galerie d'abord » (studio de Yoan), la vidéo entre dans
+// sa Galerie et elle est posée dans cette vidéo : on ne parle plus de rangement.
+const MOTS = {
+  ranger: { note: "Ou glisse-la ici depuis ton Mac. J'en range une copie : ton fichier reste où il est.", un: "Ranger ici", plusieurs: (n) => `Ranger les ${n} ici`,
+    cours: "Je range...", fait: "Rangée", pasFait: "Pas rangée.", arrete: "Envoi arrêté : rien n'est rangé.", retirer: "Ne pas ranger",
+    format: "Je ne sais ranger que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG).", annonce: (n) => (n > 1 ? `${n} fichiers rangés dans tes vidéos.` : "Rangée dans tes vidéos.") },
+  galerie: { note: "Ou glisse-la ici depuis ton Mac. Elle va aussi dans ta Galerie : ton fichier reste où il est.", un: "L'ajouter à cette vidéo", plusieurs: (n) => `Ajouter les ${n} à cette vidéo`,
+    cours: "Je l'ajoute...", fait: "Ajoutée", pasFait: "Pas ajoutée.", arrete: "Envoi arrêté : rien n'est ajouté.", retirer: "Ne pas ajouter",
+    format: "Je ne garde que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG).", annonce: (n) => (n > 1 ? `${n} fichiers ajoutés à cette vidéo.` : "Ajoutée à cette vidéo.") },
+};
+
 export class AjoutVideos {
-  constructor({ slug, api, apres, ecran = false }) {
+  constructor({ slug, api, apres, ecran = false, galerie = false }) {
     this.slug = slug; this.api = api; this.apres = apres;
+    this.mots = galerie ? MOTS.galerie : MOTS.ranger;
     this.types = ecran ? [...TYPES, TYPE_ECRAN] : TYPES;
     this.lignes = [];        // { f, type, refus, etat: "pret"|"envoi"|"range"|"erreur"|"arrete", message, n }
     this.envoi = null;       // { arreter } pendant un envoi
@@ -54,7 +66,7 @@ export class AjoutVideos {
     this.lignes = this.lignes.filter((l) => l.etat === "pret");
     for (const f of fichiers) {
       const g = genre(f.name);
-      const refus = !g ? "Je ne sais ranger que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG)."
+      const refus = !g ? this.mots.format
         : f.size > MAX ? "Trop lourd : 20 Go au plus." : f.size === 0 ? "Ce fichier est vide." : null;
       const source = g === "video" && this.types.includes(TYPE_ECRAN) ? NOM_SOURCE.exec(f.name)?.[1]?.toLowerCase() : null;
       const cam = ["cam", "camera", "webcam"].includes(source);
@@ -69,7 +81,7 @@ export class AjoutVideos {
     const choisir = el("button", { class: "bouton bouton-petit", type: "button", disabled: this.envoi ? true : null, html: `${icone("plus")}<span>Ajouter une vidéo</span>` });
     choisir.addEventListener("click", () => this.input.click());
     const tete = el("div", { class: "ajout-tete" }, choisir,
-      el("span", { class: "ajout-note" }, "Ou glisse-la ici depuis ton Mac. J'en range une copie : ton fichier reste où il est."));
+      el("span", { class: "ajout-note" }, this.mots.note));
     const a = this.racine;
     a.replaceChildren(this.input, tete);
     if (!this.lignes.length) return;
@@ -82,7 +94,7 @@ export class AjoutVideos {
       stop.addEventListener("click", () => this.envoi?.arreter());
       pied.append(stop);
     } else if (prets) {
-      const go = el("button", { class: "bouton bouton-plein bouton-petit ajout-envoyer", type: "button", html: `${icone("envoyer")}<span>${prets > 1 ? `Ranger les ${prets} ici` : "Ranger ici"}</span>` });
+      const go = el("button", { class: "bouton bouton-plein bouton-petit ajout-envoyer", type: "button", html: `${icone("envoyer")}<span>${prets > 1 ? this.mots.plusieurs(prets) : this.mots.un}</span>` });
       go.addEventListener("click", () => this.envoyer());
       const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler");
       non.addEventListener("click", () => { this.lignes = []; this.dessiner(); });
@@ -108,11 +120,11 @@ export class AjoutVideos {
     else if (l.etat === "envoi") {
       fin = el("span", { class: "ajout-progres" },
         el("progress", { max: "100", value: String(l.n), "aria-label": `Envoi de ${l.f.name}` }),
-        el("span", { class: "ajout-pct" }, l.n >= 100 ? "Je range..." : `${l.n} %`));
-    } else if (l.etat === "range") fin = el("span", { class: "ajout-etat ajout-ok", html: `${icone("coche")}<span>Rangée</span>` });
-    else fin = el("span", { class: "ajout-etat ajout-erreur" }, l.message || "Pas rangée.");
+        el("span", { class: "ajout-pct" }, l.n >= 100 ? this.mots.cours : `${l.n} %`));
+    } else if (l.etat === "range") fin = el("span", { class: "ajout-etat ajout-ok", html: `${icone("coche")}<span>${this.mots.fait}</span>` });
+    else fin = el("span", { class: "ajout-etat ajout-erreur" }, l.message || this.mots.pasFait);
     const retirer = l.etat === "pret" || l.etat === "refus"
-      ? el("button", { class: "bouton-icone ajout-retirer", type: "button", "aria-label": `Ne pas ranger ${l.f.name}`, html: icone("croix") })
+      ? el("button", { class: "bouton-icone ajout-retirer", type: "button", "aria-label": `${this.mots.retirer} ${l.f.name}`, html: icone("croix") })
       : null;
     retirer?.addEventListener("click", () => { this.lignes.splice(i, 1); this.dessiner(); });
     return el("li", { class: `ajout-ligne ajout-${l.etat}`, dataset: { i: String(i) } }, el("span", { class: "ajout-fichier" }, nom, poids), fin, retirer);
@@ -130,7 +142,7 @@ export class AjoutVideos {
         const li = this.racine.querySelector(`.ajout-ligne[data-i="${this.lignes.indexOf(l)}"]`);
         const p = li?.querySelector("progress"); const t = li?.querySelector(".ajout-pct");
         if (p) p.value = n;
-        if (t) t.textContent = n >= 100 ? "Je range..." : `${n} %`;
+        if (t) t.textContent = n >= 100 ? this.mots.cours : `${n} %`;
       };
       const tache = this.api.envoyerFichier(this.slug, l.f, l.type, majProgres);
       this.envoi = { arreter: () => { arrete = true; tache.arreter(); } };
@@ -140,12 +152,12 @@ export class AjoutVideos {
         l.etat = "range"; ranges++;
       } catch (e) {
         l.etat = e.code === "ARRETE" ? "arrete" : "erreur";
-        l.message = e.code === "ARRETE" ? "Envoi arrêté : rien n'est rangé." : e.message;
+        l.message = e.code === "ARRETE" ? this.mots.arrete : e.message;
       }
       this.envoi = null;
       this.dessiner();
     }
-    if (ranges) annoncer(ranges > 1 ? `${ranges} fichiers rangés dans tes vidéos.` : "Rangée dans tes vidéos.");
+    if (ranges) annoncer(this.mots.annonce(ranges));
     // Tout est rangé : la liste se referme, la vidéo apparaît dans la grille.
     if (this.lignes.every((l) => l.etat === "range")) this.lignes = [];
     this.dessiner();

@@ -100,6 +100,10 @@ export function creerApiServeur() {
     redecrireGalerie: (id) => appel("POST", `/api/galerie/${enc(id)}/redecrire`, {}),
     supprimerGalerie: (id) => appel("POST", `/api/galerie/${enc(id)}/supprimer`, {}),
     reglerSon: (id, corps) => appel("POST", `/api/galerie/${enc(id)}/son`, corps),
+    // Galerie d'abord (studio de Yoan) : le type d'une vidéo, le choix des fichiers d'une vidéo, la fin de montage.
+    typeGalerie: (id, type) => appel("POST", `/api/galerie/${enc(id)}/type`, { type }),
+    choisirGalerie: (slug, ids) => appel("POST", `/api/cartes/${enc(slug)}/galerie/choisir`, { ids }),
+    finMontage: (slug, choix) => appel("POST", `/api/cartes/${enc(slug)}/fin-montage`, { choix }),
     versGalerie: (fichier) => appel("POST", "/api/galerie/a-ranger", { fichier }),
     poserGalerie: (slug, id, slide = null) => appel("POST", `/api/cartes/${enc(slug)}/galerie/poser`, { id, ...(slide ? { slide } : {}) }),
     retirerGalerie: (slug, id, slide = null) => appel("POST", `/api/cartes/${enc(slug)}/galerie/retirer`, { id, ...(slide ? { slide } : {}) }),

@@ -60,13 +60,17 @@ export function alerteConnexion(client, { maintenant = Date.now(), racine = proc
 }
 
 // home : le dossier du studio (config.home), où le garde note s'il peut lire le dossier d'arrivée.
-export function alerteArrivees(home) {
+// galerie : la Galerie d'abord (studio de Yoan) : ce qui arrive entre dans la Galerie, on ne parle pas de rangement.
+export function alerteArrivees(home, { galerie = false } = {}) {
   const a = home ? lireJson(path.join(home, "acces-arrivees.json"), null) : null;
   if (!a || a.ok !== false) return null;
   return { id: "arrivees", genre: "attention",
-    texte: `Ton studio n'a pas le droit d'ouvrir ton dossier Téléchargements : les vidéos que tu envoies par AirDrop ne peuvent pas être rangées toutes seules. Tu peux toujours les ajouter avec « Ajouter une vidéo ». Préviens ${contact()} : une autorisation est à donner dans les réglages de ton Mac.` };
+    texte: galerie
+      ? `Ton studio n'a pas le droit d'ouvrir ton dossier Téléchargements : les vidéos que tu envoies par AirDrop ne peuvent pas arriver toutes seules dans ta Galerie. Tu peux toujours les ajouter avec « Ajouter » dans ta Galerie. Préviens ${contact()} : une autorisation est à donner dans les réglages de ton Mac.`
+      : `Ton studio n'a pas le droit d'ouvrir ton dossier Téléchargements : les vidéos que tu envoies par AirDrop ne peuvent pas être rangées toutes seules. Tu peux toujours les ajouter avec « Ajouter une vidéo ». Préviens ${contact()} : une autorisation est à donner dans les réglages de ton Mac.` };
 }
 
 export function alertes(config, client, options = {}) {
-  return [alerteDisque(config, options), alerteConnexion(client, options), alerteArrivees(config.home)].filter(Boolean);
+  return [alerteDisque(config, options), alerteConnexion(client, options),
+    alerteArrivees(config.home, { galerie: client?.galerie_d_abord === true })].filter(Boolean);
 }

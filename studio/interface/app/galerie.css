@@ -216,3 +216,49 @@
 .gal-son-ico { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: var(--fond); color: var(--encre-2); }
 .gal-son-ico .ico { width: 28px; height: 28px; }
 .gal-son audio { width: 100%; min-width: 0; }
+
+/* La Galerie d'abord (studio de Yoan, 30/11/2026) : écran partagé en une carte, tournage, type, choix multiple, fin de
+   montage. Préfixes gal- et fin- (aucune classe partagée avec un autre écran). */
+.gal-tournage .champ { max-width: 300px; }
+.gal-paire-mini { position: absolute; right: 8px; top: 8px; width: 34%; aspect-ratio: 16 / 10; border-radius: var(--rayon-mini); overflow: hidden; background: var(--fond-3); box-shadow: 0 0 0 2px var(--fond), 0 2px 8px rgb(0 0 0 / .3); }
+.gal-paire-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gal-mini .gal-paire-mini { right: 5px; top: 5px; }
+.gal-reception { margin-bottom: 14px; }
+.gal-type { display: grid; gap: 10px; }
+.gal-type-dit { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--encre-2); }
+.gal-type-choix .champ { height: 32px; }
+.gal-parole { margin: 0; }
+.gal-mini-multi { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.gal-mini-multi .gal-mini-choix { position: relative; }
+.gal-mini-multi .gal-mini-choix .gal-media { aspect-ratio: 9 / 16; border: 2px solid transparent; }
+.gal-mini-multi li.choisie .gal-media { outline: none; border-color: var(--encre); }
+.gal-mini-multi .gal-coche { left: 6px; right: auto; }
+.gal-mini-titre { font-size: 12.5px; font-weight: 700; color: var(--encre); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gal-multi .gal-mini-pied .bouton-discret { margin-left: auto; }
+.gal-multi .gal-mini-pied .gal-prendre { margin-left: 0; }
+
+.fin-liste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.fin-ligne { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--fond); }
+.fin-media { width: 56px; aspect-ratio: 9 / 16; border-radius: var(--rayon-mini); overflow: hidden; background: var(--fond-3); display: grid; place-items: center; color: var(--encre-3); }
+.fin-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fin-media .ico { width: 20px; height: 20px; }
+.fin-corps { display: grid; gap: 2px; min-width: 0; }
+.fin-titre { font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.fin-meta { font-size: 12.5px; color: var(--encre-3); line-height: 1.4; }
+.fin-radios { display: inline-flex; gap: 4px; padding: 3px; border-radius: var(--rayon-petit); background: var(--fond-2); }
+.fin-choix { position: relative; display: inline-flex; }
+.fin-choix input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.fin-choix span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: var(--rayon-mini); font-size: 13px; font-weight: 650; color: var(--encre-2); }
+.fin-choix input:checked + span { background: var(--surface, var(--fond)); color: var(--encre); box-shadow: 0 0 0 1px var(--trait-fort); }
+.fin-choix input:focus-visible + span { outline: 2px solid var(--encre); outline-offset: 1px; }
+.fin-choix input:disabled + span { opacity: .45; }
+.fin-choix input:disabled { cursor: not-allowed; }
+@media (max-width: 860px) {
+  .fin-ligne { grid-template-columns: 48px minmax(0, 1fr); }
+  .fin-media { width: 48px; }
+  .fin-radios { grid-column: 1 / -1; justify-self: start; }
+  .fin-choix span { min-height: 44px; }
+}
+/* Les types de la Galerie d'abord sont plus nombreux : la barre passe à la ligne au lieu de déborder (téléphone). */
+.vue-galerie .gal-outils .segment, .gal-multi .gal-outils .segment { flex-wrap: wrap; max-width: 100%; }
+.telechargement + .bloc { margin-top: 28px; }

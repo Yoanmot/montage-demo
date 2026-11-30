@@ -34,6 +34,8 @@
   "reutiliser_brolls": false,
   "galerie_sons": false,
   "actions_directes": false,
+  "galerie_d_abord": false,
+  "galerie_types": null,
   "rangement": {
     "ecoute_s": null,
     "couverture": false,

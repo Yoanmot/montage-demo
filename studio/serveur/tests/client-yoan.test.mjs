@@ -41,7 +41,7 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).filter((k) => k !== "appareil").sort();
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
-  assert.deepEqual(cles(r), ["actions_directes", "appli", "branche_mise_a_jour", "claude", "config_claude", "contact", "ecran_partage", "galerie_sons", "head_of_content", "id", "label_launchd",
+  assert.deepEqual(cles(r), ["actions_directes", "appli", "branche_mise_a_jour", "claude", "config_claude", "contact", "ecran_partage", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd",
     "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "zernio"]);
   // Reconnaissance au rangement (29/11/2026) : début de la vidéo et part du texte entendue chez Yoan ; Romain comme avant.
   // 30/11/2026 : indices (plan, morceaux courts, voisins, demander plutôt que la Galerie) et délai des arrivées en retard.
@@ -62,6 +62,10 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual([r.galerie_sons, y.galerie_sons], [false, true]);
   // Actions directes (30/11) : un clic mécanique enregistré tout de suite, envoyé en fond ; chez Yoan seulement.
   assert.deepEqual([r.actions_directes, y.actions_directes], [false, true]);
+  // La Galerie d'abord (30/11) : tout arrive dans la Galerie, Yoan choisit ; types lus dans le fichier (Romain : ceux d'avant).
+  assert.deepEqual([r.galerie_d_abord, y.galerie_d_abord], [false, true]);
+  assert.equal(r.galerie_types, null);
+  assert.deepEqual(y.galerie_types.map((t) => t.id), ["face", "ecran", "b-roll", "photo", "son"]);
   assert.equal(r.reels_essai, false);
   // Les valeurs que Romain avait dans l'exemple de configuration ne bougent pas.
   const exemple = JSON.parse(fs.readFileSync(path.join(CODE, "studio.config.exemple.json"), "utf8"));

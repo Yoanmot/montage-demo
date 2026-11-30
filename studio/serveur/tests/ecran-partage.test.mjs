@@ -39,8 +39,10 @@ function requete(port, cookie, methode, chemin, { json, brut, entetes = {} } = {
   });
 }
 
+// Le rangement de l'écran partagé chez Yoan, tel qu'il était avant la Galerie d'abord (30/11/2026) : le code reste (réglage
+// « galerie_d_abord » coupé pour ce studio) ; la Galerie d'abord a ses propres tests (galerie-d-abord.test.mjs).
 async function studio(ajout = {}) {
-  const m = monde({ config: ajout });
+  const m = monde({ config: { galerie_d_abord: false, ...ajout } });
   m.contenu(SLUG, { titre: "Ma mindmap des outils" });
   m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Mindmap\n\n## Texte complet\nSalut\n");
   const s = await demarrer({ env: { ...m.env }, silencieux: true });

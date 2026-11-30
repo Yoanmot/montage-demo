@@ -14,7 +14,7 @@ import { comptesParFormat } from "./etapes.js";
 import { planning, lireQuand } from "./programmes.js";
 import { AjoutVideos } from "./ajout.js";
 import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
-import { VueGalerie, Selecteur, AjoutGalerie, phraseEcart, minutes } from "./galerie.js";
+import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids } from "./galerie.js";
 
 // Réglages de cet écran retenus par ce Mac (la période du tableau de bord) : le navigateur seulement, rien d'écrit
 // ailleurs ; sans stockage possible, la valeur par défaut.
@@ -59,6 +59,8 @@ export class Vue {
     this.studio = studio; this.api = studio.api; this.racine = racine;
     this.detail = null; this.edition = null; this.aRecharger = false; this._minuteur = null; this.jeton = 0;
     this.ajouts = new Map();   // slug -> AjoutVideos (un envoi continue quand la vue se recharge)
+    this.choix = new Map();    // slug -> ChoixGalerie (Galerie d'abord : le choix en cours survit aux mises à jour)
+    this.fins = new Map();     // slug -> { id: "garder" | "supprimer" } (fin de montage, Galerie d'abord)
     // La Galerie (lot 15) : sa vue, et ce qui reste ouvert d'un affichage à l'autre (sélecteurs, envois d'une slide).
     this.galerie = new VueGalerie(this);
     this.ouvertsGalerie = new Map();   // clé (slide ou plan) -> "selecteur" | "ajout"
@@ -288,7 +290,7 @@ export class Vue {
     });
     majBouton();
     return this.bloc(a.titre, el("div", {}, el("div", { class: "choix-liste" }, ...lignes),
-      el("div", { class: "bloc-pied" }, go, el("span", { class: "note" }, a.note))),
+      el("div", { class: "bloc-pied" }, go, el("span", { class: "note" }, this.studio.config?.galerie_d_abord ? a.note.replace("les vidéos rangées de chacune", "les vidéos de chacune") : a.note))),
     { aide: pluriel(tous.length, "dossier au même point", "dossiers au même point"), classe: "bloc-lot" });
   }
 
@@ -419,7 +421,9 @@ export class Vue {
       r.push(this.enLot(d, "mise_en_page"));
     } else if (d.stade === "tournage_prevu") {
       const t = this.studio.tournages.find((x) => x.id === d.tournage_id);
-      r.push(this.etape(`<strong>À tourner.</strong> Il est dans ton plan « ${t ? titreTournage(t, this.studio.tournages) : "de tournage"} ». Après, envoie tout sur ton Mac par AirDrop : je range chaque vidéo dans son dossier.`,
+      r.push(this.etape(`<strong>À tourner.</strong> Il est dans ton plan « ${t ? titreTournage(t, this.studio.tournages) : "de tournage"} ». ${this.studio.config?.galerie_d_abord
+        ? "Après, envoie tout sur ton Mac par AirDrop : tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage »."
+        : "Après, envoie tout sur ton Mac par AirDrop : je range chaque vidéo dans son dossier."}`,
         el("button", { class: "bouton", type: "button", html: `${icone("camera")}<span>Ouvrir le plan</span>`, onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "tournage", id: d.tournage_id || null }) })));
     }
     if (enCours(d)) r.push(this.etape("Je travaille sur ce texte en ce moment : tu pourras le retoucher quand j'aurai fini.", null, { cours: true }));
@@ -784,6 +788,8 @@ export class Vue {
   vueMontage(d) {
     const m = d.montage || { rushs: [], manquants: [] };
     const r = [];
+    // Galerie d'abord (studio de Yoan) : tout arrive dans la Galerie, il choisit lui-même les fichiers de cette vidéo.
+    const gda = Boolean(this.studio.config?.galerie_d_abord);
     const montageLance = enCours(d) || ["planche", "monte", "programme", "publie"].includes(d.stade);
     const verifiable = d.stade === "rushs_recus" && !enCours(d);
     if (verifiable) {
@@ -792,7 +798,9 @@ export class Vue {
       // Rangées à la main (« À ranger ») : ne pas dire « toutes seules ».
       const parToi = m.rushs.some((x) => x.range_par_toi);
       const qui = parToi ? (m.rushs.every((x) => x.range_par_toi) ? "Tu les as rangées ici" : "Elles sont rangées ici") : "Je les ai rangées toutes seules";
-      r.push(this.etape(`<strong>Vérifie tes vidéos.</strong> ${qui} : regarde si chacune est la bonne. Si une n'a rien à faire là, « Pas la bonne ». Si une face caméra est rangée comme plan en plus (ou l'inverse), un clic la remet à sa place. Puis envoie au montage.`, go, { aToi: true }));
+      r.push(this.etape(gda
+        ? "<strong>Vérifie tes vidéos.</strong> Ce sont celles que tu as choisies dans ta Galerie : regarde si chacune est la bonne. Si une n'a rien à faire là, « Pas la bonne » (elle reste dans ta Galerie). Si une face caméra est comptée comme plan en plus (ou l'inverse), un clic la remet à sa place. Puis envoie au montage."
+        : `<strong>Vérifie tes vidéos.</strong> ${qui} : regarde si chacune est la bonne. Si une n'a rien à faire là, « Pas la bonne ». Si une face caméra est rangée comme plan en plus (ou l'inverse), un clic la remet à sa place. Puis envoie au montage.`, go, { aToi: true }));
       r.push(this.enLot(d, "montage"));
     } else if (d.stade === "rushs_recus" || (enCours(d) && d.stade !== "planche")) {
       r.push(this.etape(`Ton monteur prépare l'aperçu de ta vidéo (une demi-heure environ). Tu peux le suivre et lui parler dans le chat ${ouChat()}.`, null, { cours: true }));
@@ -804,23 +812,44 @@ export class Vue {
       r.push(this.etape(`Ton monteur prépare l'aperçu de ta vidéo. Il s'affiche ici dès qu'il est prêt.`, null, { cours: true }));
     } else if ((d.fichiers || []).includes("video")) {
       r.push(this.etape("<strong>Ta vidéo est montée.</strong>", this.aller(d, "video", "Voir la vidéo montée", "video")));
+      if (gda) { const f = this.finMontage(d); if (f) r.push(f); }
+    } else if (gda && !m.rushs.length) {
+      r.push(this.etape("<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : coche ta face caméra, ton écran et tes plans, puis envoie au montage.", null, { aToi: true }));
     }
     if (d.medias?.apercu && d.stade === "planche") r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
     const grille = el("div", { class: "rushs-grille" }, ...m.rushs.map((x) => this.rush(d, x, verifiable)));
     // Ajouter une vidéo du Mac (19/11) : tant que le montage n'a pas commencé, ou pendant un envoi déjà lancé.
     let ajout = this.ajouts.get(d.slug);
     if (!ajout && !montageLance && !enCours(d)) {
-      ajout = new AjoutVideos({ slug: d.slug, api: this.api, apres: () => this.afficher(), ecran: Boolean(this.studio.config?.ecran_partage) });
+      ajout = new AjoutVideos({ slug: d.slug, api: this.api, apres: () => this.afficher(), ecran: Boolean(this.studio.config?.ecran_partage), galerie: gda });
       this.ajouts.set(d.slug, ajout);
     }
     const avecAjout = ajout && (ajout.actif || (!montageLance && !enCours(d)));
-    const blocRushs = this.bloc("Tes vidéos rangées", el("div", {},
-      m.rushs.length ? grille : el("p", { class: "vide-doux" }, "Aucune vidéo rangée pour l'instant."),
+    const blocRushs = this.bloc(gda ? "Les fichiers de cette vidéo" : "Tes vidéos rangées", el("div", {},
+      m.rushs.length ? grille : el("p", { class: "vide-doux" }, gda ? "Aucun fichier pour l'instant : choisis-les dans ta Galerie." : "Aucune vidéo rangée pour l'instant."),
       avecAjout ? ajout.racine : null),
       { aide: pluriel(m.rushs.length, "fichier", "fichiers"), classe: avecAjout ? "bloc-ajout" : "" });
     if (avecAjout) ajout.brancher(blocRushs);
     // Lot 15 : un plan filmé en plus pris dans la Galerie (un plan arrivé sans contenu, ou déjà tourné pour un autre).
-    if (!montageLance && !enCours(d)) {
+    if (gda && !montageLance && !enCours(d)) {
+      // Le choix multiple, ouvert d'office tant que la vidéo n'a pas de fichier ; rien n'y est coché d'avance.
+      const cle = `montage:${d.slug}`;
+      const ouvert = this.ouvertsGalerie.has(cle) ? this.ouvertsGalerie.get(cle) === "selecteur" : !m.rushs.length;
+      const bt = el("button", { class: `bouton ${ouvert ? "" : "bouton-plein"} bouton-petit`, type: "button", "aria-expanded": String(ouvert), html: `${icone("galerie")}<span>Choisir dans la Galerie</span>` });
+      bt.addEventListener("click", () => { this.ouvertsGalerie.set(cle, ouvert ? "ferme" : "selecteur"); this.afficher(); });
+      const z = el("div", { class: "gal-montage" }, bt);
+      if (ouvert) {
+        let c = this.choix.get(d.slug);
+        if (!c) {
+          c = new ChoixGalerie({ api: this.api, studio: this.studio, pour: d.slug, tournage: d.tournage_id || null,
+            apres: () => { this.ouvertsGalerie.set(cle, "ferme"); this.choix.delete(d.slug); this.afficher(); },
+            fermer: () => { this.ouvertsGalerie.set(cle, "ferme"); this.afficher(); } });
+          this.choix.set(d.slug, c);
+        } else c.charger();
+        z.append(c.racine);
+      }
+      blocRushs.append(z);
+    } else if (!montageLance && !enCours(d)) {
       const cle = `montage:${d.slug}`;
       const ouvert = this.ouvertsGalerie.get(cle) === "selecteur";
       const bt = el("button", { class: "bouton bouton-petit", type: "button", "aria-expanded": String(ouvert), html: `${icone("galerie")}<span>Choisir dans la Galerie</span>` });
@@ -830,12 +859,13 @@ export class Vue {
         prendre: async (id) => { await this.api.poserGalerie(d.slug, id); annoncer("C'est noté : ce plan est dans tes vidéos rangées."); this.ouvertsGalerie.delete(cle); this.afficher(); } }).racine);
       blocRushs.append(z);
     }
-    if (d.medias?.apercu && montageLance) r.push(el("details", { class: "repli" }, el("summary", { html: `${icone("fleche")}<span>Tes vidéos rangées (${m.rushs.length})</span>` }), el("div", {}, grille)));
+    if (d.medias?.apercu && montageLance) r.push(el("details", { class: "repli" }, el("summary", { html: `${icone("fleche")}<span>${gda ? "Les fichiers de cette vidéo" : "Tes vidéos rangées"} (${m.rushs.length})</span>` }), el("div", {}, grille)));
     else r.push(blocRushs);
     if (m.manquants?.length && !montageLance) {
       r.push(this.bloc("Pas encore arrivé", el("div", {},
         el("ul", { class: "manquants" }, ...m.manquants.map((x) => el("li", {}, el("strong", {}, x.titre), x.detail ? el("span", {}, x.detail) : null))),
-        el("p", { class: "vide-doux", style: "margin-top:10px" }, "Envoie-les par AirDrop : je les range ici. Tu peux aussi monter sans.")),
+        el("p", { class: "vide-doux", style: "margin-top:10px" }, gda ? "Quand ils sont dans ta Galerie, prends-les avec « Choisir dans la Galerie ». Tu peux aussi monter sans."
+          : "Envoie-les par AirDrop : je les range ici. Tu peux aussi monter sans.")),
       { aide: "prévu dans ton plan de tournage" }));
     }
     return el("div", {}, ...r);
@@ -860,7 +890,8 @@ export class Vue {
           ch.disabled = true;
           try {
             await this.api.changerType(d.slug, x.id, x.changer.vers);
-            annoncer(versFace ? "C'est noté : rangée comme vidéo face caméra." : "C'est noté : rangée comme plan filmé en plus.");
+            annoncer(this.studio.config?.galerie_d_abord ? (versFace ? "C'est noté : c'est ta face caméra." : "C'est noté : c'est un plan filmé en plus.")
+              : versFace ? "C'est noté : rangée comme vidéo face caméra." : "C'est noté : rangée comme plan filmé en plus.");
             this.afficher();
           } catch (e) { annoncer(e.message, "erreur"); ch.disabled = false; }
         });
@@ -894,7 +925,61 @@ export class Vue {
     const m = d.medias || {};
     return el("div", {}, this.etapePublication(d),
       m.video_montee ? el("video", { class: "video video-seule", src: m.video_montee, controls: true, preload: "metadata", playsinline: true, width: "340", height: "604" }) : el("p", { class: "vide-doux" }, "Pas encore de vidéo montée."),
-      m.video_montee ? this.telechargement(d) : null);
+      m.video_montee ? this.telechargement(d) : null,
+      this.finMontage(d));
+  }
+
+  // La fin de montage (Galerie d'abord, studio de Yoan) : la vidéo est fabriquée et vérifiée ; pour chaque fichier de la
+  // Galerie qui a servi, garder ou supprimer (Corbeille du Mac). Face caméra et écran sur « Supprimer », b-rolls et
+  // photos sur « Garder » ; un fichier encore utilisé par une autre vidéo pas postée ne se supprime pas (on le dit).
+  finMontage(d) {
+    const fin = d.fin_montage;
+    if (!fin) return null;
+    if (fin.fait) {
+      const t = [fin.fait.corbeille ? `${pluriel(fin.fait.corbeille, "fichier", "fichiers")} dans la Corbeille de ton Mac${fin.fait.liberes ? ` (${poids(fin.fait.liberes)} libérés)` : ""}` : null,
+        fin.fait.garde ? `${pluriel(fin.fait.garde, "fichier gardé", "fichiers gardés")} dans ta Galerie` : null].filter(Boolean).join(", ");
+      return this.bloc("Tes fichiers, après le montage", el("p", { class: "vide-doux" }, `C'est trié : ${t || "rien à trier"}. Ce qui est dans la Corbeille peut encore en sortir, tant que tu ne la vides pas.`));
+    }
+    if (!fin.ouvert || !fin.fichiers.length) return null;
+    const choix = this.fins.get(d.slug) || {};
+    this.fins.set(d.slug, choix);
+    const valeur = (x) => (x.supprimable ? choix[x.id] || x.propose : "garder");
+    const resume = el("span", { class: "note" });
+    const majResume = () => {
+      const sup = fin.fichiers.filter((x) => valeur(x) === "supprimer");
+      resume.textContent = sup.length ? `${pluriel(sup.length, "fichier", "fichiers")} pour la Corbeille, ${poids(sup.reduce((n, x) => n + (x.taille || 0), 0))} libérés.` : "Tout reste dans ta Galerie.";
+    };
+    const lignes = fin.fichiers.map((x) => {
+      const nom = `fin-${d.slug}-${x.id}`;
+      const radio = (v, t) => {
+        const i = el("input", { type: "radio", name: nom, value: v, checked: valeur(x) === v || null, disabled: v === "supprimer" && !x.supprimable ? true : null });
+        i.addEventListener("change", () => { choix[x.id] = v; majResume(); });
+        return el("label", { class: "fin-choix" }, i, el("span", {}, t));
+      };
+      const TYPES = { face: "Face caméra", ecran: "Écran", "b-roll": "B-roll", photo: "Photo" };
+      return el("li", { class: "fin-ligne" },
+        el("span", { class: "fin-media" }, x.vignette_url ? el("img", { src: x.vignette_url, alt: "", loading: "lazy" }) : el("span", { html: icone("film") })),
+        el("span", { class: "fin-corps" }, el("span", { class: "fin-titre" }, x.titre || TYPES[x.type] || "Fichier"),
+          el("span", { class: "fin-meta" }, [TYPES[x.type] || null, poids(x.taille)].filter(Boolean).join(" · ")),
+          x.utilise_par ? el("span", { class: "fin-meta" }, `Sert aussi à « ${x.utilise_par.titre} », pas encore posté : je le garde.`) : null),
+        el("span", { class: "fin-radios", role: "radiogroup", "aria-label": x.titre || TYPES[x.type] || "Fichier" }, radio("garder", "Garder"), radio("supprimer", "Supprimer")));
+    });
+    const ok = el("button", { class: "bouton bouton-plein", type: "button", html: `${icone("coche")}<span>Valider</span>` });
+    ok.addEventListener("click", async () => {
+      ok.disabled = true;
+      const corps = Object.fromEntries(fin.fichiers.map((x) => [x.id, valeur(x)]));
+      try {
+        const r = await this.api.finMontage(d.slug, corps);
+        this.fins.delete(d.slug);
+        annoncer(r?.fait?.corbeille ? `C'est fait : ${pluriel(r.fait.corbeille, "fichier", "fichiers")} dans la Corbeille.` : "C'est fait : tout reste dans ta Galerie.");
+        this.afficher();
+      } catch (e) { annoncer(e.message, "erreur"); ok.disabled = false; }
+    });
+    majResume();
+    return this.bloc("Tes fichiers, après le montage", el("div", {},
+      el("p", { class: "vide-doux" }, "Ta vidéo est fabriquée. Garde ce qui peut resservir, jette le reste : ce que tu supprimes part dans la Corbeille de ton Mac, tu peux encore l'en sortir."),
+      el("ul", { class: "fin-liste" }, ...lignes),
+      el("div", { class: "bloc-pied" }, ok, resume)), { aide: pluriel(fin.fichiers.length, "fichier", "fichiers") });
   }
 
   // Télécharger la vidéo montée (19/11), pour la poster soi-même depuis l'appli Instagram.
@@ -1222,8 +1307,22 @@ export class Vue {
   // Tant qu'un envoi est suivi sur l'écran du plan (fichier en réception, vérification qui attend, plan à
   // finir), le studio redemande où il en est : toutes les 2 s quand un fichier arrive, sinon toutes les 5 s.
   // L'écran se redessine seulement si quelque chose a changé ; on s'arrête dès qu'on quitte le plan.
-  suivreReception(id, jeton, { suivi, reception }) {
+  suivreReception(id, jeton, { suivi, reception, galerie = null }) {
     clearTimeout(this._reception);
+    // Galerie d'abord : tant que le tournage n'est pas fini, le compte de ce qui est arrivé dans la Galerie se met à jour.
+    if (galerie) {
+      if (suivi.valide_le) return;
+      const avantG = JSON.stringify(galerie);
+      this._reception = setTimeout(async () => {
+        if (jeton !== this.jeton || this.studio.sel.quoi !== "tournage" || this.studio.sel.id !== id) return;
+        let r;
+        try { r = await this.api.receptionPlan(id); } catch { r = null; }
+        if (jeton !== this.jeton) return;
+        if (r?.galerie && JSON.stringify(r.galerie) !== avantG) { this.afficher(); return; }
+        this.suivreReception(id, jeton, { suivi, reception, galerie });
+      }, galerie.reception?.length ? 2000 : 4000);
+      return;
+    }
     const arrive = Boolean(reception?.en_cours?.length);
     const attend = (suivi.envoi && !suivi.valide_le && !suivi.verification?.complet) || suivi.a_finir || suivi.rangement?.en_cours;
     if (!arrive && !attend) return;
@@ -1300,7 +1399,9 @@ export class Vue {
         el("li", {}, "Dans ton enregistreur, capture la fenêtre « Mindmap du tournage » seule, ta caméra du Mac et ton micro. Tu la choisis une seule fois : c'est la même fenêtre pour tous les reels du tournage, elle change de carte quand tu prépares le reel suivant. Tes notes, à côté, restent hors de la vidéo."),
         el("li", {}, "Avant de lancer chaque prise, regarde dans ton enregistreur que c'est bien la carte de ce reel qui s'affiche."),
         el("li", {}, "Tu parles en te baladant dans ta carte au trackpad : deux doigts pour te déplacer, pince pour zoomer, Cmd + 0 pour revoir toute la carte."),
-        el("li", {}, "Après : mets les vidéos de ton enregistreur dans tes Téléchargements. Je range ta caméra et ton écran, et je laisse de côté la vidéo d'ensemble.")));
+        el("li", {}, this.studio.config?.galerie_d_abord
+          ? "Après : mets les vidéos de ton enregistreur dans tes Téléchargements. Ta caméra et ton écran arrivent ensemble dans ta Galerie ; la vidéo d'ensemble reste où elle est."
+          : "Après : mets les vidéos de ton enregistreur dans tes Téléchargements. Je range ta caméra et ton écran, et je laisse de côté la vidéo d'ensemble.")));
   }
 
   // Le plan de tournage (lot 12) : une carte par prise, cochable ; la dernière étape (tout envoyé par
@@ -1329,7 +1430,8 @@ export class Vue {
     const redessiner = (rep) => { if (rep?.bulles) this._planPret = { ...rep, id }; this.afficher(); };
     const reception = t.reception || null;
     const arrive = Boolean(reception?.en_cours?.length);
-    this.suivreReception(id, jeton, { suivi, reception });
+    const gda = Boolean(s.config?.galerie_d_abord);
+    this.suivreReception(id, jeton, { suivi, reception, galerie: gda ? t.galerie || null : null });
 
     // Ce qui est sur le Mac pour ce plan, en direct : la taille d'un fichier en cours de réception avance.
     const lignesReception = reception && (reception.en_cours.length || (suivi.a_finir && reception.recus.length))
@@ -1344,8 +1446,13 @@ export class Vue {
       ? [reste.videos ? pluriel(reste.videos, "vidéo", "vidéos") : null, reste.photos ? pluriel(reste.photos, "photo", "photos") : null].filter(Boolean).join(" et ")
       : null;
 
+    // Galerie d'abord : ce qui est arrivé dans la Galerie pour ce tournage, dit simplement.
+    const g = t.galerie || null;
+    const dansGalerie = g ? [g.face ? pluriel(g.face, "face caméra", "faces caméra") : null, g.ecran ? pluriel(g.ecran, "écran", "écrans") : null,
+      g.brolls ? pluriel(g.brolls, "b-roll", "b-rolls") : null, g.photos ? pluriel(g.photos, "photo", "photos") : null].filter(Boolean).join(", ") : "";
     let etape;
-    if (rangement?.en_cours) etape = this.etape("<strong>Je range tes fichiers</strong> dans le dossier de chaque contenu. Ça prend quelques minutes : tu les vérifies ensuite dans « Montage ».", null, { cours: true });
+    if (gda && fini) etape = this.etape(`<strong>Tournage terminé.</strong> ${g?.total ? `Dans ta Galerie pour ce tournage : ${dansGalerie}.` : "Rien n'est encore arrivé dans ta Galerie pour ce tournage."} Choisis les fichiers de chaque vidéo dans son onglet « Montage ».`);
+    else if (rangement?.en_cours) etape = this.etape("<strong>Je range tes fichiers</strong> dans le dossier de chaque contenu. Ça prend quelques minutes : tu les vérifies ensuite dans « Montage ».", null, { cours: true });
     else if (rangement?.erreur) etape = this.etape(`<strong>Le rangement n'a pas abouti.</strong> ${rangement.erreur} Ton plan reste ici : relance le rangement avec le bouton en bas.`, null, { aToi: true });
     else if (suivi.a_finir) {
       // Rien n'est perdu : le plan reste à finir tant que ses fichiers ne sont pas rangés.
@@ -1425,7 +1532,16 @@ export class Vue {
       try { redessiner(await this.api.cocherPlan(id, "envoi", envoi.checked)); } catch (e) { annoncer(e.message, "erreur"); this.afficher(); }
     });
     const ver = !fini && suivi.envoi ? suivi.verification : null;
-    const derniere = el("article", { class: `prise prise-envoi${suivi.envoi || fini ? " faite" : ""}` },
+    // Galerie d'abord : pas de case ni de vérification ; ce qui est déjà arrivé dans la Galerie, et ce qui arrive.
+    const arriveeGda = !gda ? null : el("article", { class: `prise prise-envoi${g?.total ? " faite" : ""}` },
+      el("div", { class: "prise-tete" }, el("span", { class: "prise-sans-case", "aria-hidden": "true" }), el("span", { class: "prise-idee" }, "Envoie tes vidéos et tes photos sur ton Mac")),
+      el("p", { class: "prise-note" }, toutes.some((b) => b.ecran_partage && !b.deja)
+        ? "Par AirDrop, et mets les vidéos de ton enregistreur dans tes Téléchargements : tout arrive tout seul dans ta Galerie, rattaché à ce tournage. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."
+        : "Par AirDrop : tout arrive tout seul dans ta Galerie, rattaché à ce tournage. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."),
+      g?.total ? el("p", { class: "verif verif-ok", role: "status" }, el("span", { html: icone("coche") }), el("span", {}, `Dans ta Galerie pour ce tournage : ${dansGalerie}.${g.en_analyse ? ` Je regarde encore ${pluriel(g.en_analyse, "fichier", "fichiers")}.` : ""}`)) : null,
+      ...(g?.reception || []).map((f) => el("p", { class: "recap-charge", role: "status" }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
+        `${f.type === "photo" ? "Une photo" : "Une vidéo"} en cours de réception : ${poids(f.taille)} reçus pour l'instant.`)));
+    const derniere = arriveeGda || el("article", { class: `prise prise-envoi${suivi.envoi || fini ? " faite" : ""}` },
       el("label", { class: "prise-tete" }, envoi, el("span", { class: "prise-idee" }, "Envoie toutes tes vidéos et tes photos sur ton Mac par AirDrop")),
       el("p", { class: "prise-note" }, fini ? "Fait." : toutes.some((b) => b.ecran_partage && !b.deja)
         ? "Mets aussi les vidéos de ton enregistreur (ta caméra et ton écran) dans tes Téléchargements. Coche quand tout est là : je regarde si tout est arrivé."
@@ -1437,7 +1553,7 @@ export class Vue {
     const valider = el("button", { class: "bouton bouton-plein", type: "button", disabled: !suivi.peut_valider || null, html: `${icone("coche")}<span>Valider la fin du tournage</span>` });
     valider.addEventListener("click", async () => {
       valider.disabled = true;
-      try { redessiner(await this.api.validerTournage(id)); annoncer("Je range tes fichiers dans leurs dossiers."); }
+      try { redessiner(await this.api.validerTournage(id)); annoncer(gda ? "C'est noté : tournage terminé." : "Je range tes fichiers dans leurs dossiers."); }
       catch (e) { annoncer(e.message, "erreur"); redessiner(e.donnees); }
     });
     const encore = el("button", { class: `bouton ${suivi.a_finir ? "bouton-plein" : "bouton-discret"}`, type: "button", disabled: arrive || null,
@@ -1446,7 +1562,9 @@ export class Vue {
       encore.disabled = true;
       try { redessiner(await this.api.validerTournage(id)); annoncer("Je range ce qui est arrivé depuis."); } catch (e) { annoncer(e.message, "erreur"); encore.disabled = false; }
     });
-    const pied = fini
+    const pied = gda
+      ? (fini ? null : el("div", { class: "bloc-pied plan-pied" }, valider, el("span", { class: "note" }, "Quand tu as fini de filmer. Rien ne bouge : tes fichiers restent dans ta Galerie.")))
+      : fini
       ? (rangement?.en_cours ? null : el("div", {}, suivi.a_finir ? lignesReception : null, el("div", { class: "bloc-pied" }, encore, el("span", { class: "note" }, arrive
         ? "Le bouton s'active quand l'envoi est fini."
         : "Un fichier envoyé en retard ? Envoie-le par AirDrop, puis range-le d'ici."))))
