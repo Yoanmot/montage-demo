@@ -378,7 +378,8 @@ export class VueGalerie {
   constructor(vue) {
     this.vue = vue; this.studio = vue.studio; this.api = vue.studio.api;
     // Galerie d'abord (studio de Yoan) : « pas encore utilisés » est la vue par défaut, et on filtre aussi par tournage.
-    this.filtre = { type: "tous", libres: Boolean(vue.studio.config?.galerie_d_abord), q: "", tri: "recents", tournage: "tous" };
+    // (null : réglé à la première ouverture, quand la configuration du studio est arrivée.)
+    this.filtre = { type: "tous", libres: null, q: "", tri: "recents", tournage: "tous" };
     this.ajout = new AjoutGalerie({ api: this.api, apres: () => this.vue.afficher(), sons: () => this.sons });
     this.donnees = null;
     this.ecoute = null;   // le son qu'on écoute depuis la grille : { id, audio }
@@ -413,6 +414,7 @@ export class VueGalerie {
     try { d = await this.api.galerie(); } catch (e) { return el("article", { class: "vue" }, this.chemin(), el("p", { class: "recap-erreur" }, e.message)); }
     if (jeton !== this.vue.jeton) return null;
     this.donnees = d;
+    if (this.filtre.libres === null) this.filtre.libres = this.gda;
     this.arreterEcoute();
     const intro = el("p", { class: "vide-doux gal-intro" }, this.gda
       ? "Tout ce que tu filmes arrive ici, tout seul : tes faces caméra, tes écrans, tes b-rolls et tes photos. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."
@@ -554,8 +556,10 @@ export class VueGalerie {
     if (!this._grille) return;
     if (!l.length) {
       const sansSon = this.filtre.type === "son" && !this.filtre.q && !this.filtre.libres;
+      const toutUtilise = this.filtre.libres && !this.filtre.q && (this.donnees?.fichiers || []).length > 0;
       this._grille.replaceChildren(el("p", { class: "vide-doux" }, sansSon
-        ? "Pas encore de son. Glisse ici tes bruitages et tes musiques (MP3, WAV, M4A, AIFF), ou clique sur « Ajouter »." : "Rien ne correspond à ta recherche."));
+        ? "Pas encore de son. Glisse ici tes bruitages et tes musiques (MP3, WAV, M4A, AIFF), ou clique sur « Ajouter »."
+        : toutUtilise ? "Tout ce qui est ici sert déjà dans une vidéo. Enlève « Pas encore utilisés » pour tout revoir." : "Rien ne correspond à ta recherche."));
       return;
     }
     if (this.gda) { this._grille.replaceChildren(el("ul", { class: "gal-grille" }, ...l.map((u) => this.carteUnite(u)))); return; }
