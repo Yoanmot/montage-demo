@@ -923,8 +923,12 @@ export function montageDe(config, slug, lu, tournage) {
     manquants.push({ titre: "Enregistrement d'écran", detail: gda ? "Pas encore dans cette vidéo : prends-le dans ta Galerie avec « Choisir dans la Galerie » (il y arrive avec ta caméra)."
       : "Pas encore là : mets-le dans tes Téléchargements et range ton tournage, ou ajoute-le avec « Ajouter une vidéo », type « Enregistrement d'écran »." });
   }
+  // Galerie d'abord : une fois sa face caméra choisie, c'est lui qui a choisi les plans de cette vidéo ; une prise du plan
+  // qu'il n'a pas prise n'est pas « pas encore arrivée » (un b-roll choisi ne dit pas pour quelle prise il a été tourné :
+  // en nommer une serait au hasard, vu le 30/11 sur « C'est dommage »).
+  const choixFait = gda && faces.length > 0;
   for (const p of prises) {
-    if (p.type === "face" || servies.has(p.n)) continue;
+    if (p.type === "face" || servies.has(p.n) || choixFait) continue;
     const phrases = phrasesPour(p, slug);
     manquants.push({
       titre: p.type === "photo" ? `Photo : ${String(sujetPrise(p) || "").replace(/^./, (x) => x.toLowerCase())}` : (sujetPrise(p) || "Un plan filmé en plus"),

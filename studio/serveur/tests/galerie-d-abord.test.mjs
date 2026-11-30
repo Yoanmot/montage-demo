@@ -93,7 +93,8 @@ async function studio(client = "yoan", { avant = null } = {}) {
   // Le plan de tournage en cours, créé avant les arrivées.
   m0.json("depot/tournages/2026-11-30-1417.json", { version: 1, id: "2026-11-30-1417", cree_le: new Date(Date.now() - 3600e3).toISOString(),
     contenus: [A, B], prises: [{ n: 1, type: "face", contenus: [{ slug: A, usages: [] }] }, { n: 2, type: "b-roll", contenus: [{ slug: A, usages: [{ phrase: "pourquoi", mouvement: 1 }] }], mouvements: ["ton écran"] },
-      { n: 3, type: "face", genre: "ecran_partage", contenus: [{ slug: B, usages: [] }] }] });
+      { n: 3, type: "face", genre: "ecran_partage", contenus: [{ slug: B, usages: [] }] },
+      { n: 4, type: "b-roll", contenus: [{ slug: A, usages: [{ phrase: "encore", mouvement: 1 }] }], mouvements: ["ton micro"] }] });
   // Les sessions de description (file des actions) notent leur message dans le journal de ce monde.
   process.env.FAUX_CLAUDE_JOURNAL = m0.journalClaude;
   const s = await demarrer({ env: { ...m0.env, STUDIO_CLIENT: client }, silencieux: true });
@@ -257,7 +258,8 @@ test("Yoan : « Choisir dans la Galerie » pose face caméra, écran et b-roll c
   assert.equal(dA.stade, "rushs_recus");
   assert.deepEqual(dA.montage.rushs.map((x) => [x.type, x.galerie === true, x.range_par_toi === true]), [["face", true, true], ["b-roll", true, true]]);
   assert.equal(dA.montage.rushs[0].detail, "« C'est dommage que ça existe encore en 2026 »");
-  // Le plan : le b-roll choisi sert la prise b-roll attendue (« Pas encore arrivé » ne la redemande pas).
+  // Le plan attendait deux b-rolls, il en a choisi un : sa face caméra choisie, « Pas encore arrivé » ne redemande rien
+  // (avant : une prise nommée au hasard restait affichée).
   assert.deepEqual(dA.montage.manquants, []);
   const dB = (await api("GET", `/api/cartes/${B}`)).json;
   assert.equal(dB.stade, "rushs_recus");
@@ -322,6 +324,11 @@ test("Yoan : fin de montage, face caméra et écran à la Corbeille, b-roll gard
   assert.ok(fs.existsSync(path.join(m.media, C, "ecran", `${id.ecran}.mov`)));
   const j = JSON.parse(fs.readFileSync(path.join(g.racine, "corbeille.json"), "utf8"));
   assert.deepEqual(j.fichiers.map((x) => [x.id, x.pour]), [[id.face, A]]);
+  // Supprimer depuis la Galerie (Galerie d'abord) : dans la Corbeille aussi, jamais effacé.
+  const sup = await api("POST", `/api/galerie/${id.cam}/supprimer`, {});
+  assert.equal(sup.statut, 200, JSON.stringify(sup.json));
+  assert.ok(fs.existsSync(path.join(m.corbeille, "2026-11-30 15-10-00 cam.mov")), "la caméra dans la Corbeille, sous son nom");
+  assert.equal(g.fiche(id.cam), null);
   // Le bilan reste : la liste ne revient pas.
   d = (await api("GET", `/api/cartes/${A}`)).json;
   assert.equal(d.fin_montage.fait.corbeille, 1);

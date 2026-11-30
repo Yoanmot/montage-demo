@@ -219,6 +219,13 @@ function supprimer() {
   if (!ID_GALERIE.test(String(id || '')) || !galerie.fiche(id)) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
   return avecVerrouMedia(() => {
     try {
+      // Galerie d'abord (studio de Yoan) : jamais d'effacement définitif, le fichier part dans la Corbeille du Mac.
+      if (galerieDAbord(config)) {
+        const r = galerie.mettreALaCorbeille(id, { mediaRacine: config.media, depot: config.depot, corbeille: config.corbeille });
+        say(`CORBEILLE ${id} octets=${r.taille}`);
+        say(`OK id=${id}`);
+        return 0;
+      }
       const octets = galerie.supprimer(id, { mediaRacine: config.media, depot: config.depot });
       say(`SUPPRIME ${id} octets=${octets}`);
       say(`OK id=${id}`);
