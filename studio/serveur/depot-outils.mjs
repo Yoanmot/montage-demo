@@ -59,12 +59,12 @@ const PHRASES = {
 // La phrase d'un BLOQUE des outils du dépôt (les causes de mise à jour : pas d'internet, occupé...).
 export const phraseBloque = (code) => PHRASES[code] || MESSAGE_GENERIQUE;
 
-export async function outilDepot(config, script, args, { delaiMs = 120000 } = {}) {
+export async function outilDepot(config, script, args, { delaiMs = 120000, env = {} } = {}) {
   const fichier = path.join(config.depot, "outils", script);
   if (!existe(fichier)) throw new ErreurStudio("OUTIL_ABSENT", ABSENT, 503);
   const r = await executer("python3", [fichier, ...args], {
     cwd: config.depot,
-    env: { ...process.env, HOC_DEPOT: config.depot },
+    env: { ...process.env, HOC_DEPOT: config.depot, ...env },
     delaiMs,
   });
   const v = lireVerdict(r.sortie);

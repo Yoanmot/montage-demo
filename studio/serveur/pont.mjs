@@ -199,7 +199,7 @@ export class Pont extends EventEmitter {
   }
 
   etat(chatId) {
-    if (this.processus.has(chatId) || this.differes.has(chatId)) return "en_cours";
+    if ((this.processus.has(chatId) || this.differes.has(chatId)) && !this.discret(chatId)) return "en_cours";
     if (this.etats.has(chatId)) return this.etats.get(chatId);
     const h = this.historique(chatId).filter((m) => m.type === "etat");
     const e = h.length ? h[h.length - 1].etat : null;
@@ -285,7 +285,24 @@ export class Pont extends EventEmitter {
   // arrière-plan). Un processus qui sort juste après son tour n'en fait pas partie (mais reste « actif »).
   actives() {
     const suites = [...this.vivants].filter(([, p]) => p.suite).map(([c]) => c);
-    return [...new Set([...this.processus.keys(), ...this.differes.keys(), ...suites])];
+    return [...new Set([...this.processus.keys(), ...this.differes.keys(), ...suites])].filter((c) => !this.discret(c));
+  }
+
+  // Un tour discret (actions directes, 30/11/2026) : la suite d'un clic déjà fait (« J'ai validé le contenu »), que le
+  // modèle traite en fond. Rien n'en montre l'attente (ni « en cours » dans le chat, ni sur la carte) ; sa réponse
+  // arrive dans le chat comme une autre. Un message du client sur ce chat le rend visible (vu comme d'habitude).
+  discret(chatId) {
+    const p = this.processus.get(chatId);
+    if (p) return Boolean(p.discret);
+    const d = this.differes.get(chatId);
+    if (d) return Boolean(d.opts?.discret);
+    const v = this.vivants.get(chatId);
+    return Boolean(v && v.discret);
+  }
+
+  // Occupé pour ce que le client voit : un tour discret ne bloque pas ses retouches (il ne touche pas au texte).
+  actifVisible(chatId) {
+    return this.actif(chatId) && !this.discret(chatId);
   }
 
   // Un chat est occupé tant qu'un processus tourne pour lui (même après la fin de son tour, par exemple pendant un
@@ -298,9 +315,11 @@ export class Pont extends EventEmitter {
 
   // texte : ce que voit Romain (noté dans l'historique si `romain`) ; envoi : ce qui part au modèle ; joints : les
   // fichiers joints à son message ({ nom, fichier, genre, taille }), montrés sous sa bulle.
-  envoyer(chatId, { texte, envoi, romain = true, parFile = false, besoin = {}, joints = [] }) {
+  envoyer(chatId, { texte, envoi, romain = true, parFile = false, besoin = {}, joints = [], discret = false }) {
     if (!typeDeChat(chatId)) throw new Error(`chat inconnu : ${chatId}`);
     const le = isoZurich();
+    // Un message du client pendant un tour discret : le tour devient visible, comme s'il l'avait lancé lui-même.
+    if (!discret && this.discret(chatId)) this.rendreVisible(chatId, le);
     if (romain && (texte || joints.length)) {
       this.noter(chatId, { n: this.prochainN(chatId), le, role: "romain", type: "texte", texte: texte || "", ...(joints.length ? { joints } : {}) });
     }
@@ -338,8 +357,18 @@ export class Pont extends EventEmitter {
       this.emit("actives", this.actives());
       return { nouveau: false, attend: true };
     }
-    this.lancer(chatId, [ligne], { parFile, besoin });
+    this.lancer(chatId, [ligne], { parFile, besoin, discret });
     return { nouveau: true };
+  }
+
+  rendreVisible(chatId, le = isoZurich()) {
+    const p = this.processus.get(chatId);
+    const d = this.differes.get(chatId);
+    const v = this.vivants.get(chatId);
+    for (const x of [p, v]) if (x) { x.discret = false; if (x.opts) x.opts.discret = false; }
+    if (d?.opts) d.opts.discret = false;
+    if (p || d) this.noter(chatId, { n: this.prochainN(chatId), le, role: "studio", type: "etat", etat: "en_cours" });
+    this.emit("actives", this.actives());
   }
 
   // Les chats qui occupent une session de Claude ou en attendent une (tour, processus encore vivant, message en attente).
@@ -365,8 +394,8 @@ export class Pont extends EventEmitter {
     this.lancer(chatId, d.lignes, d.opts);
   }
 
-  lancer(chatId, lignes, { parFile = false, besoin = {}, essais = 0, sansEtat = false, neuve = false } = {}) {
-    const opts = { parFile, besoin, essais, sansEtat, neuve };
+  lancer(chatId, lignes, { parFile = false, besoin = {}, essais = 0, sansEtat = false, neuve = false, discret = false } = {}) {
+    const opts = { parFile, besoin, essais, sansEtat, neuve, discret };
     const r = reglagesChat(chatId, this.config, { besoin });
     const args = [...r.args];
     const consignes = consignesActuelles(r, this.envBase);
@@ -386,7 +415,7 @@ export class Pont extends EventEmitter {
       lignes[0] = prefixer(lignes[0], RAPPEL_NEUVE);
       this.journal("conversation_neuve", { chat_id: chatId });
     }
-    if (!sansEtat) {
+    if (!sansEtat && !discret) {
       this.noter(chatId, { n: this.prochainN(chatId), le: isoZurich(), role: "studio", type: "etat", etat: "en_cours" });
     }
     if (!fs.existsSync(r.cwd)) {
@@ -409,12 +438,12 @@ export class Pont extends EventEmitter {
     const p = {
       enfant, enAttente: lignes.length, arret: false, parFile, entreeFermee: false, fini: false, ferme: false,
       normaliseur: new Normaliseur(() => this.prochainN(chatId)), stderr: "", cwd: r.cwd, agent: r.agent,
-      consignes: consignes.empreinte, lignes: [...lignes], opts,
+      consignes: consignes.empreinte, lignes: [...lignes], opts, discret,
     };
     this.processus.set(chatId, p);
     this.vivants.set(chatId, p);
     this.noterProcessus(chatId, enfant.pid);
-    this.journal("session_lancee", { chat_id: chatId, pid: enfant.pid, reprise: args.includes("--resume"), essai: essais || undefined });
+    this.journal("session_lancee", { chat_id: chatId, pid: enfant.pid, reprise: args.includes("--resume"), essai: essais || undefined, discret: discret || undefined });
     this.emit("actives", this.actives());
 
     enfant.on("error", (e) => {
@@ -518,7 +547,7 @@ export class Pont extends EventEmitter {
       // de cette suite (vu le 2026-11-19 : sans ça, le chat restait « en train de travailler »).
       if (p.fini && !p.suite && !p.reessai && (el.genre === "texte" || el.genre === "activite")) {
         p.suite = true;
-        if (!this.differes.has(chatId)) this.noter(chatId, { n: this.prochainN(chatId), le: isoZurich(), role: "studio", type: "etat", etat: "en_cours" });
+        if (!this.differes.has(chatId) && !p.discret) this.noter(chatId, { n: this.prochainN(chatId), le: isoZurich(), role: "studio", type: "etat", etat: "en_cours" });
         this.journal("suite_apres_fin", { chat_id: chatId });
       }
       if (p.suite && el.genre === "fin") {
@@ -528,9 +557,11 @@ export class Pont extends EventEmitter {
       if (el.genre === "session") {
         this.noterSession(chatId, { session_id: el.session_id, cwd: p.cwd, agent: p.agent || null, consignes: p.consignes });
       } else if (el.genre === "texte") {
+        if (p.discret && el.partiel) continue;   // tour discret : seule la réponse finie se montre
         const m = { n: el.n, le: isoZurich(), role: "studio", type: "texte", texte: el.texte };
         this.noter(chatId, m, { partiel: el.partiel });
       } else if (el.genre === "activite") {
+        if (p.discret) continue;
         // Un texte intermédiaire (déjà affiché en partiel) devient une ligne d'activité sous le même numéro.
         this.noter(chatId, { n: el.remplace ? el.n : this.prochainN(chatId), le: isoZurich(), role: "studio", type: "activite", texte: el.texte });
       } else if (el.genre === "fin") {
@@ -583,6 +614,11 @@ export class Pont extends EventEmitter {
       }
     }
     if (p && this.processus.get(chatId) === p) this.processus.delete(chatId);
+    // Un tour discret qui échoue ne se montre pas : le clic qui l'a lancé est déjà fait, rien n'est à refaire.
+    if (p?.discret && erreur) {
+      this.journal("tour_discret_echoue", { chat_id: chatId, motif: motif || null });
+      etat = null;
+    }
     if (etat && !this.differes.has(chatId)) {
       const m = { n: this.prochainN(chatId), le: isoZurich(), role: "studio", type: "etat", etat };
       if (erreur) m.texte = erreur;

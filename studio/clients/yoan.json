@@ -31,6 +31,7 @@
   "planning_programmes": true,
   "reutiliser_brolls": true,
   "galerie_sons": true,
+  "actions_directes": true,
   "rangement": {
     "ecoute_s": 60,
     "couverture": true,

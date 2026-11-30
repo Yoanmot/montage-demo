@@ -261,7 +261,51 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   let tournagesJson = null;
 
   const etatLocal = () => ({ actions: file.liste(), actives: pont.actives(), maintenant: new Date() });
-  const ressources = new Ressources({ config, journal, cartes: () => [...cartes.values()] });
+
+  // ------------------------------------------------------------ actions directes (30/11/2026)
+  // Réglage « actions_directes » du client (Yoan oui, Romain non pour l'instant). Un clic mécanique (garder, supprimer
+  // une idée, valider, changer le jour, retoucher un brief...) appelle le même outil que le chat, avec --pousser, mais
+  // HOC_ENVOI=differe : l'outil applique et enregistre tout de suite (mêmes fichiers, même message), sans tirer ni
+  // envoyer, et la réponse part aussitôt. L'envoi en ligne (tirer, raccorder, pousser : `commun.py envoyer`, même code
+  // que --pousser) part derrière, un à la fois. S'il échoue (pas d'internet), l'enregistrement reste sur le Mac et le
+  // prochain envoi l'emporte. Sans le réglage : rien ne change (on tire, puis l'outil tire et pousse lui-même).
+  const actionsDirectes = config.client?.actions_directes === true;
+  const ENV_DIFFERE = { HOC_ENVOI: "differe" };
+  let fond = Promise.resolve();
+  let envoiAttendu = false;
+  // Le travail de fond, un à la fois dans l'ordre d'arrivée (enregistrements du studio et envois).
+  function enFond(quoi, fn) {
+    const t0 = Date.now();
+    fond = fond.then(fn).then(
+      (r) => journal("fond_fait", { quoi, ms: Date.now() - t0, ...(r && typeof r === "object" ? r : {}) }),
+      (e) => journal("fond_impossible", { quoi, ms: Date.now() - t0, code: e?.code || null }),
+    );
+    return fond;
+  }
+  function envoyerEnFond() {
+    if (envoiAttendu) return fond;   // un envoi déjà prévu emportera aussi cet enregistrement
+    envoiAttendu = true;
+    return enFond("envoi", async () => {
+      envoiAttendu = false;
+      const r = await outilDepot(config, "commun.py", ["envoyer"]);
+      rafraichir();   // ce qui est arrivé d'en ligne en même temps
+      return { envoye: Number(r.champs?.envoye ?? 0) };
+    });
+  }
+  // L'outil du head of content pour un clic : direct (enregistré tout de suite, envoyé en fond) ou habituel.
+  async function outilClic(script, args, quoi) {
+    if (!actionsDirectes) {
+      await avantAction();
+      return outilDepot(config, script, [...args, "--pousser"]);
+    }
+    const t0 = Date.now();
+    const r = await outilDepot(config, script, [...args, "--pousser"], { env: ENV_DIFFERE });
+    journal("action_directe", { quoi, ms: Date.now() - t0 });
+    envoyerEnFond();
+    return r;
+  }
+  const ressources = new Ressources({ config, journal, cartes: () => [...cartes.values()],
+    direct: actionsDirectes ? { env: ENV_DIFFERE, apres: () => envoyerEnFond() } : null });
   const publication = new Publication({ config, file, synchro, journal, etatLocal, ressources });
   const stats = new Stats({ config, journal });
 
@@ -976,21 +1020,23 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         return envoyerJson(res, 200, { nom: r.nom });
       }
       if (m === "POST" && p[2] === "valider") {
-        await avantAction();
-        await outilDepot(config, "etat.py", ["valider", slug, "--pousser"]);
-        // Le head of content enregistre la matière et le statut de la semaine (contrat, section 10).
+        await outilClic("etat.py", ["valider", slug], "valider");
+        // Le head of content enregistre la matière et le statut de la semaine (contrat, section 10). Actions directes :
+        // en fond, sans rien montrer d'attente (la carte n'est pas « en cours », ses retouches restent libres) ; sa
+        // réponse arrive dans le chat. S'il échoue, la validation reste faite.
         const chat = `${slug}:hoc`;
         pont.envoyer(chat, {
           texte: "J'ai validé ce contenu.",
           envoi: messagePourModele(chat, typeDeChat(chat), `J'ai validé le contenu ${slug}.`),
           romain: true,
+          discret: actionsDirectes,
         });
         rafraichir();
         return envoyerJson(res, 200, {});
       }
       if (m === "POST" && p[2] === "brief" && p.length === 3) {
         // Romain retouche son brief (lot 9) : écrit par outils/brief.py, jamais par le modèle.
-        const occupe = pont.actif(`${slug}:hoc`)
+        const occupe = pont.actifVisible(`${slug}:hoc`)
           || file.liste().some((a) => a.slug === slug && ["script", "mise_en_page"].includes(a.type) && ["en_cours", "en_file"].includes(a.statut));
         if (occupe) throw new ErreurStudio("OCCUPE", "Je travaille encore sur ce texte : attends que j'aie fini pour le retoucher.", 409);
         const entree = {};
@@ -1019,8 +1065,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         fs.writeFileSync(tmp, JSON.stringify(entree));
         let r;
         try {
-          await avantAction();
-          r = await outilDepot(config, "brief.py", ["ecrire", slug, "--depuis", tmp, ...(empreinte ? ["--empreinte", empreinte] : []), "--pousser"]);
+          r = await outilClic("brief.py", ["ecrire", slug, "--depuis", tmp, ...(empreinte ? ["--empreinte", empreinte] : [])], "brief");
         } finally {
           fs.rmSync(tmp, { force: true });
         }
@@ -1035,7 +1080,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const n = Number(p[3]);
         const texte = typeof corps.texte === "string" ? corps.texte.slice(0, 4000) : "";
         if (!Number.isInteger(n) || n < 1 || n > 99 || !texte.trim()) throw new ErreurStudio("PLAN", "Je ne trouve plus ce plan dans ton brief : recharge.", 400);
-        const occupe = pont.actif(`${slug}:hoc`)
+        const occupe = pont.actifVisible(`${slug}:hoc`)
           || file.liste().some((a) => a.slug === slug && ["script", "tournage"].includes(a.type) && ["en_cours", "en_file"].includes(a.statut))
           || file.liste().some((a) => a.type === "tournage" && (a.slugs || []).includes(slug) && ["en_cours", "en_file"].includes(a.statut));
         if (occupe) throw new ErreurStudio("OCCUPE", "Je travaille encore sur ce brief ou sur son plan de tournage : attends que j'aie fini pour retirer un plan.", 409);
@@ -1050,8 +1095,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (!plan || plan.texte.replace(/\s+/g, " ").trim() !== texte.replace(/\s+/g, " ").trim()) throw new ErreurStudio("CHANGE", PHRASE_CHANGE, 409);
         if (dejaFilme(config, lu.tournages, slug, [plan])) throw new ErreurStudio("DEJA_FILME", DEJA_FILME, 409);
         const empreinte = typeof corps.empreinte === "string" && /^sha256:[0-9a-f]{64}$/.test(corps.empreinte) ? corps.empreinte : null;
-        await avantAction();
-        const r = await outilDepot(config, "brief.py", ["retirer-plan", slug, String(n), "--texte", plan.texte, ...(empreinte ? ["--empreinte", empreinte] : []), "--pousser"]);
+        const r = await outilClic("brief.py", ["retirer-plan", slug, String(n), "--texte", plan.texte, ...(empreinte ? ["--empreinte", empreinte] : [])], "retirer_plan");
         journal("plan_retire", { slug, n, type: plan.type });
         apresGalerie({ slug });
         rafraichir();
@@ -1061,7 +1105,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         // Romain choisit son accroche (lot 12) : écrite par outils/brief.py, jamais par le modèle.
         const n = Number(corps.n);
         if (!Number.isInteger(n) || n < 1 || n > 20) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
-        const occupe = pont.actif(`${slug}:hoc`)
+        const occupe = pont.actifVisible(`${slug}:hoc`)
           || file.liste().some((a) => a.slug === slug && a.type === "script" && ["en_cours", "en_file"].includes(a.statut));
         if (occupe) throw new ErreurStudio("OCCUPE", "Je travaille encore sur ce texte : attends que j'aie fini pour changer l'accroche.", 409);
         const inst = instantane(config, slug, lireDepot(config.depot));
@@ -1070,8 +1114,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           throw new ErreurStudio("TROP_TARD", "Ta vidéo est déjà tournée : l'accroche ne se change plus ici. Dis-le à ton monteur si besoin.", 409);
         }
         const empreinte = typeof corps.empreinte === "string" && /^sha256:[0-9a-f]{64}$/.test(corps.empreinte) ? corps.empreinte : null;
-        await avantAction();
-        const r = await outilDepot(config, "brief.py", ["accroche", slug, String(n), ...(empreinte ? ["--empreinte", empreinte] : []), "--pousser"]);
+        const r = await outilClic("brief.py", ["accroche", slug, String(n), ...(empreinte ? ["--empreinte", empreinte] : [])], "accroche");
         rafraichir();
         return envoyerJson(res, 200, { empreinte: /empreinte=(sha256:[0-9a-f]+)/.exec(r.sortie)?.[1] || null });
       }
@@ -1114,8 +1157,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       }
       if (m === "POST" && p[2] === "jour") {
         const jour = corps.jour === null || corps.jour === undefined || corps.jour === "" ? "aucun" : exigerJour(corps.jour);
-        await avantAction();
-        await outilDepot(config, "etat.py", ["jour", slug, jour, "--pousser"]);
+        await outilClic("etat.py", ["jour", slug, jour], "jour");
         rafraichir();
         return envoyerJson(res, 200, {});
       }
@@ -1191,9 +1233,11 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         }
         // Chez un client qui partage ses b-rolls (Yoan) : c'est son choix, l'outil ne bloque pas un plan déjà utilisé.
         if (config.client?.reutiliser_brolls === true) args.push("--par", "toi");
-        await avantAction();
+        if (!actionsDirectes) await avantAction();
         const r = await outilGalerie(config, args);
-        await synchro.pousserFichier(`contenus/${slug}/stock-choix.json`, `Studio : plans de ${slug}`).catch(() => false);
+        // Actions directes : le choix est écrit (la réponse peut partir), son enregistrement et son envoi suivent en fond.
+        const envoi = () => synchro.pousserFichier(`contenus/${slug}/stock-choix.json`, `Studio : plans de ${slug}`).catch(() => false);
+        if (actionsDirectes) enFond("plans", async () => ({ envoye: await envoi() })); else await envoi();
         journal("galerie_plan", { slug, n, choix });
         apresGalerie({ slug });
         rafraichir();
@@ -1201,8 +1245,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       }
       if (m === "POST" && p[2] === "abandonner") {
         const raison = texteCourt(corps.raison, 20000);
-        await avantAction();
-        await outilDepot(config, "etat.py", ["abandonner", slug, ...(raison ? ["--raison", raison] : []), "--pousser"]);
+        await outilClic("etat.py", ["abandonner", slug, ...(raison ? ["--raison", raison] : [])], "abandonner");
         rafraichir();
         return envoyerJson(res, 200, {});
       }
@@ -1372,22 +1415,19 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (p[2] === "garder") {
         const args = ["garder", id];
         if (corps.jour) args.push("--jour", exigerJour(corps.jour));
-        await avantAction();
-        const r = await outilDepot(config, "idees.py", [...args, "--pousser"]);
+        const r = await outilClic("idees.py", args, "garder");
         rafraichir();
         return envoyerJson(res, 200, { slug: r.champs.slug || null });
       }
       // « Supprimer » (lot 12) = le refus existant : l'idée disparaît, sa raison sert au head of content.
       if (p[2] === "refuser" || p[2] === "supprimer") {
         const raison = texteCourt(corps.raison, 20000);
-        await avantAction();
-        await outilDepot(config, "idees.py", ["refuser", id, ...(raison ? ["--raison", raison] : []), "--pousser"]);
+        await outilClic("idees.py", ["refuser", id, ...(raison ? ["--raison", raison] : [])], "supprimer_idee");
         rafraichir();
         return envoyerJson(res, 200, {});
       }
       if (p[2] === "mettre-de-cote" || p[2] === "reprendre") {
-        await avantAction();
-        await outilDepot(config, "idees.py", [p[2], id, "--pousser"]);
+        await outilClic("idees.py", [p[2], id], p[2]);
         rafraichir();
         return envoyerJson(res, 200, {});
       }
@@ -1574,7 +1614,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       // Relier une ressource à un contenu, ou la délier, depuis le dossier du contenu (22/11/2026) : écrit par
       // l'outil du head of content, poussé ; la règle du mot ne se pose qu'au moment de programmer.
       if (m === "POST" && p.length === 2 && (p[1] === "relier" || p[1] === "delier")) {
-        await avantAction();
+        if (!actionsDirectes) await avantAction();
         const r = p[1] === "relier"
           ? await ressources.relier(corps.contenu, { ressource: corps.ressource, mot: corps.mot, message: corps.message, bouton: corps.bouton, empreinte: corps.empreinte })
           : await ressources.delier(corps.contenu);

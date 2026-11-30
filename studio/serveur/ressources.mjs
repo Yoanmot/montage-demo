@@ -220,8 +220,11 @@ export function raisonDeGarder(posts, mot) {
 }
 
 export class Ressources {
-  constructor({ config, journal = () => {}, cartes = () => [] }) {
+  // direct : les actions directes (réglage « actions_directes » du client, 30/11/2026) : { env, apres } ; l'outil
+  // enregistre tout de suite (HOC_ENVOI=differe) et `apres` envoie en fond. Absent : l'outil tire et pousse lui-même.
+  constructor({ config, journal = () => {}, cartes = () => [], direct = null }) {
     this.config = config;
+    this.direct = direct;
     this.journal = journal;
     this.cartes = cartes; // les cartes du studio (titres des contenus reliés)
   }
@@ -496,7 +499,8 @@ export class Ressources {
   async outilLiaison(args, quoi) {
     const fichier = path.join(this.config.depot, "outils", "zernio.py");
     if (!existe(fichier)) throw new ErreurStudio("OUTIL_ABSENT", phraseBloque("OUTIL_ABSENT"), 503);
-    const r = await executer("python3", [fichier, ...args], { cwd: this.config.depot, env: environnement(this.config), delaiMs: 120000 });
+    const r = await executer("python3", [fichier, ...args], { cwd: this.config.depot,
+      env: { ...environnement(this.config), ...(this.direct?.env || {}) }, delaiMs: 120000 });
     const v = lireVerdict(r.sortie);
     if (!v) throw new ErreurStudio("ECHEC", phraseBloque("ECHEC"), 500);
     if (!v.ok) {
@@ -516,6 +520,7 @@ export class Ressources {
       throw new ErreurStudio(v.code, `Ce n'est pas enregistré. ${phraseBloque(v.code)}`, 409);
     }
     this.journal(args[0] === "delier" ? "ressource_deliee" : "ressource_reliee", quoi);
+    this.direct?.apres?.(args[0]);
     return { ...quoi, fait: true };
   }
 
