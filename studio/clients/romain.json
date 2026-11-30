@@ -29,6 +29,7 @@
   "monteur": "monteur",
   "reels_essai": false,
   "ecran_partage": false,
+  "planning_programmes": false,
   "rangement": {
     "ecoute_s": null,
     "couverture": false

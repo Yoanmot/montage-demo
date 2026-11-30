@@ -42,7 +42,7 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
   assert.deepEqual(cles(r), ["appli", "branche_mise_a_jour", "claude", "config_claude", "contact", "ecran_partage", "head_of_content", "id", "label_launchd",
-    "monteur", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "ressources", "skill_carrousel", "theme", "zernio"]);
+    "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "ressources", "skill_carrousel", "theme", "zernio"]);
   // Reconnaissance au rangement (29/11/2026) : début de la vidéo et part du texte entendue chez Yoan ; Romain comme avant.
   assert.deepEqual(r.rangement, { ecoute_s: null, couverture: false });
   assert.deepEqual(y.rangement, { ecoute_s: 60, couverture: true });
@@ -53,6 +53,8 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.equal(y.reels_essai, true);
   // Écran partagé (23/11) : chez Yoan seulement.
   assert.deepEqual([r.ecran_partage, y.ecran_partage], [false, true]);
+  // « Programmé » à part et planning des 7 jours (30/11) : chez Yoan seulement.
+  assert.deepEqual([r.planning_programmes, y.planning_programmes], [false, true]);
   assert.equal(r.reels_essai, false);
   // Les valeurs que Romain avait dans l'exemple de configuration ne bougent pas.
   const exemple = JSON.parse(fs.readFileSync(path.join(CODE, "studio.config.exemple.json"), "utf8"));

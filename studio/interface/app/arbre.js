@@ -2,18 +2,13 @@
 // selon le format, étiquette courte du stade dans « En cours » seulement), et dans chaque dossier ses
 // fichiers, qui apparaissent au fil des étapes (contrat, section 14, lot 10).
 
-import { el, icone } from "./outils.js";
+import { el, icone, jourCourt } from "./outils.js";
 import { cle, NOMS_FICHIERS, ICONES_FICHIERS, fichierParDefaut } from "./commun.js";
 import { position } from "./etapes.js";
+import { groupesArbre, lireQuand } from "./programmes.js";
 
 // Du moins avancé au plus avancé (libellés : serveur/stades.mjs, LIBELLES).
 const AVANCEMENT = ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs_recus", "planche", "monte", "mis_en_page", "programme"];
-const GROUPES = [
-  { id: "proposees", titre: "Idées proposées", ok: (c) => c.stade === "proposee", vide: "Demande « fais-moi 10 idées » dans le chat : chaque idée arrive ici dans son dossier." },
-  { id: "en-cours", titre: "En cours", ok: (c) => c.slug && !["publie", "abandonne"].includes(c.stade), tags: true },
-  { id: "publies", titre: "Publiés", ok: (c) => c.stade === "publie", ferme: true },
-  { id: "cote", titre: "Mis de côté", ok: (c) => ["abandonne", "de_cote"].includes(c.stade), ferme: true },
-];
 
 // Les étapes d'un dossier, de la première à « publié » (lot 12 ; définies dans etapes.js, lot 10, avec la vue
 // d'ensemble) : un segment par étape, rempli pour celles qui sont franchies.
@@ -63,7 +58,7 @@ export class Arbre {
   constructor(studio, racine) {
     this.studio = studio;
     this.racine = racine;
-    this.groupesFermes = new Set(GROUPES.filter((g) => g.ferme).map((g) => g.id));
+    this.groupesFermes = new Set(groupesArbre(true).filter((g) => g.ferme).map((g) => g.id));
     this.connus = null; // clés déjà vues : une nouvelle idée s'allume en arrivant
     this.fichiersConnus = new Map();
     racine.addEventListener("keydown", (e) => this.clavier(e));
@@ -85,18 +80,20 @@ export class Arbre {
     const rang = (c) => { const i = AVANCEMENT.indexOf(c.stade); return i < 0 ? -1 : i; };
     const ordre = (a, b) => (rang(b) - rang(a)) || (b.a_toi - a.a_toi)
       || String(a.jour_prevu || "9999").localeCompare(String(b.jour_prevu || "9999")) || a.titre.localeCompare(b.titre, "fr");
-    for (const g of GROUPES) {
+    // « Programmé » à part, entre « En cours » et « Publiés », chez un client qui le demande (Yoan, 30/11/2026).
+    for (const g of groupesArbre(Boolean(s.config?.planning_programmes))) {
       const cs = toutes.filter(g.ok);
       if (g.id === "proposees") cs.sort((a, b) => String(b.maj || "").localeCompare(String(a.maj || "")) || a.titre.localeCompare(b.titre, "fr"));
+      else if (g.quand) cs.sort((a, b) => String(a.publication_quand || "~").localeCompare(String(b.publication_quand || "~")) || a.titre.localeCompare(b.titre, "fr"));
       else cs.sort(ordre);
-      if (!cs.length && g.id !== "proposees" && g.id !== "en-cours") continue;
+      if (!cs.length && g.id !== "proposees" && g.id !== "en-cours" && !g.toujours) continue;
       const ferme = this.groupesFermes.has(g.id);
       const tete = el("button", { class: "groupe-tete", type: "button", "aria-expanded": String(!ferme), html: `${icone("bas")}<span>${g.titre}</span><span class="compte">${cs.length}</span>` });
       tete.addEventListener("click", () => { if (ferme) this.groupesFermes.delete(g.id); else this.groupesFermes.add(g.id); this.dessiner(); });
       const corps = el("div", { role: "group" });
       if (!ferme) {
         if (!cs.length) corps.append(el("p", { class: "groupe-vide" }, g.vide || "Rien pour l'instant."));
-        for (const c of cs) corps.append(...this.dessinerDossier(c, premier, g.tags));
+        for (const c of cs) corps.append(...this.dessinerDossier(c, premier, g.tags, g.quand));
       }
       enfants.push(el("section", { class: `groupe groupe-${g.id}` }, tete, corps));
     }
@@ -135,7 +132,7 @@ export class Arbre {
   }
 
   // ---------- Un dossier et ses fichiers ----------
-  dessinerDossier(c, premier, avecTags = false) {
+  dessinerDossier(c, premier, avecTags = false, avecQuand = false) {
     const s = this.studio;
     const k = cle(c);
     const ouvert = s.ouverts.has(k);
@@ -151,7 +148,7 @@ export class Arbre {
     // Pas de case à cocher (lot 11) : les actions en lot se choisissent dans la vue qui les concerne
     // (Tournages, Poster, ou le fichier où vit le bouton de l'action).
     const parts = [chevron];
-    const tags = this.etiquettes(c, avecTags);
+    const tags = this.etiquettes(c, avecTags, avecQuand);
     parts.push(el("span", { class: "ligne-corps" }, el("span", { class: "ligne-titre" }, c.titre),
       tags.length ? el("span", { class: "ligne-meta" }, ...tags) : null,
       avecTags ? progression(c) : null));
@@ -182,13 +179,20 @@ export class Arbre {
 
   // Ce qui se fait en ce moment (attend ta réponse, en cours...) partout ; le stade seulement dans
   // « En cours » (les autres sections le disent déjà par leur titre).
-  etiquettes(c, avecStade = false) {
+  etiquettes(c, avecStade = false, avecQuand = false) {
     const r = [];
     if (c.a_toi) r.push(el("span", { class: "tag tag-a-toi" }, el("span", { class: "rond", "aria-hidden": "true" }), "attend ta réponse"));
     else if (c.activite === "en_cours") r.push(el("span", { class: "tag tag-cours" }, "en cours"));
     else if (c.activite === "en_file") r.push(el("span", { class: "tag tag-file" }, "en attente"));
     else if (c.activite === "erreur") r.push(el("span", { class: "tag tag-erreur", title: c.erreur_message || "" }, "souci"));
     if (avecStade) r.push(el("span", { class: "tag tag-stade" }, c.libelle));
+    // Dans « Programmé » : quand il part (le titre de la section dit déjà « programmé »), et ce qui cloche s'il y a lieu.
+    if (avecQuand) {
+      const q = lireQuand(c.publication_quand);
+      const souci = !/^programmé( |$)/.test(c.libelle || "");
+      if (q) r.push(el("span", { class: "tag tag-stade" }, `${jourCourt(q.jour)}${q.heure ? `, ${q.heure}` : ""}`));
+      if (souci || !q) r.push(el("span", { class: "tag tag-stade" }, c.libelle));
+    }
     return r;
   }
 

@@ -11,6 +11,7 @@ import { Apercu } from "./apercu.js";
 import { barresSemaines, etapesFormat, nombreFr } from "./graphiques.js";
 import { PERIODES, periode, resumer } from "./tableau.js";
 import { comptesParFormat } from "./etapes.js";
+import { planning, lireQuand } from "./programmes.js";
 import { AjoutVideos } from "./ajout.js";
 import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
 import { VueGalerie, Selecteur, AjoutGalerie, phraseEcart, minutes } from "./galerie.js";
@@ -1920,8 +1921,47 @@ export class Vue {
         : el("p", { class: "vide-doux" }, "Rien de prêt pour l'instant : une vidéo montée ou un carrousel mis en page arrive ici."),
       { aide: prets.length ? `${pluriel(prets.length, "contenu", "contenus")}${prets.length > 1 ? ", coche-en plusieurs pour les préparer ensemble" : ""}` : null }),
       zone,
-      this.bloc("Déjà programmés", programmes.length ? el("div", { class: "accueil-liste" }, ...programmes.map((c) => ligneSimple(c, c.publication_quand ? `part ${quandLisible(c.publication_quand)}` : c.libelle)))
-        : el("p", { class: "vide-doux" }, "Rien de programmé."), { aide: programmes.length ? pluriel(programmes.length, "contenu", "contenus") : null }));
+      s.config?.planning_programmes
+        ? this.bloc("Déjà programmés", this.agenda(ligneSimple), { aide: programmes.length ? pluriel(programmes.length, "contenu", "contenus") : null })
+        : this.bloc("Déjà programmés", programmes.length ? el("div", { class: "accueil-liste" }, ...programmes.map((c) => ligneSimple(c, c.publication_quand ? `part ${quandLisible(c.publication_quand)}` : c.libelle)))
+          : el("p", { class: "vide-doux" }, "Rien de programmé."), { aide: programmes.length ? pluriel(programmes.length, "contenu", "contenus") : null }));
+  }
+
+  // Le planning des 7 jours (studio de Yoan, 30/11/2026, réglage `planning_programmes`) : aujourd'hui à gauche, puis les
+  // 6 jours suivants, chaque contenu programmé sur son jour à son heure ; un clic ouvre son dossier, comme la liste
+  // d'avant. Ce qui part plus tard, ou dont la sortie n'est pas encore confirmée, reste à portée sous le planning.
+  agenda(ligneSimple) {
+    const s = this.studio;
+    const p = planning([...s.cartes.values()]);
+    this.agendaOuvert ||= new Set();
+    const NOMS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    const nomJour = (j, i) => (i === 0 ? "Aujourd'hui" : i === 1 ? "Demain" : NOMS[new Date(`${j}T12:00:00Z`).getUTCDay()]);
+    const post = (c) => {
+      const q = lireQuand(c.publication_quand);
+      const souci = !/^programmé( |$)/.test(c.libelle || "");
+      return el("li", {}, el("button", { class: `agenda-post f-${c.format}`, type: "button", dataset: { slug: c.slug },
+        "aria-label": `${c.titre}, ${c.format === "reel" ? "reel" : "carrousel"}, part ${quandLisible(c.publication_quand)}${souci ? `, ${c.libelle}` : ""}`,
+        onclick: () => s.selectionner({ genre: "dossier", cle: cle(c) }) },
+      el("span", { class: "agenda-heure" }, el("span", { class: `pastille pastille-${c.format}`, "aria-hidden": "true" }), q?.heure || ""),
+      el("span", { class: "agenda-titre" }, c.titre),
+      souci ? el("span", { class: "agenda-souci" }, c.libelle) : null));
+    };
+    const jours = p.jours.map((j, i) => el("li", { class: `agenda-jour${i === 0 ? " agenda-aujourdhui" : ""}`, dataset: { jour: j.jour } },
+      el("div", { class: "agenda-tete" }, el("strong", {}, nomJour(j.jour, i)), el("span", {}, dateCourte(j.jour))),
+      j.contenus.length ? el("ul", { class: "agenda-posts" }, ...j.contenus.map(post)) : el("p", { class: "agenda-rien" }, "Rien de prévu")));
+    const repli = (id, resume, liste, meta) => {
+      const d = el("details", { class: "agenda-plus", open: this.agendaOuvert.has(id) || null, dataset: { repli: id } },
+        el("summary", { html: `${icone("fleche")}<span>${resume}</span>` }),
+        el("div", { class: "accueil-liste" }, ...liste.map((c) => ligneSimple(c, meta(c)))));
+      d.addEventListener("toggle", () => { if (d.open) this.agendaOuvert.add(id); else this.agendaOuvert.delete(id); });
+      return d;
+    };
+    const part = (c) => (c.publication_quand ? `part ${quandLisible(c.publication_quand)}` : c.libelle);
+    return el("div", { class: "agenda" },
+      el("div", { class: "agenda-defile", role: "region", tabindex: "0", "aria-label": "Tes 7 prochains jours" },
+        el("ol", { class: "agenda-jours" }, ...jours)),
+      p.avant.length ? repli("avant", `${p.avant.length} ${p.avant.length > 1 ? "posts dont la sortie reste" : "post dont la sortie reste"} à confirmer`, p.avant, (c) => `prévu ${quandLisible(c.publication_quand)}, ${c.libelle}`) : null,
+      p.plusTard.length ? repli("plus-tard", `+ ${p.plusTard.length} plus tard`, p.plusTard, part) : null);
   }
 }
 

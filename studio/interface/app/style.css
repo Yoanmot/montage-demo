@@ -351,7 +351,7 @@ details.repli > div { padding-top: 8px; }
 .quand-texte { font-weight: 700; }
 .quand-champs { display: inline-flex; gap: 6px; }
 .quand-champs .champ { height: 30px; font-size: 13px; }
-.recap-legende { white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.recap-legende { white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .mot-com { font-weight: 800; letter-spacing: .02em; }
 .doux { color: var(--encre-3); }
 .recap-ligne-pied { display: flex; justify-content: flex-end; }
@@ -466,6 +466,32 @@ input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; mar
 
 /* accueil et vues transverses */
 .accueil-liste { display: grid; gap: 8px; }
+/* Planning des 7 jours dans « Poster » (studio de Yoan, 30/11/2026) : défile en largeur à l'intérieur, jamais la page. */
+.agenda { display: grid; gap: 10px; min-width: 0; container-type: inline-size; }
+.agenda-defile { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; padding-bottom: 4px; border-radius: var(--rayon); }
+.agenda-defile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.agenda-jours { display: grid; grid-template-columns: repeat(7, minmax(96px, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; min-width: min-content; }
+.agenda-jour { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-width: 0; min-height: 132px; padding: 8px 6px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--fond); }
+.agenda-aujourdhui { border-color: var(--orange); box-shadow: inset 0 3px 0 var(--orange); }
+.agenda-tete { display: grid; gap: 1px; line-height: 1.25; }
+.agenda-tete strong { font-size: 13px; font-weight: 800; color: var(--encre); }
+.agenda-tete span { font-size: 12.5px; color: var(--encre-3); }
+.agenda-posts { display: grid; gap: 6px; align-content: start; list-style: none; margin: 0; padding: 0; }
+.agenda-rien { margin: 0; font-size: 12.5px; color: var(--encre-3); }
+.agenda-post { display: grid; gap: 4px; width: 100%; text-align: left; padding: 7px 7px; border: 1px solid var(--trait); border-radius: var(--rayon-petit); background: var(--surface); color: var(--encre); }
+.agenda-post.f-reel { background: var(--reel-fond); }
+.agenda-post.f-carrousel { background: var(--carrousel-fond); }
+.agenda-post:hover { border-color: var(--trait-fort); }
+.agenda-heure { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--encre-2); }
+.agenda-titre { font-size: 13px; font-weight: 650; line-height: 1.3; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.agenda-souci { font-size: 12px; font-weight: 700; color: var(--orange-encre); }
+.agenda-plus summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--encre-2); padding: 4px 0; list-style: none; }
+.agenda-plus summary::-webkit-details-marker { display: none; }
+.agenda-plus summary .ico { width: 14px; height: 14px; transition: transform .15s; }
+.agenda-plus[open] summary .ico { transform: rotate(90deg); }
+.agenda-plus > div { padding-top: 8px; }
+/* Étroit (téléphone, chat ouvert) : des colonnes plus larges qui défilent, plutôt que des mots coupés. */
+@container (max-width: 700px) { .agenda-jours { grid-template-columns: repeat(7, 128px); } }
 .accueil-ligne { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--fond); }
 .accueil-ligne:hover { border-color: var(--trait-fort); }
 .accueil-ligne .ligne-corps { gap: 2px; }

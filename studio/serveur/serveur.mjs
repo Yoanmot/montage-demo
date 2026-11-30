@@ -910,6 +910,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           ressources_mot: ressourcesActives(config) ? (motParLeServeur(config) ? "serveur" : "studio") : null,
           // Écran partagé (studio de Yoan, 23/11) : « Enregistrement d'écran » dans « Ajouter une vidéo ».
           ecran_partage: Boolean(config.client?.ecran_partage),
+          // Ce qui est programmé rangé à part (studio de Yoan, 30/11) : section « Programmé » à gauche, planning des
+          // 7 jours dans « Poster ». Faux (Romain) : programmé reste dans « En cours », liste dans « Poster ».
+          planning_programmes: Boolean(config.client?.planning_programmes),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },

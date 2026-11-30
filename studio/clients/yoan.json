@@ -28,6 +28,7 @@
   "monteur": "monteur-yoan",
   "reels_essai": true,
   "ecran_partage": true,
+  "planning_programmes": true,
   "rangement": {
     "ecoute_s": 60,
     "couverture": true
