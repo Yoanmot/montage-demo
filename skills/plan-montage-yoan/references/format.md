@@ -48,15 +48,21 @@ pendant le hook, un plein écran à mots et le CTA ; le titre du hook troué par
 
 ## Sous-titres automatiques (le cas normal)
 ```json
+{ "type": "sous_titres", "auto": true }
+```
+C'est le cas normal : pas de `dores` ni de `forts` (ses sous-titres par défaut n'en ont pas depuis le 2026-11-30). Les
+groupes se découpent seuls au style de Yoan (une ligne de 4 mots au plus, en minuscules, coupée où la voix respire :
+ponctuation, blanc, coupe de prise), sur toute la vidéo hors hook, pleins écrans à mots et CTA. Quand Yoan demande un
+mot doré ou un accent fort, on les ajoute :
+```json
 { "type": "sous_titres", "auto": true,
   "dores": ["touché", {"a": "une#1", "mots": 3}, "w212"],
   "forts": [{"a": "pas#1", "mots": 3}] }
 ```
-Les groupes se découpent seuls au style de Yoan (1 ou 2 lignes équilibrées, coupés où la voix respire : ponctuation,
-blanc, coupe de prise ; 6 mots au plus), sur toute la vidéo hors hook, pleins écrans à mots et CTA.
-- `dores` : un mot (ancre) ou une expression (`{"a": premier mot, "mots": n}`) : doré avec son halo et ses crochets, une
-  seule ligne, un par groupe au plus (le groupe se ferme avant un 2e doré). Un par phrase qui porte une idée, pas plus.
-- `forts` : l'accent fort, 1 ou 2 par reel : l'expression seule en grand (2 lignes de 840 px à 104 px au plus : 3 ou 4
+- `dores` (sur demande) : un mot (ancre) ou une expression (`{"a": premier mot, "mots": n}`) : doré avec son halo, une
+  seule ligne, un par groupe au plus (le groupe se ferme avant un 2e doré) ; crochets seulement s'il les demande aussi
+  (`style-video.json`, skill `sous-titres-yoan`).
+- `forts` (sur demande) : l'accent fort : l'expression seule en grand (2 lignes de 840 px à 104 px au plus : 3 ou 4
   mots courts) ; pose un zoom éclair sur son PREMIER mot.
 - `depuis` / `jusqua` (facultatifs) : limiter à un passage.
 Explicite (`groupes`) seulement pour une coupure de ligne précise : chaque mot affiché consomme le mot suivant de la

@@ -39,7 +39,7 @@ function part(x, D) {
       const gs = groupes(x.mots, x.specs, D);
       // jamais de sous-titre pendant un plein écran à mots, le titre du hook ou le CTA : le groupe s'arrête net avant
       gs.forEach((g) => { const c = (x.coupures ?? []).find((t) => t > g.start); if (c != null && g.end > c) g.end = c; });
-      return sousTitres(gs, 's', { crochets: x.crochets ?? true });
+      return sousTitres(gs, 's', { crochets: x.crochets });   // sans réglage du calque : sousTitres.crochets.afficher du style
     }
     case 'faisceaux': return faisceaux(x.T);
     case 'pleinMots': return pleinEcranMots('p', { lignes: x.lignes, T1: x.T1, T2: x.T2, variante: x.variante });

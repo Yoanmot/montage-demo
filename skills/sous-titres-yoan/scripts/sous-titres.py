@@ -5,10 +5,10 @@
 
 Lit le plan (`plan-montage.json`, éléments `sous_titres`, explicites ou « auto »), le résout avec le validateur du pipeline
 de Yoan (skill animations-yoan) et écrit un calque HyperFrames par passage sous-titré (`calques/st00`, `st01`...) avec la
-fonction sousTitres() du pipeline de Yoan : Satoshi Black 70 px en MAJUSCULES, en haut (capitales à y 256), mot par mot,
-chaque mot qui entre depuis un flou 0,04 s avant sa voix, groupe qui disparaît net ; mot ou expression dorée avec son
-halo et ses crochets qui se resserrent ; accent fort (l'expression en grand entre quatre « + »). Jamais pendant le titre
-du hook, un plein écran à mots ou le CTA (le groupe s'arrête net avant). Sans crochets sur un plan filmé en plus (b-roll).
+fonction sousTitres() du pipeline de Yoan, au style de animations-yoan/moteur/style/style.json (défaut depuis le
+2026-11-30 : Inter 800 70 px en minuscules, en haut, la ligne entière qui arrive d'un coup, 4 mots au plus, groupe qui
+disparaît net ; sur demande, mot ou expression dorée, crochets, accent fort). Jamais pendant le titre du hook, un plein
+écran à mots ou le CTA (le groupe s'arrête net avant). Sans crochets sur un plan filmé en plus (b-roll).
 
 Les entrées vont dans calques.json avec la source « sous-titres », ordre 100 (au-dessus de tout, contrat du monteur de
 Romain), `masques` vide (aucun calque de ce monteur ne porte sa propre ligne de sous-titre). À relancer après tout
@@ -62,7 +62,7 @@ def brolls(w):
 def preparer(w):
     try:
         sv = P.style_video(w)          # réglages de CETTE vidéo (style-video.json), sinon le style de Yoan tel quel
-        if sv: P.glyphes_sous_titres(w)  # police d'une autre famille : ses mesures (lignes, crochets)
+        P.glyphes_sous_titres(w)         # police autre que Satoshi (Inter par défaut, ou celle de la vidéo) : ses mesures
         res, fautes, avert, tl = P.resoudre(w)
     except P.PlanFaux as e:
         echec(2, str(e))

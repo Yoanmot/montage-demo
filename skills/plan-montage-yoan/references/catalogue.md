@@ -16,7 +16,7 @@ filmés passent par la brique b-roll), cadre `large` du hook (accepté, rendu co
 | Geste | Support | Quand | La timeline donne |
 |---|---|---|---|
 | `hook` | caméra | toujours, une fois, sur la 1re phrase | ouverture (mots dits avant le titre), titre en 2 lignes + mot doré (le mot appuyé), secondaire (2e hook, dès la 1re image), cadre `serre` ou `large` (main qui pointe), `jusqua` (une coupe), sortie `coupe` (le dézoom d'ouverture la fait) |
-| `sous_titres` | haut de l'image | tout le reel sauf hook, plein écran à mots, CTA | groupes de 1 à 2 lignes (`|`), un mot ou une expression dorée par groupe au plus, `{"accent": "fort"}` 1 ou 2 fois par reel |
+| `sous_titres` | haut de l'image | tout le reel sauf hook, plein écran à mots, CTA | `auto` sans `dores` ni `forts` par défaut (une ligne de 4 mots au plus, en minuscules) ; sur demande de Yoan seulement : un mot ou une expression dorée par groupe au plus, `{"accent": "fort"}` |
 | `zoom` éclair | caméra | accentuer un mot appuyé, cacher une coupe (sortie `coupe` sur `@coupeN`) | `a` (attaque du mot), sortie `coupe` (le zoom tient jusqu'à la coupe de prise qui suit) |
 | `zoom` adouci | caméra | marquer un moment sans le frapper (rapprochement 110 % en 1 s) | `a` ; tient jusqu'à la coupe qui suit |
 | `zoom` lent | caméra | une phrase qui se déroule, jamais pour accentuer (rapprochement) | `a`, `fin` ; tient jusqu'à la coupe qui suit |

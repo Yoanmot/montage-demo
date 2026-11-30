@@ -1,11 +1,11 @@
 ---
 name: sous-titres-yoan
 description: >-
-  Brique du monteur de Yoan (@ia.yoan). Pose ses sous-titres, ceux de son pipeline de montage : Satoshi Black en
-  majuscules en haut de l'image, phrase construite mot par mot (chaque mot entre depuis un flou sur sa voix), groupe
-  qui part net, mot ou expression dorée avec halo et crochets qui se resserrent, accent fort en grand entre quatre
-  « + ». Jamais pendant le titre du hook, un plein écran à mots ou le CTA. Utiliser après les animations du monteur
-  de Yoan, et à chaque changement du plan ou des animations.
+  Brique du monteur de Yoan (@ia.yoan). Pose ses sous-titres : Inter extra bold en minuscules en haut de l'image (sur
+  la jointure en écran partagé), la ligne entière qui arrive d'un coup sur sa voix, 4 mots au plus, groupe qui part
+  net ; sur demande seulement, mot ou expression dorée, crochets, accent fort, capitales. Jamais pendant le titre du
+  hook, un plein écran à mots ou le CTA. Utiliser après les animations du monteur de Yoan, et à chaque changement du
+  plan ou des animations.
 ---
 
 # Les sous-titres de Yoan
@@ -20,45 +20,61 @@ Quelques secondes. Lit le plan (`plan-montage.json`, éléments `sous_titres`) e
 (`calques/st00`, `st01`... : entre deux moments sans sous-titres) dans `calques.json`, source « sous-titres », ordre 100
 (au-dessus de tout). Sortie : `PRÊT sous-titres : N passage(s), G groupes, D doré(s), F accent(s) fort(s)`.
 
-## Le style (pipeline de Yoan, `REGLES.md` « Sous-titres », verrouillé au Style Lab)
-- Satoshi Black 70 px, MAJUSCULES, blanc cassé, ombre douce ; en haut, bloc de 880 px centré, haut des capitales à y 256 ;
-  une à trois lignes, jamais sur le visage.
-- Mot par mot : chaque mot entre 0,04 s avant sa voix, en fondu depuis un flou de 14 px en 0,22 s ; le groupe disparaît
-  net d'un coup avant le suivant.
-- Mot doré : un par groupe au plus, en doré avec son halo à trois couches, même taille ; crochets dorés sur les
-  capitales (marge 11 px) qui se resserrent à son entrée. Expression dorée : tous ses mots, sur une ligne, crochets
-  autour de toute l'expression, resserrés quand elle est complète.
-- Accent fort : l'expression seule en grand (104 px, doré), quatre « + » crème qui arrivent avec le dernier mot.
+## Le style par défaut (`animations-yoan/moteur/style/style.json`, clé `sousTitres`, depuis le 2026-11-30)
+Ses mots : « une police classique, Inter extra bold, en minuscule, c'est très bien » (redemandé sur ses trois vidéos
+d'avant ; c'est maintenant le défaut, plus besoin de `style-video.json` pour ça).
+- Inter 800, 70 px, en minuscules (`casse`), blanc cassé, ombre nette et portée ; en haut, bloc de 880 px centré
+  (`top` 242) ; en écran partagé, sur la jointure (réglage du format, `ecran-partage.json`). Jamais sur le visage.
+- Une ligne par groupe, 4 mots au plus (`motsMax`), coupée où la voix respire ; deux lignes seulement si la ligne ne
+  tient pas dans 860 px (`ligneMax`, `deuxLignes` à null).
+- La ligne entière arrive d'un coup sur son premier mot, sans flou, en 0,06 s (`entree.mode` « groupe ») ; le groupe
+  disparaît net avant le suivant.
+- Pas de mot doré, pas de crochets, pas d'accent fort : le plan n'en pose pas, sauf demande de Yoan.
+
+Ce qui reste possible quand il le demande :
+- Mot doré : un par groupe au plus, en doré avec son halo, même taille (plan : `dores`). Expression dorée : tous ses
+  mots, sur une ligne.
+- Crochets autour du doré, qui se resserrent à son entrée : `"crochets": {"afficher": true}` sous `sousTitres` dans
+  `style-video.json` (calés sur l'encre du mot, `mode` « encre » ; « capitales » avec l'ancien style).
+- Accent fort : l'expression seule en grand (104 px, doré, en capitales), quatre « + » crème avec le dernier mot.
+- L'ancien style (Satoshi Black en capitales, mot par mot depuis un flou) :
+  `{"style": {"sousTitres": {"police": "satoshi", "casse": "capitales", "motsMax": 6, "ligneMax": 700, "deuxLignes": 14,
+  "ombre": "0 2px 12px rgba(0,0,0,0.28)", "entree": {"mode": "mot", "flou": 14, "duree": 0.22}, "crochets":
+  {"afficher": true, "mode": "capitales"}}}}`.
 - Pas de sous-titres pendant le titre du hook, un plein écran à mots ou le CTA ; ils restent pendant les demi-écrans,
   les gabarits sur la caméra et les gabarits en plein écran (en haut). Pas de crochets sur un plan filmé en plus.
 
 ## Le style de cette vidéo (`style-video.json`)
 Ce style est le défaut. Une demande pour **cette vidéo** s'écrit dans `<nom>-montage/style-video.json`, clé `style`
 (mêmes noms que `animations-yoan/moteur/style/style.json`, seules les valeurs qui changent), puis `preparer` et l'aperçu.
-Sans ce fichier, rien ne change. Exemple (« des captions classiques, plus de mots par ligne, une autre couleur ») :
+Sans ce fichier, rien ne change. Exemple (« les mots un par un, et mets ce mot en doré avec les crochets ») :
 ```json
-{ "pourquoi": "19/11, ses mots : « fais arriver les mots de manière classique, plus de mots par ligne »",
-  "style": { "sousTitres": { "entree": { "flou": 0, "duree": 0.06 }, "motsMax": 8, "ligneMax": 820 } } }
+{ "pourquoi": "30/11, ses mots : « fais arriver les mots un par un, et le mot important en doré avec les crochets »",
+  "style": { "sousTitres": { "entree": { "mode": "mot" }, "crochets": { "afficher": true } } } }
 ```
 Ce qui se règle sous `sousTitres` :
-- **Arrivée des mots** `entree` : `flou` (px, 14 ; 0 = net), `duree` (s, 0,22 ; 0 = d'un coup), `avance` (s avant la
-  voix, 0,04), `courbe` (`power2.out`), `montee` (px de montée, 0), `echelle` (taille de départ, 1 ; 0,9 = grossit en
-  entrant), `mode` (`mot` : chaque mot sur sa voix ; `groupe` : tout le groupe arrive d'un coup sur son premier mot).
+- **Arrivée des mots** `entree` : `flou` (px, 0 ; 14 dans l'ancien style), `duree` (s, 0,06 ; 0 = d'un coup), `avance`
+  (s avant la voix, 0,04), `courbe` (`power2.out`), `montee` (px de montée, 0), `echelle` (taille de départ, 1 ; 0,9 =
+  grossit en entrant), `mode` (`groupe`, le défaut : tout le groupe arrive d'un coup sur son premier mot ; `mot` :
+  chaque mot sur sa voix).
   L'accent fort garde son entrée.
 - **Police** : `police` = une clé de `polices` ; une autre police s'ajoute dans la même clé `style` :
   `"polices": {"videoPolice": {"fichier": "<chemin complet .ttf ou .otf>", "famille": "<nom>", "poids": 400}}`.
-  Ses mesures (largeur des lignes, crochets sur l'encre) sont faites seules. Polices déjà là : `anton`, `inter`,
-  `jetbrains`, `plex`. Jamais une police téléchargée sans son accord.
+  Ses mesures (largeur des lignes, crochets sur l'encre) sont faites seules. Polices déjà là : `interSousTitres` (le
+  défaut, Inter 800), `satoshi`, `anton`, `inter`, `jetbrains`, `plex`. Jamais une police téléchargée sans son accord.
 - **Couleurs** : `couleur` (le texte, `#F2EEE6`), `couleurDore` (le mot doré, ses crochets et son halo, `#F2B544`).
+- **Casse** `casse` : `minuscules` (le défaut), `capitales`, `texte` (comme la transcription, avec ses majuscules).
 - **Taille et place** : `taille` (px, 70), `top` (px du haut du bloc, 242), `largeur` (880), `interligne` (1,12).
-- **Découpe** : `motsMax` (mots par groupe, 6), `ligneMax` (px d'une ligne, 700 ; 820 au plus), `deuxLignes`
-  (caractères au-delà desquels le groupe passe sur deux lignes, 14).
+- **Découpe** : `motsMax` (mots par groupe, 4), `ligneMax` (px d'une ligne, 860 ; le bloc fait 880), `deuxLignes`
+  (null : une ligne tant qu'elle tient ; un nombre : deux lignes au-delà de ce nombre de caractères).
+- **Crochets** `crochets.afficher` (faux ; vrai quand il les demande).
 Garde-fous qui ne bougent pas : sous-titres jamais sur son visage (regarde les moments touchés), rien hors cadre.
 
 ## Les groupes
 Par défaut le plan les demande en `auto` (format dans `$SK/plan-montage-yoan/references/format.md`) : découpés où la voix
-respire, 1 ou 2 lignes équilibrées, avec les dorés et les accents forts du plan. Pour une coupure précise, le plan peut
-écrire les groupes à la main (`groupes`). Les textes viennent de la transcription : une faute d'orthographe se corrige
+respire, une ligne chacun (deux si elle ne tient pas), avec les dorés et les accents forts du plan s'il y en a. Pour une
+coupure précise, le plan peut écrire les groupes à la main (`groupes`), dans n'importe quelle casse : la page les écrit
+dans la casse du style (plus besoin de retoucher `text-transform` dans le calque). Les textes viennent de la transcription : une faute d'orthographe se corrige
 dans `words.cut.json` (le mot, pas le propos), puis on relance.
 
 ## Retouches

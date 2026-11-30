@@ -24,12 +24,13 @@ from style import STYLE, IPS  # noqa: E402
 PLAN = "plan-montage.json"
 ST = STYLE["sousTitres"]
 PONCT_FIN = (".", "?", "!", "…")
-LIGNE_MAX = 700          # px : une ligne de sous-titre (Satoshi Black 70, capitales) ; 880 est la limite du bloc
-MOTS_MAX = 6             # mots par groupe (la démo validée : 2 à 5)
+# Découpe des sous-titres : les valeurs de style.json (sousTitres.ligneMax, motsMax, deuxLignes), sinon celles-ci.
+LIGNE_MAX = ST.get("ligneMax", 700)      # px : une ligne de sous-titre ; 880 est la limite du bloc
+MOTS_MAX = ST.get("motsMax", 6)          # mots par groupe (Inter en minuscules depuis le 2026-11-30 : 4)
 DUREE_MAX = 2.2          # s : un groupe ne reste pas plus longtemps à l'écran en se construisant
 PAUSE_COUPE = 0.45       # s : une respiration ferme le groupe
 PAUSE_DOUCE = 0.25       # s : respiration qui ferme un groupe déjà fourni (3 mots et plus)
-DEUX_LIGNES = 14         # caractères : au-delà, le groupe passe sur deux lignes équilibrées
+DEUX_LIGNES = ST.get("deuxLignes", 14)   # caractères : au-delà, deux lignes équilibrées ; None : seulement si la ligne ne tient pas
 
 
 class PlanFaux(Exception):
@@ -57,8 +58,11 @@ def largeur(texte, taille=None):
     return VT.largeur_sous_titres(texte.replace(" ", ""), taille) + 2 * ST["espace"] * taille * len(texte.split())
 
 
-def _majuscules(t):
-    return t.upper()
+def _casse(t):
+    """Le texte comme il s'affiche (sousTitres.casse du style : « minuscules », « capitales » ou « texte ») : les largeurs
+    se mesurent sur lui, et la page l'écrit tel quel (text-transform de la même casse dans commun.mjs)."""
+    c = ST.get("casse", "capitales")
+    return t.upper() if c == "capitales" else t.lower() if c == "minuscules" else t
 
 
 AF = ST["accentFort"]
@@ -148,8 +152,10 @@ def _equilibre(mots, bloque, fort=False):
 
 
 def _tient(mots):
-    """Le groupe tient sur une ligne, ou sur deux lignes de LIGNE_MAX px au plus."""
+    """Le groupe tient sur une ligne, ou sur deux lignes de LIGNE_MAX px au plus. Avec deuxLignes à null (une ligne entière
+    qui arrive d'un coup, le défaut depuis le 2026-11-30) : sur une ligne seulement ; le groupe se ferme avant."""
     if largeur(" ".join(mots)) <= LIGNE_MAX: return True
+    if DEUX_LIGNES is None: return False
     return any(largeur(" ".join(mots[:k])) <= LIGNE_MAX and largeur(" ".join(mots[k:])) <= LIGNE_MAX for k in range(1, len(mots)))
 
 
@@ -178,7 +184,7 @@ def groupes_auto(voix, joints, dores, forts):
         if cur:
             prev = voix[cur[-1]]; nxt = voix[unite[0]]
             pause = nxt["start"] - prev["end"]
-            mots_g = [_majuscules(voix[j]["text"]) for j in cur + unite]
+            mots_g = [_casse(voix[j]["text"]) for j in cur + unite]
             coupe_entre = any(prev["end"] - 1e-3 <= j <= nxt["start"] + 1e-3 for j in joints)
             trop = (len(cur) + len(unite) > MOTS_MAX or voix[unite[-1]]["end"] - voix[cur[0]]["start"] > DUREE_MAX
                     or not _tient(mots_g))
@@ -192,15 +198,18 @@ def groupes_auto(voix, joints, dores, forts):
     ferme()
     out = []
     for g in G:
-        mots = [_majuscules(voix[j]["text"]) for j in g]
+        mots = [_casse(voix[j]["text"]) for j in g]
         dore = None; opt = {}; bloque = set()
         for (k0, n, sorte) in dores + forts:
             if k0 in g:
                 i0 = g.index(k0); dore = " ".join(mots[i0:i0 + n])
                 if sorte == "fort": opt["accent"] = "fort"
                 else: bloque = set(range(i0 + 1, i0 + n))
+        if opt.get("accent") == "fort":   # l'accent fort reste en capitales (Satoshi en grand), quelle que soit la casse
+            mots = [m.upper() for m in mots]; dore = dore.upper()
         texte = " ".join(mots)
-        if opt.get("accent") == "fort" or (len(texte) > DEUX_LIGNES and len(mots) >= 2):
+        deux = len(mots) >= 2 and (largeur(texte) > LIGNE_MAX if DEUX_LIGNES is None else len(texte) > DEUX_LIGNES)
+        if opt.get("accent") == "fort" or deux:
             lignes = _equilibre(mots, bloque, fort=opt.get("accent") == "fort")
         else:
             lignes = [texte]

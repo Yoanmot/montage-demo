@@ -34,6 +34,12 @@
    "fichier": "polices/IBMPlexMono-Medium.ttf",
    "famille": "IBM Plex Mono",
    "poids": "500"
+  },
+  "interSousTitres": {
+   "_note": "la police des sous-titres de Yoan depuis le 2026-11-30 : Inter en extra bold (800), le même fichier que « inter »",
+   "fichier": "polices/Inter.ttf",
+   "famille": "Inter",
+   "poids": 800
   }
  },
  "halo": {
@@ -89,23 +95,39 @@
   }
  },
  "sousTitres": {
-  "police": "satoshi",
+  "_source": "2026-11-30, ses mots : « une police classique, Inter extra bold, en minuscule, c'est très bien » (redemandé sur ses trois dernières vidéos : « Je classe ce que les coachs confient », « Ce coach allait embaucher quelqu'un », « Tes meilleures idées de contenu »). Avant : Satoshi Black en capitales, mot par mot depuis un flou, mot doré et crochets.",
+  "police": "interSousTitres",
+  "casse": "minuscules",
+  "_casse": "« minuscules » (tout le texte en minuscules), « capitales » (tout en capitales, l'ancien style) ou « texte » (comme la transcription)",
   "taille": 70,
   "interligne": 1.12,
   "top": 242,
   "gauche": 100,
   "largeur": 880,
   "espace": 0.13,
-  "ombre": "0 2px 12px rgba(0,0,0,0.28)",
+  "ombre": "0 2px 3px rgba(0,0,0,0.55), 0 2px 14px rgba(0,0,0,0.6)",
   "z": 60,
   "debutAvantMot": 0.06,
   "finApresMot": 0.6,
+  "entree": {
+   "flou": 0,
+   "duree": 0.06,
+   "montee": 0,
+   "echelle": 1,
+   "mode": "groupe"
+  },
+  "motsMax": 4,
+  "ligneMax": 860,
+  "deuxLignes": null,
+  "_deuxLignes": "null : le groupe reste sur une ligne tant qu'elle tient dans ligneMax (860 px, le bloc fait 880), sinon deux lignes équilibrées ; un nombre : deux lignes au-delà de ce nombre de caractères (ancien style : 14, avec ligneMax 700)",
   "crochets": {
+   "afficher": false,
+   "_afficher": "crochets autour du mot doré : seulement si Yoan les demande (true dans style-video.json)",
    "bras": 24,
    "trait": 3,
    "D": 26,
    "marge": 11,
-   "mode": "capitales",
+   "mode": "encre",
    "duree": 0.2,
    "courbe": "power2.out"
   },

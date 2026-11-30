@@ -2,8 +2,7 @@
 name: plan-montage-yoan
 description: >-
   Brique du monteur de Yoan (@ia.yoan). Écrit le plan de montage d'un reel de Yoan après le tournage, sur ce
-  qu'il a vraiment dit : hook (ouverture, titre derrière la tête, hook secondaire), sous-titres et mots dorés,
-  accent fort, zooms, faisceaux qui cachent chaque coupe, pleins écrans, demi-écrans, gestes de sa banque de
+  qu'il a vraiment dit : hook (ouverture, titre derrière la tête, hook secondaire), sous-titres, zooms, faisceaux qui cachent chaque coupe, pleins écrans, demi-écrans, gestes de sa banque de
   motion ou animations sur mesure, sons de chaque animation, CTA, musique. Reprend le savoir du planificateur de
   son pipeline de montage (règles de placement validées par Yoan, catalogue des gestes, dosage du reel 4). Sort
   plan-montage.json, validé par un script. Utiliser quand le monteur de Yoan arrive à l'étape « plan », une fois la
@@ -42,13 +41,13 @@ un `grep` ciblé dans `references/exemple-demo.json` pour voir ses paramètres �
    le minuteur qui part de 30 minutes ». Vise le **dosage du reel 4** (règles, section 5) : beaucoup de plein et de
    demi-écran, des gestes courts et fréquents sur la caméra, jamais une seule animation sur lui. Un objet ou une durée
    nommés appellent leur geste du catalogue ; si rien ne va, une animation **sur mesure** (skill `animations-yoan`).
-5. **Choisis les mots dorés** : celui que Yoan appuie à la voix (règles, section 3), une expression en entier, un par
-   phrase qui porte une idée. L'accent fort (1 ou 2 par reel) sur la phrase la plus forte, avec un zoom éclair sur son
-   premier mot.
+5. **Pas de mot doré ni d'accent fort par défaut** (depuis le 30/11 : ses sous-titres sont en Inter, en minuscules, sans
+   doré). Seulement s'il les demande : le mot qu'il appuie à la voix (règles, section 3), une expression en entier ;
+   l'accent fort sur la phrase la plus forte, avec un zoom éclair sur son premier mot.
 6. **Pose les sons** : un élément `son` par événement visuel de chaque animation (règles, section 8 ; colonne « Sons »
    du catalogue), jamais sur un zoom, les sous-titres, le mot doré ni le hook secondaire. Le flash des faisceaux et le
    son du CTA sont déduits. Musique : `hiphop` par défaut.
-7. **Écris `<nom>-montage/plan-montage.json`** (format.md), sous-titres en mode `auto` avec leurs `dores` et `forts`.
+7. **Écris `<nom>-montage/plan-montage.json`** (format.md), sous-titres en mode `auto` (sans `dores` ni `forts`, sauf demande).
 8. **Valide** : `python3 "$SK/animations-yoan/scripts/yoan.py" valider "<nom>-montage"` et boucle jusqu'à `PRÊT plan
    valide`. Lis les avertissements (état sous 2,4 s, densité hors régime, contenu de demi-écran qui entre trop tôt) et
    corrige ce qui contredit les règles. `A_ECRIRE sur mesure ...` : écris l'animation (skill animations-yoan) avant

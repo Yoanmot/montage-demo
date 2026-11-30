@@ -59,26 +59,61 @@ function sousTitresYoan(w) {
 const arrivees = (html) => [...html.matchAll(/tl\.fromTo\('#sg(\d+)m(\d+)t?', \{ opacity: 0, filter: 'blur\((\d+)px\)'([^}]*)\}, \{[^}]*duration: ([\d.]+)[^}]*\}, ([\d.]+)\)/g)]
   .map(([, g, m, flou, de, duree, t]) => ({ g: +g, m: +m, flou: +flou, de: de.trim(), duree: +duree, t: +t }));
 
-test('sous-titres de Yoan : sans réglage, la page est la même ; avec, l\'arrivée des mots change pour cette vidéo', { skip: !fs.existsSync(SATOSHI) && 'Satoshi non posée' }, () => {
-  const ref = sousTitresYoan(dossier());
-  assert.equal(sousTitresYoan(dossier()), ref, 'deux préparations sans réglage : même page');
-  assert.equal(sousTitresYoan(dossier({ pourquoi: 'rien pour les sous-titres', etalonnage: 'eq=contrast=1.02' })), ref,
+// Groupes affichés d'une page : [[mots de la ligne 1], [ligne 2]...] par groupe
+const groupesPage = (html) => [...html.matchAll(/<div class="grp" id="sg\d+">(.*?)<\/div>/g)].map(([, g]) =>
+  g.split(/<span class="saut"[^>]*><\/span>/).map((l) => l.replace(/<span class="stcr".*?<\/span><\/span>/g, '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean)));
+const ANCIEN = { police: 'satoshi', casse: 'capitales', motsMax: 6, ligneMax: 700, deuxLignes: 14, ombre: '0 2px 12px rgba(0,0,0,0.28)',
+  entree: { mode: 'mot', flou: 14, duree: 0.22 }, crochets: { afficher: true, mode: 'capitales' } };
+
+test('sous-titres de Yoan : le défaut du 2026-11-30 (Inter 800 en minuscules, la ligne d\'un coup, 4 mots, sans crochets)', () => {
+  const html = sousTitresYoan(dossier());
+  assert.equal(sousTitresYoan(dossier()), html, 'deux préparations sans réglage : même page');
+  assert.equal(sousTitresYoan(dossier({ pourquoi: 'rien pour les sous-titres', etalonnage: 'eq=contrast=1.02' })), html,
     'un réglage d\'étalonnage seul ne touche pas aux sous-titres');
-  const a0 = arrivees(ref);
-  assert.ok(a0.length >= 20 && a0.every((a) => a.flou === 14 && a.duree === 0.22 && a.de === ''), 'style de Yoan : flou 14 px en 0,22 s');
+  assert.match(html, /@font-face\{font-family:'Inter';src:url\('Inter\.ttf'\);font-weight:800;/);
+  assert.match(html, /\.grp\{[^}]*top:242px;[^}]*font-family:'Inter';font-weight:800;font-size:70px;[^}]*text-transform:lowercase;\s*text-shadow:0 2px 3px rgba\(0,0,0,0\.55\), 0 2px 14px rgba\(0,0,0,0\.6\);\}/);
+  const gs = groupesPage(html);
+  assert.ok(gs.length >= 6, `${gs.length} groupes`);
+  assert.ok(gs.every((g) => g.length === 1 && g[0].length <= 4), `une ligne de 4 mots au plus : ${JSON.stringify(gs)}`);
+  assert.ok(gs.flat(2).every((w) => w === w.toLowerCase()), 'texte écrit en minuscules');
+  const a = arrivees(html);
+  assert.ok(a.length >= 20 && a.every((x) => x.flou === 0 && x.duree === 0.06 && x.de === ''), 'sans flou, 0,06 s');
+  for (const g of new Set(a.map((x) => x.g))) assert.equal(new Set(a.filter((x) => x.g === g).map((x) => x.t)).size, 1, `groupe ${g} : la ligne arrive d'un coup`);
+  // le plan d'essai demande un doré : il reste doré (demande du plan), sans crochets (style)
+  assert.match(html, /<span class="m k" id="sg\d+m\d+">exercices<\/span>/);
+  assert.doesNotMatch(html, /class="stcr"/, 'aucun crochet par défaut');
+});
 
-  const simple = sousTitresYoan(dossier({ style: { sousTitres: { entree: { flou: 0, duree: 0.06 } } } }));
-  const a1 = arrivees(simple);
-  assert.equal(a1.length, a0.length);
-  assert.ok(a1.every((a) => a.flou === 0 && a.duree === 0.06), 'arrivée simple : sans flou, 0,06 s');
-  assert.deepEqual(a1.map((a) => a.t), a0.map((a) => a.t), 'mêmes instants : chaque mot arrive toujours sur sa voix');
+test('sous-titres de Yoan : crochets, mot à mot et ancien style sur demande pour une vidéo', { skip: !fs.existsSync(SATOSHI) && 'Satoshi non posée' }, () => {
+  const cr = sousTitresYoan(dossier({ style: { sousTitres: { crochets: { afficher: true } } } }));
+  assert.match(cr, /<span class="stcr" id="sg\d+cr">/, 'crochets autour du doré quand il les demande');
+  const mot = arrivees(sousTitresYoan(dossier({ style: { sousTitres: { entree: { mode: 'mot' } } } })));
+  assert.ok([...new Set(mot.map((x) => x.g))].some((g) => new Set(mot.filter((x) => x.g === g).map((x) => x.t)).size > 1), 'mot à mot : chaque mot sur sa voix');
 
-  const groupe = arrivees(sousTitresYoan(dossier({ style: { sousTitres: { entree: { mode: 'groupe', montee: 12, echelle: 0.9 } } } })));
-  for (const g of new Set(groupe.map((a) => a.g))) {
-    const ts = new Set(groupe.filter((a) => a.g === g).map((a) => a.t));
-    assert.equal(ts.size, 1, `groupe ${g} : tous ses mots arrivent ensemble`);
-  }
-  assert.ok(groupe.every((a) => a.de.includes('y: 12') && a.de.includes('scale: 0.9')));
+  const ancien = sousTitresYoan(dossier({ style: { sousTitres: ANCIEN } }));
+  assert.match(ancien, /font-family:'Satoshi';font-weight:900;font-size:70px;[^}]*text-transform:uppercase;/);
+  assert.match(ancien, /<span class="stcr"/);
+  const a0 = arrivees(ancien);
+  assert.ok(a0.length >= 20 && a0.every((x) => x.flou === 14 && x.duree === 0.22), 'ancien style : flou 14 px en 0,22 s');
+  assert.ok(groupesPage(ancien).flat(2).every((w) => w === w.toUpperCase()), 'ancien style : texte en capitales');
+  assert.ok(groupesPage(ancien).some((g) => g.length === 2), 'ancien style : groupes sur deux lignes au-delà de 14 caractères');
+
+  const simple = arrivees(sousTitresYoan(dossier({ style: { sousTitres: { ...ANCIEN, entree: { mode: 'mot', flou: 0, duree: 0.06 } } } })));
+  assert.equal(simple.length, a0.length);
+  assert.deepEqual(simple.map((x) => x.t), a0.map((x) => x.t), 'mêmes instants : chaque mot arrive toujours sur sa voix');
+});
+
+test('sous-titres de Yoan : groupes écrits à la main en capitales, affichés en minuscules ; casse inconnue refusée', () => {
+  const w = dossier();
+  const plan = JSON.parse(fs.readFileSync(path.join(w, 'plan-montage.json'), 'utf8'));
+  const mots = JSON.parse(fs.readFileSync(path.join(w, 'words.cut.json'), 'utf8')).words.slice(0, 3).map((m) => m.text.toUpperCase());
+  plan.elements = [...plan.elements.filter((e) => e.type !== 'sous_titres'), { type: 'sous_titres', depuis: 'w0', groupes: [[mots.join(' ')]] }];
+  fs.writeFileSync(path.join(w, 'plan-montage.json'), JSON.stringify(plan));
+  const html = sousTitresYoan(w);
+  assert.match(html, /text-transform:lowercase;/, 'la page écrit la casse du style, sans retouche du calque');
+  const w2 = dossier({ style: { sousTitres: { casse: 'petites' } } });
+  const r = spawnSync('python3', [path.join(SK, 'sous-titres-yoan', 'scripts', 'sous-titres.py'), 'preparer', w2], { env: env({ STUDIO_CLIENT: 'yoan' }), encoding: 'utf8' });
+  assert.notEqual(r.status, 0); assert.match(r.stdout + r.stderr, /casse « petites »/);
 });
 
 test('sous-titres de Yoan : couleur, taille et autre police pour une vidéo', { skip: !fs.existsSync(SATOSHI) && 'Satoshi non posée' }, () => {

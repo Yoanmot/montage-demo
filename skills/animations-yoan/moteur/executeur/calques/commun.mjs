@@ -157,7 +157,8 @@ export const etiqCss = (cls, fam = S.etiquette, o = {}) => {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Sous-titres verrouillés (r5-01a : Satoshi Black 70 px, haut des capitales à y 256, mot par mot, mot doré avec halo)
+// Sous-titres (défaut de Yoan depuis le 2026-11-30 : Inter 800 70 px en minuscules, la ligne entière d'un coup, 4 mots au
+// plus, sans doré ni crochets ; avant, r5-01a : Satoshi Black en capitales, mot par mot, mot doré avec halo et crochets)
 // ---------------------------------------------------------------------------------------------------------------
 const STS = STYLE.sousTitres;
 // mots : [{w, t, fin}] (instants dans le calque) ; specs : [['LIGNE 1|LIGNE 2', 'MOT DORÉ'?, { crochets: false }?]] ; chaque mot affiché
@@ -196,8 +197,14 @@ export const ST = { taille: STS.taille, lh: STS.interligne, top: STS.top, marge:
   crochet: { bras: STS.crochets.bras, trait: STS.crochets.trait, D: STS.crochets.D } };
 export const boiteST = (w) => boiteCrochets(w, ST.taille, ST.lh, 0, ST.marge, ST.crochet.trait, ST.mode);
 const resserre = (id, T) => resserreJs(id, T, ST.crochet.D);
+// Casse (sousTitres.casse, 2026-11-30) : « minuscules » (le défaut de Yoan), « capitales » (l'ancien style) ou « texte »
+// (comme la transcription). Crochets autour du doré : seulement si sousTitres.crochets.afficher (faux par défaut depuis
+// le 2026-11-30 ; vrai dans style-video.json quand Yoan les demande), et jamais si le calque ou le groupe les retire.
+const CASSE = { minuscules: 'lowercase', capitales: 'uppercase', texte: 'none' };
 export function sousTitres(gs, p = 's', o = {}) {
-  const Cr = ST.crochet, avecCrochets = o.crochets ?? true;
+  const Cr = ST.crochet, avecCrochets = o.crochets ?? STS.crochets.afficher ?? true;
+  const casse = CASSE[STS.casse ?? 'capitales'];
+  if (!casse) throw new Error(`sousTitres.casse « ${STS.casse} » : minuscules, capitales ou texte`);
   // arrivée des mots : celle du style (entrees.texte), sauf si la vidéo en demande une autre (sousTitres.entree de
   // style-video.json : duree, flou, avance, courbe, montee en px, echelle de départ, mode « mot » ou « groupe »)
   const E = { ...S.entree, courbe: E0.texte.courbe, ...(STS.entree || {}) };
@@ -207,7 +214,7 @@ export function sousTitres(gs, p = 's', o = {}) {
   const poidsST = POLICES[STS.police].poids || 900;
   let css = `
 .grp{position:absolute;left:${STS.gauche}px;top:${ST.top}px;width:${STS.largeur}px;text-align:center;opacity:0;z-index:${STS.z};
-  font-family:'${POLICES[STS.police].family}';font-weight:${poidsST};font-size:${ST.taille}px;line-height:${ST.lh};color:${STS.couleur ?? S.blanc};text-transform:uppercase;
+  font-family:'${POLICES[STS.police].family}';font-weight:${poidsST};font-size:${ST.taille}px;line-height:${ST.lh};color:${STS.couleur ?? S.blanc};text-transform:${casse};
   text-shadow:${STS.ombre};}
 .m{display:none;opacity:0;margin:0 ${STS.espace}em;}
 .saut{display:none;width:100%;height:0;}

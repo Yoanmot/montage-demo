@@ -44,16 +44,20 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 
 ## 3. Sous-titres et mot doré
 
-- Partout, en haut, sauf pendant le titre du hook, un plein écran à mots et le CTA. Groupes de 1 ou 2 lignes (3 au plus),
-  coupés là où la voix respire, lignes équilibrées. Chaque mot affiché est un mot dit, dans l'ordre : jamais un mot non
+- **Le défaut depuis le 2026-11-30** (ses mots : « une police classique, Inter extra bold, en minuscule, c'est très
+  bien ») : Inter 800 en minuscules, la ligne entière qui arrive d'un coup, 4 mots au plus, **sans mot doré, sans
+  crochets, sans accent fort**. Tout ce qui suit sur le doré, les crochets et l'accent fort ne vaut que quand Yoan le
+  demande (pour une vidéo : `style-video.json` et `dores` / `forts` du plan).
+- Partout, en haut, sauf pendant le titre du hook, un plein écran à mots et le CTA. Une ligne par groupe (deux seulement
+  si la ligne ne tient pas), coupée là où la voix respire. Chaque mot affiché est un mot dit, dans l'ordre : jamais un mot non
   dit (Yoan avait écrit « mais », la voix dit « c'est juste » : refusé), jamais une phrase amputée (« PAS L'IA EN
   ELLE-MÊME », pas « PAS L'IA »).
-- **Un mot doré par groupe au plus : le mot que Yoan appuie à la voix**, pas celui qui semble important sur le papier
+- **Sur demande, un mot doré par groupe au plus : le mot que Yoan appuie à la voix**, pas celui qui semble important sur le papier
   (20 s de la démo : UNE SEULE FOIS, pas MINUTES). Le texte ne dit pas l'accent : choisis-le (le mot que la phrase
   frappe à l'oral : l'adverbe d'intensité, le chiffre, le mot qui contredit, la fin d'une liste ; jamais un mot-outil),
   regarde la règle de ta mémoire, et Yoan le corrige sur l'aperçu par une note si tu t'es trompé.
 - **Une expression accentuée se dore en entier** (UNE SEULE FOIS, pas SEULE), sur une seule ligne.
-- **Accent fort** : pour la phrase la plus forte, le groupe entier devient l'expression en grand (`{"accent": "fort"}`,
+- **Accent fort** (sur demande) : pour la phrase la plus forte, le groupe entier devient l'expression en grand (`{"accent": "fort"}`,
   2 lignes au plus), avec un zoom éclair sur le PREMIER mot de l'expression (« hyper », pas « généralistes »). Un ou deux
   par reel au plus.
 - Pas de crochets sur un B-roll (ils doubleraient l'annotation).
