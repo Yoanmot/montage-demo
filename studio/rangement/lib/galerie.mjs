@@ -13,6 +13,7 @@ import { lireJson, ecrireJson, isoZurich, lireDate, clipId, sonder, typeFichier,
 export const ID_GALERIE = /^\d{8}-\d{6}-[a-z0-9]{4}$/;
 // Le nom d'un lien dans un contenu : <id>.<ext>, ou slide-NN-<id>.<ext> pour la photo d'une slide de carrousel.
 const NOM_LIEN = /^(?:slide-(\d{2})-)?(\d{8}-\d{6}-[a-z0-9]{4})\.[A-Za-z0-9]{2,5}$/;
+export const brollsPartages = (config) => config?.reutiliserBrolls === true || config?.client?.reutiliser_brolls === true;
 export const ECART_MIN = 3;   // un b-roll ne revient pas à moins de 3 vidéos postées d'écart (Yoan, 2026-11-21)
 
 export function dossierGalerie(config) {
@@ -470,7 +471,9 @@ function avant(a, b) {
 // sa dernière vidéo postée (il_y_a = 1 pour la dernière vidéo sortie du compte), les contenus pas encore postés
 // qui le réservent, et s'il peut resservir à `pour` (un slug, facultatif). Les photos de carrousel resservent sans
 // limite ; la règle vaut pour les b-rolls.
-export function ecart(f, depot, { pour = null, maintenant = Date.now(), sorties = null, reservations = null } = {}) {
+// partage (réglage du client « reutiliser_brolls », studio de Yoan) : le premier contenu qui l'a pris le garde, lien
+// compris. Un contenu qui l'avait déjà n'est plus gêné par un second qui le prend après lui : sa proposition reste.
+export function ecart(f, depot, { pour = null, maintenant = Date.now(), sorties = null, reservations = null, partage = false } = {}) {
   const liste = sorties || postes(depot, { maintenant });
   const videos = liste.filter((p) => p.format === 'reel');
   const slugs = [...new Set((f.utilisations || []).map((u) => u.slug))];
@@ -479,11 +482,14 @@ export function ecart(f, depot, { pour = null, maintenant = Date.now(), sorties 
   videos.forEach((p, i) => { if (slugs.includes(p.slug)) derniere = { slug: p.slug, le: isoZurich(new Date(p.quand)), il_y_a: videos.length - i }; });
   const postees = videos.filter((p) => slugs.includes(p.slug)).length;
   const libre = (s) => s !== pour && !sortis.has(s) && existeContenu(depot, s) && !misDeCote(depot, s);
-  const reserveLiens = slugs.filter(libre);
   // Les briefs qui comptent dessus sans l'avoir reçu : le premier qui l'a pris le garde (date de sa comparaison ou du
   // choix du client) ; pour un contenu qui ne l'a pas pris, tous comptent.
   const prises = f.type === 'b-roll' ? ((reservations || reservationsStock(depot)).get(f.id) || []) : [];
-  const mien = prises.filter((x) => x.slug === pour).sort((a, b) => (avant(a, b) ? -1 : 1))[0] || null;
+  const premier = (l) => l.sort((a, b) => (avant(a, b) ? -1 : 1))[0] || null;
+  const liens = (s) => (f.utilisations || []).filter((u) => u.slug === s).map((u) => ({ slug: s, le: u.le || null }));
+  const mien = partage && pour ? premier([...prises.filter((x) => x.slug === pour), ...liens(pour)])
+    : premier(prises.filter((x) => x.slug === pour));
+  const reserveLiens = partage && mien ? slugs.filter((s) => libre(s) && liens(s).some((u) => avant(u, mien))) : slugs.filter(libre);
   const parStock = prises.filter((x) => libre(x.slug) && (!mien || avant(x, mien))).map((x) => x.slug);
   const reserve = [...new Set([...reserveLiens, ...parStock])];
   let reutilisable = true, raison = null;
@@ -635,7 +641,7 @@ export function plansEffectifs(config, slug, { galerie = new Galerie(dossierGale
     const f = pris ? galerie.fiche(pris.id) : null;
     if (!pris) return { ...base, etat: 'a_tourner', note: p.manque || null };
     if (!f) return { ...base, etat: 'a_tourner', note: "Le fichier prévu n'est plus dans ta Galerie : celui-là, il faut le faire." };
-    const e = ecart(f, config.depot, { pour: slug, sorties, reservations: resa });
+    const e = ecart(f, config.depot, { pour: slug, sorties, reservations: resa, partage: brollsPartages(config) });
     // Le choix du client ne prend qu'un fichier du bon genre (un choix d'avant pour un plan changé depuis).
     if (f.type !== base.type) return { ...base, etat: 'a_tourner', note: p.manque || null };
     if (!e.reutilisable && pris.par === 'proposition') {

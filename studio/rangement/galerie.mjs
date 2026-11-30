@@ -25,7 +25,7 @@ import { lireConfig, lireJson, prendreVerrou, SLUG, typeFichier, isoZurich } fro
 import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes, plansEffectifs, relierStock, ecrireChoixPlan,
-  infosEntree, lienVersId, reservationsStock } from './lib/galerie.mjs';
+  infosEntree, lienVersId, reservationsStock, brollsPartages } from './lib/galerie.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const bloque = (code, phrase) => { say(`BLOQUE ${code} ${phrase}`); return 2; };
@@ -57,6 +57,11 @@ function exigerSlide() {
   const n = slide();
   return n == null || (Number.isInteger(n) && n >= 1 && n <= 99);
 }
+// Le client choisit lui-même (bouton du studio, « --par toi ») chez un client qui partage ses b-rolls (réglage
+// « reutiliser_brolls », studio de Yoan) : la règle des 3 vidéos ne bloque pas, elle reste une préférence pour les
+// propositions et le monteur. Chez Romain (réglage absent ou faux) : bloqué comme avant.
+const choixLibre = () => o.par === 'toi' && brollsPartages(config);
+const partage = brollsPartages(config);
 const contenuExiste = (slug) => SLUG.test(slug) && fs.existsSync(path.join(config.depot, 'contenus', slug));
 
 function lister() {
@@ -65,7 +70,7 @@ function lister() {
   const pour = o.pour && SLUG.test(o.pour) ? o.pour : null;
   const fichiers = galerie.index().fichiers.map((f) => {
     const { fichier, vignettes: v, ...reste } = f;
-    return { ...reste, ecart: ecart(f, config.depot, { pour, sorties, reservations }) };
+    return { ...reste, ecart: ecart(f, config.depot, { pour, sorties, reservations, partage }) };
   });
   say(JSON.stringify({ version: 1, regle: { ecart_min_videos: 3 }, fichiers }, null, 2));
   return 0;
@@ -130,8 +135,8 @@ function poser() {
   if (slide() && f.type !== 'photo') return bloque('TYPE', "une slide prend une photo, pas une vidéo");
   // La règle des 3 vidéos (b-roll) : jamais reposé à moins de 3 vidéos postées d'écart, ni s'il sert à un autre
   // contenu pas encore posté.
-  if (f.type === 'b-roll') {
-    const e = ecart(f, config.depot, { pour: slug });
+  if (f.type === 'b-roll' && !choixLibre()) {
+    const e = ecart(f, config.depot, { pour: slug, partage });
     if (!e.reutilisable) return bloque(e.raison === 'reserve' ? 'RESERVE' : 'RECENT', e.raison === 'reserve'
       ? 'ce plan sert déjà à un autre contenu pas encore posté' : `ce plan est passé dans une vidéo trop récente : attends encore ${e.attendre} vidéo${e.attendre > 1 ? 's' : ''}`);
   }
@@ -210,8 +215,8 @@ function plan() {
     const f = ID_GALERIE.test(String(id || '')) ? galerie.fiche(id) : null;
     if (!f) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
     if (f.type !== p.type) return bloque('TYPE', p.type === 'photo' ? 'ce plan demande une photo' : 'ce plan demande une vidéo');
-    const e = ecart(f, config.depot, { pour: slug });
-    if (!e.reutilisable) return bloque(e.raison === 'reserve' ? 'RESERVE' : 'RECENT', e.raison === 'reserve'
+    const e = ecart(f, config.depot, { pour: slug, partage });
+    if (!e.reutilisable && !choixLibre()) return bloque(e.raison === 'reserve' ? 'RESERVE' : 'RECENT', e.raison === 'reserve'
       ? 'ce plan sert déjà à un autre contenu pas encore posté' : `ce plan est passé dans une vidéo trop récente : attends encore ${e.attendre} vidéo${e.attendre > 1 ? 's' : ''}`);
     const debut = o.debut != null ? Number(o.debut) : null, fin = o.fin != null ? Number(o.fin) : null;
     ecrit = { choix: 'stock', id, debut: Number.isFinite(debut) ? debut : null, fin: Number.isFinite(fin) ? fin : null };

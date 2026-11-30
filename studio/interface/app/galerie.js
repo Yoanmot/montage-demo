@@ -60,6 +60,11 @@ export function raisonPasPris(f) {
   if (f.raison === "recent") return `passé dans une vidéo trop récente, encore ${pluriel(f.attendre || 1, "vidéo", "vidéos")}`;
   return "pas disponible";
 }
+// Chez un client qui partage ses b-rolls (studio de Yoan) : les autres vidéos qui s'en servent, dites sans bloquer.
+export function mentionAussi(f) {
+  const t = (f.aussi_dans || []).map((c) => `« ${c.titre} »`);
+  return t.length ? `aussi dans ${t.join(", ")}` : null;
+}
 
 // L'image d'un fichier, avec ses pastilles (« dans 2 contenus », durée) et l'état « je le décris ».
 function media(f, { pastilles = true } = {}) {
@@ -172,6 +177,7 @@ export class Selecteur {
     this.choix = choisie;
     this.q = "";
     this.liste = null;
+    this.noteFixee = Boolean(note);
     this.note = note || (type === "photo" ? "Une photo peut servir à plusieurs carrousels." : "Un plan ne revient pas à moins de 3 vidéos postées d'écart.");
     this.libelleOk = libelleOk || (type === "photo" ? "Prendre celle-ci" : "Prendre celui-ci");
     this.racine = el("div", { class: "gal-choisir" });
@@ -179,8 +185,11 @@ export class Selecteur {
   }
   async charger() {
     this.racine.replaceChildren(el("p", { class: "vide-doux" }, "J'ouvre ta Galerie..."));
-    try { this.liste = (await this.api.galerie(this.pour)).fichiers.filter((f) => f.type === this.type); }
-    catch (e) { this.racine.replaceChildren(el("p", { class: "recap-erreur" }, e.message)); return; }
+    try {
+      const d = await this.api.galerie(this.pour);
+      this.liste = d.fichiers.filter((f) => f.type === this.type);
+      if (d.brolls_partages && this.type !== "photo" && !this.noteFixee) this.note = "Un plan peut servir à plusieurs vidéos : je te dis seulement où il est déjà.";
+    } catch (e) { this.racine.replaceChildren(el("p", { class: "recap-erreur" }, e.message)); return; }
     this.dessiner();
   }
   dessiner() {
@@ -189,8 +198,10 @@ export class Selecteur {
     const visibles = this.liste.filter((f) => correspond(f, this.q));
     const grille = el("ul", { class: "gal-mini" }, ...visibles.map((f) => {
       const pas = raisonPasPris(f);
+      const aussi = pas ? null : mentionAussi(f);
       const b = el("button", { type: "button", class: "gal-mini-choix", "aria-pressed": String(f.id === this.choix), disabled: pas ? true : null,
-        "aria-label": `${titreDe(f)}${pas ? ` : ${pas}` : ""}` }, media(f, { pastilles: false }), el("span", {}, titreDe(f)), pas ? el("span", { class: "gal-mini-raison" }, pas) : null);
+        "aria-label": `${titreDe(f)}${pas ? ` : ${pas}` : aussi ? ` : ${aussi}` : ""}` }, media(f, { pastilles: false }), el("span", {}, titreDe(f)),
+        pas ? el("span", { class: "gal-mini-raison" }, pas) : aussi ? el("span", { class: "gal-mini-aussi" }, aussi) : null);
       b.addEventListener("click", () => { this.choix = f.id; this.dessiner(); this.racine.querySelector(".gal-prendre")?.focus(); });
       return el("li", { class: f.id === this.choix ? "choisie" : "" }, b);
     }));

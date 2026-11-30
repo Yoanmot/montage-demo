@@ -1160,7 +1160,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const slide = corps.slide == null ? null : Number(corps.slide);
         if (slide != null && !(Number.isInteger(slide) && slide >= 1 && slide <= 99)) throw new ErreurStudio("SLIDE", "Je ne trouve pas cette slide.", 400);
         if (p[3] === "poser") exigerMontageLibre(slug);
-        await outilGalerie(config, [p[3], slug, id, ...(slide ? ["--slide", String(slide)] : [])]);
+        // Chez un client qui partage ses b-rolls (Yoan) : c'est son choix, l'outil ne bloque pas un plan déjà utilisé.
+        const parToi = p[3] === "poser" && config.client?.reutiliser_brolls === true ? ["--par", "toi"] : [];
+        await outilGalerie(config, [p[3], slug, id, ...(slide ? ["--slide", String(slide)] : []), ...parToi]);
         journal(`galerie_${p[3]}`, { slug, slide: slide || undefined });
         apresGalerie({ slug });
         rafraichir();
@@ -1179,6 +1181,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           args.push(String(corps.id));
           for (const k of ["debut", "fin"]) if (Number.isFinite(Number(corps[k])) && corps[k] !== null && corps[k] !== "") args.push(`--${k}`, String(Number(corps[k])));
         }
+        // Chez un client qui partage ses b-rolls (Yoan) : c'est son choix, l'outil ne bloque pas un plan déjà utilisé.
+        if (config.client?.reutiliser_brolls === true) args.push("--par", "toi");
         await avantAction();
         const r = await outilGalerie(config, args);
         await synchro.pousserFichier(`contenus/${slug}/stock-choix.json`, `Studio : plans de ${slug}`).catch(() => false);
@@ -1611,7 +1615,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "POST" && p[1] === "envoyer" && p.length === 2) return recevoirEnvoiGalerie(req, res, url);
       if (m === "GET" && p.length === 1) {
         const pour = url.searchParams.get("pour");
-        return envoyerJson(res, 200, vueGalerie(config, { actions: actionsFile(), pour: pour && SLUG_RE.test(pour) ? pour : null }));
+        return envoyerJson(res, 200, vueGalerie(config, { actions: actionsFile(), pour: pour && SLUG_RE.test(pour) ? pour : null, cartes: [...cartes.values()] }));
       }
       // Un fichier mis de côté par le rangement (photo ou b-roll d'avant la Galerie) : il entre dans la Galerie.
       if (m === "POST" && p[1] === "a-ranger" && p.length === 2) {

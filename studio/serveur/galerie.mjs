@@ -13,7 +13,7 @@ import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { contact, clientActif } from "./client.mjs";
 import {
   Galerie, dossierGalerie, ID_GALERIE, ecart, postes, plansEffectifs, photosDesSlides, validerDescription, consigneDescription,
-  bloquantsSuppression, reservationsStock,
+  bloquantsSuppression, reservationsStock, brollsPartages,
 } from "../rangement/lib/galerie.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
 
@@ -61,19 +61,28 @@ function resume(f, enFile, reservations = null) {
 }
 
 // GET /api/galerie : tous les fichiers (le plus récent d'abord), les compteurs et la place prise.
-export function vueGalerie(config, { actions = [], pour = null } = {}) {
+export function vueGalerie(config, { actions = [], pour = null, cartes = [] } = {}) {
   const g = galerieDe(config);
   const enFile = descriptions(actions);
   const sorties = pour ? postes(config.depot) : null;
   const reservations = reservationsStock(config.depot);
+  const partage = brollsPartages(config);
+  const titres = new Map(cartes.filter((c) => c.slug).map((c) => [c.slug, c.titre || c.slug]));
   // Pour un contenu (sélecteur du brief, du montage, d'une slide) : ce qui peut y resservir, et sinon pourquoi.
+  // Chez un client qui partage ses b-rolls (réglage « reutiliser_brolls », studio de Yoan) : le sélecteur sert à son
+  // propre choix, tout b-roll y est sélectionnable ; les autres vidéos qui s'en servent sont dites, sans bloquer.
   const fichiers = g.index().fichiers.map((f) => {
     const r = resume(f, enFile, reservations);
     if (!pour) return r;
-    const e = ecart(f, config.depot, { pour, sorties, reservations });
+    const e = ecart(f, config.depot, { pour, sorties, reservations, partage });
+    if (partage && f.type === "b-roll") {
+      const aussi = r.contenus.filter((s) => s !== pour).map((s) => ({ slug: s, titre: titres.get(s) || s }));
+      return { ...r, reutilisable: true, raison: null, attendre: 0, aussi_dans: aussi };
+    }
     return { ...r, reutilisable: e.reutilisable, raison: e.raison, attendre: e.attendre };
   });
   return {
+    ...(pour && partage ? { brolls_partages: true } : {}),
     fichiers,
     total: fichiers.length,
     photos: fichiers.filter((f) => f.type === "photo").length,
@@ -209,8 +218,10 @@ const PHRASES = {
 export async function outilGalerie(config, args, { delaiMs = 10 * 60000 } = {}) {
   const script = path.join(CODE, "rangement", "galerie.mjs");
   if (!existe(script)) throw new ErreurStudio("GALERIE_ABSENTE", `Cette partie n'est pas encore installée sur ton Mac. Préviens ${contact()}.`, 503);
+  // Le client du studio va à l'outil (ses réglages, comme « reutiliser_brolls »), même si le processus ne l'a pas reçu.
+  const client = config.client?.id ? { STUDIO_CLIENT: config.client.id } : {};
   const r = await executer(process.execPath, [script, ...args, "--config", config.fichier], {
-    cwd: CODE, env: { ...process.env, STUDIO_CONFIG: config.fichier }, delaiMs,
+    cwd: CODE, env: { ...process.env, STUDIO_CONFIG: config.fichier, ...client }, delaiMs,
   });
   const v = lireVerdict(r.sortie);
   if (v?.ok) return { ...v, sortie: r.sortie };

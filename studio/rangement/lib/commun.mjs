@@ -80,6 +80,10 @@ export function lireConfig(fichier) {
     // texte et du reel tourné juste avant ou juste après ; dans le doute il demande au lieu de ranger dans la Galerie.
     // Absent chez Romain : comme avant.
     indices: CLIENT.rangement?.indices === true,
+    // reutiliserBrolls (studio de Yoan, 30/11/2026) : un b-roll de la Galerie que le client choisit lui-même peut servir
+    // à plusieurs vidéos, même pas encore postées ou trop récentes ; les propositions gardent leur préférence pour un plan
+    // neuf. Faux chez Romain : la règle des 3 vidéos bloque comme avant.
+    reutiliserBrolls: CLIENT.reutiliser_brolls === true,
     brut: c,
   };
 }

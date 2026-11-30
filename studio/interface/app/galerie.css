@@ -177,6 +177,7 @@
 .gal-mini-choix .gal-media { aspect-ratio: 4 / 5; }
 .gal-mini-choix[disabled] { cursor: not-allowed; opacity: .55; }
 .gal-mini-raison { font-size: 11px; color: var(--encre-3); }
+.gal-mini-aussi { font-size: 11px; color: var(--encre-3); overflow-wrap: anywhere; }
 .gal-proposee:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; border-radius: var(--rayon-petit); }
 .gal-proposee[disabled] { opacity: .55; }
 

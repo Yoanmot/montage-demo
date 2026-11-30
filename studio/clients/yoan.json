@@ -29,6 +29,7 @@
   "reels_essai": true,
   "ecran_partage": true,
   "planning_programmes": true,
+  "reutiliser_brolls": true,
   "rangement": {
     "ecoute_s": 60,
     "couverture": true,
