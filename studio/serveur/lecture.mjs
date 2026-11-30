@@ -362,6 +362,12 @@ function carteContenu(config, slug, depotLu, etatLocal) {
   carte.semaine = lundiDe(etat?.jour_prevu || (quand ? quand.slice(0, 10) : null)) || null;
   const t = tournageDe(depotLu, slug);
   if (t) carte.tournage_id = t.id || t.fichier.replace(/\.json$/, "");
+  // Galerie d'abord : le tournage est fini (fin validée) et rien n'est encore choisi : « tourné », pas « à tourner ».
+  if (t && r.stade === "tournage_prevu" && galerieDAbord(config) && config.home
+    && lireJson(path.join(config.home, "tournages", `${carte.tournage_id}.json`), null)?.valide_le) {
+    carte.libelle = "tourné, à choisir";
+    carte.tourne = true;
+  }
   if (etat?.proposition) carte.proposition_id = etat.proposition;
   return carte;
 }

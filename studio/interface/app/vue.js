@@ -428,7 +428,9 @@ export class Vue {
       r.push(this.enLot(d, "mise_en_page"));
     } else if (d.stade === "tournage_prevu") {
       const t = this.studio.tournages.find((x) => x.id === d.tournage_id);
-      r.push(this.etape(`<strong>À tourner.</strong> Il est dans ton plan « ${t ? titreTournage(t, this.studio.tournages) : "de tournage"} ». ${this.studio.config?.galerie_d_abord
+      r.push(this.studio.config?.galerie_d_abord && t?.valide ? this.etape(`<strong>Tourné.</strong> Ton plan « ${titreTournage(t, this.studio.tournages)} » est fini : tes fichiers sont dans ta Galerie. Choisis ceux de cette vidéo dans son onglet « Montage ».`,
+        el("button", { class: "bouton", type: "button", html: `${icone("ciseaux")}<span>Choisir mes fichiers</span>`, onclick: () => this.studio.selectionner({ genre: "dossier", cle: d.slug, fichier: "montage" }) }))
+        : this.etape(`<strong>À tourner.</strong> Il est dans ton plan « ${t ? titreTournage(t, this.studio.tournages) : "de tournage"} ». ${this.studio.config?.galerie_d_abord
         ? "Après, envoie tout sur ton Mac par AirDrop : tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage »."
         : "Après, envoie tout sur ton Mac par AirDrop : je range chaque vidéo dans son dossier."}`,
         el("button", { class: "bouton", type: "button", html: `${icone("camera")}<span>Ouvrir le plan</span>`, onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "tournage", id: d.tournage_id || null }) })));
