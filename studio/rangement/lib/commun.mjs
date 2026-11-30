@@ -84,6 +84,9 @@ export function lireConfig(fichier) {
     // à plusieurs vidéos, même pas encore postées ou trop récentes ; les propositions gardent leur préférence pour un plan
     // neuf. Faux chez Romain : la règle des 3 vidéos bloque comme avant.
     reutiliserBrolls: CLIENT.reutiliser_brolls === true,
+    // galerieSons (studio de Yoan, 30/11/2026) : la Galerie garde aussi des sons (bruitages et musiques) pour le montage.
+    // Faux chez Romain : un fichier audio y est refusé comme avant.
+    galerieSons: CLIENT.galerie_sons === true,
     brut: c,
   };
 }

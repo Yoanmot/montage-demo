@@ -199,3 +199,20 @@
 .gal-arrives .poignee, .gal-arrives .ranger-relancer-pied { display: none; }
 .vue-galerie .vue-etiquettes .rond { background: var(--encre-2); }
 .gal-mini li, .gal-mini-choix { align-content: start; align-self: start; }
+
+/* Les sons (studio de Yoan) : la vignette d'un son est son bouton d'écoute, le titre ouvre sa fiche. */
+.gal-carte-son { position: relative; }
+.gal-media-son { background: linear-gradient(160deg, var(--fond-2), var(--fond-3)); }
+.gal-carte-son .gal-media-son .gal-media-vide { display: none; }
+.gal-carte-son .gal-media { aspect-ratio: 1 / 1; }
+.gal-ecouter { all: unset; box-sizing: border-box; position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1 / 1; display: grid; place-items: center; cursor: pointer; border-radius: var(--rayon) var(--rayon) 0 0; }
+.gal-ecouter::before { content: ""; grid-area: 1 / 1; width: 52px; height: 52px; border-radius: 50%; background: var(--encre); transition: transform .15s ease; }
+.gal-ecouter .ico { grid-area: 1 / 1; position: relative; width: 20px; height: 20px; color: var(--fond); }
+.gal-ecouter:hover::before { transform: scale(1.06); }
+.gal-ecouter:focus-visible { outline: 2px solid var(--encre); outline-offset: -2px; }
+.gal-ecouter[aria-pressed="true"]::before { background: var(--encre-2); }
+@media (prefers-reduced-motion: reduce) { .gal-ecouter::before { transition: none; } }
+.gal-son { display: grid; gap: 14px; justify-items: center; padding: 26px 16px 18px; border: 1px solid var(--trait); border-radius: var(--rayon); background: linear-gradient(160deg, var(--fond-2), var(--fond-3)); }
+.gal-son-ico { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: var(--fond); color: var(--encre-2); }
+.gal-son-ico .ico { width: 28px; height: 28px; }
+.gal-son audio { width: 100%; min-width: 0; }

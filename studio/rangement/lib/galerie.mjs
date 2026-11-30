@@ -8,12 +8,31 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { lireJson, ecrireJson, isoZurich, lireDate, clipId, sonder, typeFichier, deplacer, estLien, SLUG } from './commun.mjs';
+import { lireJson, ecrireJson, isoZurich, lireDate, clipId, sonder, sonderAudio, typeFichier, deplacer, estLien, SLUG } from './commun.mjs';
 
 export const ID_GALERIE = /^\d{8}-\d{6}-[a-z0-9]{4}$/;
 // Le nom d'un lien dans un contenu : <id>.<ext>, ou slide-NN-<id>.<ext> pour la photo d'une slide de carrousel.
 const NOM_LIEN = /^(?:slide-(\d{2})-)?(\d{8}-\d{6}-[a-z0-9]{4})\.[A-Za-z0-9]{2,5}$/;
 export const brollsPartages = (config) => config?.reutiliserBrolls === true || config?.client?.reutiliser_brolls === true;
+// Les sons (studio de Yoan, 30/11/2026, réglage « galerie_sons » du fichier du client) : bruitages et musiques importés
+// pour le montage. Pas de vignette ni de description par une session : un nom tiré du nom du fichier, un genre proposé
+// d'après la durée, retouchables. Faux chez Romain : un fichier audio est refusé comme avant.
+export const sonsActifs = (config) => config?.galerieSons === true || config?.client?.galerie_sons === true;
+export const EXT_SONS = new Set(['.mp3', '.wav', '.m4a', '.aiff', '.aif']);
+export const estSon = (nom) => EXT_SONS.has(path.extname(String(nom || '')).toLowerCase());
+export const GENRES_SON = ['bruitage', 'musique'];
+export const BRUITAGE_MAX_S = 10;   // au-delà, proposé comme musique
+export const genreSonPropose = (duree) => (Number(duree) > 0 && Number(duree) < BRUITAGE_MAX_S ? 'bruitage' : 'musique');
+// « whoosh_grave-02 (1).wav » -> « Whoosh grave 02 ».
+export function nomDeSon(nomFichier) {
+  let t = path.basename(String(nomFichier || '')).replace(/\.[A-Za-z0-9]{2,5}$/, '');
+  t = t.replace(/\s*\(\d+\)$/, '').replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) t = 'Son';
+  return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 80);
+}
+// Le dossier d'un contenu où arrive le lien d'un fichier de la Galerie.
+export const sousDossier = (type) => (type === 'photo' ? 'photos' : type === 'son' ? 'sons' : 'b-roll');
+const SOUS_DOSSIERS = ['b-roll', 'photos', 'sons'];
 export const ECART_MIN = 3;   // un b-roll ne revient pas à moins de 3 vidéos postées d'écart (Yoan, 2026-11-21)
 
 export function dossierGalerie(config) {
@@ -185,6 +204,10 @@ export class Galerie {
   reindexer() {
     const fichiers = this.fiches().sort((a, b) => String(b.ajoute_le || '').localeCompare(String(a.ajoute_le || '')) || a.id.localeCompare(b.id));
     ecrireJson(this.indexP, { version: 1, maj: isoZurich(), fichiers });
+    // L'index des sons pour le monteur (lisible d'un coup d'oeil : nom, genre, durée, chemin), seulement s'il y en a.
+    const sons = fichiers.filter((f) => f.type === 'son');
+    const sonsP = path.join(this.racine, 'sons.json');
+    if (sons.length || fs.existsSync(sonsP)) ecrireJson(sonsP, { version: 1, maj: isoZurich(), sons: sons.map((f) => resumeSon(this, f)) });
     return fichiers;
   }
 
@@ -213,7 +236,7 @@ export class Galerie {
       const date = infos.date instanceof Date ? infos.date : (lireDate(infos.date) || new Date());
       let id;
       do { id = clipId(date); } while (fs.existsSync(path.join(this.fichesD, `${id}.json`)));
-      const ext = path.extname(infos.nom_origine || source).toLowerCase() || path.extname(source).toLowerCase();
+      const ext = infos.ext || path.extname(infos.nom_origine || source).toLowerCase() || path.extname(source).toLowerCase();
       const dest = path.join(this.fichiersD, `${id}${ext}`);
       fs.mkdirSync(this.fichiersD, { recursive: true });
       if (copier) fs.copyFileSync(source, dest, fs.constants.COPYFILE_EXCL);
@@ -236,11 +259,12 @@ export class Galerie {
       const f = {
         version: 1, id, type: infos.type, fichier: path.relative(this.racine, dest),
         nom_origine: infos.nom_origine || path.basename(source), taille: fs.statSync(dest).size, empreinte: empreinteFichier(dest),
-        duree_s: infos.type === 'b-roll' ? (infos.duree_s ?? null) : null,
+        duree_s: infos.type === 'b-roll' || infos.type === 'son' ? (infos.duree_s ?? null) : null,
         orientation: infos.orientation || null,
         pris_le: isoZurich(date), ajoute_le: isoZurich(),
         origine: infos.origine || { genre: 'ajout' },
         vignettes: vigs, description: null, description_erreur: null, utilisations: [],
+        ...(infos.type === 'son' ? { son: { nom: nomDeSon(infos.nom_origine || source), genre: genreSonPropose(infos.duree_s), par: 'studio' } } : {}),
       };
       this.ecrireFiche(f);
       media?.noter({ op: 'galerie_ajout', id, fichier: dest, vignettes: vigs.map((v) => path.join(this.racine, v)) });
@@ -265,7 +289,7 @@ export class Galerie {
     return this.sousVerrou(() => {
       const f = this.fiche(id);
       if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
-      const sous = f.type === 'b-roll' ? 'b-roll' : 'photos';
+      const sous = sousDossier(f.type);
       const dossier = path.join(mediaRacine, slug, sous);
       fs.mkdirSync(dossier, { recursive: true });
       const ext = path.extname(f.fichier);
@@ -291,9 +315,8 @@ export class Galerie {
   delier(mediaRacine, slug, id, { slide = null, media = null, garderUtilisation = false } = {}) {
     return this.sousVerrou(() => {
       const f = this.fiche(id);
-      const sous = f?.type === 'photo' ? 'photos' : 'b-roll';
       let retire = 0;
-      for (const s of f ? [sous] : ['b-roll', 'photos']) {
+      for (const s of f ? [sousDossier(f.type)] : SOUS_DOSSIERS) {
         const dossier = path.join(mediaRacine, slug, s);
         let noms = [];
         try { noms = fs.readdirSync(dossier); } catch { continue; }
@@ -331,6 +354,21 @@ export class Galerie {
     });
   }
 
+  // Le nom et le genre d'un son (retouche du client). Renvoie la fiche ; code TYPE si ce n'est pas un son.
+  reglerSon(id, { nom = null, genre = null } = {}) {
+    return this.sousVerrou(() => {
+      const f = this.fiche(id);
+      if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
+      if (f.type !== 'son') throw Object.assign(new Error('pas un son'), { code: 'TYPE' });
+      const n = nom == null ? f.son?.nom : propre(nom, 80);
+      if (!n || n.length < 2) throw Object.assign(new Error('nom trop court'), { code: 'NOM' });
+      if (genre != null && !GENRES_SON.includes(genre)) throw Object.assign(new Error('genre inconnu'), { code: 'GENRE' });
+      f.son = { ...(f.son || {}), nom: n, genre: genre || f.son?.genre || genreSonPropose(f.duree_s), par: 'toi', le: isoZurich() };
+      this.ecrireFiche(f);
+      return f;
+    });
+  }
+
   // Écrit une description validée (du modèle : par = "studio" ; du client : par = "toi").
   decrire(id, description, { par = 'studio', action = null } = {}) {
     return this.sousVerrou(() => {
@@ -363,7 +401,7 @@ export class Galerie {
       if (bloquant.length) throw Object.assign(new Error(bloquant[0]), { code: 'UTILISE', slug: bloquant[0] });
       const taille = f.taille || 0;
       for (const u of f.utilisations || []) {
-        for (const sous of ['b-roll', 'photos']) {
+        for (const sous of SOUS_DOSSIERS) {
           const dossier = path.join(mediaRacine, u.slug, sous);
           let noms = [];
           try { noms = fs.readdirSync(dossier); } catch { continue; }
@@ -776,7 +814,12 @@ export function photosDesSlides(mediaRacine, slug) {
 // ---------------------------------------------------------------- utilitaires d'entrée
 
 // Les infos d'un fichier qui entre : type (photo | b-roll), date de prise, durée et orientation.
-export function infosEntree(chemin, nom = path.basename(chemin)) {
+export function infosEntree(chemin, nom = path.basename(chemin), { sons = false } = {}) {
+  if (sons && estSon(nom)) {
+    const duree = sonderAudio(chemin);
+    if (!duree) return null;
+    return { type: 'son', date: fs.statSync(chemin).mtime, duree_s: Math.round(duree * 10) / 10, orientation: null };
+  }
   const genre = typeFichier(nom);
   if (genre === 'photo') {
     const st = fs.statSync(chemin);
@@ -790,4 +833,35 @@ export function infosEntree(chemin, nom = path.basename(chemin)) {
 
 export function empreinteCourte(texte) {
   return crypto.createHash('sha256').update(String(texte)).digest('hex').slice(0, 12);
+}
+
+// ---------------------------------------------------------------- les sons (monteur)
+
+// Un son vu par le monteur : ce qu'il faut pour le choisir et le poser (chemin du fichier de la Galerie).
+export function resumeSon(g, f) {
+  return { id: f.id, nom: f.son?.nom || nomDeSon(f.nom_origine), genre: f.son?.genre || genreSonPropose(f.duree_s), duree_s: f.duree_s ?? null,
+    nom_origine: f.nom_origine || null, fichier: g.chemin(f), ajoute_le: f.ajoute_le || null,
+    contenus: [...new Set((f.utilisations || []).map((u) => u.slug))] };
+}
+
+// La recherche souple d'un son par son nom (« le whoosh », « ma musique lo-fi ») : chaque mot cherché (accents, casse
+// et petits mots ignorés) compte s'il est dans le nom, le nom du fichier ou le genre ; un début de mot compte à moitié
+// (« woosh » ne trouve rien, « whoo » trouve « whoosh »). Rend les sons triés, le meilleur d'abord, avec leur score.
+const MOTS_VIDES = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'ma', 'mon', 'mes', 'son', 'sons', 'sur', 'et', 'a', 'au', 'en']);
+const motsDe = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+export function chercherSons(sons, q) {
+  const cherches = motsDe(q).filter((m) => !MOTS_VIDES.has(m));
+  if (!cherches.length) return sons.map((s) => ({ ...s, score: 0 }));
+  const r = [];
+  for (const s of sons) {
+    const mots = motsDe(`${s.nom} ${String(s.nom_origine || '').replace(/\.[A-Za-z0-9]{2,5}$/, '')}`);
+    const genre = s.genre === 'musique' ? ['musique', 'music', 'musiques'] : ['bruitage', 'bruitages', 'effet', 'sfx'];
+    let score = 0;
+    for (const c of cherches) {
+      if (mots.includes(c) || genre.includes(c)) score += 1;
+      else if (mots.some((m) => m.startsWith(c) || (c.length >= 4 && c.startsWith(m) && m.length >= 4))) score += 0.5;
+    }
+    if (score > 0) r.push({ ...s, score: Math.round((score / cherches.length) * 100) / 100 });
+  }
+  return r.sort((a, b) => b.score - a.score || String(b.ajoute_le).localeCompare(String(a.ajoute_le)));
 }

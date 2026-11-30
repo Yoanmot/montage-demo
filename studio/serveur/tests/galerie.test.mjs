@@ -199,8 +199,12 @@ test("ajouter une photo et une vidéo : dans la Galerie (fichier, fiche, vignett
   const vig = await api("GET", fiche.vignette_url);
   assert.equal(vig.statut, 200);
   // la copie sans chemins du head of content
-  await attendreQue(() => fs.existsSync(path.join(m.depot, "galerie", "index.json")), { delaiMs: 8000 });
-  const copie = JSON.parse(fs.readFileSync(path.join(m.depot, "galerie", "index.json"), "utf8"));
+  // La copie est refaite 1,5 s après chaque changement : si la vidéo arrive plus de 1,5 s après la photo, une première copie
+  // (la photo seule) existe déjà. On attend celle qui a les deux, pas seulement qu'un fichier existe (cause du rouge
+  // instable « 1 au lieu de 2 », 30/11/2026).
+  const copieP = path.join(m.depot, "galerie", "index.json");
+  await attendreQue(() => { try { return JSON.parse(fs.readFileSync(copieP, "utf8")).fichiers.length === 2; } catch { return false; } }, { delaiMs: 8000 });
+  const copie = JSON.parse(fs.readFileSync(copieP, "utf8"));
   assert.equal(copie.fichiers.length, 2);
   assert.ok(!JSON.stringify(copie).includes(m.racine), "aucun chemin du Mac");
   assert.ok(copie.fichiers.every((f) => f.ecart && f.fichier === undefined));

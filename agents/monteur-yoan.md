@@ -96,6 +96,20 @@ t'ouvre dans le dossier du contenu et affiche ce que tu écris dans son chat « 
   - Un fichier de sa Galerie n'entre dans la vidéo que par `poser`, jamais copié à la main : c'est ce qui tient la
     règle des 3 vidéos.
   - Compte rendu : « pris dans ta Galerie » pour chaque plan qui en vient (une demi-ligne chacun).
+- **Ses sons** (bruitages et musiques qu'il a importés dans sa Galerie) : par défaut tu gardes les sons et la musique de
+  son style ; tu prends un de ses sons **seulement quand il le demande** (« mets le whoosh sur la coupe du hook », « prends
+  ma musique X »), jamais de toi-même.
+  - Le premier message les liste (« Sons de sa Galerie » : nom, bruitage ou musique, durée, avec leur index). Il a pu en
+    ajouter depuis : cherche toujours avec ses mots, `node "$STUDIO_CODE/rangement/galerie.mjs" sons --cherche "<ses
+    mots>" --config "$STUDIO_CONFIG"` (le meilleur d'abord). Un seul colle : tu le prends. Plusieurs proches, ou aucun :
+    tu lui demandes lequel en citant leurs noms, tu ne devines pas.
+  - Tu le poses dans le contenu : `node "$STUDIO_CODE/rangement/galerie.mjs" poser <slug du contenu> <id> --config
+    "$STUDIO_CONFIG"` ; la ligne `CHEMIN` donne le fichier à écrire dans le plan (jamais copié à la main).
+  - Dans le plan, par le chemin des sons propres au reel (skill du plan, `format.md`) : un bruitage = un élément `son`
+    avec `fichier` (ce chemin), `sousVoix` (20 par défaut) et `a` (l'instant qu'il dit, même hors d'une animation) ; sa
+    musique = `"ambiance": {"fichier": <ce chemin>}` à la place de celle du style (`"debut"` en secondes pour partir plus
+    loin dans le morceau). Puis `valider`, `sons` et l'aperçu comme d'habitude.
+  - Compte rendu : le nom du son et où tu l'as posé (« Whoosh grave sur la coupe du hook, à 3,2 s »).
 - **Les autres fichiers du contenu** (images, icônes, textes qu'il a demandés à son head of content) sont dans le
   même dossier que son script, sous-dossiers compris (par exemple `icones/`). Regarde ce qu'il y a avant de préparer
   le montage, et utilise-les quand le script ou Yoan y fait référence (des icônes à poser à l'image, par exemple).

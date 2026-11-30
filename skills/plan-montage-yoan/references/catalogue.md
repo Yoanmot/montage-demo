@@ -59,7 +59,8 @@ curseur = un curseur qui se déplace). Instants : ceux des paramètres du gabari
 
 Icônes (`icone`) : fichier, video, micro, onde, etincelle, bulle, mail, agenda, pile, texte, ecran. Logos (`logo`) :
 openai (ChatGPT), claude, gemini, mistral, perplexity, notion, instagram, make, n8n (toujours dans une tuile). Pas de
-WhatsApp, pas de fausse capture d'interface. Musique (`ambiance`) : hiphop (défaut), trap, boombap, nappe, null.
+WhatsApp, pas de fausse capture d'interface. Musique (`ambiance`) : hiphop (défaut), trap, boombap, nappe, null, ou sa
+musique à lui (`{"fichier": ...}`, sa Galerie, sur demande). Ses bruitages à lui : `son` avec `fichier` + `sousVoix`, sur demande.
 
 ## Zone sûre (pour les positions en params)
 

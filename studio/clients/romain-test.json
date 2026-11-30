@@ -32,6 +32,7 @@
   "ecran_partage": false,
   "planning_programmes": false,
   "reutiliser_brolls": false,
+  "galerie_sons": false,
   "rangement": {
     "ecoute_s": null,
     "couverture": false,

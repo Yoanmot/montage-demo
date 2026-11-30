@@ -16,16 +16,21 @@
 //                                                                          -> PLAN <slug> <n> <stock|a_tourner>
 //   node galerie.mjs plans <slug> [--config C]                            -> JSON : les plans effectifs du brief
 //   node galerie.mjs relier-stock <slug> [--config C]                     -> LIE / DELIE ... puis FIN
+//   node galerie.mjs sons [--cherche <texte>] [--config C]                -> JSON : les sons (nom, genre, durée, chemin), le
+//                                                                            meilleur d'abord si --cherche (studio de Yoan)
+//   node galerie.mjs son <id> [--nom <nom>] [--genre bruitage|musique] [--config C]
+//                                                                          -> SON <id> ; renomme un son ou change son genre
 //   node galerie.mjs reindexer [--config C]
 //
 // Sortie : une ligne par effet, puis « OK ... » ; un refus : « BLOQUE <CODE> <phrase> » et le code 2.
 import fs from 'node:fs';
 import path from 'node:path';
-import { lireConfig, lireJson, prendreVerrou, SLUG, typeFichier, isoZurich } from './lib/commun.mjs';
+import { spawnSync } from 'node:child_process';
+import { lireConfig, lireJson, prendreVerrou, SLUG, typeFichier, isoZurich, outil } from './lib/commun.mjs';
 import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes, plansEffectifs, relierStock, ecrireChoixPlan,
-  infosEntree, lienVersId, reservationsStock, brollsPartages } from './lib/galerie.mjs';
+  infosEntree, lienVersId, reservationsStock, brollsPartages, sonsActifs, estSon, sousDossier, resumeSon, chercherSons } from './lib/galerie.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const bloque = (code, phrase) => { say(`BLOQUE ${code} ${phrase}`); return 2; };
@@ -34,7 +39,7 @@ function args(argv) {
   const o = { pos: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin'].includes(a)) o[a.slice(2)] = argv[++i];
+    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre'].includes(a)) o[a.slice(2)] = argv[++i];
     else if (a === '--envoi') o.envoi = true;
     else if (a === '--a-ranger') o.aRanger = true;
     else o.pos.push(a);
@@ -89,10 +94,21 @@ function ajouter() {
   if (!exigerSlide()) return bloque('SLIDE', 'je ne trouve pas cette slide');
   const nom = path.basename(reel);
   const genre = typeFichier(nom);
-  if (genre !== 'photo' && genre !== 'video') return bloque('FORMAT', "ce n'est ni une photo ni une vidéo");
-  const infos = infosEntree(reel, nom);
-  if (!infos) return bloque('ILLISIBLE', "je n'arrive pas à lire cette vidéo");
+  const son = sonsActifs(config) && estSon(nom);
+  if (genre !== 'photo' && genre !== 'video' && !son) return bloque('FORMAT', "ce n'est ni une photo ni une vidéo");
+  if (son && o.slug) return bloque('TYPE', "un son entre dans la Galerie, pas dans un contenu");
+  const infos = infosEntree(reel, nom, { sons: son });
+  if (!infos) return son ? bloque('SON_ILLISIBLE', "je n'arrive pas à lire ce son") : bloque('ILLISIBLE', "je n'arrive pas à lire cette vidéo");
   if (o.slug && slide() && infos.type !== 'photo') return bloque('TYPE', "une slide prend une photo, pas une vidéo");
+  // Un son AIFF devient un WAV (même son, sans perte) : le navigateur du studio ne lit pas l'AIFF.
+  let entree = reel;
+  if (son && /\.aiff?$/i.test(nom)) {
+    entree = path.join(path.dirname(reel), `${path.basename(reel).replace(/\.aiff?$/i, '')}.son-galerie.wav`);
+    const r = spawnSync(outil('ffmpeg'), ['-nostdin', '-v', 'error', '-y', '-i', reel, '-c:a', 'pcm_s24le', entree], { encoding: 'utf8' });
+    if (r.status !== 0 || !fs.existsSync(entree)) { fs.rmSync(entree, { force: true }); return bloque('SON_ILLISIBLE', "je n'arrive pas à lire ce son"); }
+    fs.rmSync(reel, { force: true });
+    infos.ext = '.wav';
+  }
   return avecVerrouMedia(() => {
     const media = new Media(config.media);
     media.galerie = galerie;
@@ -100,9 +116,10 @@ function ajouter() {
     let fiche;
     try {
       if (o.aRanger) media.retirerDeARanger(nom);
-      fiche = galerie.ajouter(reel, { ...infos, nom_origine: nom, origine: { genre: 'ajout' } }, {
+      fiche = galerie.ajouter(entree, { ...infos, nom_origine: nom, origine: { genre: 'ajout' } }, {
         media,
         vignettes: (fichier, id) => {
+          if (infos.type === 'son') return [];
           fs.mkdirSync(galerie.vignettesD, { recursive: true });
           return infos.type === 'photo' ? imagePhoto(fichier, path.join(galerie.vignettesD, `${id}.jpg`))
             : vignettes(fichier, infos.duree, path.join(galerie.vignettesD, id));
@@ -112,7 +129,7 @@ function ajouter() {
       if (o.slug) {
         if (slide()) for (const autre of photosDeLaSlide(o.slug, slide())) if (autre !== fiche.id) galerie.delier(config.media, o.slug, autre, { slide: slide(), media });
         galerie.lier(config.media, o.slug, fiche.id, { slide: slide(), source: 'toi', media });
-        say(`POSE ${fiche.id} -> ${o.slug}/${fiche.type === 'photo' ? 'photos' : 'b-roll'}`);
+        say(`POSE ${fiche.id} -> ${o.slug}/${sousDossier(fiche.type)}`);
       }
     } finally { media.fermer(); }
     say(`OK id=${fiche.id} type=${fiche.type}${fiche.doublon ? ' doublon=1' : ''}`);
@@ -133,6 +150,7 @@ function poser() {
   if (!exigerSlide()) return bloque('SLIDE', 'je ne trouve pas cette slide');
   const f = galerie.fiche(id);
   if (slide() && f.type !== 'photo') return bloque('TYPE', "une slide prend une photo, pas une vidéo");
+  if (f.type === 'son' && !sonsActifs(config)) return bloque('TYPE', "ce n'est ni une photo ni une vidéo");
   // La règle des 3 vidéos (b-roll) : jamais reposé à moins de 3 vidéos postées d'écart, ni s'il sert à un autre
   // contenu pas encore posté.
   if (f.type === 'b-roll' && !choixLibre()) {
@@ -144,11 +162,14 @@ function poser() {
     const media = new Media(config.media);
     media.galerie = galerie;
     media.ouvrir('galerie', null);
+    let chemin;
     try {
       if (slide()) for (const autre of photosDeLaSlide(slug, slide())) if (autre !== id) galerie.delier(config.media, slug, autre, { slide: slide(), media });
-      galerie.lier(config.media, slug, id, { slide: slide(), source: 'toi', media });
+      chemin = galerie.lier(config.media, slug, id, { slide: slide(), source: 'toi', media });
     } finally { media.fermer(); }
-    say(`POSE ${id} -> ${slug}/${f.type === 'photo' ? 'photos' : 'b-roll'}`);
+    say(`POSE ${id} -> ${slug}/${sousDossier(f.type)}`);
+    // Un son : le chemin du lien, à écrire tel quel dans le plan de montage (« fichier »).
+    if (f.type === 'son') say(`CHEMIN ${chemin}`);
     say(`OK id=${id}`);
     return 0;
   });
@@ -249,6 +270,31 @@ function relier() {
   });
 }
 
+// Les sons de la Galerie (studio de Yoan) : la liste du monteur, ou ceux qui répondent à ce qu'il cherche.
+function sons() {
+  if (!sonsActifs(config)) return bloque('TYPE', "pas de sons dans cette Galerie");
+  const tous = galerie.index().fichiers.filter((f) => f.type === 'son').map((f) => resumeSon(galerie, f));
+  const liste = o.cherche ? chercherSons(tous, o.cherche) : tous;
+  say(JSON.stringify({ version: 1, ...(o.cherche ? { cherche: o.cherche } : {}), sons: liste }, null, 2));
+  return 0;
+}
+
+function regler() {
+  const id = o.pos[1];
+  if (!ID_GALERIE.test(String(id || '')) || !galerie.fiche(id)) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
+  if (galerie.fiche(id).type !== 'son' || !sonsActifs(config)) return bloque('TYPE', "ce n'est pas un son");
+  try {
+    const f = galerie.reglerSon(id, { nom: o.nom ?? null, genre: o.genre ?? null });
+    say(`SON ${id} ${f.son.genre} ${f.son.nom}`);
+    say(`OK id=${id}`);
+    return 0;
+  } catch (e) {
+    if (e.code === 'NOM') return bloque('NOM', 'donne-lui un nom de deux lettres au moins');
+    if (e.code === 'GENRE') return bloque('GENRE', 'bruitage ou musique');
+    throw e;
+  }
+}
+
 let code;
 try {
   const cmd = o.pos[0];
@@ -262,8 +308,10 @@ try {
   else if (cmd === 'plan') code = plan();
   else if (cmd === 'plans') code = plans();
   else if (cmd === 'relier-stock') code = relier();
+  else if (cmd === 'sons') code = sons();
+  else if (cmd === 'son') code = regler();
   else if (cmd === 'reindexer') { galerie.sousVerrou(() => {}); say(`OK fichiers=${galerie.index().fichiers.length} le=${isoZurich()}`); code = 0; }
-  else code = bloque('USAGE', 'lister | montrer | ajouter | poser | retirer | supprimer | decrire | plan | plans | relier-stock | reindexer');
+  else code = bloque('USAGE', 'lister | montrer | ajouter | poser | retirer | supprimer | decrire | plan | plans | relier-stock | sons | son | reindexer');
 } catch (e) {
   process.stderr.write(`erreur : ${e.stack || e.message}\n`);
   if (e.code === 'OCCUPE') code = bloque('OCCUPE', 'la Galerie est occupée, réessaie dans un instant');

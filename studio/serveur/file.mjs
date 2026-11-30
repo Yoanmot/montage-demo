@@ -10,7 +10,7 @@ import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, 
 import { contact, clientActif } from "./client.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
 import { messageDescription, ecrireDescriptionDeSession, noterEchecDescription } from "./galerie.mjs";
-import { plansEffectifs, Galerie, dossierGalerie } from "../rangement/lib/galerie.mjs";
+import { plansEffectifs, Galerie, dossierGalerie, sonsActifs, resumeSon } from "../rangement/lib/galerie.mjs";
 
 const TYPES_CLAUDE = new Set(["script", "tournage", "montage", "mise_en_page", "description"]);
 // Au plus deux sessions de montage à la fois sur le Mac (celle de la file et une correction de Romain) : un rendu
@@ -74,6 +74,21 @@ function stockDuMontage(config, slug) {
   return `\nPlans de son brief pris dans sa Galerie (déjà parmi ses clips ci-dessus) :\n${lignes.join("\n")}\n`;
 }
 
+// Les sons de sa Galerie (studio de Yoan, 30/11) : où est leur index et leur nom, pour que le monteur pose celui qu'il
+// demande (« mets le whoosh sur la coupe du hook », « prends ma musique X »). Vide chez Romain ou sans son.
+const SONS_LISTES = 40;
+export function sonsDuMontage(config) {
+  if (!sonsActifs(config)) return "";
+  let g, sons;
+  try { g = new Galerie(dossierGalerie(config)); sons = g.index().fichiers.filter((f) => f.type === "son").map((f) => resumeSon(g, f)); } catch { return ""; }
+  if (!sons.length) return "";
+  const duree = (s) => (s == null ? "durée inconnue" : s < 60 ? `${String(s).replace(".", ",")} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}`);
+  const lignes = sons.slice(0, SONS_LISTES).map((s) => `- « ${s.nom} » (${s.genre}, ${duree(s.duree_s)}, id ${s.id})`);
+  if (sons.length > SONS_LISTES) lignes.push(`- et ${sons.length - SONS_LISTES} autres (dans l'index)`);
+  return `\nSons de sa Galerie (ses bruitages et musiques importés ; tu ne les poses que s'il le demande, voir « Ses sons » de tes`
+    + ` consignes ; index à jour : ${path.join(g.racine, "sons.json")}) :\n${lignes.join("\n")}\n`;
+}
+
 // Écran partagé (studio de Yoan, 23/11) : la ligne du premier message du monteur qui donne l'enregistrement d'écran
 // (le plus récent s'il y en a plusieurs), ou qui dit qu'il manque alors que le plan de tournage le prévoit. Vide sinon.
 function ligneEcran(config, slug) {
@@ -125,6 +140,7 @@ export function messageAction(a, config) {
       tournage: tournages.map((t) => `Plan de tournage groupé : ${path.join(config.depot, "tournages", t.fichier)}`).join("\n"),
       genre: GENRE_MONTAGE[genreDuContenu(config, a.slug)] ? `\n${GENRE_MONTAGE[genreDuContenu(config, a.slug)]}` : "",
       stock: stockDuMontage(config, a.slug),
+      sons: sonsDuMontage(config),
       ecran: ligneEcran(config, a.slug),
     });
   }

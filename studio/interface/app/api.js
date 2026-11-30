@@ -99,6 +99,7 @@ export function creerApiServeur() {
     decrireGalerie: (id, description) => appel("POST", `/api/galerie/${enc(id)}/description`, { description }),
     redecrireGalerie: (id) => appel("POST", `/api/galerie/${enc(id)}/redecrire`, {}),
     supprimerGalerie: (id) => appel("POST", `/api/galerie/${enc(id)}/supprimer`, {}),
+    reglerSon: (id, corps) => appel("POST", `/api/galerie/${enc(id)}/son`, corps),
     versGalerie: (fichier) => appel("POST", "/api/galerie/a-ranger", { fichier }),
     poserGalerie: (slug, id, slide = null) => appel("POST", `/api/cartes/${enc(slug)}/galerie/poser`, { id, ...(slide ? { slide } : {}) }),
     retirerGalerie: (slug, id, slide = null) => appel("POST", `/api/cartes/${enc(slug)}/galerie/retirer`, { id, ...(slide ? { slide } : {}) }),

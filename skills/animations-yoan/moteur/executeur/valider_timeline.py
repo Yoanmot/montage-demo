@@ -182,8 +182,16 @@ def resoudre(tl):
     if tl.get("contrat") != "timeline/1": fautes.append("contrat : « timeline/1 » attendu")
     if tl.get("densite") not in ("sobre", "dense"): fautes.append("densite : « sobre » ou « dense »")
     amb = tl.get("ambiance")
-    if amb is not None and amb not in STYLE["son"]["musique"]["ambiances"]:
-        fautes.append(f"ambiance inconnue : {amb} ({', '.join(STYLE['son']['musique']['ambiances'])} ou null)")
+    if isinstance(amb, dict):   # une musique à lui (sa Galerie, 2026-11-30) : {"fichier": chemin, "debut": s facultatif}
+        f = (Path(tl["_fichier"]).parent / str(amb.get("fichier", ""))).resolve() if amb.get("fichier") else None
+        debut = amb.get("debut", 0)
+        if not f or not f.is_file(): fautes.append(f"ambiance : fichier de musique {f or '(absent)'} introuvable")
+        elif not isinstance(debut, (int, float)) or debut < 0: fautes.append("ambiance : « debut » en secondes, 0 ou plus")
+        elif set(amb) - {"fichier", "debut"}: fautes.append(f"ambiance : clés inconnues {sorted(set(amb) - {'fichier', 'debut'})} (fichier, debut)")
+        else: amb = {"fichier": str(f), "debut": float(debut)}
+    elif amb is not None and amb not in STYLE["son"]["musique"]["ambiances"]:
+        fautes.append(f"ambiance inconnue : {amb} ({', '.join(STYLE['son']['musique']['ambiances'])}, une musique à lui "
+                      "{\"fichier\": ...} ou null)")
     R = []
     for i, e in enumerate(tl.get("elements", [])):
         nom = f"élément {i} ({e.get('type', '?')})"
@@ -539,7 +547,8 @@ def regles(res, A, fautes, avert):
                 n = sum(len(l.split()) for l in g["texte"].split("|")); ms = r["mots"][k:k + n]; k += n
                 if g.get("accent"): anim.append((ms[0]["t"] - 0.1, ms[-1]["fin"] + 0.8))
     for r in E:
-        if r["type"] == "son" and r["son"] not in ("flash", "cta", "cta_lignes") and not any(a0 - TOL <= r["de"] <= a1 + TOL for a0, a1 in anim):
+        # un son à lui (fichier : sa Galerie, un média du reel) se pose où il le demande, même hors d'une animation
+        if r["type"] == "son" and r["son"] not in ("flash", "cta", "cta_lignes", "fichier") and not any(a0 - TOL <= r["de"] <= a1 + TOL for a0, a1 in anim):
             fautes.append(f"{r['_nom']} : son « {r['son']} » à {r['de']:.2f} s hors de toute animation (règle son : le son va sur le motion "
                           f"et les transitions, jamais sur un zoom, les sous-titres ou le mot doré)")
         if r["type"] == "son" and r["son"] == "flash" and not any(abs(t - r["de"]) <= TOL for t in F):

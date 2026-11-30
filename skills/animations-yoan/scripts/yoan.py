@@ -482,6 +482,7 @@ class Calques:
                      "calque": cible["id"] if cible else None, "pourquoi": "son propre au reel"}
             else:
                 s = son_style(e["son"], img(e["de"]), f"{e['son']} du plan à {e['de']:.2f} s", cible["id"] if cible else None)
+            if not cible and e["son"] == "fichier": continue   # son à lui hors d'une animation : posé par « sons » (plan résolu)
             if not cible: echec(3, f"PLAN_REFUSÉ son « {e['son']} » à {e['de']:.2f} s : hors de toute animation")
             cible["sons_suggeres"].append(s)
 
@@ -569,6 +570,13 @@ def cmd_sons(w):
     for c in cj.get("calques", []):
         for s in c.get("sons_suggeres") or []:
             sons.append({k: s[k] for k in ("fichier", "image", "niveau", "geste", "calque", "pourquoi") if k in s})
+    # Un son à lui (sa Galerie, un média du reel) posé hors d'une animation n'est sur aucun calque : il vient du plan.
+    for e in res["elements"]:
+        if e["type"] == "son" and e["son"] == "fichier":
+            i = img(e["de"])
+            if not any(x["fichier"] == e["fichier"] and x["image"] == i for x in sons):
+                sons.append({"fichier": e["fichier"], "image": i, "niveau": {"rms_db_sous_voix": e["sousVoix"]}, "geste": "fichier",
+                             "calque": None, "pourquoi": "son propre au reel"})
     N = lit(w / "edl.json")["stats"]["out_frames"]
     hors = [s for s in sons if not 0 <= s["image"] < N]
     for s in hors: dire(f"AVERTISSEMENT son hors de la vidéo, retiré : {s['pourquoi']}")
@@ -579,9 +587,10 @@ def cmd_sons(w):
     amb = res.get("ambiance")
     if amb:
         musique = preparer_musique(w, amb, N)
+    nom_amb = f"la tienne ({Path(amb['fichier']).stem})" if isinstance(amb, dict) else amb
     ecrit(w / "sons.json", {"sons": sons, "musique": musique,
                             "_source": "monteur de Yoan : sons du plan et des gestes (animations-yoan/scripts/yoan.py sons)"})
-    dire(f"PRÊT sons.json : {len(sons)} son(s){f', musique {amb}' if musique else ', sans musique'}")
+    dire(f"PRÊT sons.json : {len(sons)} son(s){f', musique {nom_amb}' if musique else ', sans musique'}")
 
 
 def preparer_musique(w, ambiance, N):
@@ -592,9 +601,13 @@ def preparer_musique(w, ambiance, N):
     import rendu as R
     import numpy as np
     sys.path.insert(0, str(P.EXE / "son"))
-    Mu = SON["musique"]; Amb = Mu["ambiances"][ambiance]
-    src = P.MOTEUR / "style" / Amb["fichier"]
-    sortie = w / "sons" / f"musique-{ambiance}.wav"
+    Mu = SON["musique"]
+    if isinstance(ambiance, dict):   # sa musique à lui (sa Galerie) : le fichier donné par le plan, tempo inconnu
+        src = Path(ambiance["fichier"])
+        sortie = w / "sons" / "musique-galerie.wav"
+    else:
+        src = P.MOTEUR / "style" / Mu["ambiances"][ambiance]["fichier"]
+        sortie = w / "sons" / f"musique-{ambiance}.wav"
     cle = hashlib.sha1(json.dumps([ambiance, N, Mu, (w / "filtre.txt").read_text(encoding="utf-8-sig"), src.stat().st_size]).encode()).hexdigest()[:12]
     meta = sortie.with_suffix(".json")
     if sortie.exists() and meta.exists() and lit(meta).get("cle") == cle:

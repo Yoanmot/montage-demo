@@ -13,7 +13,9 @@ Fonctions :
   niveau_voix(v)                            -> gain (dB) qui met la voix à -15,5 dBFS RMS sur les passages parlés
   sons(evenements, N, voix)                 -> piste des sons ; evenements = [{"type": "flash"|"cta"|"cta_lignes"|"tic"|<effet>, "t": s, "gain": dB?, "duree": s?}]
                                                (effets : style.json son.effets, glisse, pop, curseur, comique ; 2026-10-23)
-  musique(N, voix, ambiance=None)           -> piste musique (boucle, entrée 0,3 s, sortie 0,6 s, voix - 15 dB K, ducking 2 dB)
+  musique(N, voix, ambiance=None)           -> piste musique (boucle, entrée 0,3 s, sortie 0,6 s, voix - 15 dB K, ducking 2 dB) ;
+                                               ambiance = un nom du style, ou {"fichier": chemin, "debut": s} (sa musique à lui,
+                                               tempo inconnu : reprise du début en fondu enchaîné si elle est trop courte)
   mixer(sortie, rush, segments, evenements, ambiance=None, musique_on=True) -> wav stéréo 24 bits (avant limiteur) + mesures
 Le limiteur (crête sous -1 dBFS) se pose à l'export (rendu/rendu.py), comme dans le reel témoin."""
 import json, subprocess, sys
@@ -151,15 +153,35 @@ def boucle(m, N, bpm, cf, rec):
     return out[:N], dict(boucle_s=round(L / SR, 4), joint_s=round(a / SR, 3), reprise_s=round(b / SR, 4), recalage_ms=round(bk / 48, 1))
 
 
+def boucle_entiere(m, N, fondu=1.0):
+    """Une musique dont on ne connaît pas le tempo (la sienne, importée dans sa Galerie) : jouée telle quelle ; trop courte,
+    elle reprend du début, en fondu enchaîné de `fondu` s, autant de fois que nécessaire."""
+    if len(m) >= N: return m[:N], None
+    x = min(int(fondu * SR), len(m) // 4)
+    if x < 1: raise ValueError("musique trop courte pour boucler")
+    out = m.copy(); n = 0
+    while len(out) < N:
+        out[-x:] = out[-x:] * np.linspace(1, 0, x) + m[:x] * np.linspace(0, 1, x)
+        out = np.concatenate([out, m[x:]]); n += 1
+    return out[:N], dict(reprises=n, fondu_s=round(x / SR, 3), longueur_s=round(len(m) / SR, 3))
+
+
 def musique(N, v, ambiance=None):
     """Musique de fond : tempo ramené au tempo voulu, boucle, entrée et sortie en fondu, niveau pondéré K = voix - 15 dB
-    hors parole, ducking de 2 dB pendant la parole (attaque 80 ms, retour 300 ms), réglée sur les fenêtres parlées."""
-    Mu = SON["musique"]; A = Mu["ambiances"][ambiance or Mu["defaut"]]
-    ecart = A.get("sousVoixK", Mu["sousVoixK"]); duck = A.get("ducking", Mu["ducking"])
-    r = A["tempo"] / A["tempoMesure"]
-    m = lire(fichier(A["fichier"]), A["debut"], None, f"atempo={r:.5f}" if abs(r - 1) > 1e-4 else "")
-    bpm = A.get("boucleBpm", Mu["boucle"]["bpm"] if A["tempo"] in (135.0, 67.5) else A["tempo"])
-    m, joint = boucle(m, N, bpm, Mu["boucle"]["fonduCroise"], Mu["boucle"]["recalage"])
+    hors parole, ducking de 2 dB pendant la parole (attaque 80 ms, retour 300 ms), réglée sur les fenêtres parlées.
+    Sa musique à lui ({"fichier", "debut"}) : mêmes niveaux, fondus et ducking, sans changement de tempo."""
+    Mu = SON["musique"]
+    if isinstance(ambiance, dict):
+        A = {}; ecart, duck = Mu["sousVoixK"], Mu["ducking"]; r = 1.0
+        m = lire(ambiance["fichier"], float(ambiance.get("debut") or 0))
+        m, joint = boucle_entiere(m, N)
+    else:
+        A = Mu["ambiances"][ambiance or Mu["defaut"]]
+        ecart = A.get("sousVoixK", Mu["sousVoixK"]); duck = A.get("ducking", Mu["ducking"])
+        r = A["tempo"] / A["tempoMesure"]
+        m = lire(fichier(A["fichier"]), A["debut"], None, f"atempo={r:.5f}" if abs(r - 1) > 1e-4 else "")
+        bpm = A.get("boucleBpm", Mu["boucle"]["bpm"] if A["tempo"] in (135.0, 67.5) else A["tempo"])
+        m, joint = boucle(m, N, bpm, Mu["boucle"]["fonduCroise"], Mu["boucle"]["recalage"])
     fi, fo = int(Mu["entree"] * SR), int(Mu["sortie"] * SR)
     m[:fi] *= np.linspace(0, 1, fi); m[-fo:] *= np.linspace(1, 0, fo) ** 1.5
     w = int(SON["voix"]["fenetre"] * SR)
@@ -173,7 +195,7 @@ def musique(N, v, ambiance=None):
     mKp = float(db(np.sqrt((kpond(m)[mp] ** 2).mean())))
     m *= 10 ** ((vK - ecart - duck - mKp) / 20)
     mK = float(db(np.sqrt((kpond(m)[mp] ** 2).mean())))
-    return m, dict(ambiance=ambiance or Mu["defaut"], atempo=round(r, 4), voix_K_parle_dbfs=round(vK, 1),
+    return m, dict(ambiance=(f"fichier {Path(ambiance['fichier']).name}" if isinstance(ambiance, dict) else ambiance or Mu["defaut"]), atempo=round(r, 4), voix_K_parle_dbfs=round(vK, 1),
                    musique_vs_voix_K_pendant_parole_db=round(mK - vK, 1), musique_pic_dbfs=round(float(db(np.abs(m).max())), 1), boucle=joint)
 
 

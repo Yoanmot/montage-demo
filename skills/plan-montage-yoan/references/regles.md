@@ -136,9 +136,13 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
   de l'accent fort), glisse (un objet qui glisse, se réduit, se verse), shimmer (un état qui passe au doré), curseur (un
   curseur qui se déplace, `duree` = son déplacement). Tu les écris (éléments `son`) aux instants des paramètres.
 - **Jamais de son** sur un zoom, le suivi, les sous-titres, le mot doré, les crochets, le hook secondaire, le glissement
-  du demi-écran, la frappe. Un son hors de toute fenêtre d'animation est refusé.
+  du demi-écran, la frappe. Un son du style hors de toute fenêtre d'animation est refusé (un son à lui, demandé, passe).
 - Le minuteur se présente comme le CTA : `cta` à son entrée, `cta_lignes` 0,25 s après.
 - Musique : `hiphop` par défaut ; `trap`, `boombap` selon le sujet ; `nappe` pour un reel calme et cinématique.
+- **Ses sons à lui** (importés dans sa Galerie, 2026-11-30) : seulement quand il le demande (« mets le whoosh sur la
+  coupe du hook », « prends ma musique X ») ; par défaut, les sons et la musique du style. Un bruitage à lui se pose où il
+  le dit, même hors d'une animation (`son` avec `fichier` + `sousVoix`, 20 par défaut) ; sa musique remplace celle du
+  style (`ambiance` = `{"fichier": ...}`), avec les mêmes niveaux sous la voix.
 
 ## 9. Densité
 

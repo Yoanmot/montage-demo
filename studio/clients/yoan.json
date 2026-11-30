@@ -30,6 +30,7 @@
   "ecran_partage": true,
   "planning_programmes": true,
   "reutiliser_brolls": true,
+  "galerie_sons": true,
   "rangement": {
     "ecoute_s": 60,
     "couverture": true,

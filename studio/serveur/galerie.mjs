@@ -13,7 +13,7 @@ import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { contact, clientActif } from "./client.mjs";
 import {
   Galerie, dossierGalerie, ID_GALERIE, ecart, postes, plansEffectifs, photosDesSlides, validerDescription, consigneDescription,
-  bloquantsSuppression, reservationsStock, brollsPartages,
+  bloquantsSuppression, reservationsStock, brollsPartages, sonsActifs,
 } from "../rangement/lib/galerie.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
 
@@ -43,6 +43,7 @@ function descriptions(actions = []) {
 
 // Ce que la recherche lit : la description entière, les mots-clés, le type.
 function texteRecherche(f) {
+  if (f.type === "son") return [f.son?.nom, f.son?.genre, String(f.nom_origine || "").replace(/\.[A-Za-z0-9]{2,5}$/, "").replace(/[_\-.]+/g, " "), "son"].filter(Boolean).join(" ");
   const d = f.description || {};
   return [d.titre, d.ce_qu_on_voit, d.action, d.lieu, d.cadrage, ...(d.mots_cles || []), f.type === "photo" ? "photo" : "b-roll video",
     f.origine?.ligne, f.origine?.vu].filter(Boolean).join(" ");
@@ -51,11 +52,14 @@ function texteRecherche(f) {
 function resume(f, enFile, reservations = null) {
   // Un brief qui compte dessus (plan pris dans la Galerie, lien posé seulement avant le montage) l'utilise déjà.
   const slugs = [...new Set([...(f.utilisations || []).map((u) => u.slug), ...((reservations?.get(f.id)) || []).map((r) => r.slug)])];
+  // Un son n'a pas de description écrite par une session : son nom et son genre (bruitage ou musique) en tiennent lieu.
+  const son = f.type === "son";
   return {
-    id: f.id, type: f.type, titre: f.description?.titre || null, taille: f.taille || 0, duree_s: f.duree_s ?? null,
+    id: f.id, type: f.type, titre: son ? f.son?.nom || null : f.description?.titre || null,
+    ...(son ? { son: { nom: f.son?.nom || null, genre: f.son?.genre || null, par: f.son?.par || "studio" } } : {}), taille: f.taille || 0, duree_s: f.duree_s ?? null,
     orientation: f.orientation || null, pris_le: f.pris_le || null, ajoute_le: f.ajoute_le || null,
     utilise: slugs.length, contenus: slugs,
-    description: enFile.has(f.id) ? "en_cours" : f.description ? "faite" : f.description_erreur ? "erreur" : "a_faire",
+    description: son ? "sans" : enFile.has(f.id) ? "en_cours" : f.description ? "faite" : f.description_erreur ? "erreur" : "a_faire",
     url: urlFichier(f), vignette_url: urlVignette(f), recherche: texteRecherche(f),
   };
 }
@@ -87,6 +91,8 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [] } = 
     total: fichiers.length,
     photos: fichiers.filter((f) => f.type === "photo").length,
     brolls: fichiers.filter((f) => f.type === "b-roll").length,
+    // Les sons (studio de Yoan, réglage « galerie_sons ») : absents chez Romain.
+    ...(sonsActifs(config) ? { sons: fichiers.filter((f) => f.type === "son").length } : {}),
     pas_utilises: fichiers.filter((f) => !f.utilise).length,
     taille_totale: fichiers.reduce((s, f) => s + (f.taille || 0), 0),
     en_description: fichiers.filter((f) => f.description === "en_cours").length,
@@ -192,7 +198,8 @@ export function galerieSansChemins(config) {
   return {
     version: 1,
     regle: { ecart_min_videos: 3 },
-    fichiers: g.index().fichiers.map((f) => {
+    // Les sons servent au montage seulement : pas dans la copie du head of content (ses plans et ses photos).
+    fichiers: g.index().fichiers.filter((f) => f.type !== "son").map((f) => {
       const { fichier, vignettes, nom_origine, ...reste } = f;
       return { ...reste, ecart: ecart(f, config.depot, { sorties, reservations }) };
     }),
@@ -208,6 +215,9 @@ const PHRASES = {
   TYPE: "Ce n'est pas le bon genre de fichier pour ici.",
   RESERVE: "Ce plan sert déjà à un autre contenu pas encore posté : prends-en un autre.",
   FORMAT: "Je ne sais garder que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG).",
+  SON_ILLISIBLE: "Je n'arrive pas à lire ce son : rien n'est gardé. Essaie de l'exporter à nouveau.",
+  NOM: "Donne-lui un nom de deux lettres au moins.",
+  GENRE: "Choisis bruitage ou musique.",
   ILLISIBLE: "Je n'arrive pas à lire cette vidéo : rien n'est gardé. Essaie de l'exporter à nouveau.",
   FICHIER: "Je ne trouve plus ce fichier.",
   PLAN: "Je ne trouve plus ce plan dans ton brief : recharge.",
@@ -334,7 +344,7 @@ export function retoucherDescription(config, id, description) {
 
 // Les fichiers qui attendent leur description (ni décrits, ni en échec) : la file les prend un par un.
 export function aDecrire(config) {
-  return galerieDe(config).index().fichiers.filter((f) => !f.description && !f.description_erreur).map((f) => f.id);
+  return galerieDe(config).index().fichiers.filter((f) => f.type !== "son" && !f.description && !f.description_erreur).map((f) => f.id);
 }
 
 // L'action de description est finie quand la fiche porte une description écrite par elle (ou que le fichier est parti).
@@ -342,4 +352,23 @@ export function descriptionFaitePar(config, id, actionId) {
   const f = galerieDe(config).fiche(id);
   if (!f) return true;
   return Boolean(f.description && (f.description.action_id === actionId || f.description.par === "toi"));
+}
+
+// ---------------------------------------------------------------- les sons (studio de Yoan)
+
+// Le format refusé, dit avec ce que la Galerie de ce client garde.
+export const phraseFormat = (config) => (sonsActifs(config)
+  ? "Je ne sais garder que des vidéos (MOV, MP4), des photos (JPG, HEIC, PNG) et des sons (MP3, WAV, M4A, AIFF)."
+  : PHRASES.FORMAT);
+
+// Renomme un son ou change son genre (bruitage, musique), par l'outil de la Galerie (sous son verrou).
+export async function reglerSon(config, id, { nom = null, genre = null } = {}) {
+  if (!sonsActifs(config)) throw new ErreurStudio("TYPE", PHRASES.TYPE, 400);
+  const f = galerieDe(config).fiche(id);
+  if (!f) throw new ErreurStudio("INCONNU", PHRASES.INCONNU, 404);
+  if (f.type !== "son") throw new ErreurStudio("TYPE", PHRASES.TYPE, 400);
+  const args = ["son", id];
+  if (nom != null) args.push("--nom", String(nom));
+  if (genre != null) args.push("--genre", String(genre));
+  await outilGalerie(config, args, { delaiMs: 60000 });
 }

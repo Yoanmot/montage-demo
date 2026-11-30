@@ -7,9 +7,13 @@ import { el, icone, annoncer, pluriel } from "./outils.js";
 
 const VIDEOS = [".mov", ".mp4", ".m4v", ".hevc"];
 const PHOTOS = [".jpg", ".jpeg", ".heic", ".heif", ".png", ".dng"];
+// Les sons (studio de Yoan, réglage « galerie_sons ») : bruitages et musiques pour le montage.
+const SONS = [".mp3", ".wav", ".m4a", ".aiff", ".aif"];
 const MAX = 20 * 1024 ** 3;
 const ext = (nom) => { const i = nom.lastIndexOf("."); return i > 0 ? nom.slice(i).toLowerCase() : ""; };
-const genreFichier = (nom) => (VIDEOS.includes(ext(nom)) ? "video" : PHOTOS.includes(ext(nom)) ? "photo" : null);
+const genreFichier = (nom, sons = false) => (VIDEOS.includes(ext(nom)) ? "video" : PHOTOS.includes(ext(nom)) ? "photo"
+  : sons && SONS.includes(ext(nom)) ? "son" : null);
+const GENRES_SON = { bruitage: "Bruitage", musique: "Musique" };
 
 // « 212 Mo », « 4,1 Mo », « 11,4 Go ».
 export function poids(o) {
@@ -25,6 +29,8 @@ export function minutes(s) {
   const n = Math.max(0, Math.round(Number(s) || 0));
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
 }
+// La durée d'un son : « 0,3 s », « 2,4 s » pour un bruitage, « 1:35 » au-delà de 10 s.
+const dureeSon = (s) => (Number(s) < 10 ? `${String(Math.round(Number(s) * 10) / 10).replace(".", ",")} s` : minutes(s));
 const jour = (iso) => (iso ? new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "short" }).format(new Date(iso)) : "");
 const jourCourt = (iso) => (iso ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(iso)) : "");
 const sansAccents = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -46,8 +52,8 @@ function arrivee(f) {
 }
 // Une phrase qui finit par un point, sans doubler celui d'une abréviation (« 16 nov. »).
 const point = (t) => (/[.!?]$/.test(t) ? t : `${t}.`);
-const titreDe = (f) => f.titre || (f.description === "erreur" ? "Pas encore décrit" : "Description en cours");
-const nomType = (f) => (f.type === "photo" ? "Photo" : "B-roll");
+const titreDe = (f) => f.titre || (f.type === "son" ? "Son" : f.description === "erreur" ? "Pas encore décrit" : "Description en cours");
+const nomType = (f) => (f.type === "photo" ? "Photo" : f.type === "son" ? GENRES_SON[f.son?.genre] || "Son" : "B-roll");
 // La règle des 3 vidéos dite simplement (dernière vidéo postée qui l'a utilisé).
 export function phraseEcart(e) {
   if (!e?.derniere) return null;
@@ -70,27 +76,33 @@ export function mentionAussi(f) {
 function media(f, { pastilles = true } = {}) {
   const m = el("span", { class: "gal-media" },
     f.vignette_url ? el("img", { src: f.vignette_url, alt: "", loading: "lazy", draggable: "false" })
-      : el("span", { class: "gal-media-vide", html: icone(f.type === "photo" ? "photo" : "film") }));
+      : el("span", { class: "gal-media-vide", html: icone(f.type === "photo" ? "photo" : f.type === "son" ? "son" : "film") }));
+  if (f.type === "son") m.classList.add("gal-media-son");
   if (pastilles && f.utilise) m.append(el("span", { class: "gal-pastille" }, `dans ${pluriel(f.utilise, "contenu", "contenus")}`));
   if (pastilles && f.type === "b-roll" && f.duree_s) m.append(el("span", { class: "gal-duree", html: `${icone("lecture")}<span>${minutes(f.duree_s)}</span>` }));
+  if (pastilles && f.type === "son" && f.duree_s) m.append(el("span", { class: "gal-duree" }, dureeSon(f.duree_s)));
   return m;
 }
 
 // ---------------------------------------------------------------- l'envoi de fichiers du Mac vers la Galerie
 
 export class AjoutGalerie {
-  constructor({ api, slug = null, slide = null, photosSeulement = false, apres = null, libelle = "Ajouter" }) {
+  // sons : une fonction qui dit si la Galerie garde aussi des sons (réglage du client, lu au moment du choix).
+  constructor({ api, slug = null, slide = null, photosSeulement = false, apres = null, libelle = "Ajouter", sons = () => false }) {
     Object.assign(this, { api, slug, slide, photosSeulement, apres, libelle });
+    this.sons = () => !photosSeulement && !slug && Boolean(sons());
     this.lignes = [];
     this.envoi = null;
-    const accept = photosSeulement ? [...PHOTOS, "image/*"] : [...VIDEOS, ...PHOTOS, "video/*", "image/*"];
-    this.input = el("input", { type: "file", multiple: true, class: "visuel-cache", tabindex: "-1", "aria-hidden": "true", accept: accept.join(",") });
+    this.input = el("input", { type: "file", multiple: true, class: "visuel-cache", tabindex: "-1", "aria-hidden": "true", accept: this.accept() });
     this.input.addEventListener("change", () => { const fs = [...this.input.files]; this.input.value = ""; this.ajouter(fs); });
     this.racine = el("div", { class: "ajout gal-ajout" });
     this.dessiner();
   }
+  accept() {
+    return (this.photosSeulement ? [...PHOTOS, "image/*"] : [...VIDEOS, ...PHOTOS, "video/*", "image/*", ...(this.sons() ? [...SONS, "audio/*"] : [])]).join(",");
+  }
   get actif() { return this.lignes.length > 0; }
-  choisir() { this.input.click(); }
+  choisir() { this.input.accept = this.accept(); this.input.click(); }
   brancher(zone) {
     const fichiers = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
     zone.addEventListener("dragover", (e) => { if (!fichiers(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; zone.classList.add("ajout-survol"); });
@@ -101,11 +113,13 @@ export class AjoutGalerie {
     if (!fichiers.length) return;
     this.lignes = this.lignes.filter((l) => ["pret", "envoi"].includes(l.etat));
     for (const f of fichiers) {
-      const g = genreFichier(f.name);
-      const refus = !g ? (this.photosSeulement ? "Je ne garde ici que des photos (JPG, HEIC, PNG)." : "Je ne garde que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG).")
+      const g = genreFichier(f.name, this.sons());
+      const refus = !g ? (this.photosSeulement ? "Je ne garde ici que des photos (JPG, HEIC, PNG)."
+        : this.sons() ? "Je ne garde que des vidéos (MOV, MP4), des photos (JPG, HEIC, PNG) et des sons (MP3, WAV, M4A, AIFF)."
+          : "Je ne garde que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG).")
         : this.photosSeulement && g !== "photo" ? "Une slide prend une photo, pas une vidéo."
           : f.size > MAX ? "Trop lourd : 20 Go au plus." : f.size === 0 ? "Ce fichier est vide." : null;
-      this.lignes.push({ f, etat: refus ? "refus" : "pret", message: refus, n: 0 });
+      this.lignes.push({ f, etat: refus ? "refus" : "pret", message: refus, n: 0, son: g === "son" });
     }
     this.dessiner();
     if (!this.envoi) this.envoyer();
@@ -138,7 +152,7 @@ export class AjoutGalerie {
     a.append(pied);
   }
   async envoyer() {
-    let arrete = false, faits = 0;
+    let arrete = false, faits = 0, sons = 0;
     for (const l of this.lignes) {
       if (l.etat !== "pret") continue;
       if (arrete) { l.etat = "arrete"; l.message = "Pas envoyé."; continue; }
@@ -153,13 +167,14 @@ export class AjoutGalerie {
       const tache = this.api.envoyerGalerie(l.f, { slug: this.slug, slide: this.slide }, maj);
       this.envoi = { arreter: () => { arrete = true; tache.arreter(); } };
       this.dessiner();
-      try { const r = await tache.fin; l.etat = "fait"; if (r?.doublon) l.doublon = true; else faits++; }
+      try { const r = await tache.fin; l.etat = "fait"; if (r?.doublon) l.doublon = true; else if (r?.type === "son") sons++; else faits++; }
       catch (e) { l.etat = e.code === "ARRETE" ? "arrete" : "erreur"; l.message = e.code === "ARRETE" ? "Envoi arrêté : rien n'est gardé." : e.message; }
       this.envoi = null;
       this.dessiner();
     }
     const doublons = this.lignes.filter((l) => l.etat === "fait" && l.doublon).length;
     if (faits) annoncer(faits > 1 ? `${faits} fichiers dans ta Galerie : je les décris un par un.` : "C'est dans ta Galerie : je le décris.");
+    else if (sons) annoncer(sons > 1 ? `${sons} sons dans ta Galerie, rangés dans « Sons ».` : "Ton son est dans ta Galerie, rangé dans « Sons ».");
     else if (doublons) annoncer(doublons > 1 ? "Ces fichiers sont déjà dans ta Galerie : je ne les garde pas deux fois." : "Ce fichier est déjà dans ta Galerie : je ne le garde pas deux fois.");
     if (this.lignes.every((l) => l.etat === "fait" && !l.doublon)) this.lignes = [];
     this.dessiner();
@@ -227,9 +242,11 @@ export class VueGalerie {
   constructor(vue) {
     this.vue = vue; this.studio = vue.studio; this.api = vue.studio.api;
     this.filtre = { type: "tous", libres: false, q: "", tri: "recents" };
-    this.ajout = new AjoutGalerie({ api: this.api, apres: () => this.vue.afficher() });
+    this.ajout = new AjoutGalerie({ api: this.api, apres: () => this.vue.afficher(), sons: () => this.sons });
     this.donnees = null;
+    this.ecoute = null;   // le son qu'on écoute depuis la grille : { id, audio }
   }
+  get sons() { return Boolean(this.studio.config?.galerie_sons); }
 
   chemin(fin) {
     const s = this.studio;
@@ -258,7 +275,10 @@ export class VueGalerie {
     try { d = await this.api.galerie(); } catch (e) { return el("article", { class: "vue" }, this.chemin(), el("p", { class: "recap-erreur" }, e.message)); }
     if (jeton !== this.vue.jeton) return null;
     this.donnees = d;
-    const intro = el("p", { class: "vide-doux gal-intro" }, "Tes photos et tes b-rolls, gardés pour resservir. Pour chaque brief, chaque montage et chaque carrousel, je regarde d'abord ici.");
+    this.arreterEcoute();
+    const intro = el("p", { class: "vide-doux gal-intro" }, this.sons
+      ? "Tes photos, tes b-rolls et tes sons, gardés pour resservir. Pour chaque brief, chaque montage et chaque carrousel, je regarde d'abord ici."
+      : "Tes photos et tes b-rolls, gardés pour resservir. Pour chaque brief, chaque montage et chaque carrousel, je regarde d'abord ici.");
     const ajouter = el("button", { class: "bouton bouton-plein", type: "button", html: `${icone("plus")}<span>Ajouter</span>` });
     ajouter.addEventListener("click", () => this.ajout.choisir());
     const tete = el("header", { class: "vue-tete" }, el("div", {}, el("h1", { class: "vue-titre" }, "Galerie"), intro),
@@ -277,6 +297,7 @@ export class VueGalerie {
           ...["Ton lieu de travail et ton matériel", "Tes repas et ta cuisine", "Tes trajets et tes sorties", "Tes carnets et tes programmes", "Les lieux où tu coaches"].map((t) => el("span", {}, t))),
         el("div", { class: "gal-boutons gal-centre" }, gros),
         el("p", { class: "doux" }, "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac. Pas tes vidéos face caméra : elles vont dans leur reel."),
+        this.sons ? el("p", { class: "doux" }, "Tes sons aussi (bruitages, musiques) : glisse-les ici, ils serviront au montage.") : null,
         this.ajout.racine);
       this.ajout.brancher(vide);
       art.append(vide);
@@ -295,7 +316,8 @@ export class VueGalerie {
       ...[["recents", "Les plus récents"], ["lourds", "Les plus lourds"], ["anciens", "Les plus anciens"]].map(([v, t]) => el("option", { value: v, selected: v === f.tri || null }, t)));
     tri.addEventListener("change", () => { f.tri = tri.value; this.majGrille(); });
     const seg = el("div", { class: "segment", role: "group", "aria-label": "Quoi montrer" },
-      ...[["tous", "Tout", d.total, null], ["photo", "Photos", d.photos, "photo"], ["b-roll", "B-rolls", d.brolls, "film"]].map(([v, t, n, ico]) => {
+      ...[["tous", "Tout", d.total, null], ["photo", "Photos", d.photos, "photo"], ["b-roll", "B-rolls", d.brolls, "film"],
+        ...(d.sons != null ? [["son", "Sons", d.sons, "son"]] : [])].map(([v, t, n, ico]) => {
         const bt = el("button", { type: "button", "aria-pressed": String(f.type === v), html: `${ico ? icone(ico) : ""}${t} <span class="gal-nb">${n}</span>` });
         bt.addEventListener("click", () => { f.type = v; seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === bt))); this.majGrille(); });
         return bt;
@@ -315,7 +337,9 @@ export class VueGalerie {
 
   zoneDepot() {
     return el("div", { class: "gal-depot" }, el("span", { html: icone("telecharger") }),
-      el("p", {}, el("strong", {}, "Glisse ici tes photos et tes vidéos"), ", ou envoie-les par AirDrop sur ce Mac. Je décris chacune à son arrivée."));
+      this.sons
+        ? el("p", {}, el("strong", {}, "Glisse ici tes photos, tes vidéos et tes sons"), ", ou envoie-les par AirDrop sur ce Mac. Je décris chaque photo et chaque vidéo à son arrivée ; un son garde le nom de son fichier.")
+        : el("p", {}, el("strong", {}, "Glisse ici tes photos et tes vidéos"), ", ou envoie-les par AirDrop sur ce Mac. Je décris chacune à son arrivée."));
   }
 
   visibles() {
@@ -335,7 +359,12 @@ export class VueGalerie {
   majGrille() {
     const l = this.visibles();
     if (!this._grille) return;
-    if (!l.length) { this._grille.replaceChildren(el("p", { class: "vide-doux" }, "Rien ne correspond à ta recherche.")); return; }
+    if (!l.length) {
+      const sansSon = this.filtre.type === "son" && !this.filtre.q && !this.filtre.libres;
+      this._grille.replaceChildren(el("p", { class: "vide-doux" }, sansSon
+        ? "Pas encore de son. Glisse ici tes bruitages et tes musiques (MP3, WAV, M4A, AIFF), ou clique sur « Ajouter »." : "Rien ne correspond à ta recherche."));
+      return;
+    }
     this._grille.replaceChildren(el("ul", { class: "gal-grille" }, ...l.map((f) => {
       const cours = f.description === "en_cours" || f.description === "a_faire";
       const m = media(f);
@@ -344,8 +373,45 @@ export class VueGalerie {
       const b = el("button", { class: "gal-ouvrir", type: "button", "aria-label": `${titreDe(f)}, ${nomType(f).toLowerCase()}` }, m,
         el("span", { class: "gal-corps" }, el("span", { class: "gal-titre" }, titreDe(f)), el("span", { class: "gal-meta" }, `${nomType(f)} · ${poids(f.taille)}`)));
       b.addEventListener("click", () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: f.id }));
-      return el("li", { class: `gal-carte${cours ? " gal-encours" : ""}` }, b);
+      // Un son s'écoute depuis la grille, sans ouvrir sa fiche.
+      const ecouter = f.type === "son" ? this.boutonEcoute(f) : null;
+      return el("li", { class: `gal-carte${cours ? " gal-encours" : ""}${f.type === "son" ? " gal-carte-son" : ""}`, dataset: { id: f.id } }, b, ecouter);
     })));
+  }
+
+  // ---------- écouter un son depuis la grille (un seul à la fois) ----------
+  boutonEcoute(f) {
+    const enCours = this.ecoute?.id === f.id && !this.ecoute.audio.paused;
+    const b = el("button", { class: "gal-ecouter", type: "button", "aria-pressed": String(enCours), "aria-label": `${enCours ? "Arrêter" : "Écouter"} ${titreDe(f)}`,
+      html: icone(enCours ? "pause" : "lecture") });
+    b.addEventListener("click", () => {
+      const meme = this.ecoute?.id === f.id;
+      const jouait = meme && !this.ecoute.audio.paused;
+      this.arreterEcoute();
+      if (!jouait) {
+        const audio = new Audio(f.url);
+        this.ecoute = { id: f.id, audio };
+        audio.addEventListener("ended", () => { if (this.ecoute?.audio === audio) { this.ecoute = null; this.majEcoute(); } });
+        audio.play().catch(() => { annoncer("Je n'arrive pas à lire ce son ici.", "erreur"); this.ecoute = null; this.majEcoute(); });
+      }
+      this.majEcoute();
+    });
+    return b;
+  }
+  arreterEcoute() {
+    if (this.ecoute) { this.ecoute.audio.pause(); this.ecoute = null; }
+  }
+  // Le bouton de chaque carte suit le son en cours (icône, libellé), sans redessiner la grille.
+  majEcoute() {
+    for (const li of this._grille?.querySelectorAll(".gal-carte-son") || []) {
+      const b = li.querySelector(".gal-ecouter");
+      const titre = li.querySelector(".gal-titre")?.textContent || "ce son";
+      const id = li.dataset.id;
+      const enCours = this.ecoute?.id === id && !this.ecoute.audio.paused;
+      b.setAttribute("aria-pressed", String(enCours));
+      b.setAttribute("aria-label", `${enCours ? "Arrêter" : "Écouter"} ${titre}`);
+      b.innerHTML = icone(enCours ? "pause" : "lecture");
+    }
   }
 
   // ---------- la fiche d'un fichier (page à part : Studio > Galerie > fichier) ----------
@@ -357,6 +423,8 @@ export class VueGalerie {
         el("button", { class: "bouton", type: "button", onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "galerie" }) }, "Revenir à ta Galerie"));
     }
     if (jeton !== this.vue.jeton) return null;
+    this.arreterEcoute();
+    if (f.type === "son") return this.ficheSon(f);
     const photo = f.type === "photo";
     const titre = titreDe(f);
     const tags = el("div", { class: "vue-etiquettes" },
@@ -372,6 +440,71 @@ export class VueGalerie {
       el("div", { class: "gal-fiche" }, this.apercu(f),
         el("div", {}, this.description(f), this.utilisations(f), this.bloc("Supprimer", zoneSup))));
     return art;
+  }
+
+  // La fiche d'un son (studio de Yoan) : le lecteur, son nom et son genre (retouchables), où il a servi, Supprimer.
+  ficheSon(f) {
+    const titre = titreDe(f);
+    const tags = el("div", { class: "vue-etiquettes" },
+      el("span", { class: "tag" }, el("span", { class: "rond", "aria-hidden": "true" }), nomType(f)),
+      f.duree_s ? el("span", { class: "tag" }, dureeSon(f.duree_s)) : null,
+      el("span", { class: "tag" }, poids(f.taille)),
+      el("span", { class: "tag" }, `arrivé le ${jourCourt(f.ajoute_le)}`));
+    const sup = el("button", { class: "bouton bouton-discret bouton-petit", type: "button", html: `${icone("corbeille")}<span>Supprimer</span>` });
+    const tete = el("header", { class: "vue-tete" }, el("div", {}, el("h1", { class: "vue-titre" }, titre), tags), el("div", { class: "vue-reglages" }, sup));
+    const zoneSup = this.supprimer(f);
+    sup.addEventListener("click", () => { zoneSup.scrollIntoView({ block: "center", behavior: "smooth" }); if (f.supprimable.ok) zoneSup.querySelector(".gal-sup-depart")?.click(); else zoneSup.querySelector("button")?.focus(); });
+    const lecteur = el("div", { class: "gal-son" },
+      el("span", { class: "gal-son-ico", html: icone("son") }),
+      el("audio", { src: f.url, controls: true, preload: "metadata", "aria-label": `Écouter ${titre}` }));
+    return el("article", { class: "vue vue-galerie" }, this.chemin(titre), tete,
+      el("div", { class: "gal-fiche gal-fiche-son" }, el("div", { class: "gal-apercu" }, lecteur),
+        el("div", {}, this.reglagesSon(f), this.utilisations(f), this.bloc("Supprimer", zoneSup))));
+  }
+
+  // Le nom et le genre d'un son : lus, puis retouchés dans la page (Enregistrer / Annuler).
+  reglagesSon(f) {
+    const nom = f.son?.nom || titreDe(f);
+    const genre = f.son?.genre || "bruitage";
+    const exemple = genre === "musique" ? `« prends ma musique ${nom} »` : `« mets ${nom} sur la coupe du hook »`;
+    const dl = el("dl", { class: "gal-desc" },
+      el("dt", {}, "Nom"), el("dd", {}, nom),
+      el("dt", {}, "Genre"), el("dd", {}, genre === "musique" ? "Musique : elle passe sous ta voix, du début à la fin." : "Bruitage : un son court, posé à un moment précis."),
+      el("dt", {}, "Fichier"), el("dd", {}, f.nom_origine || "inconnu"));
+    const note = el("p", { class: "gal-plan-note" }, `Pour t'en servir, demande-le par son nom dans le chat Montage d'une vidéo : ${exemple}.`);
+    const retoucher = el("button", { class: "bouton bouton-discret bouton-petit bouton-modifier", type: "button", html: `${icone("crayon")}<span>Renommer</span>` });
+    const aide = f.son?.par === "toi" ? "retouché par toi" : "nom tiré du fichier";
+    const sec = this.bloc("Le son", el("div", {}, dl, note), { aide, outils: [retoucher] });
+    retoucher.addEventListener("click", () => {
+      this.vue.edition = "galerie";
+      const champNom = el("input", { class: "champ", type: "text", value: nom, maxlength: "80", "aria-label": "Nom" });
+      const champGenre = el("select", { class: "champ", "aria-label": "Genre" },
+        ...Object.entries(GENRES_SON).map(([v, t]) => el("option", { value: v, selected: v === genre || null }, t)));
+      const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button", html: `${icone("coche")}<span>Enregistrer</span>` });
+      const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler");
+      const fin = () => { this.vue.edition = null; this.vue.afficher(); };
+      non.addEventListener("click", fin);
+      ok.addEventListener("click", async () => {
+        ok.disabled = true;
+        try { await this.api.reglerSon(f.id, { nom: champNom.value, genre: champGenre.value }); annoncer("C'est enregistré."); fin(); }
+        catch (e) { annoncer(e.message, "erreur"); ok.disabled = false; }
+      });
+      const ligne = (t, x, aide2) => el("label", { class: "gal-champ" }, el("span", {}, t), x, aide2 ? el("span", { class: "note" }, aide2) : null);
+      const form = el("div", { class: "gal-form" },
+        ligne("Nom", champNom, "Le nom que tu diras pour le demander au montage"),
+        ligne("Genre", champGenre, "Bruitage : un son court posé à un moment. Musique : sous ta voix, tout du long."),
+        el("div", { class: "bloc-pied" }, ok, non));
+      form.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fin(); }
+        if (e.key === "Enter" && e.target === champNom) { e.preventDefault(); ok.click(); }
+      });
+      dl.replaceWith(form);
+      note.hidden = true;
+      retoucher.hidden = true;
+      champNom.focus();
+      champNom.select();
+    });
+    return sec;
   }
 
   bloc(titre, contenu, { aide = null, outils = null } = {}) {
@@ -503,6 +636,7 @@ export class VueGalerie {
   supprimer(f) {
     const s = this.studio;
     const photo = f.type === "photo";
+    const son = f.type === "son";
     const le = photo ? "la" : "le";
     const zone = el("div", { class: "gal-sup" });
     if (!f.supprimable.ok) {
@@ -538,8 +672,9 @@ export class VueGalerie {
       const reste = postes
         ? `${postes > 1 ? `Les ${postes === 2 ? "deux" : postes} ${photo ? "contenus" : "vidéos"} déjà ${photo ? "postés" : "postées"} ne bougent pas` : `${photo ? "Le contenu déjà posté ne bouge" : "La vidéo déjà postée ne bouge"} pas`}, mais je ne pourrai plus ${le} reprendre dans un prochain ${photo ? "carrousel" : "montage"}.`
         : `Je ne pourrai plus ${le} reprendre dans un prochain ${photo ? "carrousel" : "montage"}.`;
-      const boite = el("div", { class: "res-confirmer", role: "group", "aria-label": `Supprimer ${photo ? "cette photo" : "ce b-roll"}` },
-        el("p", {}, el("strong", { class: "gal-sup-titre" }, `Supprimer ${photo ? "cette photo" : "ce b-roll"} pour de bon ?`)),
+      const ce = photo ? "cette photo" : son ? "ce son" : "ce b-roll";
+      const boite = el("div", { class: "res-confirmer", role: "group", "aria-label": `Supprimer ${ce}` },
+        el("p", {}, el("strong", { class: "gal-sup-titre" }, `Supprimer ${ce} pour de bon ?`)),
         el("p", {}, `${photo ? "Elle disparaît" : "Il disparaît"} de ta Galerie et libère ${poids(f.taille)}. ${reste}`),
         el("div", { class: "gal-boutons" }, oui, non));
       boite.addEventListener("keydown", (e) => { if (e.key === "Escape" && !oui.disabled) { e.preventDefault(); e.stopPropagation(); depart().focus(); } });

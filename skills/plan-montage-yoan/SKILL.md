@@ -46,7 +46,8 @@ un `grep` ciblé dans `references/exemple-demo.json` pour voir ses paramètres �
    l'accent fort sur la phrase la plus forte, avec un zoom éclair sur son premier mot.
 6. **Pose les sons** : un élément `son` par événement visuel de chaque animation (règles, section 8 ; colonne « Sons »
    du catalogue), jamais sur un zoom, les sous-titres, le mot doré ni le hook secondaire. Le flash des faisceaux et le
-   son du CTA sont déduits. Musique : `hiphop` par défaut.
+   son du CTA sont déduits. Musique : `hiphop` par défaut. **Ses sons à lui** (sa Galerie : bruitages, musiques) :
+   seulement s'il les demande, jamais de toi-même ; posés par le chemin des sons propres au reel (règles, section 8).
 7. **Écris `<nom>-montage/plan-montage.json`** (format.md), sous-titres en mode `auto` (sans `dores` ni `forts`, sauf demande).
 8. **Valide** : `python3 "$SK/animations-yoan/scripts/yoan.py" valider "<nom>-montage"` et boucle jusqu'à `PRÊT plan
    valide`. Lis les avertissements (état sous 2,4 s, densité hors régime, contenu de demi-écran qui entre trop tôt) et

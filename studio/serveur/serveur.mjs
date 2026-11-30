@@ -40,8 +40,9 @@ import { nomJoint, genreJoint, refusJoint, dossierJoints, placerJoint, ligneJoin
 import { telechargerVideo, telechargerSlides } from "./telecharger.mjs";
 import {
   vueGalerie, ficheGalerie, galerieSansChemins, outilGalerie, aDecrire, retoucherDescription, galerieDe, cheminVignette, ID_GALERIE,
+  phraseFormat, reglerSon,
 } from "./galerie.mjs";
-import { lienVersId, plansDuScript } from "../rangement/lib/galerie.mjs";
+import { lienVersId, plansDuScript, sonsActifs, estSon } from "../rangement/lib/galerie.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -53,6 +54,7 @@ const TYPES_MIME = {
   ".heic": "image/heic", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",
   ".otf": "font/otf", ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".md": "text/plain; charset=utf-8",
   ".txt": "text/plain; charset=utf-8", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4",
+  ".aiff": "audio/aiff", ".aif": "audio/aiff",
 };
 
 // Les traits d'une zone entourée sur l'aperçu (coordonnées 0..1 de l'écran 9:16) : bornés, arrondis.
@@ -753,11 +755,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       res.on("finish", () => req.destroy());
     };
     const nom = nomEnvoi(url.searchParams.get("nom"));
-    const genre = typeFichier(nom);
-    if (genre !== "video" && genre !== "photo") {
-      return refuser(415, "FORMAT", "Je ne sais garder que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG).");
+    // Un son (studio de Yoan, réglage « galerie_sons ») : il entre dans la Galerie, jamais directement dans un contenu.
+    const son = sonsActifs(config) && estSon(nom);
+    const genre = son ? "son" : typeFichier(nom);
+    if (genre !== "video" && genre !== "photo" && genre !== "son") {
+      return refuser(415, "FORMAT", phraseFormat(config));
     }
     const slug = url.searchParams.get("slug") || null;
+    if (son && slug) return refuser(400, "TYPE", "Un son va dans ta Galerie : ajoute-le depuis la Galerie.");
     const slide = url.searchParams.get("slide") || null;
     if (slug && !existe(path.join(config.depot, "contenus", String(slug)))) return refuser(404, "INTROUVABLE", "Je ne trouve pas ce contenu.");
     if (slide && (!slug || !/^\d{1,2}$/.test(slide) || Number(slide) < 1)) return refuser(400, "SLIDE", "Je ne trouve pas cette slide.");
@@ -781,7 +786,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       const doublon = r.champs.doublon === "1";
       journal("galerie_ajout", { type: r.champs.type, taille, slug: slug || undefined, ...(doublon ? { doublon } : {}) });
       // Un fichier déjà dans la Galerie (envoyé deux fois) : il n'entre pas une deuxième fois, sa description reste.
-      if (!doublon) file.ajouterDescription(r.champs.id);
+      // Un son n'a pas de description écrite par une session (son nom vient du nom du fichier).
+      if (!doublon && r.champs.type !== "son") file.ajouterDescription(r.champs.id);
       apresGalerie({ slug });
       return envoyerJson(res, 200, { id: r.champs.id, type: r.champs.type, ...(doublon ? { doublon: true } : {}) });
     } finally {
@@ -922,6 +928,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // Ce qui est programmé rangé à part (studio de Yoan, 30/11) : section « Programmé » à gauche, planning des
           // 7 jours dans « Poster ». Faux (Romain) : programmé reste dans « En cours », liste dans « Poster ».
           planning_programmes: Boolean(config.client?.planning_programmes),
+          // Les sons dans la Galerie (studio de Yoan, 30/11) : catégorie « Sons », import de fichiers audio.
+          galerie_sons: Boolean(config.client?.galerie_sons),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },
@@ -1648,6 +1656,13 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "POST" && p[2] === "description" && p.length === 3) {
         retoucherDescription(config, id, corps.description);
         journal("galerie_description", { par: "toi" });
+        apresGalerie();
+        return envoyerJson(res, 200, ficheGalerie(config, id, { actions: actionsFile(), cartes: [...cartes.values()] }));
+      }
+      // Un son (studio de Yoan) : son nom et son genre (bruitage, musique), retouchés par le client.
+      if (m === "POST" && p[2] === "son" && p.length === 3) {
+        await reglerSon(config, id, { nom: corps.nom ?? null, genre: corps.genre ?? null });
+        journal("galerie_son", { genre: corps.genre || undefined });
         apresGalerie();
         return envoyerJson(res, 200, ficheGalerie(config, id, { actions: actionsFile(), cartes: [...cartes.values()] }));
       }

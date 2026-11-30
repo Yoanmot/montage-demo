@@ -9,7 +9,8 @@ plus ce que le moteur du studio sait faire ; `FAUTE ...` = à corriger, `AVERTIS
 ```json
 { "contrat": "timeline/1",
   "densite": "dense",            // ou "sobre" (règles, section 9)
-  "ambiance": "hiphop",          // musique : hiphop (défaut), trap, boombap, nappe, ou null (sans musique)
+  "ambiance": "hiphop",          // musique : hiphop (défaut), trap, boombap, nappe, null (sans musique), ou sa musique à
+                                 // lui : {"fichier": "<chemin>", "debut": 0} (sa Galerie, seulement s'il la demande)
   "elements": [ ... ] }
 ```
 Pas de `rush` ni de `preparation` : le plan vit dans le dossier de montage, à côté de `words.cut.json` et `edl.json`.
@@ -40,7 +41,7 @@ Dans les `params` d'un gabarit, un instant s'écrit `{"@": "ancre"}`.
 | `sur_mesure` | `calque`: `"calques/<id>"` (écrit avant, skill animations-yoan), `de`, `a`, `plein`? (faisceaux aux deux bouts), `perforer`? (derrière la tête) |
 | `faisceau` | `a` (une coupe à cacher, ou une transition) |
 | `cta` | `support`: `camera` \| `fond`, `mot` (le mot-clé dit, en MAJUSCULES), `consigne` (« COMMENTE »), `bas` (« ET JE T'AIDE EN DM »), `quand`: `{"consigne": ancre, "mot": ancre, "bas": ancre, "faisceau"?: ancre (fond)}`, `jusqua` (`@fin`) |
-| `son` | `son`: `whoosh` \| `clic` \| `pop` \| `glisse` \| `shimmer` \| `curseur` \| `tic` \| `cta` \| `cta_lignes`, `a` ; ou `fichier` (son propre au reel, chemin relatif au dossier de montage) + `sousVoix` (dB) |
+| `son` | `son`: `whoosh` \| `clic` \| `pop` \| `glisse` \| `shimmer` \| `curseur` \| `tic` \| `cta` \| `cta_lignes`, `a` ; ou `fichier` (son propre au reel : chemin relatif au dossier de montage, ou chemin complet d'un son de sa Galerie, ligne `CHEMIN` de `poser`) + `sousVoix` (dB sous la voix, 20 pour un bruitage) ; un `fichier` peut aller hors d'une animation |
 
 Déduits seuls (ne pas les écrire) : un faisceau et son flash à chaque bout d'un plein écran, d'un `motion` plein, d'un
 `sur_mesure` plein, d'une bascule faisceau et d'un CTA sur fond ; le son du CTA et de ses lignes ; les sous-titres coupés
