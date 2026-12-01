@@ -84,18 +84,15 @@ const BADGE = "<svg class=bd viewBox='0 0 22 22'><path fill='#1D9BF0' d='M20.396
 
 function tweet(s, i, n, c, da) {
   const m = morceaux(s);
-  const ic = (d) => `<svg viewBox='0 0 24 24' fill=none stroke='#71767B' stroke-width=1.6 stroke-linecap=round stroke-linejoin=round>${d}</svg>`;
   return {
     fond: '#000', base: 48,
     // Proportions d'une capture iPhone : texte 17, nom et @ 15, photo 40.
-    css: `body{color:#E7E9EA;font-family:'Inter'}.in{justify-content:center}.t{display:flex;align-items:center;gap:.7em;margin-bottom:.72em}.t img{width:2.35em;height:2.35em;border-radius:50%;object-fit:cover}
+    css: `body{color:#E7E9EA;font-family:'Inter'}.in{justify-content:center}.t{display:flex;align-items:center;gap:.7em;margin-bottom:1.1em}.t img{width:2.35em;height:2.35em;border-radius:50%;object-fit:cover}
       .n{flex:1;font-size:.88em;line-height:1.33}.n b{font-weight:700;display:flex;align-items:center;gap:.13em}.n span{color:#71767B}.bd{width:1.25em;height:1.25em}.pl{width:1.15em;height:1.15em;align-self:flex-start;margin-top:.15em}
       p{font-weight:400;line-height:1.41;letter-spacing:-.003em}p+p{margin-top:1.1em}
-      .ac{display:flex;justify-content:space-between;border-top:2px solid #2F3336;margin-top:1.25em;padding-top:.8em}.ac svg{width:1.12em;height:1.12em}
       .z{left:72px;right:72px;top:90px;bottom:90px}`,
     html: `<div class=t><img src="${urlFichier(resolve(c.avatar || join(da, 'avatar.jpg')))}"><div class=n><b>${esc(c.nom || 'Yoan')}${c.certifie ? BADGE : ''}</b><span>${esc(c.pseudo || '@ia.yoan')}</span></div><svg class=pl viewBox='0 0 24 24' fill='#71767B'><circle cx=4 cy=12 r=2 /><circle cx=12 cy=12 r=2 /><circle cx=20 cy=12 r=2 /></svg></div>
-      ${p([m.titre, ...m.avant, ...m.etapes, ...m.apres].filter(Boolean), 'tweet')}
-      <div class=ac>${ic("<path d='M12 4c5 0 9 3.2 9 7.4 0 4.6-4.2 7.2-8 9.1v-1.9C7.6 18.6 3 15.600 3 11.400 3 7.200 7 4 12 4z'/>")}${ic("<path d='M4 9l3-3 3 3M7 6v9a3 3 0 003 3h3M20 15l-3 3-3-3M17 18V9a3 3 0 00-3-3h-3'/>")}${ic("<path d='M12 20.500S3.500 15.500 3.500 9.500A4.700 4.700 0 0112 6.800a4.700 4.700 0 018.500 2.700c0 6-8.500 11-8.500 11z'/>")}${ic("<path d='M6 4h12v17l-6-4.500L6 21z'/>")}${ic("<path d='M12 15V3M8 7l4-4 4 4M4 14v6h16v-6'/>")}</div>`,
+      ${p([m.titre, ...m.avant, ...m.etapes, ...m.apres].filter(Boolean), 'tweet')}`,
     hors: '', grain: 0,
   };
 }
