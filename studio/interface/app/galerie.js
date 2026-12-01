@@ -55,8 +55,10 @@ function arrivee(f) {
 const point = (t) => (/[.!?]$/.test(t) ? t : `${t}.`);
 export const titreDe = (f) => f.titre || f.titre_provisoire || (f.type === "son" ? "Son" : f.description === "erreur" ? "Pas encore décrit" : "Description en cours");
 // Galerie d'abord (studio de Yoan) : la face caméra et l'écran sont des types de la Galerie.
-const NOMS_TYPES = { face: "Face caméra", ecran: "Écran", "b-roll": "B-roll", photo: "Photo", son: "Son" };
-export const nomType = (f) => (f.type === "son" ? GENRES_SON[f.son?.genre] || "Son" : NOMS_TYPES[f.type] || "B-roll");
+const NOMS_TYPES = { face: "Face caméra", ecran: "Écran", "b-roll": "B-roll", exercice: "Exercice", photo: "Photo", son: "Son" };
+// Le type montré : « Exercice » est une famille de b-rolls (studio de Romain).
+export const vu = (f) => f.type_vu || f.type;
+export const nomType = (f) => (f.type === "son" ? GENRES_SON[f.son?.genre] || "Son" : NOMS_TYPES[vu(f)] || "B-roll");
 // Le fichier est encore regardé (vignette, visage, ce qu'il dit) : son type n'est pas encore sûr.
 export const enAnalyse = (f) => ["a_faire", "en_cours", "image"].includes(f.analyse);
 const jourLong = new Intl.DateTimeFormat("fr-CH", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Zurich" });
@@ -308,13 +310,13 @@ export class ChoixGalerie {
     const d = this.donnees, f = this.filtre;
     const toutes = unites(d.fichiers);
     const visibles = toutes.filter((u) => (f.tournage === "tous" || u.membres.some((x) => x.tournage_cle === f.tournage))
-      && (f.type === "tous" || u.membres.some((x) => x.type === f.type)) && u.membres.some((x) => correspond(x, f.q)))
+      && (f.type === "tous" || u.membres.some((x) => vu(x) === f.type)) && u.membres.some((x) => correspond(x, f.q)))
       .sort((a, b) => String(b.ajoute_le).localeCompare(String(a.ajoute_le)));
     const noms = nomsTournages(d.tournages || [], this.studio.tournages || []);
     const tournage = el("select", { class: "champ", "aria-label": "Tournage" }, el("option", { value: "tous", selected: f.tournage === "tous" || null }, "Tous les tournages"),
       ...(d.tournages || []).map((t) => el("option", { value: t.cle, selected: f.tournage === t.cle || null }, noms.get(t.cle))));
     tournage.addEventListener("change", () => { f.tournage = tournage.value; this.dessiner(); });
-    const PLURIELS = [["tous", "Tout"], ["face", "Faces caméra"], ["ecran", "Écrans"], ["b-roll", "B-rolls"], ["photo", "Photos"]]
+    const PLURIELS = [["tous", "Tout"], ["face", "Faces caméra"], ["ecran", "Écrans"], ["b-roll", "B-rolls"], ["exercice", "Exercices"], ["photo", "Photos"]]
       .filter(([v]) => v === "tous" || (this.studio.config?.galerie_types || []).some((t) => t.id === v));
     const seg = el("div", { class: "segment", role: "group", "aria-label": "Quoi montrer" }, ...PLURIELS.map(([v, t]) => {
       const b = el("button", { type: "button", "aria-pressed": String(f.type === v) }, t);
@@ -369,7 +371,7 @@ export class ChoixGalerie {
       el("div", { class: "gal-outils" }, el("label", { class: "gal-tri gal-tournage" }, "Tournage", tournage), seg),
       el("div", { class: "gal-outils" }, el("label", { class: "gal-recherche" }, el("span", { class: "visuel-cache" }, "Chercher"), el("span", { html: icone("chercher") }), champ)),
       vide ? el("p", { class: "vide-doux" }, vide) : grille,
-      el("div", { class: "gal-mini-pied" }, el("span", {}, n ? `${pluriel(n, "fichier choisi", "fichiers choisis")}` : "Coche ce qui va dans cette vidéo : ta face caméra, ton écran, tes plans."), non, ok));
+      el("div", { class: "gal-mini-pied" }, el("span", {}, n ? `${pluriel(n, "fichier choisi", "fichiers choisis")}` : `Coche ce qui va dans cette vidéo : ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""}, tes plans.`), non, ok));
   }
 }
 
@@ -418,7 +420,7 @@ export class VueGalerie {
     if (this.filtre.libres === null) this.filtre.libres = this.gda;
     this.arreterEcoute();
     const intro = el("p", { class: "vide-doux gal-intro" }, this.gda
-      ? "Tout ce que tu filmes arrive ici, tout seul : tes faces caméra, tes écrans, tes b-rolls et tes photos. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."
+      ? `Tout ce que tu filmes pendant un tournage arrive ici, tout seul : tes faces caméra, ${this.studio.config?.ecran_partage ? "tes écrans, " : ""}tes b-rolls et tes photos. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage ».`
       : this.sons
       ? "Tes photos, tes b-rolls et tes sons, gardés pour resservir. Pour chaque brief, chaque montage et chaque carrousel, je regarde d'abord ici."
       : "Tes photos et tes b-rolls, gardés pour resservir. Pour chaque brief, chaque montage et chaque carrousel, je regarde d'abord ici.");
@@ -460,8 +462,8 @@ export class VueGalerie {
       ...[["recents", this.gda ? "Ajoutés récemment" : "Les plus récents"], ["lourds", "Les plus lourds"], ["anciens", this.gda ? "Ajoutés il y a longtemps" : "Les plus anciens"]].map(([v, t]) => el("option", { value: v, selected: v === f.tri || null }, t)));
     tri.addEventListener("change", () => { f.tri = tri.value; this.majGrille(); });
     // Galerie d'abord : les types viennent du fichier du client (face caméra, écran, b-roll, photo, son).
-    const PLURIELS = { face: "Faces caméra", ecran: "Écrans", "b-roll": "B-rolls", photo: "Photos", son: "Sons" };
-    const ICONES = { face: "camera", ecran: "film", "b-roll": "film", photo: "photo", son: "son" };
+    const PLURIELS = { face: "Faces caméra", ecran: "Écrans", "b-roll": "B-rolls", exercice: "Exercices", photo: "Photos", son: "Sons" };
+    const ICONES = { face: "camera", ecran: "film", "b-roll": "film", exercice: "film", photo: "photo", son: "son" };
     const typesGda = this.gda ? (this.studio.config?.galerie_types || []).map((t) => [t.id, PLURIELS[t.id] || t.nom, d.types?.[t.id] ?? 0, ICONES[t.id] || null]) : null;
     const seg = el("div", { class: "segment", role: "group", "aria-label": "Quoi montrer" },
       ...(typesGda ? [["tous", "Tout", d.total, null], ...typesGda] : [["tous", "Tout", d.total, null], ["photo", "Photos", d.photos, "photo"], ["b-roll", "B-rolls", d.brolls, "film"],
@@ -496,7 +498,7 @@ export class VueGalerie {
   zoneDepot() {
     return el("div", { class: "gal-depot" }, el("span", { html: icone("telecharger") }),
       this.gda
-        ? el("p", {}, el("strong", {}, "Envoie par AirDrop sur ce Mac"), ", ou mets les vidéos de ton enregistreur dans tes Téléchargements : elles arrivent ici toutes seules. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.")
+        ? el("p", {}, el("strong", {}, "Envoie par AirDrop sur ce Mac"), `${this.studio.config?.ecran_partage ? ", ou mets les vidéos de ton enregistreur dans tes Téléchargements" : " pendant un tournage"} : elles arrivent ici toutes seules. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
         : this.sons
         ? el("p", {}, el("strong", {}, "Glisse ici tes photos, tes vidéos et tes sons"), ", ou envoie-les par AirDrop sur ce Mac. Je décris chaque photo et chaque vidéo à son arrivée ; un son garde le nom de son fichier.")
         : el("p", {}, el("strong", {}, "Glisse ici tes photos et tes vidéos"), ", ou envoie-les par AirDrop sur ce Mac. Je décris chacune à son arrivée."));
@@ -507,7 +509,7 @@ export class VueGalerie {
   visiblesGda() {
     const f = this.filtre;
     const tous = unites(this.donnees?.fichiers || []);
-    const l = tous.filter((u) => (f.type === "tous" || u.membres.some((x) => x.type === f.type))
+    const l = tous.filter((u) => (f.type === "tous" || u.membres.some((x) => vu(x) === f.type))
       && (f.tournage === "tous" || u.membres.some((x) => x.tournage_cle === f.tournage))
       && (!f.libres || u.membres.every((x) => !x.utilise)) && u.membres.some((x) => correspond(x, f.q)));
     const cle = { recents: (a, b) => String(b.ajoute_le).localeCompare(String(a.ajoute_le)), anciens: (a, b) => String(a.ajoute_le).localeCompare(String(b.ajoute_le)),
@@ -658,6 +660,7 @@ export class VueGalerie {
       sans_vision: "Trouvé à ce que tu dis seulement : vérifie-le.",
       visage_sans_ecoute: "On voit ton visage, mais je n'ai pas pu t'écouter : vérifie-le.",
       photo: "Une photo.",
+      description: "Trouvé tout seul : sa description dit que tu parles à la caméra.",
     };
     const regarde = enAnalyse(f);
     const dit = f.type_par === "toi" ? "Choisi par toi." : regarde ? "Je regarde ce que c'est : ça prend quelques secondes."
@@ -671,7 +674,7 @@ export class VueGalerie {
     const types = f.types_possibles || [];
     let outils = null;
     if (types.length > 1) {
-      const sel = el("select", { class: "champ", "aria-label": "C'est" }, ...types.map((t) => el("option", { value: t.id, selected: t.id === f.type || null }, t.nom)));
+      const sel = el("select", { class: "champ", "aria-label": "C'est" }, ...types.map((t) => el("option", { value: t.id, selected: t.id === vu(f) || null }, t.nom)));
       sel.addEventListener("change", async () => {
         sel.disabled = true;
         try { await this.api.typeGalerie(f.id, sel.value); annoncer("C'est noté."); this.vue.afficher(); }

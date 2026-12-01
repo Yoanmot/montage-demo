@@ -54,7 +54,8 @@ async function analyser() {
       say(`IMAGE ${id}`);
       // Le début transcrit : pour le titre d'une face caméra, et pour savoir s'il parle quand on voit son visage (ou
       // quand Vision n'a pas pu regarder). Un plan sans visage ni un écran de l'enregistreur ne s'écoute pas.
-      const ecouter = parNom.type === 'face' || (!parNom.sur && (vis?.vu || vis?.erreur));
+      const courte = f0.origine?.genre === 'ajout' && !f0.origine?.tournage && config.ecouteMinAjoutS > 0 && Number(f0.duree_s) < config.ecouteMinAjoutS;
+      const ecouter = parNom.type === 'face' || (!parNom.sur && !courte && (vis?.vu || vis?.erreur));
       let texte = '', mots = 0, ecoute = null;
       if (ecouter) {
         const r = await transcrire(chemin, config, { duree: f0.duree_s, ecouteS: ECOUTE_S });

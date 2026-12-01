@@ -21,8 +21,9 @@ const section = (groupes, c) => groupes.filter((g) => g.ok(c)).map((g) => g.id);
 
 test("réglage par client : vrai chez Yoan, faux chez Romain et son studio d'essai", () => {
   assert.equal(chargerClient({ id: "yoan" }).planning_programmes, true);
-  assert.equal(chargerClient({ id: "romain" }).planning_programmes, false);
-  assert.equal(chargerClient({ id: "romain-test" }).planning_programmes, false);
+  assert.equal(chargerClient({ id: "romain" }).planning_programmes, true);
+  assert.equal(chargerClient({ id: "romain-test" }).planning_programmes, true);
+  assert.equal(chargerClient({ id: "temoin" }).planning_programmes, false);
 });
 
 test("arborescence de Yoan : « Programmé » entre « En cours » et « Publiés », un programmé n'est plus « En cours »", () => {
@@ -135,7 +136,7 @@ test("serveur : le réglage arrive à l'interface, les programmés sont lus dans
 });
 
 test("serveur : chez Romain le réglage est faux", async () => {
-  const e = await etat("romain");
+  const e = await etat("temoin");
   assert.equal(e.config.planning_programmes, false);
 });
 

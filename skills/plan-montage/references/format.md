@@ -227,7 +227,7 @@ disposition. `elements` : chaque texte et son mot, avec son rôle et sa disposit
   "elements": [
     { "role": "phrase", "texte": "tes courbatures ne prouvent", "sur": "tes courbatures ne prouvent" },
     { "role": "mot", "texte": "rien", "sur": "rien#1", "place": "derriere", "taille": "geant", "entree": "apparition" },
-    { "role": "relance", "texte": "rien du tout", "sur": "rien du tout", "place": "haut", "aligne": "droite", "entree": "saccade" }
+    { "role": "relance", "texte": "rien du tout", "sur": "rien du tout", "place": "haut", "aligne": "droite", "entree": "apparition" }
   ] }
 ```
 - `composition.type` : `mot-derriere`, `chiffre`, `question-coupee`, `deux-paves`, `titre-depuis-le-dezoom`,
@@ -248,7 +248,8 @@ disposition. `elements` : chaque texte et son mot, avec son rôle et sa disposit
 - `role` : `phrase` (prend la place du mot fort par défaut), `mot` (exactement un),
   `relance` (une ou deux). `place` : `derriere` (derrière sa tête : le mot fort et les phrases au-dessus de
   lui seulement), `haut`, `bas`. `aligne` : `gauche`, `droite`, `centre`. `taille` : `geant`, `grand`,
-  `moyen` (mot), `normale`, `grande` (phrase, relance). `entree` : `apparition`, `saccade`, `pose`.
+  `moyen` (mot), `normale`, `grande` (phrase, relance). `entree` : `apparition`, `pose`
+  (`saccade` seulement si Romain la demande).
   `pave` : `orange`, `craie` ou `aucun` (relance : orange par défaut s'il n'y a pas d'autre orange ; mot :
   `aucun` par défaut). `souligne: true` (mot) : soulignage orange. `compte_de` (mot qui est un nombre dit) :
   le chiffre compte depuis cette valeur jusqu'au sien.

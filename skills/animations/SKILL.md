@@ -219,8 +219,8 @@ mêmes groupes, instants et apparition que la brique), `caseCocheeSvg` / `caseCo
      enrichis arrivent en « coup de poing » par ligne (`apparitionLigneJs` sur le conteneur de la ligne : toute la ligne à
      l'attaque de son premier mot, une seule échelle 1,3 -> 1 en 0,2 s, origine 50 % 70 % ; soulignage `SOULIGNE`) ; les pleins écrans texte
      posent chaque mot d'un coup à son attaque (`c.montre`). La montée du bas
-     (`c.accent(sel, attaque)` : 40 px, 0,4 s, toujours en saccade 12 i/s) est un accent rare pour faire ressortir
-     une phrase, un ou deux moments par vidéo (STYLE.md, « Montée du bas »). Une citation s'affiche sans guillemets.
+     (`c.accent(sel, attaque)` : 40 px, 0,4 s, toujours en saccade 12 i/s) ne se pose que si Romain la
+     demande (il n'en veut plus d'office, 01/12/2026 ; STYLE.md, « Montée du bas »). Une citation s'affiche sans guillemets.
    - **Titre derrière lui avec le dézoom d'ouverture** : le dézoom de la caméra est fait par la brique zooms (type
      `ouverture`, préparée avant les animations) ; elle écrit `M/ouverture.json`. Le titre le suit : `transform-origin`
      sur `ancre_1080x1920`, et à chaque image n de 0 à `images`, `scale` = `echelle_depart - (echelle_depart - 1) * n /

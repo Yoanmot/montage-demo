@@ -41,11 +41,11 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).filter((k) => k !== "appareil").sort();
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
-  assert.deepEqual(cles(r), ["actions_directes", "appli", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "ecran_partage", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd",
+  assert.deepEqual(cles(r), ["actions_directes", "appli", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "ecran_partage", "galerie_analyse", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd",
     "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "zernio"]);
   // Reconnaissance au rangement (29/11/2026) : début de la vidéo et part du texte entendue chez Yoan ; Romain comme avant.
   // 30/11/2026 : indices (plan, morceaux courts, voisins, demander plutôt que la Galerie) et délai des arrivées en retard.
-  assert.deepEqual(r.rangement, { ecoute_s: null, couverture: false, indices: false, retard_h: null });
+  assert.deepEqual(r.rangement, { ecoute_s: null, couverture: false, indices: false, retard_h: 24 });
   assert.deepEqual(y.rangement, { ecoute_s: 60, couverture: true, indices: true, retard_h: 24 });
   // Polices hors dépôt (lot 10) : Satoshi chez Yoan, depuis son fichier à lui ; rien chez Romain.
   assert.deepEqual(r.polices_locales || {}, {});
@@ -55,18 +55,21 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   // Écran partagé (23/11) : chez Yoan seulement.
   assert.deepEqual([r.ecran_partage, y.ecran_partage], [false, true]);
   // « Programmé » à part et planning des 7 jours (30/11) : chez Yoan seulement.
-  assert.deepEqual([r.planning_programmes, y.planning_programmes], [false, true]);
+  assert.deepEqual([r.planning_programmes, y.planning_programmes], [true, true]);
   // Un b-roll de la Galerie pour plusieurs vidéos, au choix du client (30/11) : chez Yoan seulement.
-  assert.deepEqual([r.reutiliser_brolls, y.reutiliser_brolls], [false, true]);
+  assert.deepEqual([r.reutiliser_brolls, y.reutiliser_brolls], [true, true]);
   // Les sons dans la Galerie, pour le montage (30/11) : chez Yoan seulement.
-  assert.deepEqual([r.galerie_sons, y.galerie_sons], [false, true]);
+  assert.deepEqual([r.galerie_sons, y.galerie_sons], [true, true]);
   // Actions directes (30/11) : un clic mécanique enregistré tout de suite, envoyé en fond ; chez Yoan seulement.
-  assert.deepEqual([r.actions_directes, y.actions_directes], [false, true]);
+  assert.deepEqual([r.actions_directes, y.actions_directes], [true, true]);
   // La Galerie d'abord (30/11) : tout arrive dans la Galerie, Yoan choisit ; types lus dans le fichier (Romain : ceux d'avant).
-  assert.deepEqual([r.galerie_d_abord, y.galerie_d_abord], [false, true]);
-  assert.equal(r.galerie_types, null);
+  assert.deepEqual([r.galerie_d_abord, y.galerie_d_abord], [true, true]);
+  assert.deepEqual(r.galerie_types.map((t) => t.id), ["face", "b-roll", "exercice", "photo", "son"]);
+  // Bascule de Romain (01/12/2026) : ses réglages d'analyse, « garder » après le montage ; rien de tout ça chez Yoan.
+  assert.deepEqual(r.galerie_analyse, { ecoute_min_ajout_s: 20, type_par_description: true, envoi_min: 10, apres_montage: "garder", remise: "essai" });
+  assert.equal(y.galerie_analyse, null);
   assert.deepEqual(y.galerie_types.map((t) => t.id), ["face", "ecran", "b-roll", "photo", "son"]);
-  assert.equal(r.reels_essai, false);
+  assert.equal(r.reels_essai, true);
   // Les valeurs que Romain avait dans l'exemple de configuration ne bougent pas.
   const exemple = JSON.parse(fs.readFileSync(path.join(CODE, "studio.config.exemple.json"), "utf8"));
   const d = defautsDuClient(r);

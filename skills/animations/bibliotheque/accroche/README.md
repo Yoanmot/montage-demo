@@ -37,7 +37,7 @@ Puis, pour aller avec cet effet et avec ce qu'il dit :
   **alignement** `gauche`, `droite` ou `centre` : du côté de la place libre dans l'image (regarde l'image : s'il penche
   ou se tient d'un côté, le texte va de l'autre) ;
 - **l'entrée** : `apparition` (la plus calme), `saccade` (montée du bas, nerveuse), `pose` (d'un coup, sec) ;
-- **la relance** (une ou deux) : ce qui relance vers 2,5 s, sa place, son entrée (`saccade` par défaut) ;
+- **la relance** (une ou deux) : ce qui relance vers 2,5 s, sa place, son entrée (`apparition` par défaut ; `saccade` seulement s'il la demande) ;
 - **un chiffre qui compte** ou non (`compte_de` : le mot fort est un nombre qu'il dit, qui compte jusqu'à lui) ;
 - **une question coupée** ou non (`barre_sur` : sur le mot de la réponse, la question se barre et s'estompe).
 Le monteur écrit en une phrase (`pourquoi`) l'effet visé et pourquoi cette disposition.

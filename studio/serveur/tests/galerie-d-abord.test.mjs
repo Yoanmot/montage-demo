@@ -340,7 +340,7 @@ test("Romain : rien n'entre tout seul dans la Galerie, pas de choix multiple ni 
   const src = fs.mkdtempSync(path.join(fs.realpathSync("/tmp"), "galerie-src-"));
   nettoyages.push(() => fs.rmSync(src, { recursive: true, force: true }));
   const v = video(path.join(src, "v.mov"));
-  const { m, g, api } = await studio("romain");
+  const { m, g, api } = await studio("temoin");
   airdrop(v, m.arrivees, "IMG_7961.MOV");
   await new Promise((r) => setTimeout(r, 2500));
   assert.ok(fs.existsSync(path.join(m.arrivees, "IMG_7961.MOV")));

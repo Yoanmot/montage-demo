@@ -135,7 +135,7 @@ test("Yoan : passé dans la dernière vidéo postée, il reste sélectionnable ;
 });
 
 test("Romain : grisé et refusé comme avant (réservé par une vidéo pas postée, puis trop récent)", { skip: SKIP }, async () => {
-  const { m, g, api, id } = await studio("romain");
+  const { m, g, api, id } = await studio("temoin");
   const v = (await api("GET", `/api/galerie?pour=${B}`)).json;
   const f = v.fichiers.find((x) => x.id === id);
   assert.equal(v.brolls_partages, undefined);

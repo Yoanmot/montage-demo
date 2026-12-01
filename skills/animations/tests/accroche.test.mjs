@@ -85,7 +85,7 @@ test('registre : une demande de Romain passe, notée en avis', () => {
 });
 
 test('signature : type, mot en capitales, place, entrée, relance', () => {
-  assert.deepEqual(signature(demande({ mot: 'rien' })), { type: 'mot-derriere', mot: 'RIEN', place: 'derriere', entree: 'apparition', relance: { place: 'bas', entree: 'saccade' }, effet: 'surprise' });
+  assert.deepEqual(signature(demande({ mot: 'rien' })), { type: 'mot-derriere', mot: 'RIEN', place: 'derriere', entree: 'apparition', relance: { place: 'bas', entree: 'apparition' }, effet: 'surprise' });
   assert.deepEqual(comparer(signature(demande()), []), []);
 });
 

@@ -7,7 +7,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 
-process.env.STUDIO_CLIENT = "romain";
+process.env.STUDIO_CLIENT = "temoin";
 const { demarrer } = await import("../studio.mjs");
 const { monde, attendreQue, depotGit } = await import("./aide.mjs");
 
@@ -68,7 +68,7 @@ before(async () => {
   depotGit(m);   // un dépôt avec un amont : un « tirer » avant l'outil se verrait dans le journal du serveur
   m.contenu(SLUG, { titre: "Ton site sans agence" });
   m.ecrire(`depot/contenus/${SLUG}/script.md`, "# Ton site\n\n## Texte complet\nÉtape un.\n\n## Accroches\n1. Une\n2. Deux\n\n## Légende\nTa légende\n");
-  s = await demarrer({ env: { ...m.env, STUDIO_CLIENT: "romain" }, silencieux: true });
+  s = await demarrer({ env: { ...m.env, STUDIO_CLIENT: "temoin" }, silencieux: true });
   port = s.config.port;
   cookie = await connecter(s);
 });

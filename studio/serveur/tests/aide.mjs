@@ -11,6 +11,11 @@ import { empreinteTexte } from "../outils.mjs";
 export const ICI = path.dirname(fileURLToPath(import.meta.url));
 export const FAUX_CLAUDE = path.join(ICI, "faux-claude.mjs");
 
+// Le client des tests sans réglage particulier : « temoin », les réglages de Romain d'avant la bascule du 01/12/2026 (tout ce qui
+// est propre à un client est coupé). Romain et Yoan ont leurs fichiers ; un test qui parle d'eux les nomme.
+process.env.STUDIO_CLIENT ??= "temoin";
+process.env.GALERIE_ENVOI_PAS_MS ??= "0";
+
 export function monde({ config: ajout = {}, port = 0 } = {}) {
   const racine = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "studio-test-")));
   const home = path.join(racine, "studio");

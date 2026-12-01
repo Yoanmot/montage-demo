@@ -3,7 +3,7 @@
 Carte verrouillée : r20-01d (Style Lab v2). Calque tiré du build du tour 20.
 
 ## Ce qu'il montre
-Phrase en minuscules (`t01`), mot géant (`t02`) et pavé orange en saccade (`t03`), chacun sur son mot (animé depuis le 2026-11-20), tous DERRIÈRE lui ; le mot géant passe au-dessus de sa tête, 16 px entre la ligne de base de la phrase et le haut des capitales du mot géant. Voile sombre en haut du cadre.
+Phrase en minuscules (`t01`), mot géant (`t02`) et pavé orange (`t03`), chacun sur son mot (animé depuis le 2026-11-20), tous DERRIÈRE lui ; le mot géant passe au-dessus de sa tête, 16 px entre la ligne de base de la phrase et le haut des capitales du mot géant. Voile sombre en haut du cadre.
 
 ## Quand l'utiliser
 Hook « pro » quand sa tête est assez basse dans le cadre pour laisser le mot géant passer derrière.

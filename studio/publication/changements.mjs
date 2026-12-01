@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Changer ce qui est déjà programmé (studio de Yoan, 01/12/2026, réglage `changer_programmation`, faux chez Romain).
+// Changer ce qui est déjà programmé (01/12/2026, réglage `changer_programmation` du fichier du client).
 // Une session (head of content) PROPOSE : déplacer un post, en inverser deux, en retirer un. Rien ne bouge avant le clic
 // du client sur la carte que le studio affiche ; le serveur l'applique alors par zernio.py (deplacer, deprogrammer).
 // Le client peut aussi le faire lui-même dans « Poster » (même chemin, sans session).

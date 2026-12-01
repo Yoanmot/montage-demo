@@ -1,7 +1,7 @@
 ---
 name: capture-ecran
 description: >-
-  Brique du monteur de Yoan. Prend soi-même les captures d'écran qu'il demande : une appli de son Mac (Claude, Sovo...),
+  Brique du monteur. Prend soi-même les captures d'écran qu'il demande : une appli de son Mac (Claude, Notes...),
   un site où il est connecté (ChatGPT dans son Chrome), une page publique (un tarif, un site, un article), puis les
   recadre et floute ce qui est privé. Utiliser sur « prends un screen de... », « va sur mon ordi et capture... »,
   « montre la vraie interface », ou dès qu'un plan montre une interface qui existe (jamais redessinée).

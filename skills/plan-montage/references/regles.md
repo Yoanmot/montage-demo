@@ -158,8 +158,9 @@ une relance vers 2,5 s) ; elle dure le temps de ses phrases, puis ses sous-titre
 3. **Sa taille et sa place** : derrière sa tête en géant (il faut que sa tête laisse la place au-dessus), en haut, ou en
    bas ; à gauche, à droite ou au centre, **du côté de la place libre dans l'image** (regarde l'image de ses premières
    secondes : s'il est décalé d'un côté, le texte va de l'autre).
-4. **L'entrée** du mot fort : `apparition` (calme, pour l'identification), `saccade` (nerveuse, pour la tension),
-   `pose` (sèche, pour la surprise). Ce sont des pistes, pas une table.
+4. **L'entrée** du mot fort : `apparition` (calme, pour l'identification), `pose` (sèche, pour la surprise,
+   la tension). Ce sont des pistes, pas une table. La montée du bas en saccade (`saccade`, 12 images par seconde) : Romain n'en
+   veut pas (01/12/2026), jamais de toi-même, ni sur le mot fort ni sur la relance ; seulement s'il la demande.
 5. **La relance** vers 2,5 s : la suite de sa phrase qui relance (« du tout », « c'est ce que tu fais après »), sur pavé,
    à l'opposé du mot fort le plus souvent.
 6. **Un chiffre qui compte** (`compte_de`) seulement s'il dit un chiffre qui étonne ; **une question coupée**

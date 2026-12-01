@@ -16,7 +16,7 @@ export const EFFETS = ['surprise', 'tension', 'curiosite', 'identification'];
 export const ROLES = ['phrase', 'mot', 'relance'];
 export const PLACES = ['derriere', 'haut', 'bas'];
 export const ALIGNES = ['gauche', 'droite', 'centre'];
-export const ENTREES = { phrase: ['apparition', 'pose'], mot: ['apparition', 'saccade', 'pose'], relance: ['saccade', 'apparition', 'pose'] };
+export const ENTREES = { phrase: ['apparition', 'pose'], mot: ['apparition', 'saccade', 'pose'], relance: ['apparition', 'saccade', 'pose'] };
 export const TAILLES = { phrase: ['normale', 'grande'], mot: ['geant', 'grand', 'moyen'], relance: ['normale', 'grande'] };
 export const PAVES = ['orange', 'craie', 'aucun'];
 
@@ -113,7 +113,7 @@ export function signature(d) {
     mot: String(mot.texte ?? '').trim().toUpperCase(),
     place: mot.place || null,
     entree: mot.entree || 'apparition',
-    relance: relance ? { place: relance.place || null, entree: relance.entree || 'saccade' } : null,
+    relance: relance ? { place: relance.place || null, entree: relance.entree || 'apparition' } : null,
     effet: c.effet || null,
   };
 }

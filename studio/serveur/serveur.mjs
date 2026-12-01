@@ -42,7 +42,7 @@ import {
   vueGalerie, ficheGalerie, galerieSansChemins, outilGalerie, aDecrire, retoucherDescription, galerieDe, cheminVignette, ID_GALERIE,
   phraseFormat, reglerSon, finDeMontage, galerieDuPlan,
 } from "./galerie.mjs";
-import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO } from "../rangement/lib/galerie.mjs";
+import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices } from "../rangement/lib/galerie.mjs";
 import { ArriveesGalerie } from "./arrivees.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
@@ -600,14 +600,26 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // (le monteur pose un plan) et quand le registre des publications change (une vidéo sort).
   function copieGaleriePlusTard() {
     if (exportGalerie) return;
-    exportGalerie = setTimeout(() => { exportGalerie = null; copierGalerie().catch(() => {}); }, 1500);
+    // Une grosse Galerie en import décrit un fichier par minute : la copie entière partait à chaque fois (2 847 envois en un
+    // jour chez Romain). galerie_analyse.envoi_min : au plus un envoi toutes les n minutes, le dernier état part toujours.
+    const pas = Number(process.env.GALERIE_ENVOI_PAS_MS ?? Number(config.client?.galerie_analyse?.envoi_min || 0) * 60000) || 0;
+    const attente = Math.max(1500, derniereCopieGalerie ? derniereCopieGalerie + pas - Date.now() : 0);
+    exportGalerie = setTimeout(() => { exportGalerie = null; copierGalerie().catch(() => {}); }, attente);
     exportGalerie.unref?.();
   }
+  // Avant une action (une session va chercher dans la Galerie) : ce qui attend part tout de suite.
+  async function copieGalerieMaintenant() {
+    if (!exportGalerie) return;
+    clearTimeout(exportGalerie); exportGalerie = null;
+    await copierGalerie().catch(() => {});
+  }
+  let derniereCopieGalerie = 0;
   async function copierGalerie() {
     const idx = galerieSansChemins(config);
     if (!idx || !existe(config.depot)) return;
     const cible = path.join(config.depot, "galerie", "index.json");
     if (JSON.stringify(lireJson(cible, null)) === JSON.stringify(idx)) return;
+    derniereCopieGalerie = Date.now();
     ecrireJson(cible, idx);
     await synchro.pousserFichier("galerie/index.json", "Studio : galerie");
   }
@@ -951,6 +963,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   }
 
   async function avantAction() {
+    await copieGalerieMaintenant();
     try { await synchro.tirer(); } catch { /* hors ligne : on travaille avec ce qu'on a */ }
   }
 
@@ -1878,13 +1891,16 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (!gda) throw new ErreurStudio("TYPE", "Ce n'est pas le bon genre de fichier pour ici.", 400);
         const f = g.fiche(id);
         if (!f) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
-        if (!TYPES_VIDEO.includes(String(corps.type)) || !TYPES_VIDEO.includes(f.type)) throw new ErreurStudio("TYPE", "Ce n'est pas le bon genre de fichier pour ici.", 400);
-        for (const slug of new Set((f.utilisations || []).map((u) => u.slug))) {
+        const voulu = String(corps.type);
+        const exercice = voulu === "exercice" && avecExercices(config);
+        if ((!TYPES_VIDEO.includes(voulu) && !exercice) || !TYPES_VIDEO.includes(f.type)) throw new ErreurStudio("TYPE", "Ce n'est pas le bon genre de fichier pour ici.", 400);
+        // B-roll et exercice : le même fichier au même endroit, rien ne bouge dans les contenus.
+        if ((exercice ? "b-roll" : voulu) !== f.type) for (const slug of new Set((f.utilisations || []).map((u) => u.slug))) {
           if (!existe(path.join(config.depot, "contenus", slug))) continue;
           try { exigerMontageLibre(slug, { stadeExact: (f.utilisations || []).some((u) => u.slug === slug && u.type === "face") }); }
           catch { throw new ErreurStudio("TROP_TARD", "Ce fichier sert déjà à un montage commencé : son type ne change plus d'ici.", 409); }
         }
-        if (corps.type !== f.type) await outilGalerie(config, ["type", id, String(corps.type)]);
+        if (voulu !== typeVu(f, config)) await outilGalerie(config, ["type", id, voulu]);
         journal("galerie_type", { type: corps.type });
         apresGalerie();
         rafraichir();
@@ -2058,9 +2074,40 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // Une vidéo de plusieurs Go peut mettre plus que les 5 minutes par défaut à arriver.
   serveur.requestTimeout = 2 * 3600e3;
 
+  // La bascule d'un studio vers la Galerie d'abord (studio de Romain, 01/12/2026, galerie_analyse.remise) : « essai » écrit la
+  // liste de ce qui bougerait, « appliquer » le fait, une seule fois (STUDIO_HOME/remise-<mode>.json). À part du serveur (il
+  // répond tout de suite), jamais pendant un montage ou une session ; le rapport part dans le dépôt (rapports/).
+  function remiseAuPropre() {
+    const mode = config.client?.galerie_analyse?.remise;
+    if (!["essai", "appliquer"].includes(mode) || (mode === "appliquer" && !gda) || !existe(config.depot)) return;
+    const fait = path.join(config.home, `remise-${mode}.json`);
+    if (existe(fait)) return;
+    const plusTardRemise = (ms) => { const t = setTimeout(lancer, ms); t.unref?.(); };
+    const occupe = () => rangementEnCours || verrouPris(config.media) || [...cartes.values()].some((c) => c.activite === "en_cours");
+    async function lancer() {
+      if (occupe()) return plusTardRemise(60000);
+      const tmp = `${fait}.tmp`;
+      const { code } = await executer("node", [path.join(CODE, "rangement", "remise-au-propre.mjs"), "--config", config.fichier, "--rapport", tmp, ...(mode === "appliquer" ? ["--appliquer"] : [])],
+        { cwd: config.home, timeoutMs: 60 * 60000 });
+      journal("remise_au_propre", { mode, code });
+      const r = lireJson(tmp, null);
+      if (!r) return plusTardRemise(5 * 60000);
+      fs.renameSync(tmp, fait);
+      ecrireJson(path.join(config.depot, "rapports", `remise-${mode}.json`), { ...r, sauvegarde: undefined });
+      await synchro.pousserFichier(`rapports/remise-${mode}.json`, `Studio : remise au propre (${mode})`).catch(() => {});
+      for (const f of mode === "appliquer" ? aAnalyser() : []) arrivees?.analyser(f);
+      apresGalerie(); rafraichir();
+    }
+    plusTardRemise(5000);
+  }
+  function aAnalyser() {
+    try { return galerieDe(config).index().fichiers.filter((f) => f.analyse?.etat === "a_faire").map((f) => f.id); } catch { return []; }
+  }
+
   function ecouter() {
     brancherVeilleurs();
     arrivees?.demarrer();
+    remiseAuPropre();
     rafraichir();
     // Reprise : un fichier entré dans la Galerie sans description (arrêt pendant un rangement) repart dans la file.
     try { if (existe(config.galerie)) apresGalerie(); } catch { /* Galerie illisible */ }

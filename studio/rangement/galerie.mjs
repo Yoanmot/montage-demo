@@ -41,7 +41,8 @@ import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes, plansEffectifs, relierStock, ecrireChoixPlan,
   infosEntree, lienVersId, reservationsStock, brollsPartages, sonsActifs, estSon, sousDossier, resumeSon, chercherSons,
-  galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression } from './lib/galerie.mjs';
+  galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices } from './lib/galerie.mjs';
+import { typeParDescription } from './lib/type-description.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const bloque = (code, phrase) => { say(`BLOQUE ${code} ${phrase}`); return 2; };
@@ -248,6 +249,12 @@ function decrire() {
   const v = validerDescription(brut, { type: f.type, duree_s: f.duree_s });
   if (!v.ok) return bloque('SCHEMA', v.pourquoi);
   galerie.decrire(id, v.description, { par: o.par === 'toi' ? 'toi' : 'studio', action: o.action || null });
+  // Ajoutée à la main sans avoir été écoutée : sa description dit s'il parle à la caméra (réglage galerie_analyse).
+  const f2 = galerie.fiche(id);
+  if (config.typeParDescription && f2?.type === 'b-roll' && f2.type_par !== 'toi' && !(f2.utilisations || []).length && typeParDescription(f2.description) === 'face') {
+    galerie.completer(id, (x) => { x.type = 'face'; x.type_raison = 'description'; x.type_par = 'studio'; x.titre_auto = x.titre_auto || x.description?.titre || null; });
+    say(`TYPE ${id} face`);
+  }
   say(`DECRIT ${id}`);
   say(`OK id=${id}`);
   return 0;
@@ -381,13 +388,15 @@ function entrer() {
 function changerType() {
   const [, id, type] = o.pos;
   if (!ID_GALERIE.test(String(id || '')) || !galerie.fiche(id)) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
-  if (!TYPES_VIDEO.includes(type)) return bloque('TYPE', 'face, ecran ou b-roll');
+  const exercice = type === 'exercice' && avecExercices(config);
+  if (!TYPES_VIDEO.includes(type) && !exercice) return bloque('TYPE', 'face, ecran ou b-roll');
   return avecVerrouMedia(() => {
     const media = new Media(config.media);
     media.galerie = galerie;
     media.ouvrir('galerie', null);
     try {
-      const f = galerie.changerType(id, type, { mediaRacine: config.media, media, par: o.par === 'studio' ? 'studio' : 'toi' });
+      const f = galerie.changerType(id, exercice ? 'b-roll' : type, { mediaRacine: config.media, media, par: o.par === 'studio' ? 'studio' : 'toi',
+        categorie: avecExercices(config) && (exercice || type === 'b-roll') ? type : null });
       say(`TYPE ${id} ${f.type}`);
     } catch (e) {
       if (e.code === 'TYPE') return bloque('TYPE', "ce n'est pas une vidéo");

@@ -15,7 +15,7 @@ import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { contact, clientActif } from "./client.mjs";
 import {
   Galerie, dossierGalerie, ID_GALERIE, ecart, postes, lienVersId, plansEffectifs, photosDesSlides, validerDescription, consigneDescription,
-  bloquantsSuppression, reservationsStock, brollsPartages, sonsActifs, galerieDAbord, typesGalerie, TYPES_VIDEO,
+  bloquantsSuppression, reservationsStock, brollsPartages, sonsActifs, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices,
 } from "../rangement/lib/galerie.mjs";
 import { titreProvisoire } from "../rangement/lib/analyse.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
@@ -77,7 +77,7 @@ function enPlus(f, paires) {
   };
 }
 
-function resume(f, enFile, reservations = null, paires = null) {
+function resume(f, enFile, reservations = null, paires = null, config = null) {
   // Un brief qui compte dessus (plan pris dans la Galerie, lien posé seulement avant le montage) l'utilise déjà.
   const slugs = [...new Set([...(f.utilisations || []).map((u) => u.slug), ...((reservations?.get(f.id)) || []).map((r) => r.slug)])];
   // Un son n'a pas de description écrite par une session : son nom et son genre (bruitage ou musique) en tiennent lieu.
@@ -85,7 +85,7 @@ function resume(f, enFile, reservations = null, paires = null) {
   // Une face caméra ou un écran (Galerie d'abord) non plus : son titre vient de ce qu'il dit.
   const sansDescription = son || f.type === "face" || f.type === "ecran";
   return {
-    id: f.id, type: f.type, titre: titreFichier(f),
+    id: f.id, type: f.type, ...(config && avecExercices(config) ? { type_vu: typeVu(f, config) } : {}), titre: titreFichier(f),
     ...(paires ? enPlus(f, paires) : {}),
     ...(son ? { son: { nom: f.son?.nom || null, genre: f.son?.genre || null, par: f.son?.par || "studio" } } : {}), taille: f.taille || 0, duree_s: f.duree_s ?? null,
     orientation: f.orientation || null, pris_le: f.pris_le || null, ajoute_le: f.ajoute_le || null,
@@ -117,7 +117,7 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
   // Chez un client qui partage ses b-rolls (réglage « reutiliser_brolls », studio de Yoan) : le sélecteur sert à son
   // propre choix, tout b-roll y est sélectionnable ; les autres vidéos qui s'en servent sont dites, sans bloquer.
   const fichiers = index.map((f) => {
-    const r = resume(f, enFile, reservations, paires);
+    const r = resume(f, enFile, reservations, paires, config);
     if (!pour) return r;
     // Galerie d'abord : le choix du client pour sa vidéo ; ce qui y est déjà est dit (il ne se choisit pas deux fois).
     if (gda) r.dans_ce_contenu = (f.utilisations || []).some((u) => u.slug === pour);
@@ -140,7 +140,7 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
       t.set(f.tournage_cle, x);
     }
     extra.tournages = [...t.values()].sort((a, b) => b.dernier.localeCompare(a.dernier));
-    extra.types = Object.fromEntries(typesGalerie(config).map((x) => [x.id, fichiers.filter((f) => f.type === x.id).length]));
+    extra.types = Object.fromEntries(typesGalerie(config).map((x) => [x.id, fichiers.filter((f) => (f.type_vu || f.type) === x.id).length]));
     extra.reception = reception.map((x) => ({ type: x.type, taille: x.taille }));
     extra.en_analyse = fichiers.filter((f) => f.analyse && f.analyse !== "faite" && f.analyse !== "erreur").length;
   }
@@ -198,8 +198,8 @@ export function ficheGalerie(config, id, { actions = [], cartes = [] } = {}) {
   }
   const paires = galerieDAbord(config) ? lesPaires(g.index().fichiers) : null;
   return {
-    ...resume(f, descriptions(actions), reservations, paires),
-    ...(paires ? { types_possibles: TYPES_VIDEO.includes(f.type) ? typesGalerie(config).filter((t) => TYPES_VIDEO.includes(t.id)) : [],
+    ...resume(f, descriptions(actions), reservations, paires, config),
+    ...(paires ? { types_possibles: TYPES_VIDEO.includes(f.type) ? typesGalerie(config).filter((t) => TYPES_VIDEO.includes(t.id) || t.id === "exercice") : [],
       parole_entiere: f.parole?.debut || null } : {}),
     description_detail: f.description || null,
     description_erreur: f.description_erreur?.message || null,
@@ -265,7 +265,7 @@ export function galerieSansChemins(config) {
     // Ni ses faces caméra ni ses écrans (Galerie d'abord) : ce ne sont pas des plans à proposer.
     fichiers: g.index().fichiers.filter((f) => f.type === "b-roll" || f.type === "photo").map((f) => {
       const { fichier, vignettes, nom_origine, ...reste } = f;
-      return { ...reste, ecart: ecart(f, config.depot, { sorties, reservations }) };
+      return { ...reste, ...(avecExercices(config) ? { categorie: typeVu(f, config) } : {}), ecart: ecart(f, config.depot, { sorties, reservations }) };
     }),
   };
 }
@@ -487,7 +487,7 @@ export function finDeMontage(config, slug, { actif = false, actions = [], cartes
       const r = resume(f, new Map(), reservations, paires);
       fichiers.push({
         id: f.id, type: f.type, titre: r.titre || r.titre_provisoire || null, vignette_url: r.vignette_url, taille: f.taille || 0, duree_s: f.duree_s ?? null,
-        propose: (f.type === "face" || f.type === "ecran") && !autres.length ? "supprimer" : "garder",
+        propose: (f.type === "face" || f.type === "ecran") && !autres.length && config.client?.galerie_analyse?.apres_montage !== "garder" ? "supprimer" : "garder",
         supprimable: !autres.length, ...(autres.length ? { utilise_par: { slug: autres[0], titre: titres.get(autres[0]) || autres[0] } } : {}),
       });
     }

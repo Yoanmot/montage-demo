@@ -9,7 +9,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 
-delete process.env.STUDIO_CLIENT;
+process.env.STUDIO_CLIENT = "romain";
 const { demarrer } = await import("../studio.mjs");
 const { monde } = await import("./aide.mjs");
 const { configBrute } = await import("../publication.mjs");

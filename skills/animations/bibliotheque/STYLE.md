@@ -97,7 +97,7 @@ l'élément) en px vidéo. Trois mouvements en même temps, partis au même inst
   formats natifs recopiés, les sous-titres enrichis (coup de poing par ligne, ci-dessous),
   les pleins écrans texte (posés d'un coup à l'attaque de leur mot), et la montée du bas en saccade, réservée à l'accent (ci-dessous).
 
-### Montée du bas : un accent rare, toujours en saccade 12 i/s : `MONTEE_ACCENT`, `monteeAccentJs`, `Couche.accent` (Yoan, 2026-11-14, retours sur v12)
+### Montée du bas : seulement si Romain la demande (il n'en veut plus d'office, 01/12/2026), toujours en saccade 12 i/s : `MONTEE_ACCENT`, `monteeAccentJs`, `Couche.accent` (Yoan, 2026-11-14, retours sur v12)
 L'arrivée du bas (le mot **monte de 40 px depuis plus bas en passant de transparent à plein, en 0,4 s, sortie
 cubique**, départ à l'attaque de son mot (0,1 s avant son début transcrit), sans flou) va **uniquement avec la saccade à 12 i/s** (le mouvement
 avance par paliers de 1/12 s comptés depuis son départ, le premier palier dès l'image du départ). Jamais l'une sans

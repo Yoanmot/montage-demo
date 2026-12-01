@@ -78,7 +78,8 @@ la vérification de ses vidéos, puis de l'aperçu de sa vidéo).
   contenu disent quel mouvement du clip sert quelle phrase). La description de chaque clip de sa bibliothèque est
   dans `../_bibliotheque/index.json` (ce qu'on voit, les mouvements, le lieu) : lis l'entrée de chaque clip donné,
   puis regarde quand même ses vignettes (étape 3).
-- **Sa Galerie** (ses photos et ses plans filmés gardés pour resservir) :
+- **Sa Galerie** : tout ce qu'il filme y arrive, et il choisit lui-même les fichiers de chaque vidéo (« Choisir dans la
+  Galerie », onglet Montage). La description d'un de ses clips : `galerie.mjs montrer <id> --config "$STUDIO_CONFIG"`.
   - **Les plans de son brief pris dans sa Galerie** sont listés dans le premier message (« Plans de son brief pris
     dans sa Galerie ») : déjà parmi ses clips, avec la phrase, le passage proposé, ce que le plan doit montrer et le
     détail qui peut différer. Ce sont ses clips comme les autres : tu choisis toi-même le passage utilisable (net,
@@ -91,7 +92,8 @@ la vérification de ses vidéos, puis de l'aperçu de sa vidéo).
     l'écran « B-ROLL », cherche dans sa Galerie : `node "$STUDIO_CODE/rangement/galerie.mjs" lister --pour <slug du contenu>
     --config "$STUDIO_CONFIG"` (JSON : la description de chaque fichier et son `ecart`). Jamais un fichier dont
     `ecart.reutilisable` est faux : c'est la règle des 3 vidéos (un plan filmé ne revient pas à moins de 3 vidéos
-    postées d'écart, ni s'il sert déjà à un autre contenu pas encore posté). Même test que pour un plan du brief :
+    postées d'écart, ni s'il sert déjà à un autre contenu pas encore posté). Ce que Romain choisit lui-même (ses clips du
+    premier message, ou quand il te dit « mets celui-là ») passe toujours. Même test que pour un plan du brief :
     tout ce que la phrase doit montrer se lit dans sa description et rien ne la contredit, puis tu regardes ses
     images. Quand le brief a déjà fixé ce que ce plan doit montrer (`stock.json` à côté de son script :
     `essentiels`, et `ecartes` = les fichiers déjà jugés avec l'élément qui leur manquait), c'est cet essentiel qui
@@ -110,7 +112,19 @@ la vérification de ses vidéos, puis de l'aperçu de sa vidéo).
   et regarde ses images (dossier indiqué par sa ligne « Dossier de référence », dans le dépôt de son head of content,
   `$STUDIO_DEPOT`). C'est une **inspiration**, pas un modèle : `plan-montage/references/regles.md`, « Une vidéo
   d'origine ».
-- **Tu ne lances pas `open` de toi-même** (ni sur la planche, ni sur une vidéo, ni sur un dossier) : le studio montre
+- **Ses sons** (bruitages importés dans sa Galerie) : par défaut les sons de son style ; un des siens **seulement quand il
+  le demande** (« mets le whoosh sur la coupe »). Cherche-le avec ses mots : `node "$STUDIO_CODE/rangement/galerie.mjs" sons
+  --cherche "<ses mots>" --config "$STUDIO_CONFIG"` (un seul colle : tu le prends ; plusieurs ou aucun : tu demandes en citant
+  leurs noms). Pose-le dans le contenu (`galerie.mjs poser <slug> <id>`, ligne `CHEMIN`), prépare-le (`python3
+  "$SK/sound-design/scripts/preparer_son.py" "<chemin>" "<nom>-montage/sons/<nom>.wav"`), puis un geste `sur_mesure` avec ce
+  fichier (`rms_db_sous_voix` 10 par défaut) dans `gestes.json`. Une musique : dis-lui que ce n'est pas encore possible dans ses
+  vidéos, et note-le.
+- **Ses captures d'écran, tu les prends toi-même** (« prends un screen de... », une interface ou un site que sa phrase
+  montre) : skill `capture-ecran`, puis tu regardes, tu recadres et tu floutes ce qui est privé. Jamais « je ne peux pas »
+  sans l'avoir suivi ; une interface qui existe se montre par une vraie capture, jamais redessinée.
+- **Les corrections après la fabrication** se préparent comme les autres : l'aperçu refait s'affiche dans Montage, et il
+  refabrique d'un clic.
+- **Tu ne lances pas `open` de toi-même** (les captures mises à part, par leur skill ; ni sur la planche, ni sur une vidéo, ni sur un dossier) : le studio montre
   l'aperçu et la vidéo dans son dossier.
 - **La validation se fait sur l'aperçu, pas sur la planche** (étape 6, « En mode studio »). La planche reste ton outil
   à toi pour regarder des moments précis ; tu ne la lui montres plus et tu n'en parles jamais : dans le chat, il n'y a
@@ -252,9 +266,9 @@ Dis-le-lui en une phrase : « je prépare ce qu'on verra à l'écran ». Dans ce
      avant, les mots repartent ensemble sur la voix) et **chaque mot dit ne s'affiche qu'une fois** : l'effet déclare
      les mots qu'il écrit (`mots_repris`, les textes `{ mots }` d'un gabarit comptent seuls), les sous-titres les
      retirent ; après les sous-titres, `verifier.mjs <dossier> --mots` doit dire `CONFORME` (`MOT_DOUBLE` = un mot vu
-     deux fois : fais déclarer ses mots à l'effet, relance `sous-titres preparer`). La montée du bas (`c.accent`,
-     toujours en saccade 12 i/s) est un accent rare sur une phrase qui compte, jamais l'apparition des sous-titres
-     enrichis ni des pleins écrans texte. Captions (sa phrase au fil de sa voix : sous-titres enrichis,
+     deux fois : fais déclarer ses mots à l'effet, relance `sous-titres preparer`). La montée du bas en
+     saccade (`c.accent`, 12 images par seconde) : jamais de toi-même, Romain n'en veut pas (01/12/2026) ; seulement s'il
+     la demande pour une vidéo. Captions (sa phrase au fil de sa voix : sous-titres enrichis,
      pleins écrans texte) : une seule taille et une seule police par ligne, ce qui ressort prend sa propre ligne ;
      déclare-les `data-captions`, `verifier.mjs` refuse une ligne mêlée (`LIGNE`). Une seule police dans toute la
      vidéo (`POLICES.sousTitres`), sauf un format natif recopié. Corrige l'effet, pas le contrôle.

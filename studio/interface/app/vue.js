@@ -837,7 +837,7 @@ export class Vue {
       r.push(this.etape("<strong>Ta vidéo est montée.</strong>", this.aller(d, "video", "Voir la vidéo montée", "video")));
       if (gda) { const f = this.finMontage(d); if (f) r.push(f); }
     } else if (gda && !m.rushs.length) {
-      r.push(this.etape("<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : coche ta face caméra, ton écran et tes plans, puis envoie au montage.", null, { aToi: true }));
+      r.push(this.etape(`<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : coche ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""} et tes plans, puis envoie au montage.`, null, { aToi: true }));
     }
     if (d.medias?.apercu && (d.stade === "planche" || retouche)) r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
     const grille = el("div", { class: "rushs-grille" }, ...m.rushs.map((x) => this.rush(d, x, verifiable)));
@@ -1430,7 +1430,7 @@ export class Vue {
     const fini = Boolean(suivi.valide_le);
     const fenetre = fini ? "Tournage fermé : ce que tu reçois maintenant ne va plus dans ta Galerie, sauf une vidéo filmée pendant le tournage et envoyée en retard."
       : f?.ouverte_le ? "Tournage ouvert : ce que tu reçois sur ton Mac va dans ta Galerie, jusqu'à « Valider la fin du tournage »."
-        : "Dès ta première prise cochée (ou « Préparer ton écran de tournage »), ce que tu reçois sur ton Mac va dans ta Galerie.";
+        : `Dès ta première prise cochée${ecranPartage ? " (ou « Préparer ton écran de tournage »)" : ""}, ce que tu reçois sur ton Mac va dans ta Galerie.`;
     const fichiers = g?.fichiers || [];
     const pluriels = { face: ["face caméra", "faces caméra"], ecran: ["écran", "écrans"], "b-roll": ["b-roll", "b-rolls"], photo: ["photo", "photos"], son: ["son", "sons"] };
     const compte = Object.entries(pluriels).map(([t, [un, pl]]) => { const n = fichiers.filter((x) => x.type === t).length; return n ? pluriel(n, un, pl) : null; }).filter(Boolean).join(", ");
@@ -1598,7 +1598,7 @@ export class Vue {
       const titres = [...new Set((b.contenus || []).map((c) => c.titre))];
       const corps = [];
       if (b.type === "face") {
-        if (b.voix) corps.push(el("p", { class: "prise-geste" }, "Enregistre ton texte en mémo vocal, ou en vidéo avec l'appareil photo, téléphone posé : seul le son sert, on ne te voit pas. Au calme. Tu peux le lire. Envoie-le sur ton Mac avec le reste."));
+        if (b.voix) corps.push(el("p", { class: "prise-geste" }, `${this.studio.config?.galerie_d_abord ? "Enregistre ton texte en vidéo avec l'appareil photo, téléphone posé" : "Enregistre ton texte en mémo vocal, ou en vidéo avec l'appareil photo, téléphone posé"} : seul le son sert, on ne te voit pas. Au calme. Tu peux le lire. Envoie-le sur ton Mac avec le reste.`));
         // Écran partagé avec mindmap (studio de Yoan) : le lien de sa mindmap, qui s'ouvre dans son navigateur, puis
         // comment filmer les deux en même temps et où poser l'enregistrement d'écran pour qu'il soit rangé.
         if (b.ecran_partage) corps.push(this.blocMindmap(b, id));

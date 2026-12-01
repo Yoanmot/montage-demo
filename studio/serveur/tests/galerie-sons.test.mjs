@@ -216,7 +216,7 @@ test("Yoan : le monteur pose un son de la Galerie dans le contenu (lien, usage, 
 // ---------------------------------------------------------------- chez Romain
 
 test("Romain : un fichier audio est refusé comme avant, aucune catégorie Sons, l'outil ne connaît pas les sons", { skip: SKIP }, async () => {
-  const { m, s, g, api, cli } = await studio("romain");
+  const { m, s, g, api, cli } = await studio("temoin");
   const r = await envoyer(api, son(path.join(m.racine, "whoosh.mp3"), 0.5));
   assert.equal(r.statut, 415);
   assert.equal(r.json.message, "Je ne sais garder que des vidéos (MOV, MP4) et des photos (JPG, HEIC, PNG).");

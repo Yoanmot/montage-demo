@@ -5,6 +5,7 @@
 //
 // Toutes les écritures passent par ce module, sous le verrou de la Galerie (GALERIE/.galerie.lock), pris par un
 // processus vivant ; jamais d'état dans la mémoire d'un modèle. Le serveur et les scripts lisent l'index.
+import { typeParDescription } from './type-description.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -47,7 +48,15 @@ export const galerieDAbord = (config) => config?.brut?.galerie_d_abord !== false
 // Les types de la Galerie, lus dans le fichier du client (« galerie_types » : [{ id, nom }]) ; sans liste, ceux d'avant
 // (photo, b-roll, et son quand le client garde des sons). Les vidéos se partagent face, ecran et b-roll.
 export const TYPES_VIDEO = ['face', 'ecran', 'b-roll'];
-const NOMS_TYPES = { face: 'Face caméra', ecran: 'Écran', 'b-roll': 'B-roll', photo: 'Photo', son: 'Son' };
+const NOMS_TYPES = { face: 'Face caméra', ecran: 'Écran', 'b-roll': 'B-roll', exercice: 'Exercice', photo: 'Photo', son: 'Son' };
+// « Exercice » (studio de Romain, 01/12/2026) : une famille de b-rolls, montrée à part. Le fichier reste un b-roll partout
+// ailleurs (dossier du contenu, plans proposés, règle des 3 vidéos). Choix du client (categorie), sinon sa description.
+export const avecExercices = (config) => (config?.typesGalerie || config?.client?.galerie_types || []).some((t) => t?.id === 'exercice');
+export function typeVu(f, config) {
+  if (f.type !== 'b-roll' || !avecExercices(config)) return f.type;
+  if (f.categorie) return f.categorie === 'exercice' ? 'exercice' : 'b-roll';
+  return typeParDescription(f.description) === 'exercice' ? 'exercice' : 'b-roll';
+}
 export function typesGalerie(config) {
   const l = config?.typesGalerie || config?.client?.galerie_types;
   if (Array.isArray(l) && l.length) {
@@ -395,7 +404,7 @@ export class Galerie {
   // Change le type d'une vidéo (face caméra, écran, b-roll) : la fiche, puis le lien de chaque contenu qui s'en sert passe
   // dans le dossier du nouveau type (face/, ecran/, b-roll/). par : « toi » quand c'est le client. Code TYPE pour une
   // photo, un son, ou un type qui n'est pas une vidéo.
-  changerType(id, type, { mediaRacine = null, media = null, par = 'toi' } = {}) {
+  changerType(id, type, { mediaRacine = null, media = null, par = 'toi', categorie = null } = {}) {
     return this.sousVerrou(() => {
       const f = this.fiche(id);
       if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
@@ -417,6 +426,7 @@ export class Galerie {
         f.utilisations = (f.utilisations || []).map((u) => ({ ...u, type }));
       }
       f.type = type;
+      if (categorie) f.categorie = categorie; else if (type !== 'b-roll') delete f.categorie;
       f.type_par = par;
       f.type_le = isoZurich();
       this.ecrireFiche(f);

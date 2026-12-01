@@ -41,6 +41,7 @@
     { "id": "photo", "nom": "Photo" },
     { "id": "son", "nom": "Son" }
   ],
+  "galerie_analyse": null,
   "rangement": {
     "ecoute_s": 60,
     "couverture": true,

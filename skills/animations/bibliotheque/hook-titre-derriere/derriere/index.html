@@ -31,7 +31,7 @@ html,body{margin:0;background:transparent;}
 const T = {
   t01: 0.0000,   // #phrase apparaît
   t02: 0.6000,   // #mot apparaît (le mot géant)
-  t03: 1.4000,   // #pv monte du bas en saccade 12 i/s (le pavé)
+  t03: 1.4000,   // #pv apparaît (le pavé)
 };
 </script>
 <script src="../../vendor/gsap.min.js"></script>
@@ -43,7 +43,9 @@ tl.fromTo('#phrase', { filter: 'blur(8.0px)' }, { filter: 'blur(0px)', duration:
 tl.fromTo('#mot', { y: 10.8 }, { y: 0, duration: 0.378, ease: 'power3.out', immediateRender: true }, T.t02);
 tl.fromTo('#mot', { opacity: 0 }, { opacity: 1, duration: 0.321, ease: 'power2.out', immediateRender: true }, T.t02);
 tl.fromTo('#mot', { filter: 'blur(8.0px)' }, { filter: 'blur(0px)', duration: 0.378, ease: 'power2.out', immediateRender: true }, T.t02);
-tl.fromTo('#pv', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: (p) => { if (p <= 0) return 0; const q = Math.min(1, (Math.floor(p * 0.4 * 12 + 1e-6) + 1) / 12 / 0.4); return 1 - Math.pow(1 - q, 3); }, immediateRender: true }, T.t03);
+tl.fromTo('#pv', { y: 10.0 }, { y: 0, duration: 0.350, ease: 'power3.out', immediateRender: true }, T.t03);
+tl.fromTo('#pv', { opacity: 0 }, { opacity: 1, duration: 0.300, ease: 'power2.out', immediateRender: true }, T.t03);
+tl.fromTo('#pv', { filter: 'blur(8.0px)' }, { filter: 'blur(0px)', duration: 0.300, ease: 'power2.out', immediateRender: true }, T.t03);
 tl.set({}, {}, 3);
 window.__timelines = window.__timelines || {};
 window.__timelines['root'] = tl;

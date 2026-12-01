@@ -106,7 +106,7 @@ test("Yoan : une photo reçue quelques heures après la fin du plan reste à lui
 });
 
 test("Romain (sans le réglage) : comme avant, montrée pendant 14 jours", { skip: !MAC && "macOS seulement" }, async () => {
-  const { arrivees, api } = await studio(preparer({ finiIlYA_h: 240 }), "romain");
+  const { arrivees, api } = await studio(preparer({ finiIlYA_h: 240 }), "temoin");
   photoAirDrop(path.join(arrivees, "IMG_7934.JPG"));
   assert.deepEqual(enAttente((await api("GET", "/api/etat")).json), ["IMG_7934.JPG"]);
 });

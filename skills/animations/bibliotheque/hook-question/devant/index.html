@@ -27,10 +27,10 @@ html,body{margin:0;background:transparent;}
 // ===================================================== PARAMÈTRES (seule partie à changer d'une vidéo à l'autre)
 // Textes : directement dans le HTML ci-dessus. Durée du calque : data-duration de #root et dernière ligne de la timeline.
 // Instants en secondes depuis le début du calque (image n = n / 30), calés sur l'attaque des mots de la voix.
-// Animé depuis le 2026-11-20 (plus d'image posée sans mouvement) : le sujet apparaît, la question monte en saccade.
+// Animé depuis le 2026-11-20 (plus d'image posée sans mouvement) : le sujet apparaît, la question apparaît.
 const T = {
   t01: 0.0000,   // #sujet apparaît
-  t02: 0.9000,   // #q monte du bas en saccade 12 i/s (la question)
+  t02: 0.9000,   // #q apparaît (la question)
 };
 </script>
 <script src="../../vendor/gsap.min.js"></script>
@@ -39,7 +39,9 @@ const tl = gsap.timeline({ paused: true });
 tl.fromTo('#sujet', { y: 14.7 }, { y: 0, duration: 0.405, ease: 'power3.out', immediateRender: true }, T.t01);
 tl.fromTo('#sujet', { opacity: 0 }, { opacity: 1, duration: 0.341, ease: 'power2.out', immediateRender: true }, T.t01);
 tl.fromTo('#sujet', { filter: 'blur(8.0px)' }, { filter: 'blur(0px)', duration: 0.450, ease: 'power2.out', immediateRender: true }, T.t01);
-tl.fromTo('#q', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: (p) => { if (p <= 0) return 0; const q = Math.min(1, (Math.floor(p * 0.4 * 12 + 1e-6) + 1) / 12 / 0.4); return 1 - Math.pow(1 - q, 3); }, immediateRender: true }, T.t02);
+tl.fromTo('#q', { y: 10.0 }, { y: 0, duration: 0.350, ease: 'power3.out', immediateRender: true }, T.t02);
+tl.fromTo('#q', { opacity: 0 }, { opacity: 1, duration: 0.300, ease: 'power2.out', immediateRender: true }, T.t02);
+tl.fromTo('#q', { filter: 'blur(8.0px)' }, { filter: 'blur(0px)', duration: 0.300, ease: 'power2.out', immediateRender: true }, T.t02);
 tl.set({}, {}, 3);
 window.__timelines = window.__timelines || {};
 window.__timelines['root'] = tl;

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Pont } from "../pont.mjs";
 import { Normaliseur, phraseActivite, PHRASE_CONNEXION } from "../normalisation.mjs";
-import { reglagesChat, typeDeChat, environnement, CONSIGNE_STUDIO } from "../reglages.mjs";
+import { reglagesChat, typeDeChat, environnement, CONSIGNE_STUDIO, consigneStudio } from "../reglages.mjs";
 import { monde, attendreQue, vivant, ICI } from "./aide.mjs";
 
 const mondes = [];
@@ -100,7 +100,7 @@ test("lot 13 : chaque session du studio reçoit la consigne du chat court et STU
     const r = reglagesChat(id, m.config);
     const i = r.args.indexOf("--append-system-prompt");
     assert.ok(i >= 0, `${id} : consigne absente`);
-    assert.equal(r.args[i + 1], CONSIGNE_STUDIO);
+    assert.equal(r.args[i + 1], consigneStudio(m.config.client.prenom, m.config.client.contact, m.config.client.changer_programmation === true));
     assert.equal(r.env.STUDIO, "1", id);
   }
   assert.match(CONSIGNE_STUDIO, /ne recopie jamais/);

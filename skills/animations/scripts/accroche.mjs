@@ -84,7 +84,7 @@ for (const e of [...els.filter((x) => !x.remplace_de), ...els.filter((x) => x.re
     e.taille ??= e.place === 'derriere' ? 'geant' : 'grand'; e.entree ??= 'apparition'; e.aligne ??= 'gauche'; e.pave ??= 'aucun';
     e.texteAffiche = String(e.texte).toLocaleUpperCase('fr');
   } else {
-    e.taille ??= 'normale'; e.entree ??= 'saccade'; e.aligne ??= e.place === 'bas' ? 'droite' : 'gauche';
+    e.taille ??= 'normale'; e.entree ??= 'apparition'; e.aligne ??= e.place === 'bas' ? 'droite' : 'gauche';
     if (!e.pave) { e.pave = orangePris ? 'craie' : 'orange'; }
     if (e.pave === 'orange' && !r) orangePris = true;
     e.texteAffiche = String(e.texte).toLocaleUpperCase('fr');

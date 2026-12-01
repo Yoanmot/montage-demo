@@ -65,10 +65,10 @@ test("appliquer : déplace puis l'autre ; s'arrête à la première erreur et di
   assert.equal(sim.simulation, true);
 });
 
-test("fermé sans le réglage (Romain) ; ouvert et annoncé chez Yoan ; les écritures réelles refusées aux sessions", async () => {
-  const romain = chargerClient({ id: "romain" }), yoan = chargerClient({ id: "yoan" });
-  assert.equal(romain.changer_programmation, false); assert.equal(yoan.changer_programmation, true);
-  const p = new Publication({ config: { client: romain, home, depot }, file: null });
+test("fermé sans le réglage (témoin) ; ouvert et annoncé chez Yoan et Romain ; les écritures réelles refusées aux sessions", async () => {
+  const temoin = chargerClient({ id: "temoin" }), romain = chargerClient({ id: "romain" }), yoan = chargerClient({ id: "yoan" });
+  assert.equal(temoin.changer_programmation, false); assert.equal(romain.changer_programmation, true); assert.equal(yoan.changer_programmation, true);
+  const p = new Publication({ config: { client: temoin, home, depot }, file: null });
   assert.equal(p.proposition(), null);
   await assert.rejects(() => p.changer(INV), (e) => e.statut === 404 || e.code === "INTROUVABLE");
   assert.match(consigneStudio("Yoan", "Yoan", true), /changements\.mjs/);
