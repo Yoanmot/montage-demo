@@ -760,10 +760,12 @@ export class Vue {
     const STYLES = { notes: "note d'iPhone", tweet: "tweet", uni: "uni", photo: "photo" };
     const lecture = el("div", { class: "slides-brief" }, ...b.slides.map((s) => el("div", { class: "slide-brief" },
       el("span", { class: "slide-n" }, String(s.n)),
-      el("div", {}, s.titre ? el("p", { class: "slide-titre" }, s.titre.replace(/\*+|_{2}/g, "")) : null,
+      el("div", {}, s.surtitre ? el("p", { class: "slide-texte slide-action" }, net(s.surtitre)) : null,
+        s.titre ? el("p", { class: "slide-titre" }, net(s.titre)) : null, s.bandeau ? el("p", { class: "slide-texte slide-action" }, net(s.bandeau)) : null,
         ...paras(s.texte), ...paras(s.punch),
         s.etapes?.length ? el("ul", { class: `slide-etapes${b.style === "notes" ? " slide-coches" : ""}` }, ...s.etapes.map((x) => el("li", {}, net(x)))) : null,
-        ...paras(s.closer), s.action ? el("p", { class: "slide-texte slide-action" }, net(s.action)) : null,
+        s.liste?.length ? el("ol", { class: "slide-etapes" }, ...s.liste.map((x) => el("li", {}, net(x)))) : null,
+        ...paras(s.closer), ...(s.chute ? [el("p", { class: "slide-texte slide-action" }, net(s.chute))] : []), s.action ? el("p", { class: "slide-texte slide-action" }, net(s.action)) : null,
         s.photo ? el("p", { class: "slide-photo" }, el("span", { html: icone("photo") }), `Photo voulue : ${s.photo}`) : null,
         d.photos_slides ? this.photoSlide(d, s, photosLibres) : null))));
     const nPhotos = Object.values(d.photos_slides?.choisies || {}).filter((x) => x.length).length;
@@ -776,10 +778,13 @@ export class Vue {
         texte.value = s.texte;
         // Le reste de la slide, seulement ce qu'elle a déjà : accroche courte, étapes (une par ligne), phrase de fin, action.
         const plus = {};
-        if (b.complements) for (const [k, nom] of [["punch", "Phrase courte"], ["etapes", "Cases ou étapes (une par ligne)"], ["closer", "Phrase de fin"], ["action", "Appel à l'action"]]) {
-          const v = k === "etapes" ? (s.etapes || []).join("\n") : s[k] || "";
+        if (b.complements) for (const [k, nom] of [["surtitre", "Petite ligne au-dessus"], ["bandeau", "Bandeau"], ["punch", "Phrase courte"], ["etapes", "Cases ou étapes (une par ligne)"],
+          ["liste", "Liste (une ligne par carte)"], ["closer", "Phrase de fin"], ["chute", "Phrase de fin"], ["action", "Appel à l'action"]]) {
+          if (k === "liste" && !s.liste_simple) continue;   // des cartes à deux textes se changent dans le chat
+          const liste = k === "etapes" || k === "liste";
+          const v = liste ? (s[k] || []).join("\n") : s[k] || "";
           if (!v) continue;
-          const c = el("textarea", { class: "champ", rows: k === "etapes" ? String(Math.max(2, s.etapes.length)) : "1", "aria-label": `${nom} de l'image ${s.n}` });
+          const c = el("textarea", { class: "champ", rows: liste ? String(Math.max(2, s[k].length)) : "1", "aria-label": `${nom} de l'image ${s.n}` });
           c.value = v;
           plus[k] = { nom, c, v };
         }
@@ -791,7 +796,7 @@ export class Vue {
       ok.addEventListener("click", async () => {
         const changes = champs.filter((x) => x.titre.value !== x.s.titre || x.texte.value !== x.s.texte || Object.values(x.plus).some((p) => p.c.value !== p.v))
           .map((x) => ({ n: x.s.n, titre: x.titre.value, texte: x.texte.value,
-            ...Object.fromEntries(Object.entries(x.plus).filter(([, p]) => p.c.value !== p.v).map(([k, p]) => [k, k === "etapes" ? p.c.value.split("\n").map((l) => l.trim()).filter(Boolean) : p.c.value])) }));
+            ...Object.fromEntries(Object.entries(x.plus).filter(([, p]) => p.c.value !== p.v).map(([k, p]) => [k, k === "etapes" || k === "liste" ? p.c.value.split("\n").map((l) => l.trim()).filter(Boolean) : p.c.value])) }));
         if (!changes.length) { this.edition = null; this.afficher(); return; }
         ok.disabled = true;
         try { await this.api.brief(d.slug, { empreinte: b.empreinte, slides: changes }); annoncer("C'est enregistré."); this.edition = null; this.afficher(); }

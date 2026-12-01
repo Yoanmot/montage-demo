@@ -750,6 +750,10 @@ export function briefDe(config, slug, format) {
       // Tout ce qui se lira sur l'image (01/12/2026) : avant, seuls le titre et le texte se voyaient ici.
       etapes: (Array.isArray(s?.etapes) ? s.etapes : []).map((e) => String(typeof e === "string" ? e : e?.texte || e?.txt || "").trim()).filter(Boolean),
       punch: String(s?.punch || ""), closer: String(s?.closer || ""), action: String(s?.action || ""),
+      // Les clés des carrousels de Romain (surtitre, bandeau, liste, chute) ; « liste » : des textes, ou { titre, texte }.
+      ...Object.fromEntries(["surtitre", "bandeau", "chute"].filter((k) => s?.[k]).map((k) => [k, String(s[k])])),
+      ...(Array.isArray(s?.liste) && s.liste.length ? { liste: s.liste.map((e) => (typeof e === "string" ? e : [e?.titre, e?.texte].filter(Boolean).join(" : "))).filter(Boolean),
+        liste_simple: s.liste.every((e) => typeof e === "string") } : {}),
     })) : [];
     const ok = slides.length > 0;
     return { genre: "carrousel", empreinte, slides, legende: brut.legende || null, a_verifier: brut.a_verifier || null,

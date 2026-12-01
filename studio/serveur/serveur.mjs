@@ -1127,8 +1127,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           entree.slides = corps.slides.slice(0, 30).map((s) => {
             const r = { n: Number(s?.n) };
             if (!Number.isInteger(r.n) || r.n < 1) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
-            for (const k of ["titre", "texte", "punch", "closer", "action"]) if (typeof s?.[k] === "string") r[k] = s[k].slice(0, 2000);
-            if (Array.isArray(s?.etapes)) r.etapes = s.etapes.slice(0, 20).map((x) => String(x ?? "").slice(0, 500));
+            for (const k of ["titre", "texte", "surtitre", "bandeau", "punch", "closer", "chute", "action"]) if (typeof s?.[k] === "string") r[k] = s[k].slice(0, 2000);
+            for (const k of ["etapes", "liste"]) if (Array.isArray(s?.[k])) r[k] = s[k].slice(0, 20).map((x) => String(x ?? "").slice(0, 500));
             return r;
           });
         }

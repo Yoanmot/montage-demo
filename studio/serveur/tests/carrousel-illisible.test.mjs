@@ -31,3 +31,13 @@ test("une slide se lit en entier : étapes, phrase courte, fin, action, style ; 
   assert.equal(briefDe(m.config, "c-b", "carrousel").complements, true);
   m.nettoyer();
 });
+
+test("les clés des carrousels de Romain se lisent aussi", () => {
+  const m = monde();
+  m.contenu("c-r", { titre: "C", format: "carrousel" });
+  m.ecrire("depot/contenus/c-r/carrousel.md", bloc(JSON.stringify({ style: "sombre", slides: [{ titre: "T", surtitre: "Étape 2", bandeau: "B", liste: ["A", "B"], chute: "Fin" }, { titre: "U", liste: [{ titre: "A", texte: "détail" }] }] })));
+  const [a, b] = briefDe(m.config, "c-r", "carrousel").slides;
+  assert.deepEqual([a.surtitre, a.bandeau, a.liste, a.liste_simple, a.chute], ["Étape 2", "B", ["A", "B"], true, "Fin"]);
+  assert.deepEqual([b.liste, b.liste_simple, b.chute], [["A : détail"], false, undefined]);
+  m.nettoyer();
+});
