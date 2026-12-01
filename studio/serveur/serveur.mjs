@@ -2087,8 +2087,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     async function lancer() {
       if (occupe()) return plusTardRemise(60000);
       const tmp = `${fait}.tmp`;
-      const { code } = await executer("node", [path.join(CODE, "rangement", "remise-au-propre.mjs"), "--config", config.fichier, "--rapport", tmp, ...(mode === "appliquer" ? ["--appliquer"] : [])],
-        { cwd: config.home, timeoutMs: 60 * 60000 });
+      const { code } = await executer(process.execPath, [path.join(CODE, "rangement", "remise-au-propre.mjs"), "--config", config.fichier, "--rapport", tmp, ...(mode === "appliquer" ? ["--appliquer"] : [])],
+        { cwd: config.home, delaiMs: 60 * 60000 });
       journal("remise_au_propre", { mode, code });
       const r = lireJson(tmp, null);
       if (!r) return plusTardRemise(5 * 60000);

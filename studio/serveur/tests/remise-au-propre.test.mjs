@@ -84,3 +84,20 @@ test("essai puis appliquer", async () => {
   const r2 = remise(config, { appliquer: true });
   assert.deepEqual([r2.totaux.contenus_vides, r2.totaux.vers_galerie, r2.totaux.liens_retires], [0, 0, 0]);
 });
+
+test("le serveur lance la liste à blanc tout seul, une fois, et l'enregistre dans le dépôt", async () => {
+  const m = monde(); nettoyer.push(() => m.nettoyer());
+  m.contenu("idee-a", { titre: "Titre A" });
+  fs.mkdirSync(path.join(m.media, "idee-a/face"), { recursive: true }); fs.writeFileSync(path.join(m.media, "idee-a/face/IMG_1.MOV"), "x");
+  const { demarrer } = await import("../studio.mjs");
+  const s = await demarrer({ env: { ...process.env, STUDIO_HOME: m.home, HOME: m.maison }, silencieux: true });
+  nettoyer.push(() => s.arreter("tests"));
+  assert.equal(s.config.client.galerie_analyse.remise, "essai");
+  const f = path.join(m.depot, "rapports/remise-essai.json");
+  await attendreQue(() => fs.existsSync(f), 20000);
+  const r = JSON.parse(fs.readFileSync(f, "utf8"));
+  assert.equal(r.applique, false);
+  assert.deepEqual(r.contenus.map((c) => [c.slug, c.vers_galerie.length]), [["idee-a", 1]]);
+  assert.ok(fs.existsSync(path.join(m.home, "remise-essai.json")));
+  assert.ok(fs.existsSync(path.join(m.media, "idee-a/face/IMG_1.MOV")), "rien n'a bougé");
+});
