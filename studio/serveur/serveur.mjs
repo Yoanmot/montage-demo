@@ -345,8 +345,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (tournagesJson !== null && tj !== tournagesJson) diffuser("tournages", { tournages });
       tournagesJson = tj;
     } catch { /* dossier absent */ }
+    // La proposition de changement de programmation en attente (écrite par une session, périmée d'elle-même).
+    try {
+      const c = publication?.proposition() || null, cj = JSON.stringify(c);
+      if (changementsJson !== null && cj !== changementsJson) diffuser("changements", { changements: c });
+      changementsJson = cj;
+    } catch { /* relu au prochain passage */ }
     majARanger();
   }
+  let changementsJson = null;
 
   // « À ranger » : les fichiers mis de côté par le rangement, puis les rushs arrivés sur le Mac pour un plan
   // validé de moins de 14 jours, fini de ranger ou non (arrivés après la vérification, pendant le
@@ -645,6 +652,13 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     }
   }, 30000);
   periodique.unref?.();
+  // Une proposition de changement écrite par une session (changements.mjs) se voit dans les deux secondes.
+  let changementsVus = "";
+  const veilleChangements = config.client?.changer_programmation ? setInterval(() => {
+    let v = ""; try { v = String(fs.statSync(path.join(config.home, "changements.json")).mtimeMs); } catch { /* aucune */ }
+    if (v !== changementsVus) { changementsVus = v; rafraichir(); }
+  }, 2000) : null;
+  veilleChangements?.unref?.();
   const ping = setInterval(() => diffuser("ping", {}), 20000);
   ping.unref?.();
   // Alertes (lot 12) : place libre et connexion au compte Claude, relues toutes les 5 minutes.
@@ -996,6 +1010,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         conso: consoDuStudio(),
         sync: synchro.etat,
         tournages: listeTournages(config),
+        changements: publication.proposition(),
         config: {
           prenom: config.prenom,
           contact: config.contact,
@@ -1013,6 +1028,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // Ce qui est programmé rangé à part (studio de Yoan, 30/11) : section « Programmé » à gauche, planning des
           // 7 jours dans « Poster ». Faux (Romain) : programmé reste dans « En cours », liste dans « Poster ».
           planning_programmes: Boolean(config.client?.planning_programmes),
+          // Changer ce qui est programmé (studio de Yoan, 01/12) : date, retrait, proposition du head of content.
+          changer_programmation: Boolean(config.client?.changer_programmation),
           // Les sons dans la Galerie (studio de Yoan, 30/11) : catégorie « Sons », import de fichiers audio.
           galerie_sons: Boolean(config.client?.galerie_sons),
           // La Galerie d'abord (studio de Yoan, 30/11) : tout arrive dans la Galerie, le client choisit les fichiers de
@@ -1755,6 +1772,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       }
     }
 
+    // Le jour prévu du contenu suit sa nouvelle date (sans bloquer : le registre fait foi).
+    async function poserJours(r) {
+      if (r.simulation) return;
+      for (const c of r.changements) {
+        if (c.action !== "deplacer" || !r.resultats.some((x) => x.slug === c.slug && x.ok)) continue;
+        try { await outilClic("etat.py", ["jour", c.slug, c.a.slice(0, 10)], "jour"); } catch { /* le registre dit la date */ }
+      }
+    }
     if (m === "POST" && p[0] === "publication") {
       if (p[1] === "recap") return envoyerJson(res, 200, await publication.recap(corps.elements));
       if (p[1] === "poser-mot") {
@@ -1771,6 +1796,24 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok));
         rafraichir();
         return envoyerJson(res, 200, r);
+      }
+      // Changer ce qui est programmé (01/12) : au clic du client, jamais depuis une session.
+      if (p[1] === "changer") {
+        const r = await publication.changer(Array.isArray(corps.changements) ? corps.changements : []);
+        await poserJours(r);
+        rafraichir();
+        return envoyerJson(res, 200, { message: r.message, complet: r.complet, simulation: r.simulation });
+      }
+      if (p[1] === "changements" && ["confirmer", "refuser"].includes(p[2])) {
+        const prop = publication.proposition();
+        if (!prop || prop.id !== String(corps.id || "")) throw new ErreurStudio("PERIME", "Cette proposition ne tient plus : ce qui est programmé a changé. Redemande-la.", 409);
+        // Close tout de suite : un double clic ne l'applique pas deux fois.
+        publication.cloreProposition(prop.id, p[2] === "confirmer" ? "confirme" : "refuse");
+        if (p[2] === "refuser") { rafraichir(); return envoyerJson(res, 200, { message: "C'est noté : rien ne change." }); }
+        const r = await publication.changer(prop.changements.map(({ slug, action, a }) => ({ slug, action, a })), { attendus: new Map(prop.changements.map((c) => [c.slug, c.de])) });
+        await poserJours(r);
+        rafraichir();
+        return envoyerJson(res, 200, { message: r.message, complet: r.complet, simulation: r.simulation });
       }
       if (p[1] === "reessayer") {
         const r = await publication.reessayer(String(corps.slug || ""), String(corps.plateforme || ""));
@@ -2031,7 +2074,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     ressources.fermer();
     arrivees?.arreter();
     clearInterval(periodique);
-    clearInterval(ping);
+    clearInterval(ping); clearInterval(veilleChangements);
     clearInterval(attentes);
     clearInterval(veilleConso);
     clearTimeout(attente);

@@ -29,6 +29,7 @@
   "reels_essai": true,
   "ecran_partage": true,
   "planning_programmes": true,
+  "changer_programmation": true,
   "reutiliser_brolls": true,
   "galerie_sons": true,
   "actions_directes": true,

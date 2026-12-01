@@ -88,6 +88,9 @@ export function creerApiServeur() {
     recap: (elements) => appel("POST", "/api/publication/recap", { elements }),
     confirmer: (recap_id, textes, quands, plateformes, tiktok) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
       ...(plateformes ? { plateformes } : {}), ...(tiktok ? { tiktok } : {}) }),
+    changerProgrammation: (changements) => appel("POST", "/api/publication/changer", { changements }),
+    confirmerChangements: (id) => appel("POST", "/api/publication/changements/confirmer", { id }),
+    refuserChangements: (id) => appel("POST", "/api/publication/changements/refuser", { id }),
     reessayer: (slug, plateforme) => appel("POST", "/api/publication/reessayer", { slug, plateforme }),
     poserMot: (slug, ressource) => appel("POST", "/api/publication/poser-mot", { slug, ressource }),
     ressources: () => appel("GET", "/api/ressources"),
@@ -203,7 +206,7 @@ function envoyerJoint(chatId, fichier, onProgres = () => {}) {
 // Flux d'événements : reconnexion automatique avec attente croissante.
 // À chaque reconnexion, l'appli recharge l'état complet (onConnexion("ok")) pour ne rien rater.
 function ecouterServeur({ onEvenement, onConnexion }) {
-  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "galerie", "conso", "ping"];
+  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "changements", "galerie", "conso", "ping"];
   let source = null; let attente = 1000; let minuteur = null; let ferme = false; let dernierSignal = Date.now();
   let veille = null;
 

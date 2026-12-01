@@ -975,3 +975,7 @@ img.pj-vignette, .pj-msg-image img {
   background-image: conic-gradient(#b9b5ad 25%, transparent 0 50%, #b9b5ad 0 75%, transparent 0);
   background-size: 12px 12px;
 }
+
+/* Changer la programmation (01/12) : proposition à confirmer au-dessus du chat, boutons d'un contenu programmé */
+.chat-changements ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 4px; }
+.chat-changements-boutons, .prog-changer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

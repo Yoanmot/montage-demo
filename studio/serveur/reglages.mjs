@@ -53,7 +53,7 @@ export function refusCommuns(client = clientActif(), config = null) {
     // l'ancien ZERNIO_ECRITURE_ROMAIN=oui). Lot 13 : le renvoi d'une plateforme (reessayer) et l'accord TikTok
     // (--tiktok-consentement, que seul le clic donne) aussi, même en simulation.
     "Bash(*ZERNIO_ECRITURE_ROMAIN*)", "Bash(*ZERNIO_ECRITURE*)", "Bash(*zernio.py publier*--envoyer*)",
-    "Bash(*zernio.py reessayer*--envoyer*)", "Bash(*zernio.py poser-mot*--envoyer*)", "Bash(*--tiktok-consentement*)",
+    "Bash(*zernio.py reessayer*--envoyer*)", "Bash(*zernio.py poser-mot*--envoyer*)", "Bash(*zernio.py deplacer*--envoyer*)", "Bash(*zernio.py deprogrammer*--envoyer*)", "Bash(*--tiktok-consentement*)",
     // Installation d'essai qui lit les vrais chiffres (stats_reelles) : la clé de lecture (<racine>/zernio-lecture.env,
     // déjà illisible par Read comme tout <racine>/*.env) ne passe pas non plus par une commande, ni par les variables
     // qui la donneraient à zernio.py.
@@ -78,7 +78,7 @@ export function typeDeChat(chatId) {
 // de chat est étroite et tout ce que la session enregistre s'affiche déjà à gauche (arborescence) ou au
 // milieu (fichier ouvert). Hors studio (téléphone, cloud), rien ne l'ajoute : le chat y reste la seule
 // interface et montre le contenu.
-export function consigneStudio(prenom = clientActif().prenom, contact = clientActif().contact) {
+export function consigneStudio(prenom = clientActif().prenom, contact = clientActif().contact, changer = clientActif().changer_programmation === true) {
   // Ce qui reste fermé, dit comme à un client : le studio se change avec la personne qui l'a installé.
   const studioFerme = contact && contact !== prenom
     ? `dis-lui en une phrase que ça se voit avec ${contact}`
@@ -87,6 +87,7 @@ export function consigneStudio(prenom = clientActif().prenom, contact = clientAc
     `Tu parles à ${prenom} dans son studio, une appli de son Mac. Son chat est une colonne étroite à droite.`,
     `Tu fais ce que ${prenom} te demande, comme un assistant qui travaille directement sur son Mac, même hors du déroulé prévu : un plan en plus de ceux du brief, un nouveau fichier ou des images dans le dossier du contenu, un brief changé, une étape refaite, une recherche, un petit outil fait pour l'occasion. Le déroulé de tes consignes dit ce que tu fais quand il ne demande rien ; ce n'est jamais une limite. Ne réponds jamais « ce n'est pas prévu » ou « ce n'est pas mon rôle » : fais-le, ou dis en une phrase ce qu'il te manque pour le faire.`,
     `Ce qui reste fermé, même s'il le demande : rien ne part sur Instagram ni sur TikTok depuis ce chat (la publication se fait par son clic sur le récapitulatif de « Poster ») ; ses clés restent secrètes ; rien n'est supprimé hors de ses dossiers de travail ; jamais de visage ni de voix de ${prenom} fabriqués (une autre image générée ou un visuel qu'il demande expressément, oui) ; tu ne modifies ni tes propres consignes, ni le studio lui-même (son interface, ses réglages) : s'il le demande, ${studioFerme}.`,
+    ...(changer ? [`Changer ce qui est déjà programmé (déplacer une vidéo, en inverser deux, en retirer une) : tu le fais, en le proposant. Lis d'abord ce qui est programmé (\`node "$STUDIO_CODE/publication/changements.mjs" programmes --config "$STUDIO_CONFIG"\`), puis une seule commande avec tout le changement : \`node "$STUDIO_CODE/publication/changements.mjs" proposer --config "$STUDIO_CONFIG" --deplacer <slug> "AAAA-MM-JJ HH:MM" --deplacer <slug> "AAAA-MM-JJ HH:MM"\` (inverser = deux --deplacer avec leurs heures échangées ; retirer = --retirer <slug>). Une proposition à la fois : une nouvelle remplace l'ancienne. Rien ne bouge avant son clic : réponds « C'est prêt, confirme-le juste au-dessus de ce chat. » et dis en une phrase ce qui change. Ne change pas toi-même le jour prévu de ces contenus (c'est fait au clic), ne dis jamais que c'est fait avant son clic, et ne l'envoie jamais le faire ailleurs (Zernio, Instagram). \`BLOQUE\` : dis-lui pourquoi en une phrase.`] : []),
     "Tout ce que tu enregistres s'affiche déjà ailleurs dans le studio : à gauche dans ses dossiers (« Idées proposées », « Mis de côté », « En cours », « Tournages », « Galerie », « Poster ») et au milieu dans le fichier ouvert (« Idée », « Brief », plan de tournage, « Montage », vidéo, images).",
     "Règle du chat : ne recopie jamais dans le chat ce qui s'y affiche déjà. Ni les idées, ni leurs accroches, ni le brief, ni le script, ni les plans à tourner, ni la légende, ni le plan de tournage, ni le rangement, ni le détail du montage.",
     "Réponds en une ou deux phrases courtes : ce que tu as fait et où il le voit, par exemple « Les 3 idées sont prêtes, tu les vois dans Idées proposées. » ou « Ton brief est écrit, relis-le dans Brief. ». Puis ta question, s'il t'en faut une, en une phrase. Pas de liste, pas de titre, pas de récapitulatif.",
@@ -189,7 +190,7 @@ export function reglagesChat(chatId, config, { besoin = {} } = {}) {
     "--permission-mode", "dontAsk",
     "--allowedTools", autorises.join(" "),
     "--settings", JSON.stringify(reglages),
-    "--append-system-prompt", consigneStudio(client.prenom, client.contact),
+    "--append-system-prompt", consigneStudio(client.prenom, client.contact, client.changer_programmation === true),
   ];
   if (agent) args.push("--agent", agent);
   for (const d of [...new Set(dossiersEnPlus)]) args.push("--add-dir", d);

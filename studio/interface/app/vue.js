@@ -1150,6 +1150,7 @@ export class Vue {
     const boutons = (...x) => { const n = x.filter(Boolean); return n.length ? el("div", { class: "rp-liens" }, ...n) : null; };
     const relance = parties.length ? refusees.map(reessayer) : [];
     if (d.stade === "programme" && d.publication?.a_confirmer) return this.etape(`<strong>Prévu ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> J'attends la confirmation qu'il est en ligne : ça se met à jour tout seul. S'il n'apparaît pas d'ici une heure, ${previens()}.${echec}`, boutons(...relance));
+    if (d.stade === "programme" && d.publication && this.studio.config?.changer_programmation) return this.etapeProgramme(d, `<strong>Programmé ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> Ça part tout seul, même Mac fermé.${echec}`, boutons(...relance));
     if (d.stade === "programme" && d.publication) return this.etape(`<strong>Programmé ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> Ça part tout seul, même Mac fermé.${echec}`, boutons(...relance));
     if (d.stade === "publie") return this.etape(`<strong>Publié${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong>${echec}`, boutons(liens, ...relance)
       || (d.publication?.lien ? el("a", { class: "bouton", href: d.publication.lien, target: "_blank", rel: "noopener", html: `${icone("lien")}<span>Voir la publication</span>` }) : null));
@@ -1164,6 +1165,37 @@ export class Vue {
           onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug }) }));
     }
     return null;
+  }
+
+  // Programmé (01/12) : changer sa date ou le retirer, en deux clics, sans passer par un chat.
+  etapeProgramme(d, texte, relance) {
+    const [j0, h0] = String(d.publication.quand || "").split(" ");
+    const zone = el("div", { class: "prog-changer" });
+    const agir = async (b, enCours, changement) => {
+      const t = b.textContent; b.disabled = true; b.textContent = enCours;
+      try { const r = await this.api.changerProgrammation([changement]); annoncer(r.message, r.complet ? undefined : "erreur"); this.edition = null; this.afficher(); }
+      catch (e) { annoncer(e.message, "erreur"); b.disabled = false; b.textContent = t; }
+    };
+    const fermer = () => { this.edition = null; zone.replaceChildren(date, retirer); };
+    const annuler = () => { const b = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler"); b.addEventListener("click", fermer); return b; };
+    const date = el("button", { class: "bouton bouton-petit", type: "button" }, "Changer la date");
+    const retirer = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Retirer de la programmation");
+    date.addEventListener("click", () => {
+      this.edition = "programmation";
+      const j = el("input", { type: "date", class: "champ champ-date", value: j0, "aria-label": "Nouveau jour" });
+      const h = el("input", { type: "time", class: "champ champ-heure", value: h0 || "18:30", step: "300", "aria-label": "Nouvelle heure" });
+      const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button" }, "Déplacer");
+      ok.addEventListener("click", () => agir(ok, "Je déplace…", { slug: d.slug, action: "deplacer", a: `${j.value} ${h.value}` }));
+      zone.replaceChildren(j, h, ok, annuler());
+    });
+    retirer.addEventListener("click", () => {
+      this.edition = "programmation";
+      const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button" }, "Oui, le retirer");
+      ok.addEventListener("click", () => agir(ok, "Je le retire…", { slug: d.slug, action: "retirer" }));
+      zone.replaceChildren(el("span", { class: "note" }, "Il ne partira plus, et redevient prêt à poster (à reprogrammer dans « Poster »)."), ok, annuler());
+    });
+    zone.append(date, retirer);
+    return this.etape(texte, el("div", {}, zone, relance));
   }
 
   quandParDefaut(c, pris = new Set()) {
@@ -2143,6 +2175,7 @@ export class Vue {
         : el("p", { class: "vide-doux" }, "Rien de prêt pour l'instant : une vidéo montée ou un carrousel mis en page arrive ici."),
       { aide: prets.length ? `${pluriel(prets.length, "contenu", "contenus")}${prets.length > 1 ? ", coche-en plusieurs pour les préparer ensemble" : ""}` : null }),
       zone,
+      s.changements ? s.carteChangements() : null,
       s.config?.planning_programmes
         ? this.bloc("Déjà programmés", this.agenda(ligneSimple), { aide: programmes.length ? pluriel(programmes.length, "contenu", "contenus") : null })
         : this.bloc("Déjà programmés", programmes.length ? el("div", { class: "accueil-liste" }, ...programmes.map((c) => ligneSimple(c, c.publication_quand ? `part ${quandLisible(c.publication_quand)}` : c.libelle)))

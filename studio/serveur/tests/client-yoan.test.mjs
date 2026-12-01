@@ -41,7 +41,7 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).filter((k) => k !== "appareil").sort();
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
-  assert.deepEqual(cles(r), ["actions_directes", "appli", "branche_mise_a_jour", "claude", "config_claude", "contact", "ecran_partage", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd",
+  assert.deepEqual(cles(r), ["actions_directes", "appli", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "ecran_partage", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd",
     "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "zernio"]);
   // Reconnaissance au rangement (29/11/2026) : début de la vidéo et part du texte entendue chez Yoan ; Romain comme avant.
   // 30/11/2026 : indices (plan, morceaux courts, voisins, demander plutôt que la Galerie) et délai des arrivées en retard.

@@ -23,7 +23,7 @@ class Studio {
   constructor(api) {
     this.api = api;
     this.cartes = new Map();
-    this.a_ranger = []; this.file = []; this.sync = null; this.tournages = []; this.stats = null;
+    this.a_ranger = []; this.file = []; this.sync = null; this.tournages = []; this.changements = null; this.stats = null;
     this.config = { prenom: document.documentElement.dataset.prenom || "", jours_par_defaut: [], heures_par_defaut: { reel: "18:30", carrousel: "12:15" } };
     this.filtres = { format: "tous" };
     this.ouverts = new Set();
@@ -100,7 +100,7 @@ class Studio {
       const e = await this.api.etat();
       this.cartes.clear();
       for (const c of e.cartes || []) this.cartes.set(cle(c), c);
-      this.a_ranger = e.a_ranger || []; this.file = e.file || []; this.sync = syncHonnete(e.sync); this.tournages = e.tournages || [];
+      this.a_ranger = e.a_ranger || []; this.file = e.file || []; this.sync = syncHonnete(e.sync); this.tournages = e.tournages || []; this.changements = e.changements || null;
       this.filePause = e.file_pause || null; this.alertes = e.alertes || []; this.conso = e.conso || null;
       if (e.config) this.config = { ...this.config, ...e.config };
       // Le code du studio a changé (mise à jour, retour arrière) : la page se recharge pour parler au bon serveur.
@@ -195,6 +195,7 @@ class Studio {
     else if (type === "a_ranger") { this.a_ranger = d.fichiers || []; this.arbre.dessiner(); this.vue.transverseChangee(); }
     else if (type === "sync") { this.sync = syncHonnete(d); this.dessinerSync(); }
     else if (type === "tournages") { this.tournages = d.tournages || []; this.arbre.dessiner(); this.vue.transverseChangee(); }
+    else if (type === "changements") { this.changements = d.changements || null; this.majChat(); if (this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.transverseChangee(); }
     else if (type === "galerie") { this.vue.galerieChangee(d); }
     else if (type === "stats") { this.stats = d; if (this.sel.genre === "accueil") this.vue.transverseChangee(); }
   }
@@ -247,6 +248,26 @@ class Studio {
       invite: "Écris ou dicte ici", vide: "Demande le brief, une autre accroche, une légende plus courte..." };
   }
 
+  // Un changement de programmation proposé par le head of content : rien ne bouge avant ce clic (01/12).
+  carteChangements() {
+    const c = this.changements;
+    const oui = el("button", { class: "bouton bouton-plein bouton-petit", type: "button" }, "Confirmer");
+    const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Non, ne change rien");
+    const faire = async (b, texte, action) => {
+      oui.disabled = non.disabled = true; b.textContent = texte;
+      this.changementsEnCours = true;
+      try { const r = await action(); annoncer(r.message, r.complet === false ? "erreur" : undefined); }
+      catch (e) { annoncer(e.message, "erreur"); }
+      this.changementsEnCours = false; this.changements = null; this.majChat(); this.vue.transverseChangee();
+    };
+    if (this.changementsEnCours) oui.disabled = non.disabled = true;
+    oui.addEventListener("click", () => faire(oui, "Je change…", () => this.api.confirmerChangements(c.id)));
+    non.addEventListener("click", () => faire(non, "…", () => this.api.refuserChangements(c.id)));
+    return el("div", { class: "chat-planche chat-changements", role: "status" },
+      el("div", {}, el("strong", {}, "À confirmer : changer ta programmation"), el("ul", {}, ...c.phrases.map((x) => el("li", {}, x))),
+        el("div", { class: "chat-changements-boutons" }, oui, non)));
+  }
+
   majChat() {
     const p = this.porteeChat();
     const portee = this.q(".chat-portee");
@@ -265,6 +286,7 @@ class Studio {
     const zone = this.q(".chat-zone");
     const extra = [];
     if (p.note) extra.push(el("p", { class: "chat-note" }, p.note));
+    if (this.changements && !p.monteur) extra.push(this.carteChangements());
     const d = this.vue.detail;
     if (p.monteur && d && d.slug === this.carteSel()?.slug && (d.stade === "planche" || d.medias?.apercu?.retouche) && d.medias?.apercu) {
       extra.push(el("div", { class: "chat-planche" },

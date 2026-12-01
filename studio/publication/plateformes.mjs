@@ -20,7 +20,7 @@ export function plateformesDe(e) {
 // La liste affichable : [{ plateforme, nom, statut, lien, quand, erreur }], dans l'ordre fixe.
 export function listePlateformes(e) {
   const pl = plateformesDe(e);
-  return ORDRE.filter((p) => pl[p]).map((p) => ({
+  return ORDRE.filter((p) => pl[p] && pl[p].statut !== 'annulé').map((p) => ({
     plateforme: p, nom: NOMS_PLATEFORMES[p], statut: pl[p].statut || null, lien: pl[p].lien || null,
     quand: pl[p].prevu_le || pl[p].publie_le || null, ...(pl[p].erreur ? { erreur: pl[p].erreur } : {}),
   }));

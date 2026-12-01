@@ -2,6 +2,7 @@
 // le serveur ne réécrit rien de la publication, il passe la config, les cartes et suit chaque
 // confirmation dans la file. Erreurs du lot 5 -> réponses JSON du contrat (section 10).
 import * as pub from "../publication/publication.mjs";
+import * as chg from "../publication/changements.mjs";
 import { construireCartes } from "./lecture.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { motParLeStudio, motParLeServeur } from "./ressources.mjs";
@@ -148,6 +149,34 @@ export class Publication {
       throw traduireErreur(e);
     }
   }
+
+  // Ce qui est programmé, changé au clic (01/12) : déplacer, inverser, retirer. Les posts sont relus chez Zernio et le
+  // registre tiré juste avant : un post déjà parti ou déplacé entre-temps n'est jamais touché.
+  async changer(demandes, { attendus = null } = {}) {
+    if (!chg.actif(this.config)) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas cette action.", 404);
+    await this.pousser();
+    await this.tirer();
+    try {
+      const changements = chg.preparer(demandes, this.config.depot);
+      if (attendus && changements.some((c) => attendus.get(c.slug) !== c.de)) {
+        throw new ErreurStudio("CHANGE", "Ce qui est programmé a changé depuis cette proposition : redemande-la.", 409);
+      }
+      const r = await this.file.suivre("publication", {}, () => chg.appliquer(changements, configBrute(this.config)));
+      await this.tirer();
+      this.journal("changer_programmation", { simulation: r.simulation, n: changements.length, faits: r.resultats.filter((x) => x.ok).length });
+      return { ...r, changements };
+    } catch (e) {
+      if (e instanceof pub.ErreurPublication) throw new ErreurStudio(e.code, e.message, e.code === "PAS_PROGRAMME" ? 409 : 400);
+      throw traduireErreur(e);
+    }
+  }
+
+  proposition() {
+    if (!chg.actif(this.config)) return null;
+    try { return chg.enAttente(this.config.home, this.config.depot); } catch { return null; }
+  }
+
+  cloreProposition(id, statut) { return chg.clore(this.config.home, id, statut); }
 
   async semaine(lundi) {
     await this.pousser();
