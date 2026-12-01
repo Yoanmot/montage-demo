@@ -218,7 +218,8 @@ export class Apercu {
       // Image k d'un calque = instant k/30 (arrondi à la ms supérieure comme la planche : pile sur k/30, GSAP peut
       // encore montrer l'état d'avant).
       const local = Math.ceil((n - x.c.debut) * 1000 / FPS) / 1000;
-      try { x.tl.seek(local, false); } catch { /* calque cassé : il reste figé */ }
+      // À l'instant 0 exact, GSAP en pause ne joue pas les « set » posés à 0 (chiffres absents, flash à l'écran) : un rien après.
+      try { x.tl.seek(Math.max(local, 1e-4), false); } catch { /* calque cassé : il reste figé */ }
       for (const v of x.videos) this.caler(v.v, local >= v.debut && local < v.debut + v.duree, v.media + (local - v.debut), exact);
     }
     for (const b of this.brolls) {
