@@ -980,3 +980,10 @@ img.pj-vignette, .pj-msg-image img {
 .chat-changements ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 4px; }
 .chat-changements-boutons, .prog-changer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .vue .chat-changements { margin: 0 0 24px; padding: 14px; }
+
+/* Les étapes d'une slide dans le brief (01/12) : cases à cocher pour une note d'iPhone */
+.slide-etapes { margin: 6px 0 0; padding-left: 18px; color: var(--encre-2); display: grid; gap: 3px; }
+.slide-coches { list-style: none; padding-left: 0; }
+.slide-coches li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: baseline; }
+.slide-coches li::before { content: ""; width: 13px; height: 13px; border: 1.5px solid var(--encre-3); border-radius: 50%; align-self: center; }
+.slide-action { font-weight: 700; color: var(--encre); }

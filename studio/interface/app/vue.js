@@ -755,36 +755,51 @@ export class Vue {
     const modifier = el("button", { class: "bouton bouton-discret bouton-petit bouton-modifier", type: "button", disabled: libre ? null : true, html: `${icone("crayon")}<span>Retoucher</span>` });
     // Lot 15 : la photo de chaque slide se choisit dans la Galerie (ou s'ajoute), slide par slide.
     const photosLibres = libre && d.stade !== "script_ecrit";
+    const net = (t) => String(t || "").replace(/\*+|_{2}/g, "");
+    const paras = (t) => String(t || "").split(/\n\s*\n/).filter(Boolean).map((x) => el("p", { class: "slide-texte" }, net(x)));
+    const STYLES = { notes: "note d'iPhone", tweet: "tweet", uni: "uni", photo: "photo" };
     const lecture = el("div", { class: "slides-brief" }, ...b.slides.map((s) => el("div", { class: "slide-brief" },
       el("span", { class: "slide-n" }, String(s.n)),
       el("div", {}, s.titre ? el("p", { class: "slide-titre" }, s.titre.replace(/\*+|_{2}/g, "")) : null,
-        ...String(s.texte || "").split(/\n\s*\n/).filter(Boolean).map((x) => el("p", { class: "slide-texte" }, x.replace(/\*+|_{2}/g, ""))),
+        ...paras(s.texte), ...paras(s.punch),
+        s.etapes?.length ? el("ul", { class: `slide-etapes${b.style === "notes" ? " slide-coches" : ""}` }, ...s.etapes.map((x) => el("li", {}, net(x)))) : null,
+        ...paras(s.closer), s.action ? el("p", { class: "slide-texte slide-action" }, net(s.action)) : null,
         s.photo ? el("p", { class: "slide-photo" }, el("span", { html: icone("photo") }), `Photo voulue : ${s.photo}`) : null,
         d.photos_slides ? this.photoSlide(d, s, photosLibres) : null))));
     const nPhotos = Object.values(d.photos_slides?.choisies || {}).filter((x) => x.length).length;
-    const sec = this.bloc("Tes images", lecture, { aide: `${pluriel(b.slides.length, "slide", "slides")}${nPhotos ? `, ${pluriel(nPhotos, "photo", "photos")}` : ""}`, outils: [modifier], classe: "bloc-texte" });
+    const sec = this.bloc("Tes images", lecture, { aide: `${pluriel(b.slides.length, "slide", "slides")}${STYLES[b.style] ? `, style ${STYLES[b.style]}` : ""}${nPhotos ? `, ${pluriel(nPhotos, "photo", "photos")}` : ""}`, outils: [modifier], classe: "bloc-texte" });
     modifier.addEventListener("click", () => {
       this.edition = "slides";
       const champs = b.slides.map((s) => {
         const titre = el("input", { class: "champ", type: "text", value: s.titre, "aria-label": `Titre de l'image ${s.n}` });
         const texte = el("textarea", { class: "champ", rows: "3", "aria-label": `Texte de l'image ${s.n}` });
         texte.value = s.texte;
-        return { s, titre, texte };
+        // Le reste de la slide, seulement ce qu'elle a déjà : accroche courte, étapes (une par ligne), phrase de fin, action.
+        const plus = {};
+        if (b.complements) for (const [k, nom] of [["punch", "Phrase courte"], ["etapes", "Cases ou étapes (une par ligne)"], ["closer", "Phrase de fin"], ["action", "Appel à l'action"]]) {
+          const v = k === "etapes" ? (s.etapes || []).join("\n") : s[k] || "";
+          if (!v) continue;
+          const c = el("textarea", { class: "champ", rows: k === "etapes" ? String(Math.max(2, s.etapes.length)) : "1", "aria-label": `${nom} de l'image ${s.n}` });
+          c.value = v;
+          plus[k] = { nom, c, v };
+        }
+        return { s, titre, texte, plus };
       });
       const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button", html: `${icone("coche")}<span>Enregistrer</span>` });
       const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler");
       non.addEventListener("click", () => { this.edition = null; this.afficher(); });
       ok.addEventListener("click", async () => {
-        const changes = champs.filter((x) => x.titre.value !== x.s.titre || x.texte.value !== x.s.texte)
-          .map((x) => ({ n: x.s.n, titre: x.titre.value, texte: x.texte.value }));
+        const changes = champs.filter((x) => x.titre.value !== x.s.titre || x.texte.value !== x.s.texte || Object.values(x.plus).some((p) => p.c.value !== p.v))
+          .map((x) => ({ n: x.s.n, titre: x.titre.value, texte: x.texte.value,
+            ...Object.fromEntries(Object.entries(x.plus).filter(([, p]) => p.c.value !== p.v).map(([k, p]) => [k, k === "etapes" ? p.c.value.split("\n").map((l) => l.trim()).filter(Boolean) : p.c.value])) }));
         if (!changes.length) { this.edition = null; this.afficher(); return; }
         ok.disabled = true;
         try { await this.api.brief(d.slug, { empreinte: b.empreinte, slides: changes }); annoncer("C'est enregistré."); this.edition = null; this.afficher(); }
         catch (e) { annoncer(e.message, "erreur"); ok.disabled = false; if (e.code === "CHANGE") { this.edition = null; this.afficher(); } }
       });
-      lecture.replaceWith(el("div", {}, el("div", { class: "slides-brief" }, ...champs.map(({ s, titre, texte }) => el("div", { class: "slide-brief" },
+      lecture.replaceWith(el("div", {}, el("div", { class: "slides-brief" }, ...champs.map(({ s, titre, texte, plus }) => el("div", { class: "slide-brief" },
         el("span", { class: "slide-n" }, String(s.n)),
-        el("div", {}, el("label", {}, "Titre", titre), el("label", {}, "Texte", texte),
+        el("div", {}, el("label", {}, "Titre", titre), el("label", {}, "Texte", texte), ...Object.values(plus).map((p) => el("label", {}, p.nom, p.c)),
           s.photo ? el("p", { class: "slide-photo" }, el("span", { html: icone("photo") }), `Photo : ${s.photo}`) : null)))),
         el("div", { class: "bloc-pied" }, ok, non, el("span", { class: "note" }, "*mot* en orange, **phrase** en gras, une ligne vide sépare deux blocs."))));
       modifier.hidden = true;

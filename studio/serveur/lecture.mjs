@@ -745,11 +745,16 @@ export function briefDe(config, slug, format) {
     const slides = Array.isArray(j?.slides) ? j.slides.map((s, i) => ({
       n: i + 1, titre: String(s?.titre || ""), texte: String(s?.texte || ""),
       photo: String(s?.["photo-a-prevoir"] || s?.photo || ""),
+      // Tout ce qui se lira sur l'image (01/12/2026) : avant, seuls le titre et le texte se voyaient ici.
+      etapes: (Array.isArray(s?.etapes) ? s.etapes : []).map((e) => String(typeof e === "string" ? e : e?.texte || e?.txt || "").trim()).filter(Boolean),
+      punch: String(s?.punch || ""), closer: String(s?.closer || ""), action: String(s?.action || ""),
     })) : [];
     const ok = slides.length > 0;
     return { genre: "carrousel", empreinte, slides, legende: brut.legende || null, a_verifier: brut.a_verifier || null,
       // Des slides illisibles : jamais le code à l'écran, une phrase et le reste du texte.
-      modifiable: ok, illisible: !ok && /^```json/m.test(texte), brut: ok ? null : texte.replace(/^```json[\s\S]*?^```[ \t]*$/m, "").trim() };
+      modifiable: ok, style: typeof j?.style === "string" ? j.style : null,
+      // L'outil du dépôt sait-il retoucher les étapes et l'action ? Sinon elles se lisent seulement.
+      complements: ok && /\bCOMPLEMENTS\b/.test(lireTexte(path.join(config.depot, "outils", "brief.py"), "") || ""), illisible: !ok && /^```json/m.test(texte), brut: ok ? null : texte.replace(/^```json[\s\S]*?^```[ \t]*$/m, "").trim() };
   }
   const textes = decouperScript(texte);
   const accroches = accrochesDe(textes.accroches);
