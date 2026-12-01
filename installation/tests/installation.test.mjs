@@ -441,7 +441,7 @@ test("client.sh : monteur du client, Romain inchangé ; le monteur de Yoan et se
   assert.equal(variables(envDe(tmp())).CLIENT_MONTEUR, "monteur");
   assert.equal(variables(envDe("/Users/yoanmottier", { STUDIO_CLIENT: "yoan" })).CLIENT_MONTEUR, "monteur-yoan");
   assert.match(fs.readFileSync(path.join(DEPOT, "agents/monteur-yoan.md"), "utf8"), /^---\nname: monteur\n/);
-  for (const s of ["plan-montage-yoan", "animations-yoan", "sous-titres-yoan"]) {
+  for (const s of ["plan-montage-yoan", "animations-yoan", "sous-titres-yoan", "capture-ecran"]) {
     assert.ok(fs.existsSync(path.join(DEPOT, "skills", s, "SKILL.md")), s);
     assert.equal(fs.readFileSync(path.join(DEPOT, "skills", s, "CLIENT"), "utf8").trim(), "yoan", s);
   }
