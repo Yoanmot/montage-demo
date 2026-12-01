@@ -78,6 +78,7 @@ export function creerApiServeur() {
     changerType: (slug, id, type) => appel("POST", `/api/cartes/${enc(slug)}/rushs/type`, { id, type }),
     envoyerFichier,
     noteApercu: (slug, note) => appel("POST", `/api/cartes/${enc(slug)}/apercu/notes`, note),
+    garderVideo: (slug) => appel("POST", `/api/cartes/${enc(slug)}/apercu/garder`, {}),
     fabriquer: (slug) => appel("POST", `/api/cartes/${enc(slug)}/apercu/fabriquer`, {}),
     telecharger: (slug) => appel("POST", `/api/cartes/${enc(slug)}/telecharger`, {}),
     // Une slide (n, à partir de 1) ou toutes dans un zip (n absent) : déposées dans Téléchargements.

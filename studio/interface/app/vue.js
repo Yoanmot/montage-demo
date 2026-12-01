@@ -801,6 +801,9 @@ export class Vue {
     const gda = Boolean(this.studio.config?.galerie_d_abord);
     const montageLance = enCours(d) || ["planche", "monte", "programme", "publie"].includes(d.stade);
     const verifiable = d.stade === "rushs_recus" && !enCours(d);
+    // Corrections faites après la fabrication (01/12) : l'aperçu est plus récent que la vidéo, il se montre quel que soit le stade.
+    const retouche = Boolean(d.medias?.apercu?.retouche);
+    const dejaParti = ["programme", "publie"].includes(d.stade);
     if (verifiable) {
       const go = el("button", { class: "bouton bouton-plein", type: "button", html: `${icone("ciseaux")}<span>C'est bon, envoie au montage</span>` });
       go.addEventListener("click", async () => { go.disabled = true; try { await this.studio.lancer("montage", [d.slug]); } catch { go.disabled = false; } });
@@ -811,8 +814,19 @@ export class Vue {
         ? "<strong>Vérifie tes vidéos.</strong> Ce sont celles que tu as choisies dans ta Galerie : regarde si chacune est la bonne. Si une n'a rien à faire là, « Pas la bonne » (elle reste dans ta Galerie). Si une face caméra est comptée comme plan en plus (ou l'inverse), un clic la remet à sa place. Puis envoie au montage."
         : `<strong>Vérifie tes vidéos.</strong> ${qui} : regarde si chacune est la bonne. Si une n'a rien à faire là, « Pas la bonne ». Si une face caméra est rangée comme plan en plus (ou l'inverse), un clic la remet à sa place. Puis envoie au montage.`, go, { aToi: true }));
       r.push(this.enLot(d, "montage"));
-    } else if (d.stade === "rushs_recus" || (enCours(d) && d.stade !== "planche")) {
+    } else if (d.stade === "rushs_recus" || (enCours(d) && d.stade !== "planche" && !retouche)) {
       r.push(this.etape(`Ton monteur prépare l'aperçu de ta vidéo (une demi-heure environ). Tu peux le suivre et lui parler dans le chat ${ouChat()}.`, null, { cours: true }));
+    } else if (retouche) {
+      let garder = null;
+      if (!enCours(d)) {
+        garder = el("button", { class: "bouton bouton-discret", type: "button" }, "Garder la vidéo déjà fabriquée");
+        garder.addEventListener("click", async () => { garder.disabled = true;
+          try { await this.api.garderVideo(d.slug); annoncer("C'est noté : la vidéo déjà fabriquée reste la bonne."); this.afficher(); }
+          catch (e) { annoncer(e.message, "erreur"); garder.disabled = false; } });
+      }
+      r.push(this.etape(enCours(d) ? "Ton monteur travaille sur ta vidéo. L'aperçu se recharge tout seul quand il a fini, à la même image."
+        : `<strong>Tes corrections sont dans l'aperçu.</strong> La vidéo déjà fabriquée ne les a pas encore. Regarde l'aperçu, écris une note s'il reste quelque chose, puis « Fabrique la vidéo ».${dejaParti ? ` Attention : ce qui est ${d.stade === "publie" ? "publié" : "programmé"} reste l'ancienne version.` : ""}`,
+        garder, { aToi: !enCours(d), cours: enCours(d) }));
     } else if (d.stade === "planche" && d.medias?.apercu) {
       r.push(this.etape(enCours(d) ? "Ton monteur travaille sur ta vidéo. L'aperçu se recharge tout seul quand il a fini, à la même image." : `<strong>Ton aperçu est prêt.</strong> Regarde-le en entier. Quelque chose à changer : mets pause, entoure-le si tu veux et écris ta note, elle part à ton monteur. Tout est bon : « Fabrique la vidéo ».`,
         null, { aToi: !enCours(d), cours: enCours(d) }));
@@ -825,7 +839,7 @@ export class Vue {
     } else if (gda && !m.rushs.length) {
       r.push(this.etape("<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : coche ta face caméra, ton écran et tes plans, puis envoie au montage.", null, { aToi: true }));
     }
-    if (d.medias?.apercu && d.stade === "planche") r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
+    if (d.medias?.apercu && (d.stade === "planche" || retouche)) r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
     const grille = el("div", { class: "rushs-grille" }, ...m.rushs.map((x) => this.rush(d, x, verifiable)));
     // Ajouter une vidéo du Mac (19/11) : tant que le montage n'a pas commencé, ou pendant un envoi déjà lancé.
     let ajout = this.ajouts.get(d.slug);
@@ -933,6 +947,7 @@ export class Vue {
   vueVideo(d) {
     const m = d.medias || {};
     return el("div", {}, this.etapePublication(d),
+      m.video_montee && m.apercu?.retouche ? this.etape("<strong>C'est la version d'avant tes corrections.</strong> Les corrections sont dans l'aperçu, pas encore dans cette vidéo.", this.aller(d, "montage", "Voir l'aperçu", "film")) : null,
       m.video_montee ? el("video", { class: "video video-seule", src: m.video_montee, controls: true, preload: "metadata", playsinline: true, width: "340", height: "604" }) : el("p", { class: "vide-doux" }, "Pas encore de vidéo montée."),
       m.video_montee ? this.telechargement(d) : null,
       this.finMontage(d));

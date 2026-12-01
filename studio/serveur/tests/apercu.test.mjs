@@ -205,3 +205,29 @@ print(json.dumps(out))`;
   // sans suivi, rien ne change
   assert.deepEqual(zoomA([{ ...z, suivi: undefined }], 140).ancre, z.ancre);
 });
+
+test("aperçu : des corrections faites après la fabrication se montrent, se fabriquent ou s'écartent (01/12)", async () => {
+  const video = path.join(m.racine, `Contenu/${SLUG}/face/IMG_1-monte.mp4`), ap = path.join(m.racine, MONTAGE, "apercu", "apercu.json");
+  const date = (f, s) => fs.utimesSync(f, new Date(Date.now() + s * 1000), new Date(Date.now() + s * 1000));
+  const lire = async () => (await requete("GET", `/api/cartes/${SLUG}`)).json;
+  fs.writeFileSync(video, "v"); date(ap, -600); date(video, -300);
+  let d = await lire();
+  assert.equal(d.stade, "monte"); assert.equal(d.medias.apercu.retouche, false);
+  assert.equal((await requete("POST", `/api/cartes/${SLUG}/apercu/garder`, { corps: {} })).statut, 409);
+  // Le monteur refait l'aperçu après la vidéo : à valider, la vidéo d'avant reste visible.
+  date(ap, -100);
+  d = await lire();
+  assert.equal(d.stade, "planche"); assert.equal(d.libelle, "aperçu à valider"); assert.equal(d.medias.apercu.retouche, true);
+  assert.ok(d.medias.video_montee && d.fichiers.includes("video") && d.fichiers.includes("montage"));
+  // Refabriquée : prête.
+  fs.writeFileSync(path.join(m.racine, `Contenu/${SLUG}/face/IMG_1-monte-2.mp4`), "v2"); date(path.join(m.racine, `Contenu/${SLUG}/face/IMG_1-monte-2.mp4`), -50);
+  assert.equal((await lire()).stade, "monte");
+  // Nouvelle correction, écartée : la vidéo redevient prête ; une correction suivante revient.
+  date(ap, -20);
+  assert.equal((await lire()).stade, "planche");
+  assert.equal((await requete("POST", `/api/cartes/${SLUG}/apercu/garder`, { corps: {} })).statut, 200);
+  d = await lire();
+  assert.equal(d.stade, "monte"); assert.equal(d.medias.apercu.retouche, false);
+  date(ap, -5);
+  assert.equal((await lire()).stade, "planche");
+});

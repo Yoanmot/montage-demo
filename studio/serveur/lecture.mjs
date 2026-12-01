@@ -274,6 +274,7 @@ export function instantane(config, slug, depotLu) {
     // L'aperçu du montage (lot 8) : le montage attend la validation. La planche (<rush>-montage/planche/) est l'outil
     // interne du monteur pour regarder ses moments clés : elle ne fait pas avancer le contenu et ne se montre jamais (19/11).
     planche: face.some((e) => e.isDirectory() && e.name.endsWith("-montage") && existe(path.join(faceDir, e.name, "apercu", "apercu.json"))),
+    retouche: retoucheEnAttente(faceDir, face),
     tournage: depotLu.tournages.some((t) => t.contenus.includes(slug)),
   };
   const contenu = { slug, format: formatDe(etat, idee, fichiers), etat };
@@ -471,6 +472,16 @@ export function apercuDe(faceDir, face = lister(faceDir)) {
   return r;
 }
 
+// Des corrections faites après la fabrication (01/12) : un aperçu plus récent que la dernière vidéo fabriquée, que le client
+// n'a pas écarté (« Garder la vidéo déjà fabriquée » note la date de l'aperçu dans apercu-ecarte.json).
+export function retoucheEnAttente(faceDir, face = lister(faceDir)) {
+  const n = plusRecent(faceDir, face.filter((e) => !e.isDirectory() && estMonte(e.name)).map((e) => e.name));
+  const a = n ? apercuDe(faceDir, face) : null;
+  if (!a || a.fait <= (stat(path.join(faceDir, n))?.mtimeMs || 0) + 1000) return false;
+  const ecarte = Number(lireJson(path.join(faceDir, a.dossier, "apercu-ecarte.json"), null)?.fait) || 0;
+  return Math.round(a.fait) > ecarte;
+}
+
 // Les notes de correction envoyées sur l'aperçu (écrites par le serveur, jamais par le modèle) : contrat, section 16.
 export function notesApercu(dossierMontage) {
   const j = lireJson(path.join(dossierMontage, "notes-apercu.json"), null);
@@ -510,6 +521,7 @@ export function detail(config, slug, etatLocal) {
   const apercu = apercuDe(faceDir, face);
   if (apercu) {
     medias.apercu = {
+      retouche: retoucheEnAttente(faceDir, face),
       // ?v= : un aperçu refait (après une retouche) change d'adresse, le lecteur le recharge à la même image.
       url: urlMedia(slug, "face", apercu.dossier, "apercu", "apercu.json") + "?v=" + Math.round(apercu.fait),
       base: urlMedia(slug, "face", apercu.dossier) + "/",

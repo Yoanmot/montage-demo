@@ -13,7 +13,7 @@ import {
 } from "./outils.mjs";
 import {
   construireCartes, detail, aRanger, cleCarte, indexSansChemins, videoFace, listeTournages, lireTournage, dateBrief,
-  instantane, lireDepot, apercuDe, notesApercu,
+  instantane, lireDepot, apercuDe, retoucheEnAttente, notesApercu,
 } from "./lecture.mjs";
 import { stade as stadeDe } from "./stades.mjs";
 import { typeDeChat } from "./reglages.mjs";
@@ -1214,12 +1214,20 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       // L'aperçu du montage (lot 8, contrat section 16) : une note de correction, ou « Fabrique la vidéo ». Les deux
       // partent au chat du monteur ; la note s'écrit d'abord dans notes-apercu.json du dossier de montage (l'état vient
       // des fichiers). Aucune édition directe du montage.
-      if (m === "POST" && p[2] === "apercu" && p.length === 4 && ["notes", "fabriquer"].includes(p[3])) {
+      if (m === "POST" && p[2] === "apercu" && p.length === 4 && ["notes", "fabriquer", "garder"].includes(p[3])) {
         const faceDir = path.join(config.media, slug, "face");
         const a = apercuDe(faceDir);
         if (!a) throw new ErreurStudio("PAS_D_APERCU", "Il n'y a pas encore d'aperçu pour ce montage.", 409);
         const dossier = path.join(faceDir, a.dossier);
         const chat = `${slug}:monteur`;
+        // « Garder la vidéo déjà fabriquée » : cet aperçu est écarté (un aperçu refait ensuite reviendra).
+        if (p[3] === "garder") {
+          if (!retoucheEnAttente(faceDir)) throw new ErreurStudio("PAS_DE_RETOUCHE", "Il n'y a pas de correction en attente pour cette vidéo.", 409);
+          if (pont.actif(chat)) throw new ErreurStudio("OCCUPE", "Ton monteur travaille encore : attends qu'il ait fini.", 409);
+          ecrireJson(path.join(dossier, "apercu-ecarte.json"), { fait: Math.round(a.fait), le: isoZurich() });
+          rafraichir();
+          return envoyerJson(res, 200, {});
+        }
         const prenom = config.client?.prenom || config.prenom || "la personne";
         let texte, envoi;
         if (p[3] === "notes") {

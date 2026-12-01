@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { CODE } from "./config.mjs";
 import { lireJson, existe, isoZurich, lister } from "./outils.mjs";
 import { estMonte } from "./stades.mjs";
+import { retoucheEnAttente } from "./lecture.mjs";
 import { executer, lireVerdict } from "./commandes.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { contact, clientActif } from "./client.mjs";
@@ -466,7 +467,8 @@ export function galerieDuPlan(config, id, reception = []) {
 export function finDeMontage(config, slug, { actif = false, actions = [], cartes = [] } = {}) {
   if (!galerieDAbord(config)) return null;
   const faceDir = path.join(config.media, slug, "face");
-  const monte = lister(faceDir).some((e) => !e.isDirectory() && estMonte(e.name));
+  // Des corrections attendent (aperçu plus récent que la vidéo) : les fichiers servent encore, rien à trier.
+  const monte = lister(faceDir).some((e) => !e.isDirectory() && estMonte(e.name)) && !retoucheEnAttente(faceDir);
   const montage = actif || actions.some((a) => a.slug === slug && a.type === "montage" && ["en_cours", "en_file"].includes(a.statut));
   const titres = new Map(cartes.filter((c) => c.slug).map((c) => [c.slug, c.titre || c.slug]));
   const g = galerieDe(config);

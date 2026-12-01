@@ -266,7 +266,7 @@ class Studio {
     const extra = [];
     if (p.note) extra.push(el("p", { class: "chat-note" }, p.note));
     const d = this.vue.detail;
-    if (p.monteur && d && d.slug === this.carteSel()?.slug && d.stade === "planche" && d.medias?.apercu) {
+    if (p.monteur && d && d.slug === this.carteSel()?.slug && (d.stade === "planche" || d.medias?.apercu?.retouche) && d.medias?.apercu) {
       extra.push(el("div", { class: "chat-planche" },
         el("span", {}, el("strong", {}, ETROIT.matches ? "Ton aperçu est plus haut. " : "Ton aperçu est à gauche. "), "Les notes que tu y écris arrivent ici, et ton monteur te répond ici.")));
     }
