@@ -54,3 +54,47 @@ test("essai : une slide 1080 × 1350 rendue dans la DA", { skip: !CHROME && "pas
     assert.ok(fs.existsSync(path.join(d, "planche.jpg")));
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+import { STYLES, aDesStyles, morceaux, pageStyle } from "../scripts/styles.mjs";
+const DA = path.join(ICI, "../da");
+const TEXTE = { slides: [
+  { gabarit: "hook", titre: "Un **titre** ?", texte: "Une ligne." },
+  { gabarit: "steps", titre: "Compte.", texte: "", etapes: [{ texte: "0 ou 1 : rien" }, "2 ou 3 : un peu"], closer: "Et __fin__." },
+  { gabarit: "cta", titre: "Appel", texte: "Deux.\n\nTrois.", action: "Commente." },
+] };
+
+test("styles : choisis en tête ou par slide ; sans style ou en charte, l'ancien rendu", () => {
+  assert.ok(!aDesStyles(TEXTE));
+  assert.ok(!aDesStyles({ ...TEXTE, style: "charte" }));
+  assert.ok(aDesStyles({ ...TEXTE, style: "notes" }));
+  assert.ok(aDesStyles({ slides: [{ titre: "x", style: "tweet" }] }));
+});
+
+test("styles : le texte exact, rien d'ajouté, aucun signe visible, aucun chiffre devant une étape qui en a déjà un", () => {
+  for (const style of STYLES) {
+    TEXTE.slides.forEach((s, i) => {
+      const h = pageStyle({ ...TEXTE, style }, i, { da: DA, src: os.tmpdir(), hauteur: 1350 });
+      const vu = h.split("<div class=z>")[1].split("<script>")[0].replace(/<[^>]*>/g, " ").replace(/\u00a0/g, " ").replace(/\s+/g, "");
+      const m = morceaux(s);
+      const attendu = [m.titre, ...m.avant, ...m.etapes, ...m.apres].join("").replace(/\*\*|__/g, "").replace(/\s+/g, "");
+      assert.equal(vu.replace(/^Yoan@ia\.yoan/, ""), attendu, `${style} slide ${i + 1}`);
+    });
+  }
+});
+
+test("styles : rendu réel des quatre, mélange, trop long refusé, style inconnu refusé", { skip: !CHROME && "pas de navigateur" }, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "carrousel-yoan-styles-test-"));
+  const rendre = (c) => { fs.writeFileSync(path.join(d, "carrousel.json"), JSON.stringify(c));
+    return spawnSync(process.execPath, [path.join(ICI, "../scripts/carrousel.mjs"), "rendre", d], { encoding: "utf8" }); };
+  try {
+    const r = rendre({ format: "3:4", slides: STYLES.map((style) => ({ style, titre: "Titre", texte: "Texte." })) });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    for (let k = 1; k <= 4; k++) assert.equal(fs.readFileSync(path.join(d, `slide-0${k}.png`)).readUInt32BE(20), 1440);
+    const long = rendre({ style: "tweet", slides: [{ titre: "Titre", texte: "mot ".repeat(900) }] });
+    assert.equal(long.status, 3);
+    assert.match(long.stdout, /DEBORDE slide 1/);
+    assert.ok(!fs.existsSync(path.join(d, "slide-01.png")));
+    assert.equal(rendre({ style: "affiche", slides: [{ titre: "x" }] }).status, 2);
+    assert.match(rendre({ style: "photo", slides: [{ titre: "x", photo: "/nulle/part.jpg" }] }).stdout, /PHOTO_ILLISIBLE/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

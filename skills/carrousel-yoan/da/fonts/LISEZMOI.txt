@@ -8,3 +8,8 @@ Polices de la DA des carrousels de Yoan (charte v1), toutes sous licence SIL OFL
 Easy Pixel (déclarée dans theme.json, sert aux sous-titres vidéo, jamais aux slides) : licence 1001Fonts
 « usage personnel », pas de redistribution. Elle n'est pas dans le dépôt (.gitignore) ; les slides n'en ont
 pas besoin. Si elle doit servir un jour, elle se pose à la main dans ce dossier sur le Mac de Yoan.
+
+Styles « faits à la main » (scripts/styles.mjs), licence SIL OFL 1.1, non modifiées :
+- inter-tight-500.woff2, inter-tight-700.woff2 : Inter Tight, style uni (voir OFL-Inter-Tight.txt).
+- Inter.ttf : Inter, style tweet (voir OFL-Inter.txt). La police de X (Chirp) n'est pas libre : Inter est la plus proche.
+Styles notes et photo : la police du système du Mac (San Francisco), jamais copiée ici.

@@ -1,6 +1,6 @@
 ---
 name: carrousel
-description: Met en page un carrousel Instagram de Yoan (@ia.yoan) dans sa DA (charte v1 du Carrousel Lab : fond sombre dégradé et grainé, titre Anton blanc en capitales, ligne d'accent en serif italique orange, corps Instrument Sans, numéros et handle en JetBrains Mono), à partir du texte validé avec son head of content. Une image par slide (1080 × 1350), prêtes à poster, plus une planche de contrôle. Déclencheurs : « mets en page ce carrousel », « fais les slides », « refais la slide 3 », un carrousel validé qui attend sa mise en page dans le studio. N'écrit pas le texte (c'est le head of content) et ne le change jamais.
+description: Met en page un carrousel Instagram de Yoan (@ia.yoan) à partir du texte validé avec son head of content. Quatre styles simples, « faits à la main », mélangeables : uni (fond uni, texte simple, trait doré), notes (une note de l'iPhone), tweet (une capture de X sur fond noir), photo (une vraie photo ou un plan filmé, texte en étiquettes). Une image par slide (1080 × 1350 ou 1080 × 1440), prêtes à poster, plus une planche de contrôle. Déclencheurs : « mets en page ce carrousel », « fais les slides », « refais la slide 3 », « en tweet », un carrousel validé qui attend sa mise en page dans le studio. N'écrit pas le texte (c'est le head of content) et ne le change jamais.
 ---
 
 # Mettre en page un carrousel de Yoan
@@ -12,12 +12,39 @@ fichier : dis ce qui se passe (« je mets en page », « je vérifie les slides 
 rien (ni phrase, ni appel à l'action, ni emoji, ni slide). Une faute de frappe évidente : signale-la et
 demande avant de corriger. Tout cela vaut de toi-même : s'il demande un mot changé, une slide en plus ou une autre photo, tu le fais (le texte se change dans son brouillon, revalidé comme d'habitude, puis tu remets en page).
 
-**La DA ne se discute pas ici.** Couleurs, polices, tailles, marges, grain du fond : tout vient de
-`da/theme.json` (la charte v1 de Yoan, copiée telle quelle). Tu ne changes jamais un fichier de `da/` ni
-de `scripts/`. Si une demande sort de la DA (une autre police, une autre couleur, un nouvel élément),
-dis-le franchement et note-la dans `demandes-pour-yoan.md` (dossier de ce skill, une ligne datée).
-Il n'y a donc **ni style ni format à choisir** (une seule mise en page, 1080 × 1350) : ne pose pas de
-question de style avant la mise en page.
+## Le style, avant de mettre en page
+
+Yoan veut des carrousels très simples, comme faits à la main dans Instagram, avec de petites touches de sa
+DA (brun, crème, doré). **Jamais d'image générée par IA, jamais de visage généré, jamais de mot géant sur
+l'accroche.** Il a quatre styles :
+
+- **uni** : fond brun (couverture et fin) ou crème, texte aligné à gauche, trait doré sous une phrase. Pour expliquer.
+- **notes** : une note de l'iPhone en mode sombre, les étapes deviennent une liste à cocher. Pour un test, une liste, un conseil à garder.
+- **tweet** : une capture de X, fond noir, sa photo de profil, texte brut sans mise en valeur. Pour un avis tranché, peu de texte.
+- **photo** : une vraie photo ou un plan filmé en plein cadre, le texte en étiquettes. Seulement s'il a des photos, et avec peu de texte.
+
+S'il n'a pas dit son style, un seul message court, puis tu attends : « Je pars sur <style> en <format>, ou tu en
+veux un autre ? », les autres en une demi-ligne chacun. Son head of content n'en propose pas toujours : propose
+alors toi-même celui qui va au texte. « Comme tu veux » : le style proposé, en 4:5. Il peut **mélanger** (une
+couverture en photo, la suite en uni). Formats : **4:5** (1080 × 1350) ou **3:4** (1080 × 1440).
+
+Le choix se note dans `carrousel.json`, sans toucher au texte : `"style"` et `"format"` en tête, ou `"style"` sur
+une slide pour mélanger. Mets **toujours** un style : sans lui, c'est l'ancienne charte qui sort (`"charte"`, seulement s'il la demande par son nom).
+
+Réglages de mise en page d'une slide (facultatifs) :
+- `fond` (uni) : `"brun"` ou `"creme"`. `coches` (notes) : les étapes cochées, `[1, 3]`, seulement s'il le demande.
+- `photo` (photo) : chemin de l'image (JPEG, PNG, HEIC) ; `cadrage` : `"50% 30%"` ; `position` : `haut`, `centre`, `bas`, là où il n'y a
+  ni visage ni écran à lire ; `voile` de `0` à `0.9` (`0.22` par défaut). Sans photo : fond brun.
+  Un plan filmé : prends une image nette de la vidéo (`ffmpeg -ss <s> -i <vidéo> -frames:v 1 <image>`).
+  **Regarde chaque photo de près : aucun nom, message, adresse ou donnée de client lisible à l'écran.** Sinon recadre, ou dis-le-lui.
+- `taille` : `1.1` = 10 % plus gros. Le texte se réduit tout seul s'il ne tient pas.
+- tweet, en tête : `"certifie": true` pour la pastille bleue (jamais de toi-même) ; `nom`, `pseudo`, `avatar` pour changer. Jamais de
+  nombre de vues ou de likes inventé.
+
+`**mots**` : gras (sans effet en tweet). `__phrase__` : trait doré en uni, doré en notes, gras en photo, sans effet en tweet.
+
+Tu ne changes jamais un fichier de `da/` ni de `scripts/`. Une demande que ces styles ne savent pas faire : dis-le franchement et
+note-la dans `demandes-pour-yoan.md` (dossier de ce skill, une ligne datée).
 
 ## Le dossier du carrousel
 
@@ -33,7 +60,8 @@ le texte validé, slide par slide, au format du head of content.
   { "gabarit": "cta", "titre": "...", "texte": "une ou deux lignes", "action": "la ligne d'action" } ] }
 ```
 
-Comment chaque gabarit est posé (rien à faire de ta part, c'est le script) :
+Dans les quatre styles, une slide se lit dans cet ordre : `titre`, `texte`, `punch`, `etapes`, `closer`, `action`.
+Le reste de cette partie, `mise-en-page.json` et les illustrations ne valent que pour l'ancienne charte :
 - `hook`, `statement`, `cta` : le titre en Anton blanc, le `texte` dessous en serif italique orange
   (la ligne d'accent de la charte) ; l'`action` d'un CTA en Anton orange tout en bas (en corps de texte
   si elle dépasse 8 mots).
@@ -85,6 +113,7 @@ pour toi : ce n'est pas une slide) dans le dossier. Compte une seconde par slide
   cette slide. Essaie une autre coupe du titre (`mise-en-page.json`) ; si ça ne suffit pas, dis à Yoan
   que la slide est trop chargée et propose-lui de la couper en deux ou de raccourcir (c'est lui qui
   décide, et c'est son head of content qui réécrit le texte).
+- `PHOTO_ILLISIBLE ...` : demande-lui la même photo en JPEG.
 - `IGNORE ...` : une ligne de `mise-en-page.json` ne s'applique plus (texte changé depuis).
 - `RETIRE slide-NN.png` : le carrousel a moins de slides qu'avant, l'ancienne en trop est retirée.
 - `FINI slides=x/y ...` : le bilan.
@@ -103,8 +132,8 @@ Ouvre `planche.jpg`, puis chaque slide où tu as un doute (les `ATTENTION` toujo
 ## Rendre compte
 
 Dis combien il y a de slides et qu'elles se postent dans l'ordre des numéros. Propose les retouches
-possibles, sans jargon, en une ligne : « couper le titre autrement », « une illustration sur la slide 3 »,
-« texte aligné à gauche », « corriger un mot ». Chaque retouche prend quelques secondes.
+possibles, sans jargon, en une ligne : « un autre style », « la slide 3 en tweet »,
+« texte plus gros », « changer la photo », « corriger un mot ». Chaque retouche prend quelques secondes.
 
 ## Les illustrations (facultatif)
 

@@ -26,6 +26,7 @@ import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { STYLES, CHARTE, aDesStyles, styleDe, rendreStyles } from './styles.mjs';
 import { GABARITS, dossierDA, chargerTheme, limitesDe, fichierPolice, urlFichier } from './theme.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
@@ -251,6 +252,8 @@ async function rendre(dossier, seule) {
   if (existsSync(fm)) { try { mep = lireJson(fm); } catch (e) { dire(`IGNORE mise-en-page.json illisible (${e.message})`); } }
   const da = dossierDA();
   const T = await chargerTheme(da);
+  // Un style choisi (uni, notes, tweet, photo) : son propre rendu. Sans style, ou « charte » : l'ancienne charte.
+  if (aDesStyles(carrousel)) return avecStyles(carrousel, dossier, seule, da, T);
   let r;
   try { r = versSpec(carrousel, dossier, mep, T); } catch (e) { stop(2, `CARROUSEL_ILLISIBLE : ${e.message}`); }
   r.ignores.forEach(dire);
@@ -275,6 +278,10 @@ async function rendre(dossier, seule) {
     else if ((m = /✗ slide (\d+) : (.*)$/.exec(l))) dire(`DEBORDE slide ${m[1]} : ${m[2]}`);
     else if (/✗/.test(l)) dire(`ERREUR ${l.replace(/^.*✗\s*/, '')}`);
   }
+  finir(dossier, seule, total, ok, spec.slides.length, T);
+}
+
+function finir(dossier, seule, total, ok, demandees, T) {
   // Un carrousel raccourci : les anciennes slides en trop ne doivent pas partir avec lui.
   if (!seule) {
     for (const f of readdirSync(dossier)) {
@@ -284,8 +291,27 @@ async function rendre(dossier, seule) {
   }
   const slides = readdirSync(dossier).filter((f) => /^slide-\d+\.png$/.test(f)).sort();
   const pl = planche(dossier, slides, T);
-  dire(`FINI slides=${ok}/${spec.slides.length} dossier="${dossier}" planche="${pl || 'non faite'}"`);
-  process.exit(ok === spec.slides.length ? 0 : 3);
+  dire(`FINI slides=${ok}/${demandees} dossier="${dossier}" planche="${pl || 'non faite'}"`);
+  process.exit(ok === demandees ? 0 : 3);
+}
+
+function avecStyles(carrousel, dossier, seule, da, T) {
+  const total = Array.isArray(carrousel.slides) ? carrousel.slides.length : 0;
+  if (!total) stop(2, 'CARROUSEL_ILLISIBLE : pas de slides dans carrousel.json');
+  carrousel.slides.forEach((s, i) => {
+    const st = styleDe(carrousel, s);
+    if (!STYLES.includes(st)) stop(2, `CARROUSEL_ILLISIBLE : slide ${i + 1}, style « ${st || CHARTE} » (attendus : ${STYLES.join(', ')} ; la charte ne se mélange pas)`);
+    if (!String(s.titre || '').trim()) stop(2, `CARROUSEL_ILLISIBLE : slide ${i + 1} : pas de titre`);
+  });
+  const numeros = seule ? [Number(seule)] : carrousel.slides.map((_, i) => i + 1);
+  if (seule && !carrousel.slides[Number(seule) - 1]) stop(2, `CARROUSEL_ILLISIBLE : pas de slide ${seule} (il y en a ${total})`);
+  const src = join(dossier, '_src');
+  mkdirSync(src, { recursive: true });
+  const profil = mkdtempSync(join(tmpdir(), 'carrousel-yoan-styles-'));
+  let ok = 0;
+  try { ok = rendreStyles(carrousel, numeros, { dossier, src, da, chrome: navigateur(), profil, dire }); }
+  finally { rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  finir(dossier, seule, total, ok, numeros.length, { canvas: { largeur: 1080, hauteur: carrousel.format === '3:4' ? 1440 : 1350 } });
 }
 
 async function essai(dossier) {
