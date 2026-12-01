@@ -179,7 +179,7 @@ describe('ordre des slides', () => {
     const r = await recap([{ slug: 'onze-slides', quand: `${DEMAIN} 12:15` }], config);
     const [e] = r.elements;
     assert.equal(e.verdict, 'OK', JSON.stringify(e.messages));
-    const montre = e.slides_urls.map((u) => decodeURIComponent(u.split('/').pop()));
+    const montre = e.slides_urls.map((u) => decodeURIComponent(u.split('/').pop().split('?')[0]));
     assert.deepEqual(montre, Array.from({ length: 11 }, (_, i) => `slide-${i + 1}.png`));
     // Ce que publier enverrait, dans l'ordre des envois de fichiers (simulation : rien ne part).
     const { code, sortie } = await lancerZernio(config, ['publier', 'onze-slides', '--carrousel', '--quand', `${DEMAIN} 12:15`]);

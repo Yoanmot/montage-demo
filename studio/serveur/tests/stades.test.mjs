@@ -297,7 +297,7 @@ test("slides d'un carrousel : seules les slide-NN, jamais la planche de contrôl
   const m = nouveau();
   m.contenu("trois-erreurs", { format: "carrousel" });
   for (const n of ["planche.jpg", "slide-02.png", "slide-01.png", "slide-10.png", "carrousel.json"]) m.ecrire(`Contenu/trois-erreurs/slides/${n}`, "x");
-  const s = detail(m.config, "trois-erreurs", {}).medias.slides;
+  const s = detail(m.config, "trois-erreurs", {}).medias.slides.map((u) => u.split("?")[0]);
   assert.deepEqual(s.map((u) => u.split("/").pop()), ["slide-01.png", "slide-02.png", "slide-10.png"]);
 });
 
@@ -342,7 +342,7 @@ test("brief : reel (empreinte, durée) et carrousel (slides lisibles, sinon text
   const carrousel = "# Escaliers\n\n```json\n{\"slides\": [{\"photo-a-prevoir\": \"toi\", \"titre\": \"Monte\", \"texte\": \"Deux étages.\"}]}\n```\n\n## Légende (pour la publication, pas pour les slides)\n\nL'escalier.\n";
   m.ecrire("depot/contenus/escaliers/carrousel.md", carrousel);
   const bc = briefDe(m.config, "escaliers", "carrousel");
-  assert.deepEqual(bc.slides, [{ n: 1, titre: "Monte", texte: "Deux étages.", photo: "toi" }]);
+  assert.deepEqual(bc.slides, [{ n: 1, titre: "Monte", texte: "Deux étages.", photo: "toi", etapes: [], punch: "", closer: "", action: "" }]);
   assert.equal(bc.legende, "L'escalier.");
   assert.equal(bc.modifiable, true);
   m.ecrire("depot/contenus/escaliers/carrousel.md", "# Escaliers\n\nslides en vrac\n");
