@@ -84,6 +84,13 @@ phrase), tu l'écris toi-même pour ce montage. Il ne rentre jamais dans la banq
    `M.grainJs`, et les gabarits eux-mêmes comme parts), les instants par `instant(dossier, ancre)`. Lance-le avec node.
 4. Dans le plan : `{"type": "sur_mesure", "calque": "calques/<id>", "de": ..., "a": ..., "plein"?: true}` et un `son` par
    événement visuel.
+   **Un texte qui « arrive d'en bas », « en 12 fps », « en low FPS », « en saccade », « l'effet viral »** (plein écran ou
+   non) : toujours `texteSaccade` (ou `monteeSaccade` pour un seul élément) de `scripts/sur-mesure.mjs`, mot par mot sur
+   sa voix : `const t = texteSaccade('m', [[["J'AI", r('w62', -0.1)], ['QUASIMENT', r('w63', -0.1)]], [['MESSAGE',
+   r('w68', -0.1), true]]]);` puis `ecrireSurMesure(W, 'sm-x', d, [fond, t], { polices: ['satoshi'], grain: true })`. C'est le
+   geste validé (40 px, 0,4 s, 12 i/s, décélération, fondu). Ne le réécris jamais à la main : pas de `steps()`, pas de
+   ligne qui sort d'un masque (`overflow:hidden`), pas de mouvement à vitesse constante (refusé par Yoan le 01/12 : lettres
+   coupées à mi-hauteur, saccade qui ne décélère pas).
 5. **Regarde-le** à plusieurs instants (planche de vignettes `{ "image": N }`) : un défaut de cette famille ne se voit
    qu'à l'image.
 Règles (constructeur de Yoan) : un accent par intention (sur un reel de 30 s, le geste qui porte, pas les quatre qui

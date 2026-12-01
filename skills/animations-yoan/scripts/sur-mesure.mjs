@@ -24,6 +24,33 @@ import { fileURLToPath } from 'node:url';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 export const M = await import(path.join(ICI, '..', 'moteur', 'executeur', 'calques', 'index.mjs'));
+// La montée du bas en peu d'images par seconde : le geste validé chez Romain, lu à sa source (bibliotheque/commun.mjs) :
+// 40 px, 0,4 s, 12 i/s, sortie cubique, de transparent à plein. monteeSaccade(sel, t) = le code GSAP pour un élément.
+const { monteeAccentJs } = await import(path.join(ICI, '..', '..', 'animations', 'bibliotheque', 'commun.mjs'));
+export const monteeSaccade = monteeAccentJs;
+
+// Texte plein écran (ou bloc) qui monte du bas en saccade, mot par mot, sur la voix. lignes : [[[MOT, t, doré?], ...], ...],
+// t = attaque du mot en s depuis le début du calque (r('w62', -0.1)). La ligne a sa largeur finale dès le départ, jamais
+// de masque ni de bord qui coupe les lettres. taille : 132 au plus, réduite pour tenir dans largeur ; haut : centré sur
+// centreY. Rend { css, html, js, taille } à donner à ecrireSurMesure (après M.fondC pour un plein écran).
+export function texteSaccade(p, lignes, { largeur = 900, tailleMax = 132, interligne = 1.08, centreY = 960 } = {}) {
+  const nu = (l) => l.map(([m]) => m).join(' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9' ]/g, 'I');
+  const max = Math.max(...lignes.map((l) => M.largeurSatoshi(nu(l), 100, -0.01)));
+  const taille = Math.min(tailleMax, Math.floor(100 * largeur / max)), pas = Math.round(taille * interligne);
+  const haut = Math.round(centreY - (lignes.length * pas) / 2);
+  const css = `.${p}l{position:absolute;left:0;width:1080px;height:${pas}px;line-height:${pas}px;text-align:center;white-space:pre;font-family:'Satoshi';font-weight:900;
+  font-size:${taille}px;letter-spacing:-0.01em;text-transform:uppercase;color:${M.S.creme};text-shadow:0 4px 30px rgba(0,0,0,0.25);}
+.${p}w{display:inline-block;}
+.${p}or{color:${M.S.dore};text-shadow:${M.halo()};}`;
+  let html = '', js = '';
+  lignes.forEach((l, i) => {
+    html += `<div class="${p}l" style="top:${haut + i * pas}px">` + l.map(([m, t, or], j) => {
+      js += monteeSaccade(`#${p}${i}_${j}`, t);
+      return `<span class="${p}w${or ? ` ${p}or` : ''}" id="${p}${i}_${j}">${M.esc(m)}</span>`;
+    }).join(' ') + '</div>\n';
+  });
+  return { css, html, js, taille };
+}
 
 // Instant (s, vidéo coupée) d'une ancre du plan (« mot#2 », « w12 », « @coupe3 », « mot:fin »), résolue par le validateur
 // du pipeline de Yoan sur le dossier de montage, plus un décalage en secondes.
