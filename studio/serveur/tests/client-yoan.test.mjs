@@ -66,7 +66,7 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual([r.galerie_d_abord, y.galerie_d_abord], [true, true]);
   assert.deepEqual(r.galerie_types.map((t) => t.id), ["face", "b-roll", "exercice", "photo", "son"]);
   // Bascule de Romain (01/12/2026) : ses réglages d'analyse, « garder » après le montage ; rien de tout ça chez Yoan.
-  assert.deepEqual(r.galerie_analyse, { ecoute_min_ajout_s: 20, type_par_description: true, envoi_min: 10, apres_montage: "garder", remise: "essai" });
+  assert.deepEqual(r.galerie_analyse, { ecoute_ajout: false, type_par_description: true, envoi_min: 10, apres_montage: "garder", remise: "appliquer" });
   assert.equal(y.galerie_analyse, null);
   assert.deepEqual(y.galerie_types.map((t) => t.id), ["face", "ecran", "b-roll", "photo", "son"]);
   assert.equal(r.reels_essai, true);

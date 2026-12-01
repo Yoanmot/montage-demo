@@ -91,9 +91,10 @@ export function lireConfig(fichier) {
     // les fichiers de chaque vidéo ; types de la Galerie lus dans le fichier du client. Faux chez Romain : comme avant.
     galerieDAbord: c.galerie_d_abord !== false && CLIENT.galerie_d_abord === true,
     typesGalerie: Array.isArray(CLIENT.galerie_types) ? CLIENT.galerie_types : null,
-    // Galerie de Romain (01/12/2026, « galerie_analyse ») : une vidéo ajoutée à la main ne s'écoute (transcription payante) que
-    // si elle dure au moins ecoute_min_ajout_s ; sinon sa description dit si c'est une face caméra.
-    ecouteMinAjoutS: Number(CLIENT.galerie_analyse?.ecoute_min_ajout_s) > 0 ? Number(CLIENT.galerie_analyse.ecoute_min_ajout_s) : 0,
+    // Galerie de Romain (01/12/2026, « galerie_analyse ») : ecoute_ajout faux = une vidéo ajoutée à la main n'est pas écoutée
+    // (transcription payante, imports de milliers de rushs) ; sa description dit si c'est une face caméra. Ce qui arrive pendant
+    // un tournage, ou qu'il range lui-même dans une vidéo, s'écoute toujours.
+    ecouteAjout: CLIENT.galerie_analyse?.ecoute_ajout !== false,
     typeParDescription: CLIENT.galerie_analyse?.type_par_description === true,
     retardH: Number(CLIENT.rangement?.retard_h) > 0 ? Number(CLIENT.rangement.retard_h) : null,
     // La Corbeille du Mac (fin de montage, Galerie d'abord) : réglable pour un bac à sable.

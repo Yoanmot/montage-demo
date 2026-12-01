@@ -661,6 +661,7 @@ export class VueGalerie {
       sans_vision: "Trouvé à ce que tu dis seulement : vérifie-le.",
       visage_sans_ecoute: "On voit ton visage, mais je n'ai pas pu t'écouter : vérifie-le.",
       photo: "Une photo.",
+      pas_ecoute: "On te voit, mais je ne l'ai pas écouté : sa description dira si tu parles à la caméra.",
       description: "Trouvé tout seul : sa description dit que tu parles à la caméra.",
     };
     const regarde = enAnalyse(f);

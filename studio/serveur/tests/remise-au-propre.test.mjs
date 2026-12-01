@@ -85,19 +85,35 @@ test("essai puis appliquer", async () => {
   assert.deepEqual([r2.totaux.contenus_vides, r2.totaux.vers_galerie, r2.totaux.liens_retires], [0, 0, 0]);
 });
 
-test("le serveur lance la liste à blanc tout seul, une fois, et l'enregistre dans le dépôt", async () => {
+test("le serveur lance la remise au propre tout seul, une fois, et l'enregistre dans le dépôt", async () => {
   const m = monde(); nettoyer.push(() => m.nettoyer());
   m.contenu("idee-a", { titre: "Titre A" });
-  fs.mkdirSync(path.join(m.media, "idee-a/face"), { recursive: true }); fs.writeFileSync(path.join(m.media, "idee-a/face/IMG_1.MOV"), "x");
+  video(path.join(m.media, "idee-a/face/IMG_1.MOV"), 1);
   const { demarrer } = await import("../studio.mjs");
   const s = await demarrer({ env: { ...process.env, STUDIO_HOME: m.home, HOME: m.maison }, silencieux: true });
   nettoyer.push(() => s.arreter("tests"));
-  assert.equal(s.config.client.galerie_analyse.remise, "essai");
-  const f = path.join(m.depot, "rapports/remise-essai.json");
+  assert.equal(s.config.client.galerie_analyse.remise, "appliquer");
+  const f = path.join(m.depot, "rapports/remise-appliquer.json");
   await attendreQue(() => fs.existsSync(f), 20000);
   const r = JSON.parse(fs.readFileSync(f, "utf8"));
-  assert.equal(r.applique, false);
+  assert.equal(r.applique, true);
   assert.deepEqual(r.contenus.map((c) => [c.slug, c.vers_galerie.length]), [["idee-a", 1]]);
-  assert.ok(fs.existsSync(path.join(m.home, "remise-essai.json")));
-  assert.ok(fs.existsSync(path.join(m.media, "idee-a/face/IMG_1.MOV")), "rien n'a bougé");
+  assert.ok(fs.existsSync(path.join(m.home, "remise-appliquer.json")));
+  assert.ok(!fs.existsSync(path.join(m.media, "idee-a/face/IMG_1.MOV")), "passée dans la Galerie");
+});
+
+test("une vidéo ajoutée à la main n'est pas écoutée ; sa description en fait une face caméra ; envoyée pendant un tournage, elle l'est", () => {
+  const m = monde(); nettoyer.push(() => m.nettoyer());
+  const R = path.resolve(import.meta.dirname, "../../rangement"), conf = path.join(m.home, "studio.config.json");
+  const env = { ...process.env, HOME: m.maison, STUDIO_HOME: m.home, STUDIO_CLIENT: "romain", GALERIE_VISAGE: path.join(import.meta.dirname, "faux-visage.mjs"), FAUX_VISAGES: JSON.stringify({ "IMG_1.MOV": 0.35, "IMG_2.MOV": 0.35 }),
+    RANGEMENT_COUPER: path.join(import.meta.dirname, "faux-couper-galerie.mjs"), FAUX_COUPER_TEXTES: JSON.stringify({ "IMG_2.MOV": "Je vais te montrer comment faire tes tractions ce matin." }) };
+  const node = (...a) => execFileSync(process.execPath, a, { encoding: "utf8", env });
+  const ajouter = (nom, s) => { const p = video(path.join(m.home, "envois", nom), s); return /AJOUTE (\S+)/.exec(node(path.join(R, "galerie.mjs"), "ajouter", p, "--envoi", "--config", conf, ...(nom === "IMG_2.MOV" ? ["--plan", "plan-1"] : [])))[1]; };
+  const g = new Galerie(m.config.galerie), a = ajouter("IMG_1.MOV", 25), b = ajouter("IMG_2.MOV", 26);
+  for (const id of [a, b]) node(path.join(R, "analyser.mjs"), id, "--config", conf);
+  assert.deepEqual([g.fiche(a).type, g.fiche(a).type_raison, g.fiche(a).parole], ["b-roll", "pas_ecoute", undefined]);
+  assert.equal(g.fiche(b).parole?.ecoute, "faite"); assert.equal(g.fiche(b).type, "face");
+  const d = m.json("d.json", { titre: "Tu parles face caméra dans ta salle", ce_qu_on_voit: "Toi.", action: "Tu parles à la caméra.", lieu: "Ta salle.", cadrage: "Vertical.", personne_a_l_image: true, passages: [{ debut: 1, fin: 4, note: "net" }], mots_cles: ["face caméra", "salle", "parle", "torse nu", "conseils"] });
+  node(path.join(R, "galerie.mjs"), "decrire", a, "--depuis", d, "--config", conf);
+  assert.deepEqual([g.fiche(a).type, g.fiche(a).type_raison], ["face", "description"]);
 });

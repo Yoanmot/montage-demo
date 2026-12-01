@@ -54,8 +54,8 @@ async function analyser() {
       say(`IMAGE ${id}`);
       // Le début transcrit : pour le titre d'une face caméra, et pour savoir s'il parle quand on voit son visage (ou
       // quand Vision n'a pas pu regarder). Un plan sans visage ni un écran de l'enregistreur ne s'écoute pas.
-      const courte = f0.origine?.genre === 'ajout' && !f0.origine?.tournage && config.ecouteMinAjoutS > 0 && Number(f0.duree_s) < config.ecouteMinAjoutS;
-      const ecouter = parNom.type === 'face' || (!parNom.sur && !courte && (vis?.vu || vis?.erreur));
+      const muette = !config.ecouteAjout && f0.origine?.genre === 'ajout' && !f0.origine?.tournage && f0.type_par !== 'toi';
+      const ecouter = parNom.type === 'face' || (!parNom.sur && !muette && (vis?.vu || vis?.erreur));
       let texte = '', mots = 0, ecoute = null;
       if (ecouter) {
         const r = await transcrire(chemin, config, { duree: f0.duree_s, ecouteS: ECOUTE_S });
@@ -65,6 +65,7 @@ async function analyser() {
       if (vis?.erreur && !parNom.sur) t = { type: mots >= 5 ? 'face' : 'b-roll', raison: 'sans_vision', sur: false };
       // Son visage, mais pas pu l'écouter (transcription indisponible) : face caméra plutôt qu'un plan, à vérifier.
       else if (ecoute === 'impossible' && vis?.vu && !parNom.sur) t = { type: 'face', raison: 'visage_sans_ecoute', sur: false };
+      if (muette && vis?.vu && !parNom.sur) t = { type: 'b-roll', raison: 'pas_ecoute', sur: false };
       const fin = g.completer(id, (f) => {
         if (f.type_par !== 'toi') { f.type = t.type; f.type_raison = t.raison; }
         if (ecoute) f.parole = { mots, debut: texte.slice(0, 400), ecoute, ecoute_s: ECOUTE_S };

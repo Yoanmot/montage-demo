@@ -42,7 +42,7 @@
     { "id": "photo", "nom": "Photo" },
     { "id": "son", "nom": "Son" }
   ],
-  "galerie_analyse": { "ecoute_min_ajout_s": 20, "type_par_description": true, "envoi_min": 10, "apres_montage": "garder", "remise": "essai" },
+  "galerie_analyse": { "ecoute_ajout": false, "type_par_description": true, "envoi_min": 10, "apres_montage": "garder", "remise": "appliquer" },
   "rangement": {
     "ecoute_s": null,
     "couverture": false,
