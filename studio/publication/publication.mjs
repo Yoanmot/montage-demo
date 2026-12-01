@@ -448,6 +448,13 @@ function urlMedia(slug, ...parties) {
   return '/api/media/' + [slug, ...parties].map(encodeURIComponent).join('/');
 }
 
+// Une slide refaite garde son nom : sa date dans l'adresse, sinon l'appli montre l'ancienne qu'elle a en mémoire.
+function urlSlide(slug, n, config) {
+  let v = 0;
+  try { v = Math.round(fs.statSync(path.join(developper(config.media), slug, 'slides', n)).mtimeMs); } catch { /* sans date */ }
+  return `${urlMedia(slug, 'slides', n)}${v ? `?v=${v}` : ''}`;
+}
+
 // Les noms des slides, dans l'ordre des lignes « MEDIA <chemin> (<taille> Mo) » de verifier.
 export function slidesEnvoyees(medias) {
   return (medias || []).map((m) => path.basename(String(m).replace(/\s+\([\d.,]+ Mo\)\s*$/, '')))
@@ -642,7 +649,7 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
     }
   } else {
     lierSlides(slug, config);
-    el.slides_urls = slidesDe(slug, config).map((n) => urlMedia(slug, 'slides', n));
+    el.slides_urls = slidesDe(slug, config).map((n) => urlSlide(slug, n, config));
     el.slides = empreinteSlides(slug, config);
   }
 
@@ -659,7 +666,7 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
   // envoie à Zernio), jamais une autre lecture du dossier ; sans elles (vérification impossible), la lecture du lien.
   if (el.type === 'carrousel') {
     const ordre = slidesEnvoyees(v.medias);
-    if (ordre.length) el.slides_urls = ordre.map((n) => urlMedia(slug, 'slides', n));
+    if (ordre.length) el.slides_urls = ordre.map((n) => urlSlide(slug, n, config));
   }
   el.legende = v.legende;
   el.mot = v.mot;

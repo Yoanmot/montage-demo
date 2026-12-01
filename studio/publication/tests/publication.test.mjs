@@ -167,7 +167,8 @@ describe('recap', () => {
     assert.equal(e.verdict, 'OK', JSON.stringify(e.messages));
     assert.equal(e.type, 'carrousel');
     assert.equal(e.legende, 'Trois erreurs que je vois tout le temps.');
-    assert.deepEqual(e.slides_urls, ['/api/media/trois-erreurs/slides/slide-01.png', '/api/media/trois-erreurs/slides/slide-02.png', '/api/media/trois-erreurs/slides/slide-10.png']);
+    assert.ok(e.slides_urls.every((u) => /\?v=\d+$/.test(u)), 'une slide refaite change d\'adresse');
+    assert.deepEqual(e.slides_urls.map((u) => u.split('?')[0]), ['/api/media/trois-erreurs/slides/slide-01.png', '/api/media/trois-erreurs/slides/slide-02.png', '/api/media/trois-erreurs/slides/slide-10.png']);
     assert.ok(fs.lstatSync(path.join(media, 'trois-erreurs', 'slides')).isSymbolicLink());
     assert.deepEqual(appels()[0].argv, ['verifier', 'trois-erreurs', '--carrousel', '--pousser']);
   });

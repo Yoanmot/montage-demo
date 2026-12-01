@@ -379,8 +379,10 @@ function vignetteDe(config, slug, format) {
     return v ? `/api/cartes/${encodeURIComponent(slug)}/vignette?v=${versionVideo(v)}` : null;
   }
   const dossier = path.join(config.media, slug, "slides");
-  const premiere = imagesDe(dossier).find((n) => /^slide-\d+\.(png|jpe?g)$/i.test(n));
-  return premiere ? `${urlMedia(slug, "slides", premiere)}?v=${Math.round(stat(path.join(dossier, premiere))?.mtimeMs || 0)}` : null;
+  const toutes = imagesDe(dossier).filter((n) => /^slide-\d+\.(png|jpe?g)$/i.test(n));
+  // La plus récente des slides : une slide refaite, même la dernière, change la carte, et le dossier ouvert se relit (01/12/2026).
+  const v = Math.max(0, ...toutes.map((n) => Math.round(stat(path.join(dossier, n))?.mtimeMs || 0)));
+  return toutes.length ? `${urlMedia(slug, "slides", toutes[0])}?v=${v}` : null;
 }
 
 function carteProposition(p) {
@@ -533,7 +535,7 @@ export function detail(config, slug, etatLocal) {
   }
   // Seules les slide-NN comptent : la mise en page écrit aussi sa planche de contrôle (planche.jpg).
   const slides = imagesDe(path.join(base, "slides")).filter((n) => /^slide-\d+\.(png|jpe?g)$/i.test(n));
-  if (slides.length) medias.slides = slides.map((n) => urlMedia(slug, "slides", n));
+  if (slides.length) medias.slides = slides.map((n) => `${urlMedia(slug, "slides", n)}?v=${Math.round(stat(path.join(base, "slides", n))?.mtimeMs || 0)}`);   // refaite = nouvelle adresse
   const faces = face.filter((e) => !e.isDirectory() && estOriginale(e.name)).map((e) => e.name).sort();
   faces.forEach((n, i) => medias.rushs.push({
     url: urlMedia(slug, "face", n), type: "face",
