@@ -148,6 +148,8 @@ test("gabarits : montage et mise en page donnent au modèle ce qu'il lui faut", 
   assert.ok(mp.indexOf("Le style, avant tout le reste") < mp.indexOf("Les photos :"), "le style avant les photos");
   assert.match(mp, /n'a qu'une seule mise en page/);
   assert.match(mp, /déjà dit son style/);
+  // Un style choisi avec le head of content (Yoan, 2026-12-01) : pas redemandé, si le skill carrousel du client le dit.
+  assert.match(mp, /est déjà son choix/);
   assert.match(mp, /sans son\s+accord, son texte ne change pas/);
   assert.ok(mp.includes("python3 outils/etat.py valider car-a --pousser"));
   assert.ok(!/style et\s+format sont déjà choisis/.test(mp));

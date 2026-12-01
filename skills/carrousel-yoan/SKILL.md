@@ -23,9 +23,11 @@ l'accroche.** Il a quatre styles :
 - **tweet** : une capture de X, fond noir, sa photo de profil, texte brut sans mise en valeur. Pour un avis tranché, peu de texte.
 - **photo** : une vraie photo ou un plan filmé en plein cadre, le texte en étiquettes. Seulement s'il a des photos, et avec peu de texte.
 
-S'il n'a pas dit son style, un seul message court, puis tu attends : « Je pars sur <style> en <format>, ou tu en
-veux un autre ? », les autres en une demi-ligne chacun. Son head of content n'en propose pas toujours : propose
-alors toi-même celui qui va au texte. « Comme tu veux » : le style proposé, en 4:5. Il peut **mélanger** (une
+**Un `"style"` déjà écrit dans `carrousel.json` est son choix** (son head of content le lui a demandé avant
+d'écrire) : ne repose pas la question, mets en page. Il peut en changer ensuite, en retouche.
+Sans style écrit (un texte d'avant le 01/12/2026), un seul message court, puis tu attends : « Je pars sur <style> en <format>, ou tu en
+veux un autre ? », les autres en une demi-ligne chacun. Propose
+celui qui va au texte. « Comme tu veux » : le style proposé, en 4:5. Il peut **mélanger** (une
 couverture en photo, la suite en uni). Formats : **4:5** (1080 × 1350) ou **3:4** (1080 × 1440).
 
 Le choix se note dans `carrousel.json`, sans toucher au texte : `"style"` et `"format"` en tête, ou `"style"` sur
@@ -52,7 +54,7 @@ Le studio (ou le skill des carrousels en attente) te donne un dossier qui contie
 le texte validé, slide par slide, au format du head of content.
 
 ```json
-{ "format": "4:5", "slides": [
+{ "style": "notes", "format": "4:5", "slides": [
   { "gabarit": "hook", "titre": "...", "texte": "la sous-ligne" },
   { "gabarit": "corps", "titre": "...", "texte": "lead\n\nsupport", "punch": "facultatif" },
   { "gabarit": "steps", "titre": "...", "texte": "", "etapes": [ { "texte": "...", "icone": "..." } ], "closer": "..." },

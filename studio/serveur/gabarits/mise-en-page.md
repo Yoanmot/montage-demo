@@ -48,6 +48,8 @@ Suis le skill des carrousels en attente ({{skills}}/carrousels-en-attente/SKILL.
 3. Le style, avant tout le reste (pas encore les photos) :
    - Si le skill carrousel ({{skills}}/carrousel/SKILL.md) n'a qu'une seule mise en page, sans style ni format à
      choisir, ne pose pas de question : passe à l'étape 4.
+   - Si le skill carrousel dit que le style écrit en tête du `carrousel.json` est déjà son choix (il l'a pris avec son
+     head of content), garde-le sans question : passe à l'étape 4.
    - S'il a déjà dit son style ou son format dans ce chat ou dans ce message, prends-les sans question.
    - Sinon, un seul message court, puis arrête-toi (il répond dans la carte) : « Je pars sur <style proposé> en
      <format>, ou tu en veux un autre ? », puis les autres styles du skill carrousel (sa partie « Lui demander ses

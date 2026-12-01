@@ -82,8 +82,9 @@ Lance `attente`. Puis dis à Romain, en quelques lignes :
    par son head of content (même si une ligne du texte dit qu'ils sont déjà choisis) : avant les
    photos, demande-lui en un seul message court « Je pars sur <style proposé> en <format>, ou tu en
    veux un autre ? », avec les autres styles du skill carrousel (une demi-ligne chacun) et l'autre
-   format. Pas de question s'il les a déjà dits dans la conversation, ou si le skill carrousel n'a
-   qu'une seule mise en page.
+   format. Pas de question s'il les a déjà dits dans la conversation, si le skill carrousel n'a
+   qu'une seule mise en page, ou si ce skill dit que le style écrit dans `carrousel.json` est déjà son
+   choix.
    - Son choix va dans `carrousel.json` du dossier (`"style"` et `"format"` en tête ; un seul style
      pour tout le carrousel retire le `style` des slides).
    - Si son texte ne tient pas dans le style choisi (trop de mots pour ce style) : dis-le-lui en une
