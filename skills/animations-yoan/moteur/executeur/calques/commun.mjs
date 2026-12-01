@@ -72,9 +72,10 @@ export function fondC(p, t0, t1) {
 
 // Faisceau diagonal verrouillé (r1-04a) : image pleine à T, le plan change à T, repart vers la gauche
 const FX = STYLE.faisceau, FXR = rgbs(FX.couleur);
+// Hors cadre dès le CSS : à l'instant 0, GSAP en pause ne joue pas encore le « set » (image 0 de l'aperçu blanche, 01/12).
 export const FAISCEAU = { css: `
 #flash{position:absolute;pointer-events:none;z-index:${FX.z};left:${FX.gauche}px;top:${FX.haut}px;width:${FX.largeur}px;height:${FX.hauteur}px;transform-origin:50% 50%;
-  background:linear-gradient(90deg,rgba(${FXR},0) 0%,${FX.couleur} ${FX.bord}%,${FX.couleur} ${100 - FX.bord}%,rgba(${FXR},0) 100%);}`, html: `  <div id="flash"></div>\n` };
+  transform:translateX(${FX.depart}px) rotate(${FX.rotation}deg);background:linear-gradient(90deg,rgba(${FXR},0) 0%,${FX.couleur} ${FX.bord}%,${FX.couleur} ${100 - FX.bord}%,rgba(${FXR},0) 100%);}`, html: `  <div id="flash"></div>\n` };
 // premier : le premier faisceau du calque (pose la rotation) ; les suivants se réarment juste avant leur passage
 export function faisceauJs(T, premier) {
   let js = premier ? `tl.set('#flash', { rotation: ${FX.rotation}, x: ${FX.depart} }, 0);\n` : `tl.set('#flash', { x: ${FX.depart} }, ${f3(T - FX.armement)});\n`;
