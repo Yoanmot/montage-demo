@@ -71,7 +71,7 @@ export function nomsTournages(groupes = [], plans = []) {
   for (const g of groupes) {
     if (g.plan) continue;
     const d = /^\d{4}-\d{2}-\d{2}$/.test(g.jour || "") ? new Date(`${g.jour}T11:00:00Z`) : null;
-    const n = d ? `Tournage du ${jourLong.format(d)}` : "Sans date";
+    const n = d ? `Tournage du ${jourLong.format(d)}${g.jour.slice(0, 4) === new Date().toISOString().slice(0, 4) ? "" : ` ${g.jour.slice(0, 4)}`}` : "Sans date";
     r.set(g.cle, noms.has(n) ? `${n}, sans plan` : n);
   }
   return r;
@@ -638,7 +638,8 @@ export class VueGalerie {
     const zoneSup = this.supprimer(f);
     sup.addEventListener("click", () => { zoneSup.scrollIntoView({ block: "center", behavior: "smooth" }); if (f.supprimable.ok) zoneSup.querySelector(".gal-sup-depart")?.click(); else zoneSup.querySelector("button")?.focus(); });
     // Galerie d'abord : ce que c'est (type, corrigeable), puis ce qu'il dit (face caméra, écran) ou sa description.
-    const parle = this.gda && (f.type === "face" || f.type === "ecran");
+    // Une face caméra reconnue à sa description (pas écoutée) : on montre sa description, pas « je n'entends rien ».
+    const parle = this.gda && (f.type === "face" || f.type === "ecran") && (f.parole_entiere || !f.description_detail);
     const corps = this.gda
       ? [this.blocType(f), parle ? this.blocParole(f) : this.description(f), this.utilisations(f), this.bloc("Supprimer", zoneSup)]
       : [this.description(f), this.utilisations(f), this.bloc("Supprimer", zoneSup)];
