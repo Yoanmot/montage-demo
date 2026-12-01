@@ -723,7 +723,10 @@ function fichierBrief(config, slug, format) {
 export function blocJson(texte) {
   const m = /^```json[ \t]*\n([\s\S]*?)\n```[ \t]*$/m.exec(texte || "");
   if (!m) return null;
-  try { return JSON.parse(m[1]); } catch { return null; }
+  try { return JSON.parse(m[1]); } catch { /* on essaie de le lire quand même */ }
+  // Un vrai retour à la ligne ou une tabulation dans un texte (vu le 01/12/2026 : un « \\n » remplacé par une session) : échappé.
+  const propre = m[1].replace(/"(?:[^"\\]|\\[\s\S])*"/g, (t) => t.replace(/\r?\n/g, "\\n").replace(/\t/g, "\\t"));
+  try { return JSON.parse(propre); } catch { return null; }
 }
 
 // L'outil du head of content sait-il retirer un plan (brief.py retirer-plan) ? Un dépôt pas encore à jour : pas de bouton.
@@ -745,7 +748,8 @@ export function briefDe(config, slug, format) {
     })) : [];
     const ok = slides.length > 0;
     return { genre: "carrousel", empreinte, slides, legende: brut.legende || null, a_verifier: brut.a_verifier || null,
-      modifiable: ok, brut: ok ? null : texte.trim() };
+      // Des slides illisibles : jamais le code à l'écran, une phrase et le reste du texte.
+      modifiable: ok, illisible: !ok && /^```json/m.test(texte), brut: ok ? null : texte.replace(/^```json[\s\S]*?^```[ \t]*$/m, "").trim() };
   }
   const textes = decouperScript(texte);
   const accroches = accrochesDe(textes.accroches);

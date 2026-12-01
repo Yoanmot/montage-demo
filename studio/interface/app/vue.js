@@ -748,7 +748,7 @@ export class Vue {
   slides(d) {
     const b = d.brief;
     if (!b.modifiable) {
-      return this.bloc("Tes images", el("div", {}, el("p", { class: "vide-doux" }, `Ce texte ne se retouche pas ici : demande la modification dans le chat ${ouChat()}.`),
+      return this.bloc("Tes images", el("div", {}, el("p", { class: "vide-doux" }, b.illisible ? `Je n'arrive pas à lire les slides de ce carrousel : écris « répare les slides » dans le chat ${ouChat()}.` : `Ce texte ne se retouche pas ici : demande la modification dans le chat ${ouChat()}.`),
         el("div", { class: "prose", html: markdown(b.brut || "") })));
     }
     const libre = !enCours(d) && !["programme", "publie", "abandonne"].includes(d.stade);
