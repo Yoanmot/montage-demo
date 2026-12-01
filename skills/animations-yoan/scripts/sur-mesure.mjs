@@ -34,7 +34,7 @@ export const monteeSaccade = monteeAccentJs;
 // de masque ni de bord qui coupe les lettres. taille : 132 au plus, réduite pour tenir dans largeur ; haut : centré sur
 // centreY. Rend { css, html, js, taille } à donner à ecrireSurMesure (après M.fondC pour un plein écran).
 export function texteSaccade(p, lignes, { largeur = 900, tailleMax = 132, interligne = 1.08, centreY = 960 } = {}) {
-  const nu = (l) => l.map(([m]) => m).join(' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9' ]/g, 'I');
+  const nu = (l) => l.map(([m]) => m).join(' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ '’.,!:]/g, 'I').replace(/[^A-Z]/g, 'N');   // largeurs : capitales seulement dans la table
   const max = Math.max(...lignes.map((l) => M.largeurSatoshi(nu(l), 100, -0.01)));
   const taille = Math.min(tailleMax, Math.floor(100 * largeur / max)), pas = Math.round(taille * interligne);
   const haut = Math.round(centreY - (lignes.length * pas) / 2);
