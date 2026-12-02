@@ -186,6 +186,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
           if (typeof t.message === "string") o.message = t.message;
           if (typeof t.bouton === "string") o.bouton = t.bouton;
           if (typeof t.mot === "string" && e.message_dm.mot_modifiable) o.mot = t.mot;
+          if (typeof t.reponses === "string" && Array.isArray(e.message_dm.reponses)) o.reponses = t.reponses;
         }
         if (Object.keys(o).length) textes[e.slug] = o;
       }
@@ -572,10 +573,11 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
       el("p", { class: "recap-dm-note" + (dm.a_valider ? " a-valider" : "") }, dm.a_valider
         ? "Ce message n'est pas encore validé : en cliquant pour poster (Programmer ou Publier maintenant), tu le valides tel qu'il est ici."
         : "Tu peux le retoucher ici : il est enregistré tel qu'il est affiché quand tu cliques pour poster."),
+      el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente."),
       rep ? el("p", { class: "recap-dm-titre recap-reponses-titre" }, "Ta réponse sous leur commentaire") : null,
       rep ? rep.champ : null, rep ? rep.erreur : null,
-      rep ? el("p", { class: "recap-dm-aide doux" }, "Une phrase par ligne, 6 au plus. Une est choisie au hasard à chaque commentaire, pour que ça ne fasse pas robot.") : null,
-      el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente.")].filter(Boolean));
+      rep ? el("p", { class: "recap-dm-aide doux" }, "Une phrase par ligne, 6 au plus. Une est choisie au hasard à chaque commentaire, pour que ça ne fasse pas robot.") : null
+    ].filter(Boolean));
     ctx.maj();
   };
   choix.addEventListener("change", () => {
@@ -707,7 +709,8 @@ function resultats(studio, conteneur, res, els, fermer) {
           el("dt", {}, `Message à ceux qui commentent ${v.mot || ""}`.trim()), el("dd", {}, v.message),
           ...(v.bouton ? [el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])] : []),
         ...(Array.isArray(v.reponses) && v.reponses.length ? [el("dt", {}, "Réponse sous leur commentaire (une au hasard)"),
-          el("dd", {}, el("ul", { class: "recap-reponses" }, ...v.reponses.map((x) => el("li", {}, x))))] : [])) : null;
+          // Pas de liste ici : les « li » des résultats ont leur propre cadre (.recap-resultats li).
+          el("dd", {}, el("div", { class: "recap-reponses" }, ...v.reponses.map((x) => el("p", {}, x))))] : [])) : null;
       const partiel = r.statut === "partiel";
       return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
         el("div", {}, el("strong", {}, titre(r.slug)), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),
