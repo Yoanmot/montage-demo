@@ -547,7 +547,8 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
     const b = clair ? null : champTexte(e, ctx, "bouton", dm.bouton, { multi: false, label: "Texte du bouton du message", ressource: r.slug });
     champsDm = [m, ...(b ? [b] : []), ...(mo ? [mo] : [])];
     message.hidden = false;
-    message.replaceChildren(
+    // replaceChildren écrirait « null » pour un morceau absent : seulement ceux qui existent.
+    message.replaceChildren(...[
       mo ? el("label", { class: "recap-dm-bouton recap-dm-mot" }, el("span", {}, "Mot"), mo.champ) : null, mo ? mo.erreur : null,
       el("p", { class: "recap-dm-titre" }, "Le message privé qu'ils reçoivent"),
       m.champ, clair && dm.ligne_lien ? el("p", { class: "recap-dm-lien" }, dm.ligne_lien) : null, m.erreur,
@@ -555,7 +556,7 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
       el("p", { class: "recap-dm-note" + (dm.a_valider ? " a-valider" : "") }, dm.a_valider
         ? "Ce message n'est pas encore validé : en cliquant pour poster (Programmer ou Publier maintenant), tu le valides tel qu'il est ici."
         : "Tu peux le retoucher ici : il est enregistré tel qu'il est affiché quand tu cliques pour poster."),
-      el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente."));
+      el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente.")].filter(Boolean));
     ctx.maj();
   };
   choix.addEventListener("change", () => {
