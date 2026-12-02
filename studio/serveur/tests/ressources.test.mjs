@@ -89,7 +89,7 @@ elif outil == "zernio.py" and cmd == "ressources":
          "ligne_lien": "Le lien : https://ressources.yoanmottier.com/la-grille/?d=1", "message_max_texte": 840, "message": "Voici la grille.", "valide": True, "statut": "en ligne le 18/11/2026",
          "en_ligne": True, "prete": True, "problemes": []},
         {"slug": "le-monteur", "titre": "Le monteur", "mot": "MONTEUR", "lien": "https://ressources.yoanmottier.com/le-monteur/",
-         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1", "message_max_texte": 839, "message": "Salut {{first_name}}, voici les étapes.", "valide": valide_monteur(),
+         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1", "message_max_texte": 839, "reponses": ["Les étapes sont dans tes messages"], "message": "Salut {{first_name}}, voici les étapes.", "valide": valide_monteur(),
          "empreinte": "sha256:e000000000000001", "statut": "en ligne le 17/11/2026", "en_ligne": True, "prete": valide_monteur(),
          "problemes": [] if valide_monteur() else ["message pas validé par Yoan (ligne « Validé par Yoan » vide)"]}]}))
 elif outil == "zernio.py" and cmd in ("verifier", "publier"):
@@ -325,7 +325,7 @@ test("serveur yoan : message pas validé : le récapitulatif le montre, le clic 
   const e = r.json.elements[0];
   assert.equal(e.verdict, "OK", e.messages.join(" / "));
   assert.deepEqual(e.message_dm, { mot: "MONTEUR", message: "Salut [son prénom], voici les étapes.", a_valider: true,
-    ligne_lien: "Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1", max: 839 });
+    ligne_lien: "Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1", max: 839, reponses: ["Les étapes sont dans tes messages"] });
   assert.equal(e.legende_modifiable, true);
   // Une retouche fausse (tiret long) : rien n'est écrit, rien ne part.
   const avant = appels().length;

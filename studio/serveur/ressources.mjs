@@ -16,6 +16,7 @@
 //                                                        quitte le site par le push (même chemin que la
 //                                                        mise en ligne), brouillon et fiche effacés
 // Jamais de variable d'écriture Zernio : une ressource qu'un post offre encore n'est pas supprimée.
+import { erreursTextes, reponsesPropres } from "../publication/publication.mjs";
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
@@ -308,6 +309,7 @@ export class Ressources {
       // et la place qui reste au texte. Absents d'un head of content qui pose encore un bouton.
       message_final: fiche?.message_final ? fiche.message_final.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
       ligne_lien: fiche?.ligne_lien || null,
+      reponses: Array.isArray(fiche?.reponses) ? fiche.reponses : null,
       message_max_texte: Number.isInteger(fiche?.message_max_texte) ? fiche.message_max_texte : null,
       // Le prénom de la personne que Zernio glisse dans le message, lisible par le client.
       message: fiche?.message ? fiche.message.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
@@ -328,6 +330,7 @@ export class Ressources {
           mot: x.mot || null, bouton: x.bouton || null,
           message: x.message ? x.message.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
           message_final: x.message_final ? x.message_final.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
+          reponses: Array.isArray(x.reponses) ? x.reponses : null,
           valide: Boolean(x.valide), empreinte: x.empreinte || null, propre: Boolean(x.propre), offert: Boolean(x.offert),
           problemes: [...new Set((x.problemes || []).map(phraseProbleme))],
           bloquants: [...new Set((x.problemes || []).filter((p) => !/^message pas validé/.test(p)).map(phraseProbleme))] };
@@ -380,12 +383,12 @@ export class Ressources {
       if (!r.mot && !raisons.length) raisons.push("Il n'y a pas encore de mot à commenter.");
       const o = { slug: r.slug, titre: r.titre, mot: r.mot, disponible: !raisons.length };
       if (o.disponible) Object.assign(o, { a_valider: !r.valide, message: r.message, bouton: r.bouton, empreinte: r.empreinte,
-        ligne_lien: r.ligne_lien, message_max_texte: r.message_max_texte });
+        ligne_lien: r.ligne_lien, message_max_texte: r.message_max_texte, reponses: r.reponses });
       else o.probleme = raisons[0];
       // Le mot et le message de chaque contenu qui l'offre : le récapitulatif montre ceux du contenu qu'on poste.
       if (r.liaisons) {
         o.liaisons = true;
-        o.contenus = r.contenus.map((c) => ({ slug: c.slug, mot: c.mot, message: c.message, bouton: c.bouton,
+        o.contenus = r.contenus.map((c) => ({ slug: c.slug, mot: c.mot, message: c.message, bouton: c.bouton, reponses: c.reponses,
           a_valider: !c.valide, empreinte: c.empreinte, probleme: c.bloquants[0] || null }));
       }
       ressources.push(o);
@@ -472,7 +475,7 @@ export class Ressources {
   // comme le clic pour poster. Rien chez Zernio : la règle du mot se pose toujours au moment de programmer.
   // Chez Romain (le serveur pose le mot, 22/11/2026) : le clic sur « Enregistrer » met aussi ce mot en attente pour son
   // serveur (`relier --attendre`, liaison et publications/a-brancher.json au même commit) ; rien chez Zernio.
-  async relier(contenu, { ressource, mot, message, bouton, empreinte } = {}) {
+  async relier(contenu, { ressource, mot, message, bouton, reponses, empreinte } = {}) {
     this.exiger();
     if (!liaisonsPossibles(this.config.depot)) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce que tu demandes.", 404);
     if (!SLUG_RE.test(String(contenu || "")) || !SLUG_RE.test(String(ressource || ""))) throw new ErreurStudio("INTROUVABLE", "Je ne retrouve pas ce contenu ou cette ressource.", 404);
@@ -482,6 +485,13 @@ export class Ressources {
     // Lien en clair (02/12/2026) : plus de bouton, rien à envoyer à l'outil.
     if (typeof bouton === "string" && !this.config.client?.message_lien_en_clair) entree.bouton = bouton;
     if (typeof mot === "string") entree.mot = mot.trim();
+    // Les réponses publiques (02/12/2026), seulement chez un client dont l'outil sait les écrire.
+    if (this.config.client?.reponses_modifiables && (typeof reponses === "string" || Array.isArray(reponses))) {
+      const r = reponsesPropres(reponses);
+      const x = erreursTextes({ reponses: r }).reponses;
+      if (x) throw new ErreurStudio("REPONSES", x, 400);
+      entree.reponses = r;
+    }
     let dossier = null;
     if (Object.keys(entree).length) {
       dossier = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "studio-liaison-"));

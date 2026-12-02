@@ -511,14 +511,34 @@ export const LIMITES = { legende: 2200, message: 640, bouton: 20 };
 export function lienEnClair(config) {
   return Boolean((config && config.client ? config.client : clientActif())?.message_lien_en_clair);
 }
+
+// Les réponses publiques sous le commentaire, retouchables au récapitulatif (studio de Yoan, 02/12/2026, réglage
+// `reponses_modifiables`) : seulement chez un client dont le head of content sait les écrire (`--depuis` avec
+// « reponses »). Faux (Romain) : son outil les ignorerait, ce qui partirait ne serait pas ce qui est affiché.
+export const REPONSES = { max: 6, longueur: 150 };
+export function reponsesModifiables(config) {
+  return Boolean((config && config.client ? config.client : clientActif())?.reponses_modifiables);
+}
+// Une phrase par ligne (texte) ou une liste : lignes vides retirées, espaces resserrés.
+export function reponsesPropres(v) {
+  const brut = Array.isArray(v) ? v : String(v ?? '').replace(/\r\n?/g, '\n').split('\n');
+  return brut.map((x) => String(x ?? '').split(/\s+/).filter(Boolean).join(' ')).filter(Boolean);
+}
 // TikTok (lot 13) : légende d'une vidéo 2 200 caractères, d'un carrousel photo 4 000 (doc Zernio).
 export const LIMITES_TIKTOK = { reel: 2200, carrousel: 4000 };
 export const PLATEFORMES = ['instagram', 'tiktok'];
 const TIRET_LONG = '\u2014';
 
 // Ce qui empêche une retouche de partir, en phrases (le studio montre la même chose sous le champ).
-export function erreursTextes({ legende, message, bouton, mot, messageMax } = {}) {
+export function erreursTextes({ legende, message, bouton, mot, messageMax, reponses } = {}) {
   const e = {};
+  if (reponses !== undefined) {
+    const r = reponsesPropres(reponses);
+    if (!r.length) e.reponses = 'Écris au moins une réponse sous leur commentaire.';
+    else if (r.length > REPONSES.max) e.reponses = `Pas plus de ${REPONSES.max} réponses (une par ligne).`;
+    else if (r.some((x) => x.includes(TIRET_LONG))) e.reponses = 'Une réponse contient un tiret long : remplace-le par une virgule ou deux points.';
+    else if (r.some((x) => x.length > REPONSES.longueur)) e.reponses = `Une réponse est trop longue (${REPONSES.longueur} caractères au plus par ligne).`;
+  }
   if (mot !== undefined) {
     const m = String(mot ?? '').trim().toUpperCase();
     if (!m) e.mot = 'Il faut un mot à commenter.';
@@ -624,6 +644,8 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
         el.message_dm.ligne_lien = dm.ligne_lien || x.ligne_lien || null;
         el.message_dm.max = Number.isInteger(dm.message_max_texte) ? dm.message_max_texte : Number.isInteger(x.message_max_texte) ? x.message_max_texte : null;
       }
+      // Les réponses publiques de ce contenu (sinon de la fiche), retouchables ici.
+      if (reponsesModifiables(config)) el.message_dm.reponses = Array.isArray(dm.reponses) ? dm.reponses : Array.isArray(x.reponses) ? x.reponses : [];
     }
     if (x && x.disponible === false) el.ressource_probleme = x.probleme || null;
     else if (propre?.probleme) el.ressource_probleme = propre.probleme;
@@ -758,6 +780,7 @@ function versApi(el) {
     o.message_dm = { mot: el.message_dm.mot, message: versClient(el.message_dm.message), a_valider: el.message_dm.a_valider,
       // Lien en clair : la ligne qui finit le message, et la place du texte ; sinon le texte du bouton.
       ...('ligne_lien' in el.message_dm ? { ligne_lien: el.message_dm.ligne_lien, max: el.message_dm.max } : { bouton: el.message_dm.bouton }),
+      ...(Array.isArray(el.message_dm.reponses) ? { reponses: el.message_dm.reponses } : {}),
       // Le mot se retouche aussi, pour ce contenu seulement (sa liaison) : seulement si l'outil sait le faire.
       ...(el.liaisons ? { mot_modifiable: true } : {}) };
   }
@@ -804,11 +827,13 @@ export async function recap(elements, config, opts = {}) {
       for (const k of lienEnClair(config) ? ['disponible', 'a_valider', 'probleme', 'ligne_lien', 'message_max_texte'] : ['disponible', 'a_valider', 'probleme', 'bouton']) {
         if (x[k] !== undefined) o[k] = x[k];
       }
+      if (reponsesModifiables(config) && Array.isArray(x.reponses)) o.reponses = x.reponses;
       if (x.message !== undefined) o.message = x.message === null ? null : versClient(x.message);
       return o;
     });
     if (opts.ressourcesNote) r.ressources_note = opts.ressourcesNote;
     r.limites = LIMITES;
+    if (reponsesModifiables(config)) r.limites_reponses = REPONSES;
   }
   return r;
 }
@@ -867,6 +892,8 @@ export function textesSimules(sortie) {
     o.message = versClient(regle.dmMessage);
     // Sans bouton (lien en clair, 02/12/2026), le lien est déjà dans le message : pas de ligne « Bouton ».
     if (Array.isArray(regle.buttons) && regle.buttons.length) o.bouton = regle.buttons[0]?.title || '';
+    // Les réponses publiques qui partiraient (une tirée au hasard par Zernio à chaque commentaire).
+    if (typeof regle.commentReply === 'string') o.reponses = [regle.commentReply, ...(Array.isArray(regle.commentReplyVariations) ? regle.commentReplyVariations : [])];
   }
   return o;
 }
@@ -1141,10 +1168,12 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
     if (typeof t.message === 'string' && messagePropre(versFiche(t.message)) !== messagePropre(el.message_dm.message)) retouches.message = t.message;
     if (!('ligne_lien' in el.message_dm) && typeof t.bouton === 'string' && t.bouton.split(/\s+/).filter(Boolean).join(' ') !== el.message_dm.bouton) retouches.bouton = t.bouton;
     if (el.liaisons && typeof t.mot === 'string' && t.mot.trim().toUpperCase() !== (el.message_dm.mot || '')) retouches.mot = t.mot.trim().toUpperCase();
+    if (Array.isArray(el.message_dm.reponses) && (typeof t.reponses === 'string' || Array.isArray(t.reponses))
+      && JSON.stringify(reponsesPropres(t.reponses)) !== JSON.stringify(el.message_dm.reponses)) retouches.reponses = reponsesPropres(t.reponses);
   }
   const err = erreursTextes({ legende: retouches.legende, message: retouches.message, bouton: retouches.bouton, mot: retouches.mot,
-    messageMax: el.message_dm?.max || undefined });
-  const premiere = err.legende || err.mot || err.message || err.bouton;
+    messageMax: el.message_dm?.max || undefined, reponses: retouches.reponses });
+  const premiere = err.legende || err.mot || err.message || err.bouton || err.reponses;
   if (premiere) return premiere;
 
   if (retouches.legende !== undefined || retouches.legende_tiktok !== undefined) {
@@ -1176,8 +1205,9 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
   // contenu se retrouve relié à la ressource choisie.
   const parContenu = ig && el.message_dm && el.liaisons;
   const relier = parContenu && el.ressource && ressourceDuContenu(chemins(config).depot, el.slug) !== el.ressource;
-  if (ig && el.message_dm && (el.message_dm.a_valider || relier || retouches.message !== undefined || retouches.bouton !== undefined || retouches.mot !== undefined)) {
-    el.message_retouche = retouches.message !== undefined || retouches.bouton !== undefined || retouches.mot !== undefined;
+  const retoucheDm = retouches.message !== undefined || retouches.bouton !== undefined || retouches.mot !== undefined || retouches.reponses !== undefined;
+  if (ig && el.message_dm && (el.message_dm.a_valider || relier || retoucheDm)) {
+    el.message_retouche = retoucheDm;
     const args = ['valider-message', el.ressource, ...(parContenu ? ['--contenu', el.slug] : [])];
     if (el.message_dm.empreinte) args.push('--empreinte', el.message_dm.empreinte);
     if (el.message_retouche) {
@@ -1185,6 +1215,7 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
       if (retouches.message !== undefined) e.message = retouches.message;
       if (retouches.bouton !== undefined) e.bouton = retouches.bouton;
       if (retouches.mot !== undefined) e.mot = retouches.mot;
+      if (retouches.reponses !== undefined) e.reponses = retouches.reponses;
       args.push('--depuis', fichierEntree(temporaires, e));
     }
     args.push(simulation ? '--essai' : '--pousser');
@@ -1201,6 +1232,7 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
       if (retouches.message !== undefined) e.message = retouches.message;
       if (retouches.bouton !== undefined) e.bouton = retouches.bouton;
       if (retouches.mot !== undefined) e.mot = retouches.mot;
+      if (retouches.reponses !== undefined) e.reponses = retouches.reponses;
       el.message_fichier = fichierEntree(temporaires, e);
     }
     // Ce qui part : le mot retouché (la phrase de résultat le cite).

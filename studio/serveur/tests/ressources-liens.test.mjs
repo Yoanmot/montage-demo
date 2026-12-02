@@ -46,7 +46,7 @@ elif outil == "zernio.py" and cmd == "ressources":
             contenus.append(x)
     print(json.dumps({"version": 1, "liaisons": 1, "ressources": [
         {"slug": "sovo", "titre": "Ressource gratuite : Arrête de taper, parle", "mot": "SOVO", "lien": "https://ressources.yoanmottier.com/sovo/",
-         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/sovo/?d=1", "message_max_texte": 845, "message": "Salut {{first_name}}, voici Sovo.", "valide": True, "empreinte": "sha256:0000000000000001",
+         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/sovo/?d=1", "message_max_texte": 845, "reponses": ["Va voir tes messages"], "message": "Salut {{first_name}}, voici Sovo.", "valide": True, "empreinte": "sha256:0000000000000001",
          "statut": "en ligne le 22/11/2026", "en_ligne": True, "prete": True, "problemes": [], "contenus": contenus}]}))
 elif outil == "zernio.py" and cmd == "relier":
     c, r = sys.argv[2], sys.argv[sys.argv.index("--ressource") + 1]
@@ -174,6 +174,17 @@ test("relier puis délier depuis le dossier : l'outil écrit, rien chez Zernio, 
   assert.deepEqual(a.entree, { message: "Salut [son prénom], la voici.", mot: "parle" });
   assert.deepEqual(a.ecriture, [], "jamais l'autorisation d'écrire chez Zernio");
   assert.equal((await carte("reel-c")).ressource_slug, "sovo");
+  // Les réponses publiques (02/12/2026) : une par ligne, transmises propres ; trop de lignes refusé sans appeler l'outil.
+  const n2 = appels().length;
+  const rp = await requete("/api/ressources/relier", { methode: "POST", corps: { contenu: "reel-c", ressource: "sovo",
+    message: "Salut [son prénom], la voici.", reponses: "Va voir tes messages\n\n  Sovo t'attend en privé ", empreinte: "sha256:0000000000000001" } });
+  assert.equal(rp.statut, 200, rp.texte);
+  assert.deepEqual(appels().slice(n2).find((x) => x.argv[0] === "relier").entree.reponses, ["Va voir tes messages", "Sovo t'attend en privé"]);
+  const n3 = appels().length;
+  const trop = await requete("/api/ressources/relier", { methode: "POST", corps: { contenu: "reel-c", ressource: "sovo", message: "x", reponses: "a\nb\nc\nd\ne\nf\ng" } });
+  assert.equal(trop.statut, 400);
+  assert.match(trop.json.message, /Pas plus de 6 réponses/);
+  assert.equal(appels().length, n3, "rien lancé");
   // Un mot refusé par l'outil : une phrase claire, rien d'écrit.
   const x = await requete("/api/ressources/relier", { methode: "POST", corps: { contenu: "reel-c", ressource: "sovo", mot: "MERCI", message: "x", bouton: "y" } });
   assert.equal(x.statut, 409);
@@ -198,7 +209,7 @@ test("récapitulatif : la ressource reliée est choisie d'office, avec le mot et
   assert.equal(e.ressource, "sovo");
   assert.equal(e.ressource_par_defaut, true);
   assert.deepEqual(e.message_dm, { mot: "DICTEE", message: "Salut [son prénom], voici la dictée.", a_valider: true, mot_modifiable: true,
-    ligne_lien: "Le lien : https://ressources.yoanmottier.com/sovo/?d=1", max: 845 });
+    ligne_lien: "Le lien : https://ressources.yoanmottier.com/sovo/?d=1", max: 845, reponses: ["Va voir tes messages"] });
   const v = appels().filter((x) => x.argv[0] === "verifier" && x.argv[1] === "reel-b").pop();
   assert.ok(v.argv.includes("--ressource") && v.argv[v.argv.indexOf("--ressource") + 1] === "sovo");
   const sans = (await requete("/api/publication/recap", { methode: "POST", corps: { elements: [{ slug: "reel-b", quand: `${DANS_3_JOURS} 18:30`, ressource: "" }] } })).json.elements[0];

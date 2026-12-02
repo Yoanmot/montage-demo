@@ -379,6 +379,9 @@ textarea.champ.recap-texte { font-size: 14px; line-height: 1.55; min-height: 0; 
 .recap-champ-erreur { color: var(--rouge); font-size: 13px; font-weight: 600; }
 .recap-ressource-champ .recap-dm { justify-self: stretch; display: grid; gap: 6px; margin-top: 4px; padding: 12px; border-radius: var(--rayon-petit); background: var(--fond-2); }
 .recap-dm-titre { font-size: 13px; font-weight: 700; color: var(--encre-2); }
+/* Réponses publiques sous le commentaire (02/12/2026) : un peu d'air au-dessus, liste des réponses simulées. */
+.recap-reponses-titre { margin-top: 10px; }
+.recap-reponses { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .recap-dm-bouton { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--encre-2); font-weight: 600; }
 .recap-dm-bouton .champ { height: 32px; font-size: 14px; max-width: 260px; font-weight: 400; color: var(--encre); }
 .recap-dm-note { font-size: 13px; color: var(--encre-2); }

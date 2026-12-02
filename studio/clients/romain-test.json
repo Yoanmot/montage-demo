@@ -33,6 +33,7 @@
   "planning_programmes": true,
   "changer_programmation": true,
   "message_lien_en_clair": false,
+  "reponses_modifiables": false,
   "reutiliser_brolls": true,
   "galerie_sons": true,
   "actions_directes": true,

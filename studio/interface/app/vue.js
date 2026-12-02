@@ -4,7 +4,7 @@
 
 import { el, icone, annoncer, markdown, texteBrut, copier, quandLisible, jourCourt, dateCourte, dateEnJour, heure, aujourdhui, ajouterJours, prochainJourParDefaut, pluriel, previens } from "./outils.js";
 import { NOMS_FICHIERS, ICONES_FICHIERS, ACTIONS_LOT, cle, libre, fichierParDefaut, ouChat, ouArbre, titreTournage } from "./commun.js";
-import { recapDans, liensPlateformes } from "./programmer.js";
+import { recapDans, liensPlateformes, erreurReponses } from "./programmer.js";
 import { morceauxDuTexte } from "./morceaux.js";
 import { nomFormat, nomRole } from "./genres.js";
 import { Apercu } from "./apercu.js";
@@ -34,6 +34,7 @@ const ETATS_RESSOURCE = {
 // Les contrôles d'un mot, d'un message ou d'un bouton de ressource (mêmes règles que le récapitulatif et l'outil :
 // le mot trop courant n'est connu que de l'outil, qui le refuse à l'enregistrement).
 function erreurChampRessource(nom, valeur, maxMessage = 640) {
+  if (nom === "reponses") return erreurReponses(valeur);
   const v = nom === "bouton" ? String(valeur).split(/\s+/).filter(Boolean).join(" ") : String(valeur).trim();
   if (nom === "mot") return !v ? "Il faut un mot à commenter." : /^[A-Z]{5,14}$/.test(v.toUpperCase()) ? null : "Le mot doit être un seul mot sans accent, de 5 à 14 lettres.";
   if (!v) return nom === "bouton" ? "Le bouton a besoin d'un texte." : "Le message ne peut pas être vide.";
@@ -1980,7 +1981,7 @@ export class Vue {
     const serveur = s.config.ressources_mot === "serveur";
     // Le lien en clair (studio de Yoan, 02/12/2026) : pas de champ « Bouton », la ligne du lien finit le message.
     const clair = Boolean(s.config.lien_en_clair);
-    const c = r.contenus.find((x) => x.slug === carte.slug) || { mot: r.mot, message: r.message, bouton: r.bouton, valide: r.valide, empreinte: r.empreinte, propre: false, offert: false, bloquants: [] };
+    const c = r.contenus.find((x) => x.slug === carte.slug) || { mot: r.mot, message: r.message, bouton: r.bouton, reponses: r.reponses, valide: r.valide, empreinte: r.empreinte, propre: false, offert: false, bloquants: [] };
     const delier = () => {
       const b = el("button", { class: "bouton bouton-discret", type: "button", html: `${icone("croix")}<span>Ne plus l'offrir avec ce contenu</span>` });
       b.addEventListener("click", async () => {
@@ -2020,13 +2021,16 @@ export class Vue {
     const mot = champ("mot", c.mot, { label: "Mot à commenter sous ce contenu" });
     const message = champ("message", c.message, { multi: true, label: "Message privé envoyé à ceux qui commentent le mot" });
     const bouton = clair ? null : champ("bouton", c.bouton, { label: "Texte du bouton du message" });
-    const tous = [mot, message, ...(bouton ? [bouton] : [])];
+    // Les réponses publiques de ce contenu (studio de Yoan, 02/12/2026), une par ligne.
+    const reps = s.config.reponses_modifiables && Array.isArray(c.reponses)
+      ? champ("reponses", c.reponses.join("\n"), { multi: true, label: "Ta réponse sous le commentaire de ceux qui écrivent le mot" }) : null;
+    const tous = [mot, message, ...(bouton ? [bouton] : []), ...(reps ? [reps] : [])];
     const change = () => tous.some((x) => x.n.value !== x.initiale) || !c.valide || (serveur && c.mot_serveur?.etat !== "en_attente");
     for (const x of tous) x.verifier();
     enregistrer.addEventListener("click", async () => {
       enregistrer.disabled = true;
       try {
-        await this.api.relierRessource(carte.slug, r.slug, { mot: mot.n.value.trim().toUpperCase(), message: message.n.value, ...(bouton ? { bouton: bouton.n.value } : {}), empreinte: c.empreinte });
+        await this.api.relierRessource(carte.slug, r.slug, { mot: mot.n.value.trim().toUpperCase(), message: message.n.value, ...(bouton ? { bouton: bouton.n.value } : {}), ...(reps ? { reponses: reps.n.value } : {}), empreinte: c.empreinte });
         this.edition = null;
         annoncer(serveur ? "C'est enregistré : ce mot attend ta vidéo qui l'annonce, avec ce message." : "C'est enregistré : c'est ce message qui part avec ce contenu.");
         this.afficher();
@@ -2041,6 +2045,8 @@ export class Vue {
       clair && r.ligne_lien ? el("p", { class: "recap-dm-lien" }, r.ligne_lien) : null, message.err,
       el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente."),
       bouton ? el("label", { class: "res-champ" }, el("span", {}, "Bouton"), bouton.n) : null, bouton ? bouton.err : null,
+      reps ? el("label", { class: "res-champ res-champ-long" }, el("span", {}, "Ta réponse sous leur commentaire"), reps.n) : null, reps ? reps.err : null,
+      reps ? el("p", { class: "recap-dm-aide doux" }, "Une phrase par ligne, 6 au plus. Une est choisie au hasard à chaque commentaire, pour que ça ne fasse pas robot.") : null,
       // Un seul état (22/11/2026) : avant, « Pas encore validé » et « Prête » s'affichaient l'un sous l'autre.
       (c.bloquants || []).length ? el("ul", { class: "res-liste" }, ...c.bloquants.map((x) => el("li", {}, x))) : null,
       !r.repond ? el("p", { class: "doux" }, "Pas encore offerte : la page doit d'abord répondre à son adresse.")

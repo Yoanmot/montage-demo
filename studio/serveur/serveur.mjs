@@ -1046,6 +1046,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // Le lien en clair (studio de Yoan, 02/12) : le message privé du mot n'a plus de bouton, il finit par la ligne
           // du lien. Faux (Romain) : le champ « Bouton » reste.
           lien_en_clair: Boolean(config.client?.message_lien_en_clair),
+          // Les réponses publiques sous le commentaire, retouchables (studio de Yoan, 02/12).
+          reponses_modifiables: Boolean(config.client?.reponses_modifiables),
           // Les sons dans la Galerie (studio de Yoan, 30/11) : catégorie « Sons », import de fichiers audio.
           galerie_sons: Boolean(config.client?.galerie_sons),
           // La Galerie d'abord (studio de Yoan, 30/11) : tout arrive dans la Galerie, le client choisit les fichiers de
@@ -1772,7 +1774,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "POST" && p.length === 2 && (p[1] === "relier" || p[1] === "delier")) {
         if (!actionsDirectes) await avantAction();
         const r = p[1] === "relier"
-          ? await ressources.relier(corps.contenu, { ressource: corps.ressource, mot: corps.mot, message: corps.message, bouton: corps.bouton, empreinte: corps.empreinte })
+          ? await ressources.relier(corps.contenu, { ressource: corps.ressource, mot: corps.mot, message: corps.message, bouton: corps.bouton, reponses: corps.reponses, empreinte: corps.empreinte })
           : await ressources.delier(corps.contenu);
         rafraichir();
         return envoyerJson(res, 200, r);

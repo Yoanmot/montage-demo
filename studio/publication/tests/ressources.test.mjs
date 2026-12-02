@@ -205,7 +205,7 @@ function ligneMonteur() {
   const f = JSON.parse(r.stdout.trim().split('\n').pop()).ressources.find((x) => x.slug === 'le-monteur');
   assert.equal(f.valide, false);
   return { slug: 'le-monteur', titre: 'Le monteur', mot: 'MONTEUR', disponible: true, a_valider: true,
-    message: f.message, empreinte: f.empreinte, ligne_lien: f.ligne_lien, message_max_texte: f.message_max_texte };
+    message: f.message, empreinte: f.empreinte, ligne_lien: f.ligne_lien, message_max_texte: f.message_max_texte, reponses: f.reponses };
 }
 
 describe('message pas validé et retouches au récapitulatif', { skip: SAUTER }, () => {
@@ -258,7 +258,7 @@ describe('message pas validé et retouches au récapitulatif', { skip: SAUTER },
     assert.equal(x.statut, 'simulation', x.message);
     // Le « bouton » envoyé par une ancienne page est ignoré : le message finit par la ligne du lien.
     assert.deepEqual(x.envoi, { legende: 'Commente MONTEUR, je t\'envoie tout.', mot: 'MONTEUR',
-      message: 'Salut [son prénom], la méthode retouchée est là.' + LIEN_MONTEUR, plateformes: ['instagram'] });
+      message: 'Salut [son prénom], la méthode retouchée est là.' + LIEN_MONTEUR, reponses: ['Je t\'ai envoyé ça en message'], plateformes: ['instagram'] });
     // Les requêtes exactes que publier aurait envoyées : rien de la fiche ne reste.
     const pub = sorties.find((y) => y.args[0] === 'publier');
     assert.ok(pub.args.includes('--message-fichier') && pub.args.includes('--legende-fichier'), pub.args.join(' '));
@@ -316,6 +316,36 @@ describe('message pas validé et retouches au récapitulatif', { skip: SAUTER },
     assert.deepEqual(vus, [], 'ni écriture ni envoi');
   });
 
+  test('réponses publiques : montrées, retouchées une par ligne, validées au clic et parties telles quelles (simulation)', async () => {
+    const r = await recap([{ slug: 'video-montee', quand: `${DANS_3_JOURS} 18:30`, ressource: 'le-monteur' }], config, { ressources: [ligneMonteur()] });
+    assert.deepEqual(r.elements[0].message_dm.reponses, ['Je t\'ai envoyé ça en message']);
+    assert.deepEqual(r.limites_reponses, { max: 6, longueur: 150 });
+    const sorties = [];
+    const executer = async (args, o) => { const x = await lancerZernio(config, args, o); sorties.push({ args, sortie: x.sortie }); return x; };
+    const c = await confirmer(r.recap_id, config, { executer, textes: { 'video-montee': {
+      reponses: 'La méthode t\'attend en message\n\n  Va voir tes messages privés \nCheck ta boîte' } } });
+    const x = c.resultats[0];
+    assert.equal(x.statut, 'simulation', x.message);
+    assert.deepEqual(x.envoi.reponses, ['La méthode t\'attend en message', 'Va voir tes messages privés', 'Check ta boîte']);
+    const v = appels().find((y) => y.argv[0] === 'valider-message');
+    assert.ok(v.argv.includes('--essai'), v.argv.join(' '));
+    const pub = sorties.find((y) => y.args[0] === 'publier');
+    assert.match(pub.sortie, /"commentReply": "La méthode t'attend en message"/);
+    assert.match(pub.sortie, /"commentReplyVariations": \[\s*"Va voir tes messages privés",\s*"Check ta boîte"\s*\]/);
+    // Trop de lignes : bloqué avant tout outil d'écriture.
+    const r2 = await recap([{ slug: 'video-montee', quand: `${DANS_3_JOURS} 18:30`, ressource: 'le-monteur' }], config, { ressources: [ligneMonteur()] });
+    const vus = [];
+    const c2 = await confirmer(r2.recap_id, { ...config, publication: { ...config.publication, simulation: false } }, { executer: async (args) => {
+      vus.push(args);
+      const leg = 'Commente MONTEUR et je t\'envoie la méthode.';
+      if (args[0] === 'verifier') return { code: 1, sortie: `LEGENDE (x, ${Array.from(leg).length} caractères) :\n${leg}\nMOT MONTEUR\nBLOQUE ressource le-monteur : message pas validé par Yoan (ligne « Validé par Yoan » vide)\n` };
+      return { code: 0, sortie: 'OK\n' };
+    }, textes: { 'video-montee': { reponses: 'a\nb\nc\nd\ne\nf\ng' } } });
+    assert.equal(c2.resultats[0].statut, 'bloque');
+    assert.match(c2.resultats[0].message, /Pas plus de 6 réponses/);
+    assert.ok(!vus.some((a) => a[0] !== 'verifier'), 'ni écriture ni envoi');
+  });
+
   test('client témoin (réglage coupé, comme Romain) : le bouton reste, montré et contrôlé', async () => {
     const temoin = { ...config, client: TEMOIN, publication: { ...config.publication, simulation: false } };
     const ligne = { ...ligneMonteur(), bouton: 'Ouvrir la méthode' };
@@ -325,6 +355,7 @@ describe('message pas validé et retouches au récapitulatif', { skip: SAUTER },
     assert.equal(e.message_dm.bouton, 'Ouvrir la méthode');
     assert.ok(!('ligne_lien' in e.message_dm));
     assert.equal(r.ressources[0].bouton, 'Ouvrir la méthode');
+    assert.ok(!('reponses' in e.message_dm) && !('reponses' in r.ressources[0]) && !('limites_reponses' in r), 'réponses pas retouchables chez le témoin');
     const vus = [];
     const leg = 'Commente MONTEUR et je t\'envoie la méthode.';
     const c = await confirmer(r.recap_id, temoin, { executer: async (args) => {

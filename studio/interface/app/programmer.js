@@ -110,7 +110,9 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
     // L'aperçu d'un post carrousel : le nom du compte en tête, et les téléchargements de la visionneuse.
     compte: studio.config?.compte || (studio.config?.prenom || "").toLowerCase() || null, api: studio.api, maj: () => { if (ctx.pret) majPied(); },
     // Le lien en clair (studio de Yoan, 02/12/2026) : pas de champ « Bouton », la ligne du lien finit le message.
-    lienEnClair: Boolean(studio.config?.lien_en_clair) };
+    lienEnClair: Boolean(studio.config?.lien_en_clair),
+    // Les réponses publiques sous le commentaire, retouchables ici (studio de Yoan, 02/12/2026).
+    reponsesModifiables: Boolean(studio.config?.reponses_modifiables) };
   const lignes = els.map((e) => ligne(e, modifs, retires, () => majPied(), recap.ressources, choixRessource, ctx, choixEssai));
   const resume = el("p", { class: "recap-resume" });
   const ouListe = el("ul", { class: "rp-ou", "aria-label": "Où part chaque contenu" });
@@ -448,6 +450,7 @@ const TIRET_LONG = "\u2014";
 function erreurTexte(champ, valeur, limites) {
   const v = champ === "bouton" ? String(valeur).split(/\s+/).filter(Boolean).join(" ") : String(valeur).trim();
   const nom = { legende: "La légende", legende_tiktok: "La légende pour TikTok", message: "Le message", bouton: "Le texte du bouton" }[champ];
+  if (champ === "reponses") return erreurReponses(valeur);
   if (champ === "mot") {
     if (!v) return "Il faut un mot à commenter.";
     return /^[A-Z]{5,14}$/.test(v.toUpperCase()) ? null : "Le mot doit être un seul mot sans accent, de 5 à 14 lettres.";
@@ -463,6 +466,16 @@ function erreurTexte(champ, valeur, limites) {
   const n = champ === "legende" ? Array.from(v).length : champ === "message" ? v.replace(/\[\s*son\s+pr[ée]nom\s*\]/gi, "{{first_name}}").length : v.length;
   if (n > limites[champ]) return champ === "legende" ? `La légende est trop longue pour Instagram (${n} caractères, ${limites[champ]} au plus).`
     : `${nom} est trop long (${n} caractères, ${limites[champ]} au plus).`;
+  return null;
+}
+
+// Les réponses sous le commentaire : une par ligne (mêmes règles que publication.mjs erreursTextes et zernio.py).
+export function erreurReponses(valeur) {
+  const r = String(valeur ?? "").replace(/\r\n?/g, "\n").split("\n").map((x) => x.split(/\s+/).filter(Boolean).join(" ")).filter(Boolean);
+  if (!r.length) return "Écris au moins une réponse sous leur commentaire.";
+  if (r.length > 6) return "Pas plus de 6 réponses (une par ligne).";
+  if (r.some((x) => x.includes(TIRET_LONG))) return "Une réponse contient un tiret long : remplace-le par une virgule ou deux points.";
+  if (r.some((x) => x.length > 150)) return "Une réponse est trop longue (150 caractères au plus par ligne).";
   return null;
 }
 
@@ -488,7 +501,7 @@ function champTexte(e, ctx, champ, initiale, { multi = true, label, ressource, a
   n.addEventListener("input", () => {
     ajuster();
     const r = ctx.retouches.get(e.slug) || {};
-    if (ressource !== undefined && r.ressource !== ressource) { delete r.message; delete r.bouton; delete r.mot; r.ressource = ressource; }
+    if (ressource !== undefined && r.ressource !== ressource) { delete r.message; delete r.bouton; delete r.mot; delete r.reponses; r.ressource = ressource; }
     r[champ] = n.value;
     ctx.retouches.set(e.slug, r);
     verifier(); aChaqueFrappe?.(n.value); ctx.maj();
@@ -535,7 +548,8 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
     champsDm = [];
     // Le message exact du DM : celui vérifié au récapitulatif si c'est la ressource choisie, sinon celui de la liste.
     const dm = r && r.slug === e.ressource && e.message_dm ? e.message_dm : r && typeof r.message === "string" ? { mot: r.mot, message: r.message, bouton: r.bouton || "", a_valider: r.a_valider,
-      ...(ctx.lienEnClair ? { ligne_lien: r.ligne_lien || null, max: r.message_max_texte || null } : {}) } : null;
+      ...(ctx.lienEnClair ? { ligne_lien: r.ligne_lien || null, max: r.message_max_texte || null } : {}),
+      ...(ctx.reponsesModifiables && Array.isArray(r.reponses) ? { reponses: r.reponses } : {}) } : null;
     if (!dm) { message.replaceChildren(); message.hidden = true; ctx.maj(); return; }
     // Le mot de ce contenu (22/11/2026) : retouchable ici, pour ce post seulement ; la phrase au-dessus le suit.
     const motModifiable = Boolean(dm.mot_modifiable);
@@ -545,7 +559,9 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
     const m = champTexte(e, ctx, "message", dm.message, { label: `Message privé envoyé à ceux qui commentent ${dm.mot}`, ressource: r.slug,
       limite: clair && dm.max ? dm.max : undefined });
     const b = clair ? null : champTexte(e, ctx, "bouton", dm.bouton, { multi: false, label: "Texte du bouton du message", ressource: r.slug });
-    champsDm = [m, ...(b ? [b] : []), ...(mo ? [mo] : [])];
+    const rep = ctx.reponsesModifiables && Array.isArray(dm.reponses)
+      ? champTexte(e, ctx, "reponses", dm.reponses.join("\n"), { label: `Ta réponse sous le commentaire de ceux qui écrivent ${dm.mot}`, ressource: r.slug }) : null;
+    champsDm = [m, ...(b ? [b] : []), ...(mo ? [mo] : []), ...(rep ? [rep] : [])];
     message.hidden = false;
     // replaceChildren écrirait « null » pour un morceau absent : seulement ceux qui existent.
     message.replaceChildren(...[
@@ -556,6 +572,9 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
       el("p", { class: "recap-dm-note" + (dm.a_valider ? " a-valider" : "") }, dm.a_valider
         ? "Ce message n'est pas encore validé : en cliquant pour poster (Programmer ou Publier maintenant), tu le valides tel qu'il est ici."
         : "Tu peux le retoucher ici : il est enregistré tel qu'il est affiché quand tu cliques pour poster."),
+      rep ? el("p", { class: "recap-dm-titre recap-reponses-titre" }, "Ta réponse sous leur commentaire") : null,
+      rep ? rep.champ : null, rep ? rep.erreur : null,
+      rep ? el("p", { class: "recap-dm-aide doux" }, "Une phrase par ligne, 6 au plus. Une est choisie au hasard à chaque commentaire, pour que ça ne fasse pas robot.") : null,
       el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente.")].filter(Boolean));
     ctx.maj();
   };
@@ -686,7 +705,9 @@ function resultats(studio, conteneur, res, els, fermer) {
           : "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal par toi depuis Instagram.")] : []),
         ...(typeof v.message === "string" ? [
           el("dt", {}, `Message à ceux qui commentent ${v.mot || ""}`.trim()), el("dd", {}, v.message),
-          ...(v.bouton ? [el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])] : [])) : null;
+          ...(v.bouton ? [el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])] : []),
+        ...(Array.isArray(v.reponses) && v.reponses.length ? [el("dt", {}, "Réponse sous leur commentaire (une au hasard)"),
+          el("dd", {}, el("ul", { class: "recap-reponses" }, ...v.reponses.map((x) => el("li", {}, x))))] : [])) : null;
       const partiel = r.statut === "partiel";
       return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
         el("div", {}, el("strong", {}, titre(r.slug)), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),
