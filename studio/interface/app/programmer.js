@@ -589,7 +589,7 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
 }
 
 // Chez Romain (le serveur pose le mot, 22/11/2026) : la ressource reliée à ce contenu, son mot, son message et son
-// bouton, retouchables ici. « Enregistrer le mot » les met en attente pour son serveur, qui les branche tout seul
+// bouton (ou, lien en clair, la ligne du lien et ses réponses sous le commentaire, 02/12/2026), retouchables ici. « Enregistrer le mot » les met en attente pour son serveur, qui les branche tout seul
 // sur la vidéo qui annonce le mot ; rien ne part chez Instagram à ce clic. Une retouche pas encore enregistrée
 // bloque le bouton pour poster : sinon c'est l'ancien mot qui partirait.
 function champMotServeur(e, ctx) {
@@ -599,7 +599,7 @@ function champMotServeur(e, ctx) {
   if (m.offert) {
     return [el("dt", {}, "Ressource gratuite"), el("dd", { class: "recap-ressource-champ" }, phrase,
       el("div", { class: "recap-dm" }, el("p", { class: "recap-dm-titre" }, "Le message privé qu'ils reçoivent"),
-        el("p", { class: "recap-legende" }, m.message || ""), m.bouton ? el("p", { class: "doux" }, `Bouton : ${m.bouton}`) : null,
+        el("p", { class: "recap-legende" }, (ctx.lienEnClair && m.message_final) || m.message || ""), m.bouton ? el("p", { class: "doux" }, `Bouton : ${m.bouton}`) : null,
         el("p", { class: "recap-dm-note" }, m.texte || "Ce mot est déjà branché sur ta vidéo : il ne se change plus ici.")))];
   }
   const cle = `${e.slug}:mot_serveur`;
@@ -619,10 +619,15 @@ function champMotServeur(e, ctx) {
   };
   const mot = champ("mot", m.mot, { multi: false, label: `Mot à commenter sous « ${e.titre} »` });
   const message = champ("message", m.message, { multi: true, label: "Message privé envoyé à ceux qui commentent le mot" });
-  const bouton = champ("bouton", m.bouton, { multi: false, label: "Texte du bouton du message" });
+  // Lien en clair (02/12/2026) : pas de bouton, la ligne du lien finit le message ; la place du texte vient de l'outil.
+  const clair = ctx.lienEnClair;
+  const bouton = clair ? null : champ("bouton", m.bouton, { multi: false, label: "Texte du bouton du message" });
+  const reponses = ctx.reponsesModifiables && Array.isArray(m.reponses)
+    ? champ("reponses", m.reponses.join("\n"), { multi: true, label: `Ta réponse sous le commentaire de ceux qui écrivent ${m.mot || "le mot"}` }) : null;
+  const limites = clair && m.max ? { ...ctx.limites, message: m.max } : ctx.limites;
   function majTout() {
     for (const x of champs) {
-      x.faux = erreurTexte(x.nom, x.n.value, ctx.limites);
+      x.faux = erreurTexte(x.nom, x.n.value, limites);
       x.err.textContent = x.faux || ""; x.err.hidden = !x.faux; x.n.classList.toggle("faux", Boolean(x.faux));
     }
     const s = phrase.querySelector(".mot-com");
@@ -640,7 +645,8 @@ function champMotServeur(e, ctx) {
   enregistrer.addEventListener("click", async () => {
     enregistrer.disabled = true; enregistrer.textContent = "J'enregistre";
     try {
-      await ctx.api.relierRessource(e.slug, m.ressource, { mot: mot.n.value.trim().toUpperCase(), message: message.n.value, bouton: bouton.n.value, empreinte: m.empreinte });
+      await ctx.api.relierRessource(e.slug, m.ressource, { mot: mot.n.value.trim().toUpperCase(), message: message.n.value,
+        ...(bouton ? { bouton: bouton.n.value } : {}), ...(reponses ? { reponses: reponses.n.value } : {}), empreinte: m.empreinte });
       ctx.erreurs.delete(cle);
       annoncer("C'est enregistré : ce mot attend ta vidéo qui l'annonce, avec ce message. Je revérifie.");
       ctx.reverifier?.();
@@ -651,11 +657,16 @@ function champMotServeur(e, ctx) {
     el("div", { class: "recap-dm" },
       el("label", { class: "recap-dm-bouton recap-dm-mot" }, el("span", {}, "Mot"), mot.n), mot.err,
       el("p", { class: "recap-dm-titre" }, "Le message privé qu'ils reçoivent"),
-      message.n, message.err,
-      el("label", { class: "recap-dm-bouton" }, el("span", {}, "Bouton"), bouton.n), bouton.err,
+      message.n, clair && m.ligne_lien ? el("p", { class: "recap-dm-lien" }, m.ligne_lien) : null, message.err,
+      bouton ? el("label", { class: "recap-dm-bouton" }, el("span", {}, "Bouton"), bouton.n) : null, bouton ? bouton.err : null,
+      clair ? el("p", { class: "recap-dm-aide doux" }, "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas.") : null,
+      reponses ? el("p", { class: "recap-dm-titre recap-reponses-titre" }, "Ta réponse sous leur commentaire") : null,
+      reponses ? reponses.n : null, reponses ? reponses.err : null,
+      reponses ? el("p", { class: "recap-dm-aide doux" }, "Une phrase par ligne, 6 au plus. Une est choisie au hasard à chaque commentaire, pour que ça ne fasse pas robot.") : null,
       (m.bloquants || []).length ? el("ul", { class: "recap-ressource-raisons" }, ...m.bloquants.map((x) => el("li", {}, x))) : null,
       etat, pasEnregistre,
-      el("p", { class: "recap-dm-aide doux" }, "[son prénom] est remplacé par le prénom de la personne qui commente. Le mot se branche tout seul sur ta vidéo qui l'annonce, d'où que tu la postes."),
+      el("p", { class: "recap-dm-aide doux" }, clair ? "Le mot se branche tout seul sur ta vidéo qui l'annonce, d'où que tu la postes."
+        : "[son prénom] est remplacé par le prénom de la personne qui commente. Le mot se branche tout seul sur ta vidéo qui l'annonce, d'où que tu la postes."),
       el("div", { class: "programmer-ligne" }, enregistrer)))];
 }
 

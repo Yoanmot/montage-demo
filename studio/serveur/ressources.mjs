@@ -186,6 +186,9 @@ export function contenusDuServeur(liste, cartes) {
     return { slug: x.contenu, titre: c?.titre || x.contenu, format: c?.format || null, stade: c?.stade || null,
       mot: x.mot || null, bouton: x.bouton || null,
       message: x.message ? x.message.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
+      // Lien en clair et réponses publiques (02/12/2026) : le message tel qu'il part, et les réponses de ce contenu.
+      message_final: x.message_final ? x.message_final.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
+      reponses: Array.isArray(x.reponses) ? x.reponses : null,
       valide: Boolean(x.valide), empreinte: x.empreinte || null, propre: Boolean(x.propre), offert: statut === "branché",
       problemes,
       bloquants: [...new Set((x.problemes || []).filter((p) => !/^message pas validé/.test(p)).map(phraseProbleme))],
@@ -355,6 +358,11 @@ export class Ressources {
     r.mot = page?.mot || null;
     r.bouton = page?.bouton || null;
     r.message = page?.message ? page.message.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null;
+    // Lien en clair (02/12/2026) : la ligne qui finit le message et la place qui reste au texte, lues dans ressource.py.
+    r.ligne_lien = page?.ligne_lien || null;
+    r.message_final = page?.message_final ? page.message_final.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null;
+    r.message_max_texte = Number.isInteger(page?.message_max_texte) ? page.message_max_texte : null;
+    r.reponses = Array.isArray(page?.reponses) ? page.reponses : null;
     r.prete = false;
     r.problemes = [];
     r.bloquants = [];
@@ -416,7 +424,10 @@ export class Ressources {
     for (const p of pages.ressources || []) {
       if (!SLUG_RE.test(p.slug || "")) continue;
       const titre = (p.titre || p.slug).replace(/^Ressource gratuite\s*:\s*/i, "").trim();
-      for (const c of contenusDuServeur(p.contenus, cartes)) out.set(c.slug, { ressource: p.slug, ressource_titre: titre, en_ligne: Boolean(p.page_en_ligne), ...c });
+      for (const c of contenusDuServeur(p.contenus, cartes)) {
+        out.set(c.slug, { ressource: p.slug, ressource_titre: titre, en_ligne: Boolean(p.page_en_ligne),
+          ligne_lien: p.ligne_lien || null, message_max_texte: Number.isInteger(p.message_max_texte) ? p.message_max_texte : null, ...c });
+      }
     }
     return out;
   }

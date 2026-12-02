@@ -98,6 +98,13 @@ export class Publication {
           if (!m) continue;
           e.mot_serveur = { ressource: m.ressource, ressource_titre: m.ressource_titre, mot: m.mot, message: m.message, bouton: m.bouton,
             empreinte: m.empreinte, valide: m.valide, offert: m.offert, bloquants: m.bloquants, etat: m.mot_serveur.etat, texte: m.mot_serveur.texte };
+          // Lien en clair (02/12/2026) : pas de bouton, la ligne du lien finit le message, la place du texte vient de l'outil.
+          if (this.config.client?.message_lien_en_clair) {
+            Object.assign(e.mot_serveur, { bouton: null, ligne_lien: m.ligne_lien || null, max: m.message_max_texte || null,
+              message_final: m.message_final || null });
+          }
+          // Les réponses publiques de ce contenu, retouchables (seulement si son outil sait les écrire).
+          if (this.config.client?.reponses_modifiables && Array.isArray(m.reponses)) e.mot_serveur.reponses = m.reponses;
         }
       }
       this.journal("recap_publication", { recap_id: r.recap_id, n: r.elements.length });
