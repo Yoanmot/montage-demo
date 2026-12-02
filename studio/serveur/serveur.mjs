@@ -1043,6 +1043,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           planning_programmes: Boolean(config.client?.planning_programmes),
           // Changer ce qui est programmé (studio de Yoan, 01/12) : date, retrait, proposition du head of content.
           changer_programmation: Boolean(config.client?.changer_programmation),
+          // Le lien en clair (studio de Yoan, 02/12) : le message privé du mot n'a plus de bouton, il finit par la ligne
+          // du lien. Faux (Romain) : le champ « Bouton » reste.
+          lien_en_clair: Boolean(config.client?.message_lien_en_clair),
           // Les sons dans la Galerie (studio de Yoan, 30/11) : catégorie « Sons », import de fichiers audio.
           galerie_sons: Boolean(config.client?.galerie_sons),
           // La Galerie d'abord (studio de Yoan, 30/11) : tout arrive dans la Galerie, le client choisit les fichiers de

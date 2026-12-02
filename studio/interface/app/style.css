@@ -384,6 +384,8 @@ textarea.champ.recap-texte { font-size: 14px; line-height: 1.55; min-height: 0; 
 .recap-dm-note { font-size: 13px; color: var(--encre-2); }
 .recap-dm-note.a-valider { color: var(--ambre); font-weight: 600; }
 .recap-dm-aide { font-size: 12.5px; }
+/* Lien en clair (02/12/2026) : la ligne du lien qui finit le message privé, fixe, sous le texte retouchable. */
+.recap-dm-lien { margin: 0; padding: 8px 12px; border-radius: var(--rayon-petit); background: var(--fond-2); font-size: 14px; color: var(--encre); overflow-wrap: anywhere; }
 .recap-ressource-raisons { margin: 0; padding-left: 18px; font-size: 13px; color: var(--encre-2); }
 .recap-ressource-note { font-size: 13.5px; }
 /* reel d'essai au récapitulatif (préfixe recap-essai) */

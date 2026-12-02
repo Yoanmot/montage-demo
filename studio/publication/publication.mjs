@@ -504,13 +504,20 @@ function messagePropre(t) {
 
 // Les limites de zernio.py (LEGENDE_MAX, MESSAGE_MAX, BOUTON_MAX), pour les champs du récapitulatif.
 export const LIMITES = { legende: 2200, message: 640, bouton: 20 };
+
+// Le lien en clair (studio de Yoan, 02/12/2026, réglage `message_lien_en_clair` du fichier du client) : le message
+// privé n'a plus de bouton, le head of content ajoute la ligne du lien à la fin du même message. Rien à retoucher
+// côté bouton ; la place du texte (message_max_texte) vient de l'outil. Faux (Romain) : le bouton, comme avant.
+export function lienEnClair(config) {
+  return Boolean((config && config.client ? config.client : clientActif())?.message_lien_en_clair);
+}
 // TikTok (lot 13) : légende d'une vidéo 2 200 caractères, d'un carrousel photo 4 000 (doc Zernio).
 export const LIMITES_TIKTOK = { reel: 2200, carrousel: 4000 };
 export const PLATEFORMES = ['instagram', 'tiktok'];
 const TIRET_LONG = '\u2014';
 
 // Ce qui empêche une retouche de partir, en phrases (le studio montre la même chose sous le champ).
-export function erreursTextes({ legende, message, bouton, mot } = {}) {
+export function erreursTextes({ legende, message, bouton, mot, messageMax } = {}) {
   const e = {};
   if (mot !== undefined) {
     const m = String(mot ?? '').trim().toUpperCase();
@@ -527,7 +534,7 @@ export function erreursTextes({ legende, message, bouton, mot } = {}) {
     const m = messagePropre(versFiche(message));
     if (!m) e.message = 'Le message ne peut pas être vide.';
     else if (m.includes(TIRET_LONG)) e.message = 'Le message contient un tiret long : remplace-le par une virgule ou deux points.';
-    else if (m.length > LIMITES.message) e.message = `Le message est trop long (${m.length} caractères, ${LIMITES.message} au plus).`;
+    else if (m.length > (messageMax || LIMITES.message)) e.message = `Le message est trop long (${m.length} caractères, ${messageMax || LIMITES.message} au plus).`;
   }
   if (bouton !== undefined) {
     const b = String(bouton ?? '').split(/\s+/).filter(Boolean).join(' ');
@@ -611,6 +618,12 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
     const dm = propre && typeof propre.message === 'string' ? propre : x;
     if (x && x.disponible !== false && dm && typeof dm.message === 'string') {
       el.message_dm = { mot: dm.mot || null, message: dm.message, bouton: dm.bouton || '', empreinte: dm.empreinte || null, a_valider: Boolean(dm.a_valider) };
+      if (lienEnClair(config)) {
+        // La ligne du lien (identique pour tous les contenus d'une ressource) et la place qui reste au texte.
+        el.message_dm.bouton = '';
+        el.message_dm.ligne_lien = dm.ligne_lien || x.ligne_lien || null;
+        el.message_dm.max = Number.isInteger(dm.message_max_texte) ? dm.message_max_texte : Number.isInteger(x.message_max_texte) ? x.message_max_texte : null;
+      }
     }
     if (x && x.disponible === false) el.ressource_probleme = x.probleme || null;
     else if (propre?.probleme) el.ressource_probleme = propre.probleme;
@@ -742,7 +755,9 @@ function versApi(el) {
   if (el.mot_absent) o.mot_absent = { mot: el.mot_absent.mot, message: el.mot_absent.message, verdict_sinon: sansMot };
   if ('ressource' in el) { o.ressource = el.ressource; o.ressource_titre = el.ressource_titre; if (el.ressource_par_defaut) o.ressource_par_defaut = true; }
   if (el.message_dm) {
-    o.message_dm = { mot: el.message_dm.mot, message: versClient(el.message_dm.message), bouton: el.message_dm.bouton, a_valider: el.message_dm.a_valider,
+    o.message_dm = { mot: el.message_dm.mot, message: versClient(el.message_dm.message), a_valider: el.message_dm.a_valider,
+      // Lien en clair : la ligne qui finit le message, et la place du texte ; sinon le texte du bouton.
+      ...('ligne_lien' in el.message_dm ? { ligne_lien: el.message_dm.ligne_lien, max: el.message_dm.max } : { bouton: el.message_dm.bouton }),
       // Le mot se retouche aussi, pour ce contenu seulement (sa liaison) : seulement si l'outil sait le faire.
       ...(el.liaisons ? { mot_modifiable: true } : {}) };
   }
@@ -786,7 +801,9 @@ export async function recap(elements, config, opts = {}) {
   if (pretes) {
     r.ressources = pretes.map((x) => {
       const o = { slug: x.slug, titre: x.titre, mot: x.mot };
-      for (const k of ['disponible', 'a_valider', 'probleme', 'bouton']) if (x[k] !== undefined) o[k] = x[k];
+      for (const k of lienEnClair(config) ? ['disponible', 'a_valider', 'probleme', 'ligne_lien', 'message_max_texte'] : ['disponible', 'a_valider', 'probleme', 'bouton']) {
+        if (x[k] !== undefined) o[k] = x[k];
+      }
       if (x.message !== undefined) o.message = x.message === null ? null : versClient(x.message);
       return o;
     });
@@ -848,7 +865,8 @@ export function textesSimules(sortie) {
   if (regle && typeof regle.dmMessage === 'string') {
     o.mot = (regle.keywords || [])[0] || null;
     o.message = versClient(regle.dmMessage);
-    o.bouton = regle.buttons?.[0]?.title || '';
+    // Sans bouton (lien en clair, 02/12/2026), le lien est déjà dans le message : pas de ligne « Bouton ».
+    if (Array.isArray(regle.buttons) && regle.buttons.length) o.bouton = regle.buttons[0]?.title || '';
   }
   return o;
 }
@@ -1121,10 +1139,11 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
   }
   if (ig && el.message_dm) {
     if (typeof t.message === 'string' && messagePropre(versFiche(t.message)) !== messagePropre(el.message_dm.message)) retouches.message = t.message;
-    if (typeof t.bouton === 'string' && t.bouton.split(/\s+/).filter(Boolean).join(' ') !== el.message_dm.bouton) retouches.bouton = t.bouton;
+    if (!('ligne_lien' in el.message_dm) && typeof t.bouton === 'string' && t.bouton.split(/\s+/).filter(Boolean).join(' ') !== el.message_dm.bouton) retouches.bouton = t.bouton;
     if (el.liaisons && typeof t.mot === 'string' && t.mot.trim().toUpperCase() !== (el.message_dm.mot || '')) retouches.mot = t.mot.trim().toUpperCase();
   }
-  const err = erreursTextes({ legende: retouches.legende, message: retouches.message, bouton: retouches.bouton, mot: retouches.mot });
+  const err = erreursTextes({ legende: retouches.legende, message: retouches.message, bouton: retouches.bouton, mot: retouches.mot,
+    messageMax: el.message_dm?.max || undefined });
   const premiere = err.legende || err.mot || err.message || err.bouton;
   if (premiere) return premiere;
 

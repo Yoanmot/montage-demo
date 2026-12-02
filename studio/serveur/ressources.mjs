@@ -304,6 +304,11 @@ export class Ressources {
       mot: fiche?.mot || page?.mot || null,
       lien: page?.lien || fiche?.lien || null,
       bouton: fiche?.bouton || null,
+      // Lien en clair (studio de Yoan, 02/12/2026) : le message tel qu'il part (texte + ligne du lien), la ligne seule
+      // et la place qui reste au texte. Absents d'un head of content qui pose encore un bouton.
+      message_final: fiche?.message_final ? fiche.message_final.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
+      ligne_lien: fiche?.ligne_lien || null,
+      message_max_texte: Number.isInteger(fiche?.message_max_texte) ? fiche.message_max_texte : null,
       // Le prénom de la personne que Zernio glisse dans le message, lisible par le client.
       message: fiche?.message ? fiche.message.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
       prete: Boolean(fiche?.prete) && repond,
@@ -322,6 +327,7 @@ export class Ressources {
         return { slug: x.contenu, titre: c?.titre || x.contenu, format: c?.format || null, stade: c?.stade || null,
           mot: x.mot || null, bouton: x.bouton || null,
           message: x.message ? x.message.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
+          message_final: x.message_final ? x.message_final.replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]") : null,
           valide: Boolean(x.valide), empreinte: x.empreinte || null, propre: Boolean(x.propre), offert: Boolean(x.offert),
           problemes: [...new Set((x.problemes || []).map(phraseProbleme))],
           bloquants: [...new Set((x.problemes || []).filter((p) => !/^message pas validé/.test(p)).map(phraseProbleme))] };
@@ -373,7 +379,8 @@ export class Ressources {
       if (!r.repond) raisons.unshift(r.en_ligne_reel?.texte || "La page ne répond pas à son adresse.");
       if (!r.mot && !raisons.length) raisons.push("Il n'y a pas encore de mot à commenter.");
       const o = { slug: r.slug, titre: r.titre, mot: r.mot, disponible: !raisons.length };
-      if (o.disponible) Object.assign(o, { a_valider: !r.valide, message: r.message, bouton: r.bouton, empreinte: r.empreinte });
+      if (o.disponible) Object.assign(o, { a_valider: !r.valide, message: r.message, bouton: r.bouton, empreinte: r.empreinte,
+        ligne_lien: r.ligne_lien, message_max_texte: r.message_max_texte });
       else o.probleme = raisons[0];
       // Le mot et le message de chaque contenu qui l'offre : le récapitulatif montre ceux du contenu qu'on poste.
       if (r.liaisons) {
@@ -472,7 +479,8 @@ export class Ressources {
     const args = ["relier", contenu, "--ressource", ressource, "--pousser"];
     const entree = {};
     if (typeof message === "string") entree.message = message;
-    if (typeof bouton === "string") entree.bouton = bouton;
+    // Lien en clair (02/12/2026) : plus de bouton, rien à envoyer à l'outil.
+    if (typeof bouton === "string" && !this.config.client?.message_lien_en_clair) entree.bouton = bouton;
     if (typeof mot === "string") entree.mot = mot.trim();
     let dossier = null;
     if (Object.keys(entree).length) {

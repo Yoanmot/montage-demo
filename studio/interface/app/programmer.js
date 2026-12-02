@@ -108,7 +108,9 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
   const verdicts = new Map(); // slug -> () => "ok" | "attention" | "bloque" | null (rien de coché)
   const ctx = { recap, retouches, erreurs, quands, choix, verdicts, limites: recap.limites || { legende: 2200, message: 640, bouton: 20 }, pret: false,
     // L'aperçu d'un post carrousel : le nom du compte en tête, et les téléchargements de la visionneuse.
-    compte: studio.config?.compte || (studio.config?.prenom || "").toLowerCase() || null, api: studio.api, maj: () => { if (ctx.pret) majPied(); } };
+    compte: studio.config?.compte || (studio.config?.prenom || "").toLowerCase() || null, api: studio.api, maj: () => { if (ctx.pret) majPied(); },
+    // Le lien en clair (studio de Yoan, 02/12/2026) : pas de champ « Bouton », la ligne du lien finit le message.
+    lienEnClair: Boolean(studio.config?.lien_en_clair) };
   const lignes = els.map((e) => ligne(e, modifs, retires, () => majPied(), recap.ressources, choixRessource, ctx, choixEssai));
   const resume = el("p", { class: "recap-resume" });
   const ouListe = el("ul", { class: "rp-ou", "aria-label": "Où part chaque contenu" });
@@ -532,25 +534,28 @@ function champRessource(e, ressources, choixRessource, auChangement, ctx) {
     for (const c of champsDm) c.oublier();
     champsDm = [];
     // Le message exact du DM : celui vérifié au récapitulatif si c'est la ressource choisie, sinon celui de la liste.
-    const dm = r && r.slug === e.ressource && e.message_dm ? e.message_dm : r && typeof r.message === "string" ? { mot: r.mot, message: r.message, bouton: r.bouton || "", a_valider: r.a_valider } : null;
+    const dm = r && r.slug === e.ressource && e.message_dm ? e.message_dm : r && typeof r.message === "string" ? { mot: r.mot, message: r.message, bouton: r.bouton || "", a_valider: r.a_valider,
+      ...(ctx.lienEnClair ? { ligne_lien: r.ligne_lien || null, max: r.message_max_texte || null } : {}) } : null;
     if (!dm) { message.replaceChildren(); message.hidden = true; ctx.maj(); return; }
     // Le mot de ce contenu (22/11/2026) : retouchable ici, pour ce post seulement ; la phrase au-dessus le suit.
     const motModifiable = Boolean(dm.mot_modifiable);
     const mo = motModifiable ? champTexte(e, ctx, "mot", dm.mot || "", { multi: false, label: "Mot à commenter sous ce post", ressource: r.slug,
       aChaqueFrappe: (v) => { const s = phrase.querySelector(".mot-com"); if (s) s.textContent = String(v).trim().toUpperCase() || dm.mot; ctx.majMot?.get(e.slug)?.(); } }) : null;
-    const m = champTexte(e, ctx, "message", dm.message, { label: `Message privé envoyé à ceux qui commentent ${dm.mot}`, ressource: r.slug });
-    const b = champTexte(e, ctx, "bouton", dm.bouton, { multi: false, label: "Texte du bouton du message", ressource: r.slug });
-    champsDm = [m, b, ...(mo ? [mo] : [])];
+    const clair = ctx.lienEnClair;
+    const m = champTexte(e, ctx, "message", dm.message, { label: `Message privé envoyé à ceux qui commentent ${dm.mot}`, ressource: r.slug,
+      limite: clair && dm.max ? dm.max : undefined });
+    const b = clair ? null : champTexte(e, ctx, "bouton", dm.bouton, { multi: false, label: "Texte du bouton du message", ressource: r.slug });
+    champsDm = [m, ...(b ? [b] : []), ...(mo ? [mo] : [])];
     message.hidden = false;
     message.replaceChildren(
       mo ? el("label", { class: "recap-dm-bouton recap-dm-mot" }, el("span", {}, "Mot"), mo.champ) : null, mo ? mo.erreur : null,
       el("p", { class: "recap-dm-titre" }, "Le message privé qu'ils reçoivent"),
-      m.champ, m.erreur,
-      el("label", { class: "recap-dm-bouton" }, el("span", {}, "Bouton"), b.champ), b.erreur,
+      m.champ, clair && dm.ligne_lien ? el("p", { class: "recap-dm-lien" }, dm.ligne_lien) : null, m.erreur,
+      b ? el("label", { class: "recap-dm-bouton" }, el("span", {}, "Bouton"), b.champ) : null, b ? b.erreur : null,
       el("p", { class: "recap-dm-note" + (dm.a_valider ? " a-valider" : "") }, dm.a_valider
         ? "Ce message n'est pas encore validé : en cliquant pour poster (Programmer ou Publier maintenant), tu le valides tel qu'il est ici."
         : "Tu peux le retoucher ici : il est enregistré tel qu'il est affiché quand tu cliques pour poster."),
-      el("p", { class: "recap-dm-aide doux" }, "[son prénom] est remplacé par le prénom de la personne qui commente."));
+      el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente."));
     ctx.maj();
   };
   choix.addEventListener("change", () => {
@@ -680,7 +685,7 @@ function resultats(studio, conteneur, res, els, fermer) {
           : "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal par toi depuis Instagram.")] : []),
         ...(typeof v.message === "string" ? [
           el("dt", {}, `Message à ceux qui commentent ${v.mot || ""}`.trim()), el("dd", {}, v.message),
-          el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])) : null;
+          ...(v.bouton ? [el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])] : [])) : null;
       const partiel = r.statut === "partiel";
       return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
         el("div", {}, el("strong", {}, titre(r.slug)), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),

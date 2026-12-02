@@ -35,6 +35,8 @@ export function defautsDuClient(client) {
         visites_ressources: {
           url: `${String(client.ressources.site).replace(/\/+$/, "")}/api/visites/`,
           debut: client.ressources.compteur_depuis || null,
+          // Les visites venues du message privé (lien en clair avec d=1, 02/12/2026) : comptées depuis ce jour-là.
+          ...(client.ressources.compteur_message_depuis ? { debut_message: client.ressources.compteur_message_depuis } : {}),
           cle_fichier: `${r}/ressources.env`,
           cle_variable: "VISITES_RESSOURCES_CLE",
         },
@@ -155,6 +157,7 @@ export function chargerConfig({ home = studioHome(), env = process.env } = {}) {
       visitesRessources: brut.stats?.visites_ressources?.url ? {
         url: String(brut.stats.visites_ressources.url),
         debut: /^\d{4}-\d{2}-\d{2}$/.test(brut.stats.visites_ressources.debut || "") ? brut.stats.visites_ressources.debut : null,
+        debutMessage: /^\d{4}-\d{2}-\d{2}$/.test(brut.stats.visites_ressources.debut_message || "") ? brut.stats.visites_ressources.debut_message : null,
         cleFichier: brut.stats.visites_ressources.cle_fichier ? etendre(brut.stats.visites_ressources.cle_fichier, maison) : null,
         cleVariable: brut.stats.visites_ressources.cle_variable || null,
       } : null,

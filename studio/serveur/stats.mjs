@@ -142,11 +142,18 @@ export async function lireVisites(v, depuis, { env = process.env, fetchFn = glob
   try { d = await r.json(); } catch { throw Object.assign(new Error("compteur : réponse illisible"), { code: "FORMAT" }); }
   if (!d || d.version !== 1 || !Array.isArray(d.semaines)) throw Object.assign(new Error("compteur : format inconnu"), { code: "FORMAT" });
   const semaines = {};
+  // « depuis_message » (02/12/2026) : la part venue du message privé ; absent d'un compteur d'avant (message: null).
+  const message = {};
+  let avecMessage = false;
   for (const s of d.semaines) {
     const l = JOUR_RE.test(s?.debut || "") ? lundiDe(s.debut) : null;
     if (l && nombre(s.visites) !== null) semaines[l] = (semaines[l] || 0) + s.visites;
+    if (l && s.depuis_message && nombre(s.depuis_message.visites) !== null) {
+      avecMessage = true;
+      message[l] = (message[l] || 0) + s.depuis_message.visites;
+    }
   }
-  return { etat: "ok", semaines, le: typeof d.le === "string" ? d.le : null };
+  return { etat: "ok", semaines, message: avecMessage ? message : null, le: typeof d.le === "string" ? d.le : null };
 }
 
 // Les 52 semaines pour l'interface : chaque lundi de la fenêtre, absent (null) quand rien n'a été lu, jamais 0 inventé.
@@ -160,6 +167,9 @@ export function semainesVue(semaines, visites, aujourdHui = jourZurich()) {
     const e = { debut: l, fin: ajouterJours(l, 6), en_cours: l === courant };
     for (const k of CHIFFRES_SEMAINE) e[k] = nombre(s[k]);
     e.visites_ressources = depart && l >= depart && l <= courant ? (nombre(visites.semaines?.[l]) ?? 0) : null;
+    // Venues du message privé : seulement à partir du jour où le compteur les distingue (jamais un 0 inventé avant).
+    const dm = visites?.semaines_message && visites.message_debut ? lundiDe(visites.message_debut) : null;
+    e.visites_ressources_message = dm && l >= dm && l <= courant ? (nombre(visites.semaines_message[l]) ?? 0) : null;
     return e;
   });
 }
@@ -285,7 +295,8 @@ export class Stats {
     const c = this.cache();
     const le = new Date().toISOString();
     if (duFichier) { // bac à sable : { debut, semaines: { lundi: n } } dans le fichier d'exemple
-      ecrireJson(this.fichierCache, { ...c, visites: { etat: "ok", debut: duFichier.debut || null, semaines: duFichier.semaines || {}, le, erreur: null } });
+      ecrireJson(this.fichierCache, { ...c, visites: { etat: "ok", debut: duFichier.debut || null, semaines: duFichier.semaines || {},
+        semaines_message: duFichier.semaines_message || null, message_debut: duFichier.message_debut || null, le, erreur: null } });
       return;
     }
     if (!v) return;
@@ -302,7 +313,8 @@ export class Stats {
       // Avant la pose du compteur, une semaine n'est pas à zéro : elle n'est pas mesurée. Sans date de pose, la première
       // semaine qui a des visites.
       const debut = depart || Object.keys(r.semaines).filter((l) => r.semaines[l] > 0).sort()[0] || null;
-      ecrireJson(this.fichierCache, { ...c, visites: { etat: debut ? "ok" : "pas_mesure", debut, pose: v.debut || debut, semaines: r.semaines, le, erreur: null } });
+      ecrireJson(this.fichierCache, { ...c, visites: { etat: debut ? "ok" : "pas_mesure", debut, pose: v.debut || debut, semaines: r.semaines,
+        semaines_message: r.message || null, message_debut: r.message ? v.debutMessage || null : null, le, erreur: null } });
       this.journal("visites_ok", { semaines: Object.keys(r.semaines).length });
     } catch (e) {
       ecrireJson(this.fichierCache, { ...c, visites: { ...(c.visites || {}), etat: c.visites?.etat === "ok" ? "ok" : "erreur", le_essai: le, erreur: e.code || "ERREUR" } });
@@ -339,7 +351,9 @@ export class Stats {
     r.semaines = semainesVue(c.semaines, vis?.etat === "ok" ? vis : null, auj);
     r.visites_ressources = !this.config.stats?.visitesRessources && !vis ? { etat: "sans" }
       : vis?.erreur && vis.etat !== "ok" ? { etat: "erreur", phrase: "Je n'arrive pas à lire les visites de tes ressources pour l'instant." }
-        : vis?.etat === "ok" ? { etat: "ok", depuis: vis.pose || vis.debut || null, phrase: vis.erreur ? "La dernière lecture des visites n'a pas marché : ce sont les chiffres d'avant." : null }
+        : vis?.etat === "ok" ? { etat: "ok", depuis: vis.pose || vis.debut || null, phrase: vis.erreur ? "La dernière lecture des visites n'a pas marché : ce sont les chiffres d'avant." : null,
+          // Les visites venues du message privé : comptées depuis ce jour (absent : pas distinguées chez ce client).
+          ...(vis.semaines_message && vis.message_debut ? { message_depuis: vis.message_debut } : {}) }
           : { etat: "pas_mesure" };
     if (!source && !d) r.erreur = "Les chiffres d'Instagram ne se lisent pas dans ce studio d'essai.";
     else if (c.erreur && !d) r.erreur = `Je n'arrive pas à lire tes chiffres Instagram pour l'instant. Je réessaie dans une heure ; si ça dure, préviens ${contact()}.`;

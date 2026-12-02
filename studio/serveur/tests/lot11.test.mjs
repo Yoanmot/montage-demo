@@ -56,6 +56,34 @@ test("fusion des semaines : une semaine figée ne bouge plus, la lecture récent
   assert.equal(r[2].vues, 3);
 });
 
+test("visites venues du message privé (d=1) : lues à part, jamais un 0 avant le jour où elles sont comptées", async () => {
+  const auj = "2026-12-09";
+  const vis = { debut: "2026-11-16", semaines: { "2026-11-23": 5, "2026-11-30": 6, "2026-12-07": 3 },
+    semaines_message: { "2026-11-30": 2, "2026-12-07": 1 }, message_debut: "2026-12-02" };
+  const [a, b, c] = semainesVue([], vis, auj).slice(-3);
+  assert.equal(a.visites_ressources_message, null); // avant le comptage : pas mesuré, pas 0
+  assert.equal(b.visites_ressources_message, 2);
+  assert.equal(c.visites_ressources_message, 1);
+  assert.equal(c.visites_ressources, 3);
+  // Un compteur d'avant (sans depuis_message) : rien de distingué.
+  assert.ok(semainesVue([], { debut: "2026-11-16", semaines: { "2026-12-07": 3 } }, auj).every((s) => s.visites_ressources_message === null));
+  const m = monde();
+  try {
+    const cleFichier = path.join(m.racine, "ressources.env");
+    fs.writeFileSync(cleFichier, "VISITES_RESSOURCES_CLE=cle\n");
+    const avec = await fauxCompteur(() => [200, { version: 1, le: "2026-12-09T10:00:00Z", semaines: [
+      { debut: "2026-11-30", visites: 4, pages: { a: 4 }, depuis_message: { visites: 2, pages: { a: 2 } } },
+      { debut: "2026-12-07", visites: 1, pages: { a: 1 }, depuis_message: { visites: 0, pages: {} } }] }]);
+    const sans = await fauxCompteur(() => [200, { version: 1, le: "2026-12-09T10:00:00Z", semaines: [{ debut: "2026-12-07", visites: 1, pages: { a: 1 } }] }]);
+    try {
+      const r = await lireVisites({ url: avec.url, cleFichier }, "2026-11-30", { env: {} });
+      assert.deepEqual(r.semaines, { "2026-11-30": 4, "2026-12-07": 1 });
+      assert.deepEqual(r.message, { "2026-11-30": 2, "2026-12-07": 0 });
+      assert.equal((await lireVisites({ url: sans.url, cleFichier }, "2026-11-30", { env: {} })).message, null);
+    } finally { avec.fermer(); sans.fermer(); }
+  } finally { m.nettoyer(); }
+});
+
 test("vue des semaines : absent = null, visites des ressources absentes avant le début du comptage", () => {
   const auj = "2026-11-19";
   const v = semainesVue([sem("2026-11-09", { vues: 0 })], { debut: "2026-11-09", semaines: { "2026-11-16": 4 } }, auj);
@@ -155,12 +183,37 @@ test("Stats : 52 semaines la première fois, puis seulement les récentes ; visi
   } finally { m.nettoyer(); }
 });
 
+test("Stats : visites venues du message privé gardées au cache et montrées à partir de leur jour de début", async () => {
+  const m = monde();
+  try {
+    const cleFichier = path.join(m.racine, "ressources.env");
+    fs.writeFileSync(cleFichier, "VISITES_RESSOURCES_CLE=cle\n");
+    const auj = jourZurich();
+    const f = await fauxCompteur(() => [200, { version: 1, le: new Date().toISOString(),
+      semaines: [{ debut: lundiDe(auj), visites: 5, pages: { a: 5 }, depuis_message: { visites: 2, pages: { a: 2 } } }] }]);
+    try {
+      const brut = JSON.parse(fs.readFileSync(path.join(m.home, "studio.config.json")));
+      brut.stats = { visites_ressources: { url: f.url, debut: auj, debut_message: auj, cle_fichier: cleFichier, cle_variable: "VISITES_RESSOURCES_CLE" } };
+      fs.writeFileSync(path.join(m.home, "studio.config.json"), JSON.stringify(brut));
+      const config = chargerConfig({ home: m.home, env: { ...m.env, STUDIO_STATS_INSTAGRAM: "1" } });
+      const s = new Stats({ config, lire: async () => ({ version: 1, le: new Date().toISOString(), abonnes: 1, semaines: [] }) });
+      await s.actualiser();
+      const v = s.vue();
+      assert.deepEqual(v.visites_ressources, { etat: "ok", depuis: auj, phrase: null, message_depuis: auj });
+      assert.equal(v.semaines.at(-1).visites_ressources, 5);
+      assert.equal(v.semaines.at(-1).visites_ressources_message, 2);
+      assert.equal(v.semaines.at(-2).visites_ressources_message, null);
+    } finally { f.fermer(); }
+  } finally { m.nettoyer(); }
+});
+
 test("visites : Romain sans ressource ; Yoan sans clé = pas encore mesuré ; erreur dite", async () => {
   const romain = chargerClient({ id: "romain" });
   assert.equal(defautsDuClient(romain).stats, undefined);
   const yoan = chargerClient({ id: "yoan" });
   assert.deepEqual(defautsDuClient(yoan).stats.visites_ressources, {
     url: "https://ressources.yoanmottier.com/api/visites/", debut: yoan.ressources.compteur_depuis,
+    debut_message: yoan.ressources.compteur_message_depuis,
     cle_fichier: "/Users/Shared/studio-yoan/ressources.env", cle_variable: "VISITES_RESSOURCES_CLE",
   });
   const m = monde();

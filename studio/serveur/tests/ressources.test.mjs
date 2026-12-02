@@ -83,13 +83,13 @@ elif outil == "zernio.py" and cmd == "ressources":
          "message": None, "valide": False, "statut": "à vérifier", "en_ligne": False, "prete": False,
          "problemes": ["message pas validé par Yoan (ligne « Validé par Yoan » vide)"]},
         {"slug": "le-carnet", "titre": "Le carnet", "mot": "CARNET", "lien": "https://ressources.yoanmottier.com/le-carnet/",
-         "bouton": "Ouvrir", "message": "Voici le carnet.", "valide": True, "statut": "en ligne le 10/11/2026",
+         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/le-carnet/?d=1", "message_max_texte": 840, "message": "Voici le carnet.", "valide": True, "statut": "en ligne le 10/11/2026",
          "en_ligne": True, "prete": True, "problemes": []},
         {"slug": "la-grille", "titre": "La grille", "mot": "GRILLE", "lien": "https://ressources.yoanmottier.com/la-grille/",
-         "bouton": "Ouvrir", "message": "Voici la grille.", "valide": True, "statut": "en ligne le 18/11/2026",
+         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/la-grille/?d=1", "message_max_texte": 840, "message": "Voici la grille.", "valide": True, "statut": "en ligne le 18/11/2026",
          "en_ligne": True, "prete": True, "problemes": []},
         {"slug": "le-monteur", "titre": "Le monteur", "mot": "MONTEUR", "lien": "https://ressources.yoanmottier.com/le-monteur/",
-         "bouton": "Ouvrir la méthode", "message": "Salut {{first_name}}, voici les étapes.", "valide": valide_monteur(),
+         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1", "message_max_texte": 839, "message": "Salut {{first_name}}, voici les étapes.", "valide": valide_monteur(),
          "empreinte": "sha256:e000000000000001", "statut": "en ligne le 17/11/2026", "en_ligne": True, "prete": valide_monteur(),
          "problemes": [] if valide_monteur() else ["message pas validé par Yoan (ligne « Validé par Yoan » vide)"]}]}))
 elif outil == "zernio.py" and cmd in ("verifier", "publier"):
@@ -298,7 +298,10 @@ test("serveur yoan : la liste du récapitulatif garde une ressource en ligne au 
   assert.equal(par["le-monteur"].disponible, true);
   assert.equal(par["le-monteur"].a_valider, true);
   assert.equal(par["le-monteur"].message, "Salut [son prénom], voici les étapes.");
-  assert.equal(par["le-monteur"].bouton, "Ouvrir la méthode");
+  // Lien en clair (02/12/2026) : la ligne du lien et la place du texte, plus de bouton.
+  assert.ok(!("bouton" in par["le-monteur"]));
+  assert.equal(par["le-monteur"].ligne_lien, "Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1");
+  assert.equal(par["le-monteur"].message_max_texte, 839);
   assert.ok(!("empreinte" in par["le-monteur"]), "l'empreinte reste côté serveur");
   assert.equal(par["le-carnet"].a_valider, false);
   assert.equal(par["la-grille"].disponible, false);
@@ -321,7 +324,8 @@ test("serveur yoan : message pas validé : le récapitulatif le montre, le clic 
   assert.equal(r.statut, 200, r.texte);
   const e = r.json.elements[0];
   assert.equal(e.verdict, "OK", e.messages.join(" / "));
-  assert.deepEqual(e.message_dm, { mot: "MONTEUR", message: "Salut [son prénom], voici les étapes.", bouton: "Ouvrir la méthode", a_valider: true });
+  assert.deepEqual(e.message_dm, { mot: "MONTEUR", message: "Salut [son prénom], voici les étapes.", a_valider: true,
+    ligne_lien: "Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1", max: 839 });
   assert.equal(e.legende_modifiable, true);
   // Une retouche fausse (tiret long) : rien n'est écrit, rien ne part.
   const avant = appels().length;

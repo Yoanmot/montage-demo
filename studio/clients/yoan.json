@@ -22,7 +22,8 @@
   },
   "ressources": {
     "site": "https://ressources.yoanmottier.com",
-    "compteur_depuis": "2026-11-19"
+    "compteur_depuis": "2026-11-19",
+    "compteur_message_depuis": "2026-12-02"
   },
   "skill_carrousel": "carrousel-yoan",
   "monteur": "monteur-yoan",
@@ -30,6 +31,7 @@
   "ecran_partage": true,
   "planning_programmes": true,
   "changer_programmation": true,
+  "message_lien_en_clair": true,
   "reutiliser_brolls": true,
   "galerie_sons": true,
   "actions_directes": true,

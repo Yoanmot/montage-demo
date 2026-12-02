@@ -32,6 +32,7 @@
   "ecran_partage": false,
   "planning_programmes": true,
   "changer_programmation": true,
+  "message_lien_en_clair": false,
   "reutiliser_brolls": true,
   "galerie_sons": true,
   "actions_directes": true,

@@ -46,6 +46,12 @@ const RESSOURCE = `# Le modèle de tableur de suivi
 `;
 
 let racine, depot, media, log, config;
+// Le vrai fichier du client Yoan (message_lien_en_clair) : c'est son zernio.py qui tourne ici ; et le témoin, pour
+// le comportement coupé (le bouton, comme chez Romain), jamais Romain lui-même.
+const CLIENTS = path.resolve(ICI, '..', '..', 'clients');
+const YOAN = JSON.parse(fs.readFileSync(path.join(CLIENTS, 'yoan.json'), 'utf8'));
+const TEMOIN = JSON.parse(fs.readFileSync(path.join(CLIENTS, 'temoin.json'), 'utf8'));
+const LIEN_MONTEUR = '\n\nLe lien : https://ressources.yoanmottier.com/le-monteur/?d=1';
 const PRETES = [{ slug: 'le-tableur-de-suivi', titre: 'Le modèle de tableur de suivi', mot: 'TABLEUR' }];
 
 function ecrire(f, t) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); }
@@ -74,7 +80,7 @@ before(() => {
   process.env.STUDIO_RACINE = path.join(racine, 'racine');
   delete process.env.STUDIO_SIMULATION;
   config = {
-    depot_hoc: depot, depot_mac: depot, media, ressources: true,
+    depot_hoc: depot, depot_mac: depot, media, ressources: true, client: YOAN,
     publication: { heures_par_defaut: { reel: '18:30' }, jours_par_defaut: ['mardi'], simulation: true },
   };
   ecrire(path.join(depot, 'contenus', 'le-tableur-de-suivi', 'ressource.md'), RESSOURCE);
@@ -199,7 +205,7 @@ function ligneMonteur() {
   const f = JSON.parse(r.stdout.trim().split('\n').pop()).ressources.find((x) => x.slug === 'le-monteur');
   assert.equal(f.valide, false);
   return { slug: 'le-monteur', titre: 'Le monteur', mot: 'MONTEUR', disponible: true, a_valider: true,
-    message: f.message, bouton: f.bouton, empreinte: f.empreinte };
+    message: f.message, empreinte: f.empreinte, ligne_lien: f.ligne_lien, message_max_texte: f.message_max_texte };
 }
 
 describe('message pas validé et retouches au récapitulatif', { skip: SAUTER }, () => {
@@ -210,7 +216,10 @@ describe('message pas validé et retouches au récapitulatif', { skip: SAUTER },
     assert.equal(e.verdict, 'OK', e.messages.join(' / '));
     assert.equal(e.message_dm.a_valider, true);
     assert.equal(e.message_dm.message, 'Salut [son prénom], voici le tableur.');
-    assert.equal(e.message_dm.bouton, 'Ouvrir le tableur');
+    // Lien en clair (02/12/2026) : plus de bouton ; la ligne du lien et la place du texte viennent de zernio.py.
+    assert.ok(!('bouton' in e.message_dm), JSON.stringify(e.message_dm));
+    assert.equal(e.message_dm.ligne_lien, 'Le lien : https://ressources.yoanmottier.com/le-monteur/?d=1');
+    assert.equal(e.message_dm.max, 900 - '\n\nLe lien : https://ressources.yoanmottier.com/le-monteur/?d=1'.length);
     assert.equal(e.legende_modifiable, true);
     const grille = r.ressources.find((x) => x.slug === 'la-grille');
     assert.deepEqual(grille, { slug: 'la-grille', titre: 'La grille', mot: 'GRILLE', disponible: false, probleme: 'La page ne répond pas à son adresse.' });
@@ -237,7 +246,7 @@ describe('message pas validé et retouches au récapitulatif', { skip: SAUTER },
     assert.ok(pub.argv.includes('--legende-fichier'), pub.argv.join(' '));
   });
 
-  test('simulation : ce qui est montré est ce qui partirait, légende, message et bouton retouchés (pas ceux de la fiche)', async () => {
+  test('simulation : ce qui est montré est ce qui partirait, légende et message retouchés (pas ceux de la fiche), lien en clair', async () => {
     const fiche = path.join(depot, 'contenus', 'le-monteur', 'ressource.md');
     const avant = fs.readFileSync(fiche, 'utf8');
     const sorties = [];
@@ -247,23 +256,25 @@ describe('message pas validé et retouches au récapitulatif', { skip: SAUTER },
       legende: 'Commente MONTEUR, je t\'envoie tout.', message: 'Salut [son prénom], la méthode retouchée est là.', bouton: 'Voir  la méthode' } } });
     const x = c.resultats[0];
     assert.equal(x.statut, 'simulation', x.message);
+    // Le « bouton » envoyé par une ancienne page est ignoré : le message finit par la ligne du lien.
     assert.deepEqual(x.envoi, { legende: 'Commente MONTEUR, je t\'envoie tout.', mot: 'MONTEUR',
-      message: 'Salut [son prénom], la méthode retouchée est là.', bouton: 'Voir la méthode', plateformes: ['instagram'] });
+      message: 'Salut [son prénom], la méthode retouchée est là.' + LIEN_MONTEUR, plateformes: ['instagram'] });
     // Les requêtes exactes que publier aurait envoyées : rien de la fiche ne reste.
     const pub = sorties.find((y) => y.args[0] === 'publier');
     assert.ok(pub.args.includes('--message-fichier') && pub.args.includes('--legende-fichier'), pub.args.join(' '));
     assert.match(pub.sortie, /^SIMULATION_OK$/m);
     assert.match(pub.sortie, /"content": "Commente MONTEUR, je t'envoie tout\."/);
-    assert.match(pub.sortie, /"dmMessage": "Salut \{\{first_name\}\}, la méthode retouchée est là\."/);
-    assert.match(pub.sortie, /"title": "Voir la méthode"/);
+    assert.match(pub.sortie, /"dmMessage": "Salut \{\{first_name\}\}, la méthode retouchée est là\.\\n\\nLe lien : https:\/\/ressources\.yoanmottier\.com\/le-monteur\/\?d=1"/);
+    assert.ok(!pub.sortie.includes('"buttons"'), 'pas de bouton');
+    assert.match(pub.sortie, /"linkTracking": false/);
     assert.ok(!pub.sortie.includes('voici le tableur') && !pub.sortie.includes('Ouvrir le tableur'), 'ni message ni bouton de la fiche');
     assert.equal(fs.readFileSync(fiche, 'utf8'), avant, 'la fiche ne bouge pas en simulation');
     // Message pas retouché, mais à valider : celui de la fiche, tenu pour validé (le clic le valide), et montré.
     const r2 = await recap([{ slug: 'video-montee', quand: `${DANS_3_JOURS} 18:30`, ressource: 'le-monteur' }], config, { ressources: [ligneMonteur()] });
     const c2 = await confirmer(r2.recap_id, config, {});
     assert.equal(c2.resultats[0].statut, 'simulation', c2.resultats[0].message);
-    assert.equal(c2.resultats[0].envoi.message, 'Salut [son prénom], voici le tableur.');
-    assert.equal(c2.resultats[0].envoi.bouton, 'Ouvrir le tableur');
+    assert.equal(c2.resultats[0].envoi.message, 'Salut [son prénom], voici le tableur.' + LIEN_MONTEUR);
+    assert.ok(!('bouton' in c2.resultats[0].envoi));
     assert.equal(c2.resultats[0].envoi.legende, 'Commente MONTEUR et je t\'envoie la méthode.');
   });
 
@@ -299,10 +310,32 @@ describe('message pas validé et retouches au récapitulatif', { skip: SAUTER },
     const c = await confirmer(r.recap_id, reel, { executer: async (args, o) => {
       if (args[0] === 'verifier') return { code: 1, sortie: `LEGENDE (x, ${Array.from('Commente MONTEUR et je t\'envoie la méthode.').length} caractères) :\nCommente MONTEUR et je t'envoie la méthode.\nMOT MONTEUR\nBLOQUE ressource le-monteur : message pas validé par Yoan (ligne « Validé par Yoan » vide)\n` };
       return executer(args, o);
-    }, textes: { 'video-montee': { bouton: 'Un texte de bouton beaucoup trop long' } } });
+    }, textes: { 'video-montee': { message: 'x'.repeat(r.elements[0].message_dm.max + 1) } } });
+    assert.equal(c.resultats[0].statut, 'bloque');
+    assert.match(c.resultats[0].message, new RegExp(`message est trop long \\(${r.elements[0].message_dm.max + 1} caractères, ${r.elements[0].message_dm.max} au plus\\)`));
+    assert.deepEqual(vus, [], 'ni écriture ni envoi');
+  });
+
+  test('client témoin (réglage coupé, comme Romain) : le bouton reste, montré et contrôlé', async () => {
+    const temoin = { ...config, client: TEMOIN, publication: { ...config.publication, simulation: false } };
+    const ligne = { ...ligneMonteur(), bouton: 'Ouvrir la méthode' };
+    delete ligne.ligne_lien; delete ligne.message_max_texte;
+    const r = await recap([{ slug: 'video-montee', quand: `${DANS_3_JOURS} 18:30`, ressource: 'le-monteur' }], temoin, { ressources: [ligne] });
+    const e = r.elements[0];
+    assert.equal(e.message_dm.bouton, 'Ouvrir la méthode');
+    assert.ok(!('ligne_lien' in e.message_dm));
+    assert.equal(r.ressources[0].bouton, 'Ouvrir la méthode');
+    const vus = [];
+    const leg = 'Commente MONTEUR et je t\'envoie la méthode.';
+    const c = await confirmer(r.recap_id, temoin, { executer: async (args) => {
+      vus.push(args);
+      if (args[0] === 'verifier') return { code: 1, sortie: `LEGENDE (x, ${Array.from(leg).length} caractères) :\n${leg}\nMOT MONTEUR\nBLOQUE ressource le-monteur : message pas validé par Yoan (ligne « Validé par Yoan » vide)\n` };
+      return { code: 0, sortie: 'OK\n' };
+    },
+      textes: { 'video-montee': { bouton: 'Un texte de bouton beaucoup trop long' } } });
     assert.equal(c.resultats[0].statut, 'bloque');
     assert.match(c.resultats[0].message, /bouton est trop long/);
-    assert.deepEqual(vus, [], 'ni écriture ni envoi');
+    assert.ok(!vus.some((a) => a[0] !== 'verifier'), 'ni écriture ni envoi');
   });
 
   test('pour de vrai : légende et message retouchés enregistrés (et poussés) avant l\'envoi, puis revérifiés', async () => {

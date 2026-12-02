@@ -29,8 +29,8 @@ def liee(c):
         return json.load(open(os.path.join(D, "contenus", c, "ressource-liee.json")))
     except Exception:
         return None
-CONTENUS = {"reel-a": {"mot": "SOVO", "message": "Salut {{first_name}}, voici Sovo.", "bouton": "Télécharger", "valide": True, "propre": False},
-            "reel-b": {"mot": "DICTEE", "message": "Salut {{first_name}}, voici la dictée.", "bouton": "Télécharger", "valide": False, "propre": True}}
+CONTENUS = {"reel-a": {"mot": "SOVO", "message": "Salut {{first_name}}, voici Sovo.", "valide": True, "propre": False},
+            "reel-b": {"mot": "DICTEE", "message": "Salut {{first_name}}, voici la dictée.", "valide": False, "propre": True}}
 if outil == "ressource.py" and cmd == "lister":
     print(json.dumps({"version": 1, "site": "https://ressources.yoanmottier.com", "ressources": [
         {"slug": "sovo", "titre": "Arrête de taper, parle", "statut": "en ligne le 22/11/2026", "fiche": True, "brouillon": False,
@@ -41,12 +41,12 @@ elif outil == "zernio.py" and cmd == "ressources":
     for c in sorted(os.listdir(os.path.join(D, "contenus"))):
         l = liee(c)
         if l and l.get("ressource") == "sovo":
-            x = dict(CONTENUS.get(c, {"mot": "SOVO", "message": "Salut {{first_name}}, voici Sovo.", "bouton": "Télécharger", "valide": True, "propre": False}))
+            x = dict(CONTENUS.get(c, {"mot": "SOVO", "message": "Salut {{first_name}}, voici Sovo.", "valide": True, "propre": False}))
             x.update({"contenu": c, "empreinte": "sha256:%016x" % (len(c)), "offert": c == "reel-publie", "problemes": [] if x["valide"] else ["message pas validé par Yoan (ligne « Validé par Yoan » vide)"]})
             contenus.append(x)
     print(json.dumps({"version": 1, "liaisons": 1, "ressources": [
         {"slug": "sovo", "titre": "Ressource gratuite : Arrête de taper, parle", "mot": "SOVO", "lien": "https://ressources.yoanmottier.com/sovo/",
-         "bouton": "Télécharger", "message": "Salut {{first_name}}, voici Sovo.", "valide": True, "empreinte": "sha256:0000000000000001",
+         "ligne_lien": "Le lien : https://ressources.yoanmottier.com/sovo/?d=1", "message_max_texte": 845, "message": "Salut {{first_name}}, voici Sovo.", "valide": True, "empreinte": "sha256:0000000000000001",
          "statut": "en ligne le 22/11/2026", "en_ligne": True, "prete": True, "problemes": [], "contenus": contenus}]}))
 elif outil == "zernio.py" and cmd == "relier":
     c, r = sys.argv[2], sys.argv[sys.argv.index("--ressource") + 1]
@@ -170,7 +170,8 @@ test("relier puis délier depuis le dossier : l'outil écrit, rien chez Zernio, 
   const a = appels().slice(n).find((x) => x.argv[0] === "relier");
   assert.deepEqual(a.argv.slice(0, 5), ["relier", "reel-c", "--ressource", "sovo", "--pousser"]);
   assert.ok(a.argv.includes("--valider") && a.argv.includes("--empreinte"), a.argv.join(" "));
-  assert.deepEqual(a.entree, { message: "Salut [son prénom], la voici.", bouton: "Ouvrir", mot: "parle" });
+  // Lien en clair (02/12/2026) : le « bouton » d'une ancienne page n'est plus transmis à l'outil.
+  assert.deepEqual(a.entree, { message: "Salut [son prénom], la voici.", mot: "parle" });
   assert.deepEqual(a.ecriture, [], "jamais l'autorisation d'écrire chez Zernio");
   assert.equal((await carte("reel-c")).ressource_slug, "sovo");
   // Un mot refusé par l'outil : une phrase claire, rien d'écrit.
@@ -196,7 +197,8 @@ test("récapitulatif : la ressource reliée est choisie d'office, avec le mot et
   const e = r.json.elements[0];
   assert.equal(e.ressource, "sovo");
   assert.equal(e.ressource_par_defaut, true);
-  assert.deepEqual(e.message_dm, { mot: "DICTEE", message: "Salut [son prénom], voici la dictée.", bouton: "Télécharger", a_valider: true, mot_modifiable: true });
+  assert.deepEqual(e.message_dm, { mot: "DICTEE", message: "Salut [son prénom], voici la dictée.", a_valider: true, mot_modifiable: true,
+    ligne_lien: "Le lien : https://ressources.yoanmottier.com/sovo/?d=1", max: 845 });
   const v = appels().filter((x) => x.argv[0] === "verifier" && x.argv[1] === "reel-b").pop();
   assert.ok(v.argv.includes("--ressource") && v.argv[v.argv.indexOf("--ressource") + 1] === "sovo");
   const sans = (await requete("/api/publication/recap", { methode: "POST", corps: { elements: [{ slug: "reel-b", quand: `${DANS_3_JOURS} 18:30`, ressource: "" }] } })).json.elements[0];

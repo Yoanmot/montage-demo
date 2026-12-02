@@ -33,13 +33,13 @@ const ETATS_RESSOURCE = {
 };
 // Les contrôles d'un mot, d'un message ou d'un bouton de ressource (mêmes règles que le récapitulatif et l'outil :
 // le mot trop courant n'est connu que de l'outil, qui le refuse à l'enregistrement).
-function erreurChampRessource(nom, valeur) {
+function erreurChampRessource(nom, valeur, maxMessage = 640) {
   const v = nom === "bouton" ? String(valeur).split(/\s+/).filter(Boolean).join(" ") : String(valeur).trim();
   if (nom === "mot") return !v ? "Il faut un mot à commenter." : /^[A-Z]{5,14}$/.test(v.toUpperCase()) ? null : "Le mot doit être un seul mot sans accent, de 5 à 14 lettres.";
   if (!v) return nom === "bouton" ? "Le bouton a besoin d'un texte." : "Le message ne peut pas être vide.";
   if (v.includes("\u2014")) return `${nom === "bouton" ? "Le texte du bouton" : "Le message"} contient un tiret long : remplace-le par une virgule ou deux points.`;
   const n = nom === "message" ? v.replace(/\[\s*son\s+pr[ée]nom\s*\]/gi, "{{first_name}}").length : v.length;
-  const max = nom === "message" ? 640 : 20;
+  const max = nom === "message" ? maxMessage : 20;
   return n > max ? `${nom === "bouton" ? "Le texte du bouton" : "Le message"} est trop long (${n} caractères, ${max} au plus).` : null;
 }
 
@@ -1283,7 +1283,7 @@ export class Vue {
     const nomPeriode = p.id === "1m" ? "le dernier mois" : `les ${p.nom}`;
     // Une card : son titre, le chiffre de la période, une ligne de lecture, ses barres. cumul : faux pour les comptes
     // touchés (une personne touchée deux semaines compte deux fois si on additionne) : on montre la moyenne par semaine.
-    const carte = ({ cle, titre, un, plusieurs, cumul = true, absent, etat = null, depuis = null }) => {
+    const carte = ({ cle, titre, un, plusieurs, cumul = true, absent, etat = null, depuis = null, sous = null }) => {
       const unite = (n) => `${nombreFr(n)} ${n > 1 ? plusieurs : un}`;
       const tete = el("h4", { class: "tb-titre" }, titre);
       if (etat) return el("section", { class: "tb-carte", "aria-label": titre }, tete, etat);
@@ -1302,6 +1302,7 @@ export class Vue {
       if (depuis) lecture.push(`${lecture.length ? ", " : ""}comptées depuis le ${depuis}`);
       return el("section", { class: "tb-carte", "aria-label": titre }, tete, total,
         (lecture.length || ecart) ? el("p", { class: "tb-lecture" }, lecture.join(""), lecture.length && ecart ? ", " : "", ecart) : null,
+        sous ? sous() : null,
         chiffre === null && sansSemaines ? null : barresSemaines(r.barres, { unite, absent, titre }));
     };
     const vr = st.visites_ressources || { etat: "sans" };
@@ -1317,7 +1318,15 @@ export class Vue {
       carte({ cle: "likes", titre: "Likes", un: "like", plusieurs: "likes" }),
       carte({ cle: "visites_profil", titre: "Visites du profil", un: "visite", plusieurs: "visites" }),
       carte({ cle: "visites_ressources", titre: "Visites des ressources gratuites", un: "visite", plusieurs: "visites", absent: "pas encore mesuré", etat: etatVisites,
-        depuis: vr.etat === "ok" && vr.depuis ? dateCourte(vr.depuis).replace(/\.$/, "") : null }));
+        depuis: vr.etat === "ok" && vr.depuis ? dateCourte(vr.depuis).replace(/\.$/, "") : null,
+        // Les visites venues du message privé du mot en commentaire (lien en clair, 02/12/2026), là où le compteur les distingue.
+        sous: vr.etat === "ok" && vr.message_depuis ? () => {
+          const m = resumer(semaines, idPeriode, "visites_ressources_message");
+          if (m.total === null) return null;
+          const debutPeriode = m.barres[0]?.debut || "";
+          return el("p", { class: "tb-lecture tb-message" }, el("strong", {}, `dont ${nombreFr(m.total)}`), " depuis le message privé",
+            vr.message_depuis > debutPeriode ? `, compté depuis le ${dateCourte(vr.message_depuis).replace(/\.$/, "")}` : "");
+        } : null }));
     return this.bloc(titreBloc, el("div", {},
       el("div", { class: "tb-barre" }, periodes, abonnes), note,
       vr.etat === "ok" && vr.phrase ? el("p", { class: "stats-note" }, vr.phrase) : null,
@@ -1869,7 +1878,7 @@ export class Vue {
     // 3. Le mot, le message envoyé, et si un post peut déjà l'offrir.
     const champs = [
       el("dt", {}, "Mot à commenter"), el("dd", {}, r.mot ? el("strong", { class: "mot-com" }, r.mot) : el("span", { class: "doux" }, "Pas encore choisi")),
-      el("dt", {}, "Message envoyé"), el("dd", {}, r.message ? el("div", { class: "res-message" }, el("p", {}, r.message), r.bouton ? el("span", { class: "res-bouton" }, r.bouton) : null) : el("span", { class: "doux" }, "Pas encore écrit")),
+      el("dt", {}, "Message envoyé"), el("dd", {}, r.message ? el("div", { class: "res-message" }, el("p", {}, (s.config?.lien_en_clair && r.message_final) || r.message), r.bouton ? el("span", { class: "res-bouton" }, r.bouton) : null) : el("span", { class: "doux" }, "Pas encore écrit")),
       el("dt", {}, r.mot_serveur ? "Envoi du lien" : "Pour un post"), el("dd", {}, r.mot_serveur
         // Mot posé par le serveur (Romain) : rien à choisir en postant, l'état vient du fichier des mots.
         ? el("span", { class: r.mot_serveur.etat === "branche" || r.mot_serveur.etat === "en_attente" ? "res-ok" : "doux" }, r.mot_serveur.texte)
@@ -1969,6 +1978,8 @@ export class Vue {
   motDuContenu(r, carte) {
     const s = this.studio;
     const serveur = s.config.ressources_mot === "serveur";
+    // Le lien en clair (studio de Yoan, 02/12/2026) : pas de champ « Bouton », la ligne du lien finit le message.
+    const clair = Boolean(s.config.lien_en_clair);
     const c = r.contenus.find((x) => x.slug === carte.slug) || { mot: r.mot, message: r.message, bouton: r.bouton, valide: r.valide, empreinte: r.empreinte, propre: false, offert: false, bloquants: [] };
     const delier = () => {
       const b = el("button", { class: "bouton bouton-discret", type: "button", html: `${icone("croix")}<span>Ne plus l'offrir avec ce contenu</span>` });
@@ -1986,7 +1997,7 @@ export class Vue {
       return this.bloc("Le mot en commentaire de ce contenu", el("div", {},
         el("dl", { class: "recap-champs res-champs" },
           el("dt", {}, "Mot à commenter"), el("dd", {}, c.mot ? el("strong", { class: "mot-com" }, c.mot) : el("span", { class: "doux" }, "Aucun")),
-          el("dt", {}, "Message envoyé"), el("dd", {}, el("div", { class: "res-message" }, el("p", {}, c.message || ""), c.bouton ? el("span", { class: "res-bouton" }, c.bouton) : null))),
+          el("dt", {}, "Message envoyé"), el("dd", {}, el("div", { class: "res-message" }, el("p", {}, (clair && c.message_final) || c.message || ""), c.bouton ? el("span", { class: "res-bouton" }, c.bouton) : null))),
         el("p", { class: "vide-doux" }, serveur
           ? "Ce mot est déjà branché sur ta vidéo : ce mot et ce message sont partis avec elle, ils ne se changent plus ici."
           : "Ton post l'offre déjà : ce mot et ce message sont partis avec lui, ils ne se changent plus ici.")));
@@ -1997,7 +2008,7 @@ export class Vue {
         : el("input", { type: "text", class: `champ res-texte res-texte-${nom}`, value: valeur || "", "aria-label": label });
       const err = el("p", { class: "recap-champ-erreur", role: "alert", hidden: true });
       const verifier = () => {
-        const x = erreurChampRessource(nom, n.value);
+        const x = erreurChampRessource(nom, n.value, clair && r.message_max_texte ? r.message_max_texte : 640);
         err.textContent = x || ""; err.hidden = !x; n.classList.toggle("faux", Boolean(x));
         if (x) erreurs.set(nom, x); else erreurs.delete(nom);
         enregistrer.disabled = erreurs.size > 0 || !change();
@@ -2008,14 +2019,14 @@ export class Vue {
     const enregistrer = el("button", { class: "bouton bouton-plein", type: "button", html: `<span>Enregistrer</span>` });
     const mot = champ("mot", c.mot, { label: "Mot à commenter sous ce contenu" });
     const message = champ("message", c.message, { multi: true, label: "Message privé envoyé à ceux qui commentent le mot" });
-    const bouton = champ("bouton", c.bouton, { label: "Texte du bouton du message" });
-    const tous = [mot, message, bouton];
+    const bouton = clair ? null : champ("bouton", c.bouton, { label: "Texte du bouton du message" });
+    const tous = [mot, message, ...(bouton ? [bouton] : [])];
     const change = () => tous.some((x) => x.n.value !== x.initiale) || !c.valide || (serveur && c.mot_serveur?.etat !== "en_attente");
     for (const x of tous) x.verifier();
     enregistrer.addEventListener("click", async () => {
       enregistrer.disabled = true;
       try {
-        await this.api.relierRessource(carte.slug, r.slug, { mot: mot.n.value.trim().toUpperCase(), message: message.n.value, bouton: bouton.n.value, empreinte: c.empreinte });
+        await this.api.relierRessource(carte.slug, r.slug, { mot: mot.n.value.trim().toUpperCase(), message: message.n.value, ...(bouton ? { bouton: bouton.n.value } : {}), empreinte: c.empreinte });
         this.edition = null;
         annoncer(serveur ? "C'est enregistré : ce mot attend ta vidéo qui l'annonce, avec ce message." : "C'est enregistré : c'est ce message qui part avec ce contenu.");
         this.afficher();
@@ -2026,9 +2037,10 @@ export class Vue {
         ? "Ceux qui commentent ce mot sous ce contenu reçoivent cette page. Chaque contenu qui l'offre a son mot et son message : les changer ici ne touche pas aux autres."
         : "Ceux qui commentent ce mot sous ce contenu reçoivent cette page. Les changer ici ne touche que ce contenu."),
       el("label", { class: "res-champ" }, el("span", {}, "Mot à commenter"), mot.n), mot.err,
-      el("label", { class: "res-champ res-champ-long" }, el("span", {}, "Message privé qu'ils reçoivent"), message.n), message.err,
-      el("p", { class: "recap-dm-aide doux" }, "[son prénom] est remplacé par le prénom de la personne qui commente."),
-      el("label", { class: "res-champ" }, el("span", {}, "Bouton"), bouton.n), bouton.err,
+      el("label", { class: "res-champ res-champ-long" }, el("span", {}, "Message privé qu'ils reçoivent"), message.n),
+      clair && r.ligne_lien ? el("p", { class: "recap-dm-lien" }, r.ligne_lien) : null, message.err,
+      el("p", { class: "recap-dm-aide doux" }, clair ? "[son prénom] est remplacé par le prénom de la personne qui commente. La ligne du lien finit toujours le message : elle ne se retouche pas." : "[son prénom] est remplacé par le prénom de la personne qui commente."),
+      bouton ? el("label", { class: "res-champ" }, el("span", {}, "Bouton"), bouton.n) : null, bouton ? bouton.err : null,
       // Un seul état (22/11/2026) : avant, « Pas encore validé » et « Prête » s'affichaient l'un sous l'autre.
       (c.bloquants || []).length ? el("ul", { class: "res-liste" }, ...c.bloquants.map((x) => el("li", {}, x))) : null,
       !r.repond ? el("p", { class: "doux" }, "Pas encore offerte : la page doit d'abord répondre à son adresse.")
