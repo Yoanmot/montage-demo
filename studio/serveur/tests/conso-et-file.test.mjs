@@ -54,7 +54,8 @@ test("conso : l'événement réel donne un pourcentage (la fenêtre la plus remp
   e.unifiedWindows.seven_day.resetsAt = s(t0 + 60e3);
   c.noter(e);
   v = c.vue(t0 + 2 * 60e3);
-  assert.match(v.phrase, /^Claude : 33 % de ta limite, remise à zéro vers \d+ h/);
+  // Lancé après 19 h, la remise de la fenêtre de 5 h tombe le lendemain : « demain vers ».
+  assert.match(v.phrase, /^Claude : 33 % de ta limite, remise à zéro (demain )?vers \d+ h/);
   // Les deux fenêtres passées : plus rien.
   assert.equal(c.vue(t0 + 3 * H), null);
 });

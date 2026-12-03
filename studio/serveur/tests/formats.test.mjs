@@ -26,3 +26,12 @@ test("formats : seuls reel et carrousel ont un onglet ; story et YouTube sont pr
   assert.equal(plateformeDe({ format: "youtube" }), "youtube");
   assert.equal(plateformeDe({ format: "reel", plateforme: "youtube" }), "youtube", "la plateforme écrite sur le contenu l'emporte");
 });
+
+test("icônes : le thème de Romain a ses dessins (R4) pour reel et carrousel, Yoan et le témoin gardent les communs", () => {
+  for (const id of ["reel", "carrousel"]) {
+    assert.notEqual(svgFormat(id, 14, "romain"), svgFormat(id, 14, "yoan"), `${id} : dessin propre à Romain`);
+    assert.equal(svgFormat(id, 14, "yoan"), svgFormat(id), `${id} : Yoan inchangé`);
+    assert.equal(svgFormat(id, 14, "temoin"), svgFormat(id));
+  }
+  assert.equal(svgFormat("story", 14, "romain"), svgFormat("story"), "un format absent du jeu garde le dessin commun");
+});

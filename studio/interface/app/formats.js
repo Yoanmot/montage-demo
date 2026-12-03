@@ -24,8 +24,20 @@ const DESSINS = {
   story: '<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5.6 2.5" transform="rotate(-80 8 8)"/><circle cx="8" cy="8" r="2.3" fill="currentColor"/>',
   youtube: '<path d="M6.2 4.9v6.2L11.4 8z" fill="currentColor"/>',
 };
-export function svgFormat(id, taille = 14) {
-  return `<svg class="ico-format" width="${taille}" height="${taille}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${DESSINS[id] || DESSINS.reel}</svg>`;
+// Un jeu de dessins propre à un thème de client (03/12/2026, maquette R4 de Romain) : plus pleins et plus épais, à la
+// graisse de ses titres (cadre et lecture pour le reel, pile de slides pleine pour le carrousel). Un format absent du jeu
+// garde le dessin commun ; un thème sans jeu garde tout.
+const DESSINS_THEME = {
+  romain: {
+    reel: '<rect x="1.8" y="1.8" width="12.4" height="12.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M6.3 5.1v5.8l4.8-2.9z" fill="currentColor"/>',
+    carrousel: '<rect x="1.4" y="4.2" width="9.4" height="10.4" rx="1.6" fill="currentColor"/><path d="M5 1.8h7.4a1.8 1.8 0 0 1 1.8 1.8v8.2" fill="none" stroke="currentColor" stroke-width="1.9"/>',
+  },
+};
+// Le thème de la page : celui que le serveur pose sur <html data-theme-client>. Hors page (tests), aucun.
+const themeDeLaPage = () => globalThis.document?.documentElement?.dataset?.themeClient || "";
+export function svgFormat(id, taille = 14, theme = themeDeLaPage()) {
+  const dessin = DESSINS_THEME[theme]?.[id] || DESSINS[id] || DESSINS.reel;
+  return `<svg class="ico-format" width="${taille}" height="${taille}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${dessin}</svg>`;
 }
 
 // Le filtre des onglets, en choix multiple (03/12/2026). Vide = « Tout ». Depuis « Tout », un clic sur un format l'isole

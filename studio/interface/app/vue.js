@@ -1271,9 +1271,14 @@ export class Vue {
     const periodes = el("div", { class: "tb-periodes", role: "group", "aria-label": "Période" },
       ...PERIODES.map((p) => el("button", { type: "button", class: "tb-periode", "aria-pressed": String(p.id === idPeriode), onclick: () => choisir(p.id) }, p.nom)));
     const v = st.variation_abonnes;
-    const abonnes = el("p", { class: "tb-abonnes" },
-      el("strong", {}, nombreFr(st.abonnes) ?? "pas de chiffre"), typeof st.abonnes === "number" ? (st.abonnes > 1 ? " abonnés" : " abonné") : " pour tes abonnés",
-      v ? el("span", { class: `evolution ${v.valeur > 0 ? "hausse" : v.valeur < 0 ? "baisse" : ""}` }, ` ${v.valeur > 0 ? "+" : ""}${nombreFr(v.valeur)}`,
+    // Chaque morceau dans son élément (même texte) : un thème peut en faire une plaque, chiffre par chiffre dans sa case
+    // (tb-case, tb-case-espace), « abonnés » et la hausse en étiquettes (thème de Romain). Sans règle, rien ne change.
+    const aNombre = typeof st.abonnes === "number";
+    const total = nombreFr(st.abonnes);
+    const abonnes = el("p", { class: `tb-abonnes${aNombre ? " tb-abonnes-nombre" : ""}` },
+      el("strong", {}, ...(aNombre ? [...total].map((ch) => el("span", { class: /\d/.test(ch) ? "tb-case" : "tb-case-espace" }, ch)) : ["pas de chiffre"])),
+      el("span", { class: "tb-ab-mot" }, aNombre ? (st.abonnes > 1 ? " abonnés" : " abonné") : " pour tes abonnés"),
+      v ? el("span", { class: `evolution ${v.valeur > 0 ? "hausse" : v.valeur < 0 ? "baisse" : ""}` }, el("span", { class: "tb-ab-n" }, ` ${v.valeur > 0 ? "+" : ""}${nombreFr(v.valeur)}`),
         el("span", { class: "doux" }, v.partielle ? ` depuis le ${dateCourte(v.depuis)}` : " en 30 jours")) : null);
     const quand = st.chiffres_du || st.maj;
     const note = el("p", { class: "stats-note" },

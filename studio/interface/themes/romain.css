@@ -1,84 +1,405 @@
-/* Thème « romain » du studio. Couleurs et polices de fitavecromain.com (papier, noir, orange #F15A24,
-   Manrope pour tout, FAR Titres seulement pour le nom du studio et le titre du fichier ouvert).
-   L'orange est réservé à ce qui attend Romain et au bouton qui fait partir une publication.
-   Ce qui le distingue du studio de Yoan (même base, style.css) : titres FAR Titres italiques 900 en capitales,
-   « STUDIO. » avec le point orange, orange vif #F15A24, arrondis souples (12 / 9 / 6 px), formats en bleu et vert
-   (repérage d'un coup d'œil), nombres en Manrope.
-   Un thème définit les polices et les variables de :root (clair, sombre par préférence système et
-   [data-theme]) ; style.css ne fait que les utiliser. Le serveur sert themes/<theme du client>.css. */
+/* Studio de Romain (@fitavecromain) : maquette R4 choisie par Yoan le 03/12/2026 (maquette, mesures et raisons dans
+   execution/studio-yoan/maquettes-ui/romain/notes-r4.md). La DA de fitavecromain.com avec la retenue du studio de Yoan :
+   une seule voix forte par écran.
+   - Sombre (Mac en sombre, ou ?theme=dark) : quatre plans de noir neutre (#0C0C0C centre et barre, #131313 colonnes et
+     cartes de chiffres, #1A1A1A socle des cartes de contenu, #242424 survol et choix) ; la profondeur vient des plans,
+     le centre est le plus sombre pour que les cartes de chiffres s'y posent sans bord appuyé. Craie #F3F3F3.
+   - Clair (Mac en clair, ou ?theme=light) : le même langage sur papier (#FAF8F5 centre, #F2EFEA colonnes, #E9E5DE socle),
+     encre #151515.
+   - Orange #F15A24, une seule signification : ce qui attend Romain (bouton du haut, étiquette « attend ta réponse »,
+     compteur de la Galerie, encart du chat, fichier à relire). Le pavé orange plein se pose sur sa marche braise (le
+     motif de ses reels). Focus, sélection et graphiques restent en craie (encre en clair).
+   - FAR Titres italique seulement là où c'est un titre (logo « STUDIO. », titre de page, titres de bloc, titre du chat,
+     « Tout ») ; Manrope partout ailleurs, rubriques en petites capitales grises.
+   - Repères de format partagés avec le studio de Yoan : fond Instagram dosé à 17-21 % sur les cartes de ce qui part sur
+     Instagram, pastille au dégradé d'Instagram avec les dessins de R4 (formats.js, jeu « romain »), jauge de la limite
+     Claude, quatre crochets sur une carte qui vient d'arriver, compteur d'abonnés en plaque basse.
+   Le serveur charge ce fichier AVANT style.css : les règles de forme sont préfixées par :root[data-theme-client]
+   (posé par le serveur sur <html>) pour l'emporter sur la base sans !important. */
 
 @font-face { font-family: "Manrope"; src: url("/app/polices/manrope.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
 @font-face { font-family: "FAR Titres"; src: url("/app/polices/far-titres-italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
 
+/* ---------- Couleurs : clair (papier) ---------- */
 :root {
-  --fond: #F5F3EF;
-  --fond-2: #ECE8E1;
-  --fond-3: #E4DFD6;
-  --surface: #FFFFFF;
+  --surface: #FAF8F5;
+  --fond: #F2EFEA;
+  --fond-2: #E9E5DE;
+  --fond-3: #DFDAD1;
   --encre: #151515;
-  --encre-2: #57534E;
-  --encre-3: #6B645D;
-  --trait: #E4E0D8;
-  --trait-fort: #C9C3BA;
-  --trait-champ: #8A8279;
-  --inverse: #FFFFFF;
+  --encre-2: #4F4B46;
+  --encre-3: #635D56;
+  --zero: #6B655E;
+  --trait: rgb(21 21 21 / .10);
+  --trait-fort: rgb(21 21 21 / .20);
+  --trait-champ: #857D74;
+  --inverse: #FAF8F5;
   --orange: #F15A24;
-  --orange-encre: #AE3E0E;
-  --focus: #AE3E0E;
-  --orange-pale: #FCEDE6;
+  --orange-survol: #FF6A36;
+  --braise: #B8400F;
+  --orange-encre: #A63A0C;
+  --focus: #151515;
+  --orange-pale: #FBE7DD;
   --sur-orange: #111111;
-  --reel: #3A55C8;
-  --reel-pale: #E7EBFA;
-  --carrousel: #0D735D;
-  --carrousel-pale: #DDF1EB;
-  --reel-fond: #EAEEFB;
-  --carrousel-fond: #E2F3ED;
+  --reel: #4F4B46; --reel-pale: #EADFE3;
+  --carrousel: #4F4B46; --carrousel-pale: #EADFE3;
+  --reel-fond: #EEE2E2; --carrousel-fond: #EEE2E2;
   --vert: #2F6B3A; --vert-pale: #E5EFE6;
-  --ambre: #8A5A00; --ambre-pale: #FBEFD5;
-  --rouge: #A3261B; --rouge-pale: #FBE3DF;
-  --ombre: 0 18px 50px -12px rgb(30 20 10 / 0.28), 0 4px 12px -4px rgb(30 20 10 / 0.12);
-  --ombre-pop: 0 10px 30px -8px rgb(30 20 10 / 0.25);
-  --rayon: 12px;
-  --rayon-petit: 9px;
-  --rayon-mini: 6px;
+  --ambre: #7F5200; --ambre-pale: #F5EACD;
+  --rouge: #A3261B; --rouge-pale: #F8E0DB;
+  --ombre: 0 18px 50px -12px rgb(30 20 10 / .26), 0 4px 12px -4px rgb(30 20 10 / .12);
+  --ombre-pop: 0 10px 30px -8px rgb(30 20 10 / .24);
+  /* Instagram : le dégradé du logo (pastille pleine), et dosé en fond de carte. */
+  --ig-logo: radial-gradient(circle at 28% 108%, #FEDA75 0%, #FA7E1E 22%, #D62976 48%, #962FBF 72%, #4F5BD5 100%);
+  --ig-fond: linear-gradient(100deg, rgb(254 218 117 / .30) 0%, rgb(250 126 30 / .16) 24%, rgb(214 41 118 / .14) 52%, rgb(150 47 191 / .14) 78%, rgb(79 91 213 / .14) 100%);
+  --ig-bord: rgb(214 41 118 / .22);
+  --yt: #FF0000;
+  --yt-fond: linear-gradient(100deg, rgb(255 0 0 / .16) 0%, rgb(255 0 0 / .06) 100%);
+  --yt-bord: rgb(255 0 0 / .26);
+  --voile: rgb(21 21 21 / .04);
+  --bord-survol: rgb(21 21 21 / .45);
+  --etiquette-fond: rgb(250 248 245 / .78);
+  --barre: #7A746D;
+  --barre-vide: rgb(21 21 21 / .12);
+  --bulle: #E2DDD5;
+  --case-fil: rgb(250 248 245 / .9);
+  --rayon: 10px;
+  --rayon-petit: 8px;
+  --rayon-mini: 5px;
   --texte: "Manrope", system-ui, -apple-system, sans-serif;
   --titres: "FAR Titres", "Manrope", sans-serif;
   --titres-style: italic;
   --titres-graisse: 900;
   --titres-casse: uppercase;
-  --titres-interlettrage: -0.01em;
-  --titre-taille: 30px;
-  --titre-interligne: 1.04;
-  --mot-taille: 22px;
+  --titres-interlettrage: -0.005em;
+  --titre-taille: 28px;
+  --titre-interligne: 1.05;
+  --mot-taille: 23px;
   --chiffres: "Manrope", system-ui, sans-serif;
   --courbe: cubic-bezier(0.16, 1, 0.3, 1);
   --arbre-l: 312px;
   --chat-l: 384px;
   color-scheme: light;
 }
+
+/* ---------- Couleurs : sombre, R4 (Mac en sombre, ou ?theme=dark) ---------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --fond: #111111; --fond-2: #191919; --fond-3: #232323; --surface: #1C1C1C;
-    --encre: #F3F3F3; --encre-2: #BDB8B1; --encre-3: #9A948D;
-    --trait: #2C2C2C; --trait-fort: #444240; --trait-champ: #6F6A64; --inverse: #111111;
-    --orange-encre: #FF8A5C; --focus: #F15A24; --orange-pale: #2E1A10;
-    --reel: #9AABFF; --reel-pale: #1B2140; --carrousel: #5ED3B6; --carrousel-pale: #102923;
-    --reel-fond: #1A1F36; --carrousel-fond: #13261F;
-    --vert: #8FD19A; --vert-pale: #16261A; --ambre: #F2C46B; --ambre-pale: #2B2210; --rouge: #FF9A8C; --rouge-pale: #2E1512;
-    --ombre: 0 18px 50px -12px rgb(0 0 0 / 0.7), 0 4px 12px -4px rgb(0 0 0 / 0.5);
-    --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / 0.7);
+    --surface: #0C0C0C; --fond: #131313; --fond-2: #1A1A1A; --fond-3: #242424;
+    --encre: #F3F3F3; --encre-2: #B9B5B0; --encre-3: #959089; --zero: #959089;
+    --trait: rgb(243 243 243 / .08); --trait-fort: rgb(243 243 243 / .16); --trait-champ: #6F6A64; --inverse: #111111;
+    --orange-survol: #FF6A36; --braise: #B8400F;
+    --orange-encre: #FF8A5C; --focus: #F3F3F3; --orange-pale: #2A1710; --sur-orange: #111111;
+    --reel: #F3F3F3; --reel-pale: #2E1C26; --carrousel: #F3F3F3; --carrousel-pale: #2E1C26;
+    --reel-fond: #261A20; --carrousel-fond: #261A20;
+    --vert: #9BCB8F; --vert-pale: #16261A; --ambre: #F2C46B; --ambre-pale: #2B2210; --rouge: #FF9A8C; --rouge-pale: #2E1512;
+    --ombre: 0 18px 50px -12px rgb(0 0 0 / .75), 0 4px 12px -4px rgb(0 0 0 / .55);
+    --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / .75);
+    --ig-fond: linear-gradient(100deg, rgb(254 218 117 / .17) 0%, rgb(250 126 30 / .16) 24%, rgb(214 41 118 / .20) 52%, rgb(150 47 191 / .21) 78%, rgb(79 91 213 / .21) 100%);
+    --ig-bord: rgb(214 41 118 / .24);
+    --yt-fond: linear-gradient(100deg, rgb(255 0 0 / .26) 0%, rgb(255 0 0 / .11) 100%);
+    --voile: rgb(243 243 243 / .05);
+    --bord-survol: rgb(243 243 243 / .42);
+    --etiquette-fond: rgb(10 10 10 / .55);
+    --barre: #8F8A84;
+    --barre-vide: rgb(243 243 243 / .14);
+    --bulle: #232323;
+    --case-fil: rgb(0 0 0 / .8);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --fond: #111111; --fond-2: #191919; --fond-3: #232323; --surface: #1C1C1C;
-  --encre: #F3F3F3; --encre-2: #BDB8B1; --encre-3: #9A948D;
-  --trait: #2C2C2C; --trait-fort: #444240; --trait-champ: #6F6A64; --inverse: #111111;
-  --orange-encre: #FF8A5C; --focus: #F15A24; --orange-pale: #2E1A10;
-  --reel: #9AABFF; --reel-pale: #1B2140; --carrousel: #5ED3B6; --carrousel-pale: #102923;
-  --reel-fond: #1A1F36; --carrousel-fond: #13261F;
-  --vert: #8FD19A; --vert-pale: #16261A; --ambre: #F2C46B; --ambre-pale: #2B2210; --rouge: #FF9A8C; --rouge-pale: #2E1512;
-  --ombre: 0 18px 50px -12px rgb(0 0 0 / 0.7), 0 4px 12px -4px rgb(0 0 0 / 0.5);
-  --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / 0.7);
+  --surface: #0C0C0C; --fond: #131313; --fond-2: #1A1A1A; --fond-3: #242424;
+  --encre: #F3F3F3; --encre-2: #B9B5B0; --encre-3: #959089; --zero: #959089;
+  --trait: rgb(243 243 243 / .08); --trait-fort: rgb(243 243 243 / .16); --trait-champ: #6F6A64; --inverse: #111111;
+  --orange-survol: #FF6A36; --braise: #B8400F;
+  --orange-encre: #FF8A5C; --focus: #F3F3F3; --orange-pale: #2A1710; --sur-orange: #111111;
+  --reel: #F3F3F3; --reel-pale: #2E1C26; --carrousel: #F3F3F3; --carrousel-pale: #2E1C26;
+  --reel-fond: #261A20; --carrousel-fond: #261A20;
+  --vert: #9BCB8F; --vert-pale: #16261A; --ambre: #F2C46B; --ambre-pale: #2B2210; --rouge: #FF9A8C; --rouge-pale: #2E1512;
+  --ombre: 0 18px 50px -12px rgb(0 0 0 / .75), 0 4px 12px -4px rgb(0 0 0 / .55);
+  --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / .75);
+  --ig-fond: linear-gradient(100deg, rgb(254 218 117 / .17) 0%, rgb(250 126 30 / .16) 24%, rgb(214 41 118 / .20) 52%, rgb(150 47 191 / .21) 78%, rgb(79 91 213 / .21) 100%);
+  --ig-bord: rgb(214 41 118 / .24);
+  --yt-fond: linear-gradient(100deg, rgb(255 0 0 / .26) 0%, rgb(255 0 0 / .11) 100%);
+  --voile: rgb(243 243 243 / .05);
+  --bord-survol: rgb(243 243 243 / .42);
+  --etiquette-fond: rgb(10 10 10 / .55);
+  --barre: #8F8A84;
+  --barre-vide: rgb(243 243 243 / .14);
+  --bulle: #232323;
+  --case-fil: rgb(0 0 0 / .8);
   color-scheme: dark;
+}
+
+/* ---------- Les quatre crochets : une carte qui vient d'arriver (jusqu'à son ouverture, 10 min au plus) ---------- */
+:root[data-theme-client] .ligne.recent::after {
+  content: ""; position: absolute; inset: -3px; pointer-events: none; --c: var(--encre); --l: 8px; --e: 1.5px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) top left / var(--e) var(--l),
+    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) top right / var(--e) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--e) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--e) var(--l);
+  background-repeat: no-repeat;
+}
+
+/* ---------- Base ---------- */
+:root[data-theme-client] body { caret-color: var(--encre); }
+:root[data-theme-client] :focus-visible { border-radius: var(--rayon-mini); }
+:root[data-theme-client] .bouton { border-radius: var(--rayon-petit); }
+:root[data-theme-client] .bouton-plein:hover:not(:disabled) { background: color-mix(in srgb, var(--encre) 88%, var(--surface)); }
+/* Le bouton qui fait partir une publication reste le pavé orange sur sa marche. */
+:root[data-theme-client] .bouton-accent { box-shadow: 0 2px 0 var(--braise); }
+:root[data-theme-client] .bouton-accent:hover:not(:disabled) { background: var(--orange-survol); border-color: var(--orange-survol); }
+:root[data-theme-client] input[type="checkbox"], :root[data-theme-client] input[type="radio"],
+:root[data-theme-client] .prise-tete input, :root[data-theme-client] .rp-case input { accent-color: var(--encre); }
+:root[data-theme-client] .apercu-curseur, :root[data-theme-client] .pj-progres { accent-color: var(--encre); }
+:root[data-theme-client] .msg-studio.partiel > :last-child::after { background: var(--encre); }
+
+/* ---------- Barre du haut ---------- */
+:root[data-theme-client] .barre { min-height: 54px; padding: 0 20px; gap: 14px; background: var(--surface); }
+:root[data-theme-client] .marque { align-items: center; gap: 0; }
+:root[data-theme-client] .marque .prenom { margin-left: 16px; padding-left: 14px; border-left: 1px solid var(--trait-fort); line-height: 20px; font-size: 14px; font-weight: 600; color: var(--encre-2); }
+:root[data-theme-client] .marque .etiquette-maquette { margin-left: 12px; }
+:root[data-theme-client] .barre-droite { gap: 14px; }
+:root[data-theme-client] .conso { color: var(--encre-2); }
+:root[data-theme-client] .conso-jauge { display: inline-block; width: 64px; height: 4px; margin-right: 10px; vertical-align: 3px; border-radius: 2px; background: var(--barre-vide); overflow: hidden; }
+:root[data-theme-client] .conso-jauge::before { content: ""; display: block; height: 100%; width: var(--pct); background: var(--encre); }
+:root[data-theme-client] .conso-proche .conso-jauge::before, :root[data-theme-client] .conso-atteinte .conso-jauge::before { background: var(--ambre); }
+:root[data-theme-client] .conso-pct { font-weight: 700; color: var(--encre); font-variant-numeric: tabular-nums; }
+:root[data-theme-client] .conso-proche .conso-pct, :root[data-theme-client] .conso-atteinte .conso-pct { color: var(--ambre); }
+:root[data-theme-client] .file-bouton { height: 34px; border-radius: var(--rayon-mini); border-color: var(--trait-fort); background: transparent; color: var(--encre-2); }
+:root[data-theme-client] .file-bouton:hover { background: var(--fond-3); color: var(--encre); }
+/* Ce qui attend sa réponse : le seul pavé orange plein de l'écran, sur sa marche braise ; au survol il monte d'un cran. */
+:root[data-theme-client] .file-bouton.a-toi { margin-bottom: 2px; border-color: transparent; background: var(--orange); color: var(--sur-orange); box-shadow: 0 2px 0 var(--braise); transition: transform .08s, box-shadow .08s; }
+:root[data-theme-client] .file-bouton.a-toi:hover { background: var(--orange-survol); transform: translateY(-1px); box-shadow: 0 3px 0 var(--braise); }
+:root[data-theme-client] .file-bouton.a-toi:active { transform: translateY(2px); box-shadow: 0 0 0 var(--braise); }
+:root[data-theme-client] .file-bouton.a-toi .file-signe { border-color: var(--sur-orange); border-top-color: transparent; }
+:root[data-theme-client] .file-bouton.a-toi:not(.travaille) .file-signe { display: none; }
+:root[data-theme-client] .file-bouton.a-toi .file-n { font-weight: 800; }
+:root[data-theme-client] .sync { color: var(--encre-3); }
+
+/* ---------- Colonne gauche ---------- */
+:root[data-theme-client] .arbre-outils { padding: 12px 12px 0; border-bottom: 0; }
+/* Filtre des formats : un segment sombre, comme les périodes. Le choix monte d'un plan, il ne s'allume pas. */
+:root[data-theme-client] .filtre-format.segment { display: grid; grid-auto-flow: column; grid-template-columns: 58px; grid-auto-columns: minmax(0, 1fr);
+  gap: 3px; padding: 3px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon-petit); }
+:root[data-theme-client] .filtre-format button { justify-content: center; gap: 8px; height: 38px; padding: 0 4px; border-radius: var(--rayon-mini);
+  font-size: 13px; font-weight: 600; color: var(--encre-2); min-width: 0; }
+:root[data-theme-client] .filtre-format button:hover { color: var(--encre); background: var(--fond-2); }
+:root[data-theme-client] .filtre-format button[aria-pressed="true"] { background: var(--fond-3); color: var(--encre); font-weight: 700; box-shadow: inset 0 0 0 1px var(--trait-fort); }
+:root[data-theme-client] .filtre-format button[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--encre-3); }
+:root[data-theme-client] .filtre-format button[data-format="tous"] { font-family: var(--titres); font-style: italic; font-weight: 900; font-size: 13px; text-transform: uppercase; }
+:root[data-theme-client] .filtre-format .pastille { display: none; }
+:root[data-theme-client] .format-ico { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 6px; color: #fff; }
+:root[data-theme-client] .filtre-format .format-ico { width: 20px; height: 20px; border-radius: 5px; }
+:root[data-theme-client] .format-ico.p-instagram, :root[data-theme-client] .ligne-format.p-instagram { background: var(--ig-logo); }
+:root[data-theme-client] .format-ico.p-youtube, :root[data-theme-client] .ligne-format.p-youtube { background: var(--yt); }
+:root[data-theme-client] .ico-format { display: block; }
+:root[data-theme-client] .filtre-format button[aria-pressed="false"] .format-ico { opacity: .45; }
+:root[data-theme-client] .filtre-format.filtre-tout button .format-ico { opacity: 1; }
+
+:root[data-theme-client] .arbre { padding: 12px 12px 28px; }
+/* Navigation : 34 px, entrées inactives en gris ; l'active monte d'un plan sans bord (un bord ferait carte), texte craie
+   en gras, l'icône dans un petit carré craie : le « tu es ici ». Le survol n'a que le plan. */
+:root[data-theme-client] .entrees { gap: 1px; margin: 0 0 6px; padding-bottom: 10px; }
+:root[data-theme-client] .entree { gap: 10px; min-height: 34px; padding: 0 10px; border-radius: var(--rayon-mini); font-size: 14px; font-weight: 600; color: var(--encre-2); }
+:root[data-theme-client] .entree:hover { background: var(--fond-3); color: var(--encre); }
+:root[data-theme-client] .entree[aria-selected="true"] { background: var(--fond-3); color: var(--encre); font-weight: 800; box-shadow: none; }
+:root[data-theme-client] .entree .ico { box-sizing: content-box; width: 16px; height: 16px; padding: 3px; margin-left: -3px; border-radius: var(--rayon-mini); color: currentColor; }
+:root[data-theme-client] .entree[aria-selected="true"] .ico { background: var(--encre); color: var(--surface); }
+:root[data-theme-client] .entree .entree-nb { font-size: 12.5px; font-weight: 600; color: var(--encre-3); }
+/* Compteur de la Galerie : le carré orange à petits angles (la forme du pavé). */
+:root[data-theme-client] .entree.urgente .entree-nb { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 3px; background: var(--orange); color: var(--sur-orange); font-size: 12px; font-weight: 800; }
+
+:root[data-theme-client] .groupe + .groupe { margin-top: 6px; }
+:root[data-theme-client] .groupe-tete { height: 32px; padding: 0 6px; gap: 8px; color: var(--encre-2); border-radius: var(--rayon-mini); }
+:root[data-theme-client] .groupe-tete span:not(.compte) { font-weight: 800; font-size: 11.5px; letter-spacing: .07em; }
+:root[data-theme-client] .groupe-tete .ico { width: 12px; height: 12px; }
+:root[data-theme-client] .groupe-tete .compte { font-size: 12.5px; font-weight: 600; color: var(--encre-3); letter-spacing: 0; }
+:root[data-theme-client] .groupe-tete:hover .compte { color: var(--encre); }
+:root[data-theme-client] .groupe > [role="group"] { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 8px; }
+:root[data-theme-client] .groupe-vide { padding: 4px 6px 8px; font-size: 13px; color: var(--encre-2); }
+
+/* Une carte de contenu : le fond de sa plateforme, l'icône du format à côté du titre, le chevron à droite.
+   Survol : un voile éclaircit la carte, le bord passe en craie, le chevron s'allume et glisse de 2 px. */
+:root[data-theme-client] .ligne { gap: 10px; margin-top: 0; padding: 8px 8px 8px 10px; border-radius: var(--rayon-petit); border: 1px solid var(--trait); background: var(--fond-2); transition: border-color .12s; }
+:root[data-theme-client] .ligne.p-instagram { background: var(--ig-fond), var(--fond-2); border-color: var(--ig-bord); }
+:root[data-theme-client] .ligne.p-youtube { background: var(--yt-fond), var(--fond-2); border-color: var(--yt-bord); }
+:root[data-theme-client] .ligne:hover { background: linear-gradient(var(--voile), var(--voile)), var(--ig-fond), var(--fond-2); border-color: var(--bord-survol); }
+:root[data-theme-client] .ligne.p-youtube:hover { background: linear-gradient(var(--voile), var(--voile)), var(--yt-fond), var(--fond-2); }
+:root[data-theme-client] .ligne:active { transform: translateY(1px); }
+:root[data-theme-client] .ligne:focus-visible { outline-offset: 3px; }
+:root[data-theme-client] .groupe-publies .ligne, :root[data-theme-client] .groupe-cote .ligne { background: var(--fond-2); border-color: var(--trait); }
+:root[data-theme-client] .groupe-publies .ligne:hover, :root[data-theme-client] .groupe-cote .ligne:hover { background: var(--fond-3); border-color: var(--bord-survol); }
+:root[data-theme-client] .groupe-publies .ligne-format, :root[data-theme-client] .groupe-cote .ligne-format { opacity: .7; }
+:root[data-theme-client] .ligne[aria-selected="true"] { box-shadow: inset 0 0 0 1.5px var(--encre); }
+:root[data-theme-client] .ligne[aria-selected="true"]::before { display: none; }
+:root[data-theme-client] .ligne.nouveau { animation: none; }
+:root[data-theme-client] .ligne-format { display: grid; place-items: center; width: 22px; height: 22px; flex: none; margin-top: 1px; border-radius: 6px; color: #fff; }
+:root[data-theme-client] .ligne .chevron { order: 3; width: 18px; height: 22px; margin-left: auto; color: var(--encre-2); opacity: .6; transition: opacity .12s, translate .12s; }
+:root[data-theme-client] .ligne .chevron:hover { background: none; }
+:root[data-theme-client] .ligne:hover .chevron, :root[data-theme-client] .ligne:focus-visible .chevron, :root[data-theme-client] .ligne[aria-expanded="true"] .chevron { opacity: 1; color: var(--encre); }
+:root[data-theme-client] .ligne:hover .chevron { translate: 2px 0; }
+:root[data-theme-client] .ligne[aria-expanded="true"]:hover .chevron { translate: 0 2px; }
+:root[data-theme-client] .ligne .chevron .ico { width: 13px; height: 13px; }
+:root[data-theme-client] .ligne-corps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+:root[data-theme-client] .ligne-titre { flex: 1 1 100%; padding-top: 2px; font-size: 13.5px; font-weight: 600; line-height: 1.3; letter-spacing: -.003em; }
+:root[data-theme-client] .ligne-meta { gap: 6px; row-gap: 6px; }
+:root[data-theme-client] .ligne .tag-stade { height: auto; padding: 2px 6px; border-radius: 3px; background: var(--etiquette-fond); color: var(--encre); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* « attend ta réponse » : le pavé orange sur sa marche, sans point. */
+:root[data-theme-client] .tag-a-toi { margin-bottom: 2px; padding: 2px 7px; border-radius: 3px; font-size: 11.5px; font-weight: 800; box-shadow: 0 2px 0 var(--braise); }
+:root[data-theme-client] .tag-a-toi .rond { display: none; }
+:root[data-theme-client] .ligne .progression { flex: 1 1 44px; min-width: 44px; max-width: none; margin: 0 0 0 4px; gap: 2px; }
+:root[data-theme-client] .ligne .progression i { height: 3px; border-radius: 1px; background: var(--barre-vide); }
+:root[data-theme-client] .ligne .progression i.fait { background: var(--encre); }
+
+/* Les fichiers d'un dossier ouvert : sous la carte, alignés sur son titre. */
+:root[data-theme-client] .fichiers { margin: 2px 0 4px; padding-left: 41px; }
+:root[data-theme-client] .fichiers::before { left: 21px; bottom: 12px; background: var(--trait-fort); }
+:root[data-theme-client] .fichier { min-height: 28px; padding: 3px 8px; border-radius: var(--rayon-mini); font-size: 13px; font-weight: 500; color: var(--encre); }
+:root[data-theme-client] .fichier:hover { background: var(--fond-3); }
+:root[data-theme-client] .fichier .ico { width: 14px; height: 14px; color: var(--encre-2); }
+:root[data-theme-client] .fichier[aria-selected="true"] { background: var(--fond-3); box-shadow: inset 0 0 0 1px var(--trait-fort); }
+:root[data-theme-client] .fichier-etat { font-size: 11.5px; font-weight: 500; color: var(--encre-2); }
+:root[data-theme-client] .fichier-etat.a-toi { color: var(--orange-encre); font-weight: 800; }
+:root[data-theme-client] .ligne.cible-on { background: var(--fond-3) !important; outline: 1.5px dashed var(--encre) !important; }
+
+/* ---------- Colonnes : le centre est le plus sombre (le plus clair en clair) ---------- */
+:root[data-theme-client] .col-arbre { background: var(--fond); }
+:root[data-theme-client] .col-vue { background: var(--surface); }
+:root[data-theme-client] .col-chat { background: var(--fond); }
+
+/* ---------- Le fichier ouvert et les vues ---------- */
+:root[data-theme-client] .vue { padding: 22px 28px 40px; }
+:root[data-theme-client] .vue-chemin { font-size: 12.5px; }
+:root[data-theme-client] .vue-tete { margin-bottom: 16px; }
+:root[data-theme-client] .vue-accueil .vue-tete > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+:root[data-theme-client] .vue-accueil .vue-tete .vide-doux { margin-top: 0 !important; font-size: 13px; color: var(--encre-2); }
+:root[data-theme-client] .vue-titre-simple { font-family: var(--titres); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 22px; letter-spacing: -.005em; line-height: 1.1; }
+:root[data-theme-client] .bloc-tete { padding-bottom: 10px; border-bottom: 1px solid var(--trait-fort); }
+:root[data-theme-client] .bloc-tete h3 { font-family: var(--titres); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 15px; letter-spacing: -.005em; color: var(--encre); align-items: baseline; gap: 12px; }
+:root[data-theme-client] .bloc-tete h3 .aide { font-family: var(--texte); font-style: normal; font-weight: 400; text-transform: none; color: var(--encre-3); }
+:root[data-theme-client] .vue-accueil .bloc { margin-bottom: 30px; }
+:root[data-theme-client] .vue-accueil .bloc-tete h3 { font-size: 18px; }
+:root[data-theme-client] .etape, :root[data-theme-client] .idee-source, :root[data-theme-client] .choix-idee { border-radius: var(--rayon-petit); }
+:root[data-theme-client] .tag-format.f-reel, :root[data-theme-client] .tag-format.f-carrousel,
+:root[data-theme-client] .tag-format.f-story { background: var(--ig-fond), var(--fond-2); color: var(--encre); box-shadow: inset 0 0 0 1px var(--ig-bord); }
+:root[data-theme-client] .tag-format.f-youtube { background: var(--yt-fond), var(--fond-2); color: var(--encre); box-shadow: inset 0 0 0 1px var(--yt-bord); }
+/* Partout ailleurs, la petite pastille d'un format porte la couleur de sa plateforme. */
+:root[data-theme-client] .pastille-reel, :root[data-theme-client] .pastille-carrousel, :root[data-theme-client] .pastille-story { background: var(--ig-logo); }
+:root[data-theme-client] .pastille-youtube { background: var(--yt); }
+:root[data-theme-client] .slide-n { background: var(--fond-3); color: var(--encre); }
+:root[data-theme-client] .agenda-post.f-reel, :root[data-theme-client] .agenda-post.f-carrousel,
+:root[data-theme-client] .choix-ligne.f-reel, :root[data-theme-client] .choix-ligne.f-carrousel { background: var(--ig-fond), var(--fond-2); border-color: var(--ig-bord); }
+:root[data-theme-client] .choix-ligne.f-reel, :root[data-theme-client] .choix-ligne.f-carrousel { border: 1px solid var(--ig-bord); }
+/* Aujourd'hui dans le planning : un repère craie (l'orange reste à ce qui attend Romain). */
+:root[data-theme-client] .agenda-aujourdhui { border-color: var(--encre); box-shadow: inset 0 3px 0 var(--encre); }
+:root[data-theme-client] .accroche.choisie { border-color: var(--encre); background: var(--fond-2); }
+:root[data-theme-client] .accroche.choisie .accroche-rond { border-color: var(--encre); background: radial-gradient(circle, var(--encre) 0 4px, transparent 5px); }
+:root[data-theme-client] .accroche-etiquette { color: var(--encre-2); }
+:root[data-theme-client] .debut-accroche { border-left-color: var(--encre); }
+:root[data-theme-client] .prises-titre, :root[data-theme-client] .recap-titre { font-family: var(--titres); font-style: italic; font-weight: 900; text-transform: uppercase; letter-spacing: -.005em; }
+:root[data-theme-client] .apercu-titre, :root[data-theme-client] .rp-bloc-titre { font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+:root[data-theme-client] .apercu-dessin.actif { box-shadow: inset 0 0 0 3px var(--encre); }
+:root[data-theme-client] .chat.pj-survol { outline-color: var(--encre); }
+
+/* ---------- Vue d'ensemble : les cartes de chiffres ---------- */
+:root[data-theme-client] .tb-periodes { gap: 3px; padding: 3px; border: 1px solid var(--trait); border-radius: var(--rayon-petit); background: var(--surface); }
+:root[data-theme-client] .tb-periode { min-height: 32px; border-radius: var(--rayon-mini); color: var(--encre-2); font-size: 13.5px; font-weight: 600; }
+:root[data-theme-client] .tb-periode:hover { background: var(--fond-3); color: var(--encre); }
+:root[data-theme-client] .tb-periode[aria-pressed="true"] { background: var(--fond-3); color: var(--encre); font-weight: 700; box-shadow: inset 0 0 0 1px var(--trait-fort); }
+:root[data-theme-client] .tb-periode[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--encre-3); }
+/* Compteur d'abonnés : une plaque basse. Le total en petites cases (le compteur mécanique), la hausse à côté. */
+:root[data-theme-client] .tb-abonnes.tb-abonnes-nombre { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 14px; align-items: end;
+  padding: 8px 14px 9px; border: 1px solid var(--trait); border-radius: var(--rayon-petit); background: var(--fond); text-align: left; }
+:root[data-theme-client] .tb-abonnes-nombre .tb-ab-mot { grid-area: 1 / 1; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--encre-2); }
+:root[data-theme-client] .tb-abonnes-nombre > strong { grid-area: 2 / 1; display: flex; align-items: flex-end; gap: 2px; margin-top: 5px; font-size: 17px; font-weight: 700; line-height: 1; letter-spacing: 0; }
+:root[data-theme-client] .tb-abonnes-nombre .tb-case { position: relative; display: grid; place-items: center; width: 20px; height: 28px; border: 1px solid var(--trait-fort); border-radius: 4px; background: var(--surface); color: var(--encre); font-variant-numeric: tabular-nums; }
+:root[data-theme-client] .tb-abonnes-nombre .tb-case::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--case-fil); }
+:root[data-theme-client] .tb-abonnes-nombre .tb-case-espace { width: 4px; overflow: hidden; color: transparent; }
+:root[data-theme-client] .tb-abonnes-nombre .evolution { grid-area: 1 / 2 / 3 / 3; align-self: stretch; display: flex; flex-direction: column-reverse; justify-content: space-between;
+  margin: 0; padding-left: 14px; border-left: 1px solid var(--trait-fort); }
+:root[data-theme-client] .tb-abonnes-nombre .evolution .doux { font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--encre-2); white-space: nowrap; }
+:root[data-theme-client] .tb-abonnes-nombre .evolution .tb-ab-n { display: flex; align-items: center; height: 28px; font-size: 18px; font-weight: 800; line-height: 1; color: var(--encre); font-variant-numeric: tabular-nums; }
+:root[data-theme-client] .tb-abonnes-nombre .evolution.hausse .tb-ab-n { color: var(--vert); }
+:root[data-theme-client] .tb-grille { gap: 10px; }
+:root[data-theme-client] .tb-carte { gap: 0; padding: 14px 16px 12px; border-radius: var(--rayon-petit); background: var(--fond); border-color: var(--trait); }
+:root[data-theme-client] .tb-titre { font-weight: 800; font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--encre-2); }
+:root[data-theme-client] .tb-total { margin-top: 6px; gap: 0 8px; color: var(--encre-2); font-size: 13.5px; }
+:root[data-theme-client] .tb-total strong { font-size: 30px; font-weight: 700; letter-spacing: -.035em; line-height: 1; }
+:root[data-theme-client] .tb-lecture { margin-top: 6px; font-size: 13px; color: var(--encre-2); }
+:root[data-theme-client] .tb-lecture strong { color: var(--encre); }
+/* Pourcentages en gras craie : le vert ne sert qu'à la hausse d'abonnés. */
+:root[data-theme-client] .evolution, :root[data-theme-client] .evolution.hausse { color: var(--encre); font-weight: 700; }
+:root[data-theme-client] .evolution .doux { color: var(--encre-2); font-weight: 400; }
+:root[data-theme-client] .tb-carte .graph-cadre { margin-top: 12px; }
+/* Barres grises, la semaine la plus haute en craie, la semaine en cours en pointillés : l'œil va au pic. */
+:root[data-theme-client] .graph-grille { stroke: var(--trait-fort); stroke-dasharray: 3 3; }
+:root[data-theme-client] .graph-axe { font-size: 11px; fill: var(--encre-3); }
+:root[data-theme-client] .sem-barre, :root[data-theme-client] .sem-zero { fill: var(--barre); }
+:root[data-theme-client] .sem-barre.sem-pic { fill: var(--encre); }
+:root[data-theme-client] .sem-barre.sem-en-cours, :root[data-theme-client] .sem-zero.sem-en-cours { fill: transparent; stroke: var(--barre); stroke-width: 1.5; stroke-dasharray: 3 2; }
+:root[data-theme-client] .sem-absente { fill: var(--encre-3); }
+:root[data-theme-client] .sem-barre.actif, :root[data-theme-client] .sem-zero.actif { stroke: var(--encre); stroke-width: 1.5; stroke-dasharray: none; }
+
+/* « Tes contenus » : une rangée par format, la pastille d'Instagram devant, les zéros en retrait. */
+:root[data-theme-client] .etapes-formats { gap: 0; }
+:root[data-theme-client] .etapes { padding: 14px 0 16px; border-bottom: 1px solid var(--trait); }
+:root[data-theme-client] .etapes-titre { gap: 10px; font-size: 14.5px; font-weight: 800; }
+:root[data-theme-client] .etapes-titre .pastille { display: none; }
+:root[data-theme-client] .etapes-total { font-size: 13px; color: var(--encre-3); }
+:root[data-theme-client] .etapes-ligne { column-gap: 8px; }
+:root[data-theme-client] .etp-n { font-size: 20px; font-weight: 700; letter-spacing: 0; line-height: 1; }
+:root[data-theme-client] .etp.zero .etp-n { color: var(--zero); font-weight: 500; }
+:root[data-theme-client] .etp-tiret { height: 3px; border-radius: 1px; background: var(--trait); }
+:root[data-theme-client] .etp:not(.zero) .etp-tiret { background: var(--barre); }
+:root[data-theme-client] .etp-nom { font-size: 12px; line-height: 1.25; color: var(--encre-2); }
+
+/* ---------- Chat ---------- */
+:root[data-theme-client] .chat-tete { padding: 16px 20px 14px; }
+:root[data-theme-client] .chat-portee { font-weight: 800; font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--encre-2); }
+:root[data-theme-client] .chat-portee.monteur { color: var(--encre); }
+:root[data-theme-client] .chat-nouvelle { color: var(--encre); font-weight: 600; }
+:root[data-theme-client] .chat-tete h2 { margin-top: 8px; font-family: var(--titres); font-style: italic; font-weight: 900; font-size: 20px; line-height: 1.05; text-transform: uppercase; letter-spacing: -.005em; }
+:root[data-theme-client] .chat-sous { margin-top: 4px; font-size: 13px; color: var(--encre-2); }
+:root[data-theme-client] .chat-fil { padding: 16px 20px 12px; gap: 6px; }
+/* Ses messages : gris foncé neutre (R4), plus calme qu'une bulle pleine. */
+:root[data-theme-client] .msg-romain .bulle { padding: 10px 13px; border-radius: var(--rayon) var(--rayon) 3px var(--rayon); background: var(--bulle); color: var(--encre); font-size: 14px; line-height: 1.5; }
+:root[data-theme-client] .msg-romain time { font-size: 11.5px; color: var(--encre-3); }
+:root[data-theme-client] .msg-activite .trait { background: var(--encre-3); }
+:root[data-theme-client] .msg-studio { font-size: 14.5px; line-height: 1.55; }
+:root[data-theme-client] .chat-saisie { padding: 12px 16px 12px; }
+/* « À toi de répondre » : encart sombre teinté d'orange, bord orange fin ; le pavé plein reste en haut, seul. */
+:root[data-theme-client] .chat-a-toi { margin: 0 0 4px; padding: 9px 12px; border-radius: var(--rayon-petit); background: var(--orange-pale); border: 1px solid rgb(241 90 36 / .8); box-shadow: none; color: var(--encre); font-size: 13.5px; }
+:root[data-theme-client] .chat-a-toi strong { color: var(--orange-encre); font-weight: 800; }
+:root[data-theme-client] .chat-ligne { gap: 7px; }
+:root[data-theme-client] .chat-champ { min-height: 44px; padding: 10px 12px; border-radius: var(--rayon-petit); border-color: var(--trait-champ); background: var(--surface); font-size: 14px; }
+:root[data-theme-client] .chat-champ:hover { border-color: var(--encre-2); }
+:root[data-theme-client] .chat.attend .chat-champ:not(:hover) { border-color: var(--trait-champ); }
+:root[data-theme-client] .chat-champ::placeholder { color: var(--encre-3); }
+/* L'exemple du champ vide tient sur deux lignes plutôt que d'être coupé. */
+:root[data-theme-client] .chat-champ:placeholder-shown { min-height: 62px; }
+:root[data-theme-client] .chat-joindre { width: 44px; height: 44px; border: 1px solid var(--trait-fort); border-radius: var(--rayon-petit); }
+:root[data-theme-client] .chat-joindre .ico { width: 17px; height: 17px; }
+:root[data-theme-client] .chat-envoyer, :root[data-theme-client] .chat-stop { height: 44px; border-radius: var(--rayon-petit); font-weight: 700; }
+:root[data-theme-client] .chat-envoyer:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--fond), 0 0 0 3px var(--encre-2); }
+:root[data-theme-client] .chat-envoyer:disabled { opacity: 1; background: var(--fond-3); border-color: var(--fond-3); color: var(--encre-2); }
+:root[data-theme-client] .chat-envoyer:disabled .ico { display: none; }
+:root[data-theme-client] .chat-aide { font-size: 12px; color: var(--encre-3); }
+
+/* Colonne étroite (fenêtre de 861 à 1120 px) : l'icône du format au-dessus de son nom, pour que « Carrousels » tienne. */
+@media (min-width: 861px) and (max-width: 1120px) {
+  :root[data-theme-client] .filtre-format.segment { grid-template-columns: 46px; }
+  :root[data-theme-client] .filtre-format button { flex-direction: column; gap: 3px; height: 46px; font-size: 11.5px; }
+}
+@media (max-width: 860px) {
+  :root[data-theme-client] .filtre-format button, :root[data-theme-client] .entree { min-height: 44px; }
+  :root[data-theme-client] .ligne .chevron { width: 32px; height: 44px; margin: -11px -6px -11px auto; }
+  :root[data-theme-client] .vue { padding: 18px 16px 32px; }
+  :root[data-theme-client] .tb-periode { min-height: 40px; }
 }

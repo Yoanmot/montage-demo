@@ -74,7 +74,7 @@ input[type="checkbox"] { accent-color: var(--encre); width: 16px; height: 16px; 
 .pastille-carrousel { background: var(--carrousel); }
 /* Repères de format (03/12/2026) : l'icône du format (onglets, cartes, « Tes contenus »), la jauge de la limite Claude,
    les chiffres détachés de la barre du haut. Posés par l'interface pour tous les clients, montrés seulement par un thème
-   qui les veut (thème de Yoan) : ici, rien ne change. */
+   qui les veut (thèmes de Yoan et de Romain) : ici, rien ne change. */
 .format-ico, .ligne-format, .conso-jauge { display: none; }
 .conso-pct, .file-n { font-weight: inherit; }
 
