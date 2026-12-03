@@ -259,6 +259,45 @@ export function verrouPris(media) {
 
 export const SLUG = /^[a-z0-9-]{3,60}$/;
 
+// ---------- Un contenu dont toutes les prises ont été sautées (2026-12-03) ----------
+// Yoan avait mis un reel dans un plan, n'en a tourné aucune prise (« Je ne la fais pas » sur chacune) et a validé la fin
+// du tournage : le contenu passait « tourné, à choisir ». Une fois la fin du plan validée, un contenu dont toutes les
+// prises à filmer de ce plan sont sautées n'a pas été tourné : il ne fait plus partie de ce tournage (ni stade
+// « à tourner », ni fichiers attendus) et peut entrer dans un prochain plan. Une prise sautée parce qu'un autre plan du
+// même tournage la remplace (« c'est le même plan que la prise N ») compte comme faite. Tant que le plan est en cours,
+// rien ne change. `suivi` : STUDIO_HOME/tournages/<id>.json, écrit par le serveur, jamais par le modèle.
+const PRISES_A_FILMER = new Set(['face', 'b-roll', 'photo']);
+export function contenusSautes(t, suivi) {
+  const r = new Set();
+  if (!suivi?.valide_le || !Array.isArray(t?.contenus)) return r;
+  const sautees = new Set(Array.isArray(suivi.sautees) ? suivi.sautees.filter(Number.isInteger) : []);
+  if (!sautees.size) return r;
+  const memes = suivi.memes && typeof suivi.memes === 'object' ? suivi.memes : {};
+  const remplacee = (n) => Number.isInteger(memes[n]) && !sautees.has(memes[n]);
+  for (const slug of t.contenus) {
+    const prises = (t.prises || []).filter((p) => PRISES_A_FILMER.has(p.type) && !p.deja_en_bibliotheque && !p.en_galerie
+      && (p.contenus || []).some((c) => c?.slug === slug));
+    if (prises.length && prises.every((p) => sautees.has(p.n) && !remplacee(p.n))) r.add(slug);
+  }
+  return r;
+}
+
+// Le suivi d'un plan tel que le serveur l'écrit (null s'il n'y en a pas).
+export function suiviDuPlan(config, t) {
+  const id = t?.id || String(t?.fichier || '').replace(/\.json$/, '');
+  return config?.home && id ? lireJson(path.join(config.home, 'tournages', `${id}.json`), null) : null;
+}
+
+// Les contenus qui font vraiment partie d'un plan : ceux du plan, moins ceux dont toutes les prises ont été sautées.
+export function contenusDuPlan(config, t, suivi = suiviDuPlan(config, t)) {
+  const sautes = contenusSautes(t, suivi);
+  return (t?.contenus || []).filter((s) => !sautes.has(s));
+}
+
+export function dansLePlan(config, t, slug) {
+  return (t?.contenus || []).includes(slug) && contenusDuPlan(config, t).includes(slug);
+}
+
 // ---------- Ce qui compte comme arrivée d'un tournage (lot 12) ----------
 // Le dossier d'arrivée est le dossier Téléchargements de Romain (AirDrop y dépose ses fichiers) : il y a
 // aussi tout le reste de sa vie. Ne compte, et ne sera jamais déplacé, que ce qui ressemble à un envoi de

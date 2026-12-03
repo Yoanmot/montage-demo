@@ -20,10 +20,19 @@ export const NOMS = {
   },
 };
 
+// La barre de l'arborescence s'arrête à « prêt à poster » (2026-12-03) : vidéo montée et validée, ou carrousel mis en
+// page, la barre est pleine ; programmé et publié la gardent pleine. « Tes contenus » garde toutes les étapes (ETAPES).
+const FIN_BARRE = { reel: "monte", carrousel: "mis_en_page" };
+
 // L'avancement d'un dossier dans la barre de l'arborescence : index de son étape (ou -1) et nombre d'étapes.
 export function position(c) {
-  const e = ETAPES[c.format] || ETAPES.reel;
-  return { i: e.indexOf(c.stade), n: e.length };
+  const format = ETAPES[c.format] ? c.format : "reel";
+  const e = ETAPES[format];
+  const barre = e.slice(0, e.indexOf(FIN_BARRE[format]) + 1);
+  const n = barre.length;
+  const i = barre.indexOf(c.stade);
+  if (i >= 0) return { i, n };
+  return { i: e.includes(c.stade) ? n - 1 : -1, n };
 }
 
 // Combien de contenus à chaque étape, format par format (reels d'abord). Les idées proposées ouvrent la ligne : c'est

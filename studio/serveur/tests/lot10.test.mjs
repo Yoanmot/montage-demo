@@ -26,8 +26,14 @@ function video(f, secondes = 2) {
 test("étapes : un découpage par format, les mêmes pour la barre de l'arborescence et la vue d'ensemble", () => {
   assert.deepEqual(ETAPES.reel, ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs_recus", "planche", "monte", "programme", "publie"]);
   assert.deepEqual(ETAPES.carrousel, ["gardee", "script_ecrit", "valide", "mis_en_page", "programme", "publie"]);
-  assert.deepEqual(position({ format: "reel", stade: "planche" }), { i: 5, n: 9 });
-  assert.deepEqual(position({ format: "carrousel", stade: "mis_en_page" }), { i: 3, n: 6 });
+  assert.deepEqual(position({ format: "reel", stade: "planche" }), { i: 5, n: 7 });
+  assert.deepEqual(position({ format: "carrousel", stade: "mis_en_page" }), { i: 3, n: 4 });
+  // 2026-12-03 : vidéo montée et validée = barre pleine ; programmé et publié la gardent pleine.
+  for (const stade of ["monte", "programme", "publie"]) assert.deepEqual(position({ format: "reel", stade }), { i: 6, n: 7 }, stade);
+  for (const stade of ["mis_en_page", "programme", "publie"]) assert.deepEqual(position({ format: "carrousel", stade }), { i: 3, n: 4 }, stade);
+  assert.deepEqual(position({ format: "reel", stade: "gardee" }), { i: 0, n: 7 });
+  assert.equal(position({ format: "reel", stade: "abandonne" }).i, -1, "mis de côté : pas de barre");
+  assert.equal(ETAPES.reel.length, 9, "« Tes contenus » garde programmés et publiés");
   assert.equal(position({ format: "reel", stade: "proposee" }).i, -1, "une idée proposée n'a pas encore de barre");
   const cartes = [
     { format: "reel", stade: "proposee" }, { format: "reel", stade: "monte" }, { format: "reel", stade: "monte" },

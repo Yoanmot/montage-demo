@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { lireJson, ecrireJson, isoZurich, horodatage, lireTexte, existe, lister } from "./outils.mjs";
 import { attenduPresent, formatDuContenu } from "./attendus.mjs";
+import { dansLePlan } from "../rangement/lib/commun.mjs";
 import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu } from "./lecture.mjs";
 import { contact, clientActif } from "./client.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
@@ -130,7 +131,7 @@ export function messageAction(a, config) {
     const video = videoFace(config, a.slug);
     const autres = videosFace(config, a.slug).filter((v) => v !== video);
     const clips = brolls(config, a.slug).sort();
-    const tournages = lireDepot(config.depot).tournages.filter((x) => x.contenus.includes(a.slug))
+    const tournages = lireDepot(config.depot).tournages.filter((x) => dansLePlan(config, x, a.slug))
       .sort((x, y) => String(y.cree_le || "").localeCompare(String(x.cree_le || "")));
     return remplir(gabarit("montage.md"), { prenom,
       slug: a.slug, titre: titre.replace(/\*/g, ""),

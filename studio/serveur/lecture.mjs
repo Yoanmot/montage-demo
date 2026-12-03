@@ -15,6 +15,7 @@ import { autresFichiers } from "./autres.mjs";
 import { listePlateformes } from "../publication/plateformes.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, galerieDAbord } from "../rangement/lib/galerie.mjs";
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
+import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 
 export function urlMedia(...segments) {
   return "/api/media/" + segments.flatMap((s) => String(s).split("/")).filter(Boolean)
@@ -275,7 +276,8 @@ export function instantane(config, slug, depotLu) {
     // interne du monteur pour regarder ses moments clés : elle ne fait pas avancer le contenu et ne se montre jamais (19/11).
     planche: face.some((e) => e.isDirectory() && e.name.endsWith("-montage") && existe(path.join(faceDir, e.name, "apercu", "apercu.json"))),
     retouche: retoucheEnAttente(faceDir, face),
-    tournage: depotLu.tournages.some((t) => t.contenus.includes(slug)),
+    // Un contenu dont toutes les prises du plan ont été sautées, fin validée, n'est plus dans ce plan (2026-12-03).
+    tournage: depotLu.tournages.some((t) => dansLePlan(config, t, slug)),
   };
   const contenu = { slug, format: formatDe(etat, idee, fichiers), etat };
   return { contenu, fichiers, etat, idee };
@@ -290,9 +292,10 @@ function majDe(chemins) {
   return t ? isoZurich(new Date(t)) : null;
 }
 
-// Le tournage le plus récent qui contient ce slug.
-export function tournageDe(depotLu, slug) {
-  return depotLu.tournages.filter((t) => t.contenus.includes(slug))
+// Le tournage le plus récent qui contient ce slug (avec `config` : sans les plans où toutes ses prises ont été
+// sautées, fin validée).
+export function tournageDe(depotLu, slug, config = null) {
+  return depotLu.tournages.filter((t) => (config ? dansLePlan(config, t, slug) : t.contenus.includes(slug)))
     .sort((a, b) => String(b.cree_le || b.id || "").localeCompare(String(a.cree_le || a.id || "")))[0] || null;
 }
 
@@ -361,7 +364,7 @@ function carteContenu(config, slug, depotLu, etatLocal) {
   const quand = quandPublication(fichiers.publication);
   if (quand) carte.publication_quand = quand;
   carte.semaine = lundiDe(etat?.jour_prevu || (quand ? quand.slice(0, 10) : null)) || null;
-  const t = tournageDe(depotLu, slug);
+  const t = tournageDe(depotLu, slug, config);
   if (t) carte.tournage_id = t.id || t.fichier.replace(/\.json$/, "");
   // Galerie d'abord : le tournage est fini (fin validée) et rien n'est encore choisi : « tourné », pas « à tourner ».
   if (t && r.stade === "tournage_prevu" && galerieDAbord(config) && config.home
@@ -506,7 +509,7 @@ export function detail(config, slug, etatLocal) {
   if (carrousel) textes.carrousel = carrousel.trim();
   const ressource = lireTexte(path.join(dossier, "ressource.md"), null);
   if (ressource) textes.ressource = ressource.trim();
-  const tournage = tournageDe(lu, slug);
+  const tournage = tournageDe(lu, slug, config);
   if (tournage) {
     const md = lireTexte(path.join(config.depot, "tournages", tournage.fichier.replace(/\.json$/, ".md")), null);
     if (md) textes.tournage = md.trim();
@@ -996,7 +999,8 @@ export function listeTournages(config, lu = lireDepot(config.depot)) {
       const suivi = config.home ? lireJson(path.join(config.home, "tournages", `${id}.json`), null) : null;
       const valide = Boolean(suivi?.valide_le);
       return {
-        id, cree_le: t.cree_le || null, contenus: t.contenus, duree_estimee_min: t.duree_estimee_min ?? null,
+        // Sans les contenus dont toutes les prises ont été sautées (fin validée) : ils n'ont pas été tournés ici.
+        id, cree_le: t.cree_le || null, contenus: contenusDuPlan(config, t, suivi), duree_estimee_min: t.duree_estimee_min ?? null,
         valide, en_cours: !valide && t.contenus.some((s) => !videosFace(config, s).length),
         // Validé mais pas fini de ranger (rien trouvé, fichier encore en réception, échec) : il reste en vue.
         ...(aFinir(suivi) ? { a_finir: true } : {}),
@@ -1012,7 +1016,7 @@ export function lireTournage(config, id) {
   const titres = new Map(construireCartes(config, {}).filter((c) => c.slug).map((c) => [c.slug, c.titre]));
   return {
     id, cree_le: t.cree_le || null, duree_estimee_min: t.duree_estimee_min ?? null,
-    contenus: t.contenus.map((s) => ({ slug: s, titre: titres.get(s) || s })),
+    contenus: contenusDuPlan(config, t).map((s) => ({ slug: s, titre: titres.get(s) || s })),
     texte: texte ? texte.trim() : null,
     brut: t, titres,
   };

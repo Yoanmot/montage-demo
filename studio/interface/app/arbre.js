@@ -10,12 +10,13 @@ import { groupesArbre, lireQuand } from "./programmes.js";
 // Du moins avancé au plus avancé (libellés : serveur/stades.mjs, LIBELLES).
 const AVANCEMENT = ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs_recus", "planche", "monte", "mis_en_page", "programme"];
 
-// Les étapes d'un dossier, de la première à « publié » (lot 12 ; définies dans etapes.js, lot 10, avec la vue
-// d'ensemble) : un segment par étape, rempli pour celles qui sont franchies.
+// Les étapes d'un dossier, de la première à « prêt à poster » (lot 12, borne du 2026-12-03 ; définies dans
+// etapes.js, lot 10, avec la vue d'ensemble) : un segment par étape, rempli pour celles qui sont franchies ;
+// pleine dès que le contenu est prêt à poster, et après (programmé, publié).
 function progression(c) {
   const { i, n } = position(c);
   if (i < 0) return null;
-  return el("span", { class: "progression", role: "img", "aria-label": `étape ${i + 1} sur ${n}` },
+  return el("span", { class: "progression", role: "img", "aria-label": i === n - 1 ? "prêt à poster" : `étape ${i + 1} sur ${n} avant d'être prêt à poster` },
     ...Array.from({ length: n }, (_, k) => el("i", { class: k <= i ? "fait" : null })));
 }
 

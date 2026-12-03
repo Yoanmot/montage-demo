@@ -11,7 +11,7 @@ import path from "node:path";
 import { lireJson, ecrireJson, lireTexte, lister, isoZurich, lireDate, EXT_IMAGE, existe } from "./outils.mjs";
 import { decouperScript, accrochesDe, accrocheDansTexte, aFinir, genreDuContenu } from "./lecture.mjs";
 import { estOriginale } from "./stades.mjs";
-import { arriveesPertinentes, voixAttendues, ecransAttendus } from "../rangement/lib/commun.mjs";
+import { arriveesPertinentes, voixAttendues, ecransAttendus, contenusSautes } from "../rangement/lib/commun.mjs";
 import { enTeteEnMorceaux } from "../interface/app/morceaux.js";
 import { contact } from "./client.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, memePhrase } from "../rangement/lib/galerie.mjs";
@@ -276,6 +276,8 @@ export function dejaFilme(config, tournages, slug, retires) {
     if (!(t.contenus || []).includes(slug)) continue;
     const id = t.id || String(t.fichier || "").replace(/\.json$/, "");
     const suivi = lireSuivi(config, id);
+    // Toutes ses prises sautées, fin validée : rien de ce contenu n'a été filmé dans ce plan (2026-12-03).
+    if (contenusSautes(t, suivi).has(slug)) continue;
     const coches = new Set(suivi.coches);
     for (const p of t.prises || []) {
       const c = (p.contenus || []).find((x) => x.slug === slug);

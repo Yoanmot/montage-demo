@@ -26,7 +26,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { lireConfig, lireJson, isoZurich, sonder, typeFichier, clipId, nomLibre, prendreVerrou, lireDate, SLUG, estLien, arriveesPertinentes, deplacer,
-  voixAttendues, sonderAudio, voixEnVideo, aLairDunEcran, slugsEcranPartage, nomDeLEnregistreur, sourceEnregistreur, NOM_ENREGISTREUR, CALME_S } from './lib/commun.mjs';
+  voixAttendues, sonderAudio, voixEnVideo, aLairDunEcran, slugsEcranPartage, nomDeLEnregistreur, sourceEnregistreur, NOM_ENREGISTREUR, CALME_S,
+  contenusSautes, suiviDuPlan } from './lib/commun.mjs';
 import { racines, texteDuScript, reconnaitreFace, apparier, validerVue, genreDe, principauxSansParole, voisins, reelVoisin, FACE } from './lib/reconnaitre.mjs';
 import { transcrire, vignettes, imagePhoto, regarder, promptVue } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
@@ -108,7 +109,8 @@ const slugsFace = (t) => [...new Set(t.prises.filter((p) => p.type === 'face').f
 function choisirTournage(config, id) {
   const tous = lireTournages(config.depot);
   if (id) return tous.find((t) => t.id === id) || null;
-  const enCours = tous.filter((t) => slugsFace(t).some((s) => !aSaFace(config.media, s)));
+  // Un contenu dont toutes les prises ont été sautées (fin validée) n'attend plus sa face caméra dans ce plan (2026-12-03).
+  const enCours = tous.filter((t) => { const sautes = contenusSautes(t, suiviDuPlan(config, t)); return slugsFace(t).some((s) => !sautes.has(s) && !aSaFace(config.media, s)); });
   if (enCours.length) return enCours.at(-1);
   const recent = tous.filter((t) => Date.now() - lireDate(t.cree_le) < 7 * 86400e3);
   return recent.at(-1) || null;
