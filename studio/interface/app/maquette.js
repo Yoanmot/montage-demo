@@ -133,6 +133,12 @@ function fabriquer() {
     historique, compte_28j: { vues: 48300, portee: 19650, visites_profil: 612, interactions: 2210, comptes_engages: 940 },
     compte_28j_avant: { vues: 37100, portee: 16900, visites_profil: 480, interactions: 1800, comptes_engages: 800 },
     publications_30j: 7, vues_publications_30j: 31400, normale_vues: { reel: 3100, carrousel: 1400 },
+    // 52 semaines fabriquées (lundi au dimanche, la dernière en cours), petites valeurs et un pic, pour les cards.
+    semaines: Array.from({ length: 52 }, (_, i) => {
+      const debut = j(lundiDe(auj), (i - 51) * 7); const pic = i === 50 ? 1 : 0; const onde = (i * 37) % 11;
+      return { debut, fin: j(debut, 6), en_cours: i === 51, publications: pic ? 3 : onde % 3 === 0 ? 1 : 0,
+        portee: 120 + onde * 9 + pic * 640, vues: 40 + onde * 6 + pic * 760, likes: 1 + (onde % 4) + pic * 21, visites_profil: 4 + (onde % 5) + pic * 30 };
+    }),
     publications: [
       { le: `${j(auj, -2)}T17:30:00Z`, type: "reel", titre: "Pourquoi tu ne progresses plus", slug: "tu-ne-progresses-plus", lien: "https://www.instagram.com/", vues: 2400, x_vues: null, comparable: false },
       { le: `${j(auj, -6)}T17:30:00Z`, type: "reel", titre: "Le squat sans douleur aux genoux", slug: "squat-sans-douleur", lien: "https://www.instagram.com/", vues: 7900, x_vues: 2.5, comparable: true },
@@ -386,7 +392,10 @@ export function creerApiMaquette() {
     maquette: true,
     async etat() {
       await attendre(120);
-      return { cartes: toutes().map((c) => ({ ...c })), a_ranger: d.a_ranger.map((f) => ({ ...f })), file: d.file.map((a) => ({ ...a })), sync: { ...d.sync }, tournages: d.tournages.map((t) => ({ ...t })), config };
+      // ?conso=1 : la ligne de la limite Claude dans la barre du haut (capture).
+      const conso = new URLSearchParams(location.search).get("conso") === "1"
+        ? { niveau: "large", phrase: "Claude : 17 % de ta limite de la semaine, remise à zéro samedi vers 20 h", jusqua: new Date(Date.now() + 3 * 864e5).toISOString() } : null;
+      return { conso, cartes: toutes().map((c) => ({ ...c })), a_ranger: d.a_ranger.map((f) => ({ ...f })), file: d.file.map((a) => ({ ...a })), sync: { ...d.sync }, tournages: d.tournages.map((t) => ({ ...t })), config };
     },
     async carte(slug) { await attendre(100); return detail(slug); },
     async tournage(id) {

@@ -6,6 +6,7 @@ import { el, icone, jourCourt } from "./outils.js";
 import { cle, NOMS_FICHIERS, ICONES_FICHIERS, fichierParDefaut } from "./commun.js";
 import { position } from "./etapes.js";
 import { groupesArbre, lireQuand } from "./programmes.js";
+import { infoFormat, plateformeDe, svgFormat } from "./formats.js";
 
 // Du moins avancé au plus avancé (libellés : serveur/stades.mjs, LIBELLES).
 const AVANCEMENT = ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs_recus", "planche", "monte", "mis_en_page", "programme"];
@@ -62,12 +63,15 @@ export class Arbre {
     this.groupesFermes = new Set(groupesArbre(true).filter((g) => g.ferme).map((g) => g.id));
     this.connus = null; // clés déjà vues : une nouvelle idée s'allume en arrivant
     this.fichiersConnus = new Map();
+    // Les dossiers arrivés pendant que le studio est ouvert (créés par le chat, par exemple) : le thème peut les marquer
+    // (classe « recent ») jusqu'à ce qu'on les ouvre, dix minutes au plus.
+    this.arrivees = new Map();
     racine.addEventListener("keydown", (e) => this.clavier(e));
   }
 
   visible(c) {
-    const f = this.studio.filtres.format;
-    return f === "tous" || c.format === f;
+    const f = this.studio.filtres.formats;
+    return !f?.size || f.has(c.format);
   }
 
   dessiner() {
@@ -139,16 +143,21 @@ export class Arbre {
     const ouvert = s.ouverts.has(k);
     const choisiDossier = s.sel.genre === "dossier" && s.sel.cle === k;
     const nouveau = !premier && !this.connus.has(k);
+    if (nouveau) this.arrivees.set(k, Date.now());
+    if (choisiDossier) this.arrivees.delete(k);
+    const recent = this.arrivees.has(k) && Date.now() - this.arrivees.get(k) < 10 * 60 * 1000;
+    const fmt = infoFormat(c.format);
     const ligne = el("div", {
-      class: `ligne dossier f-${c.format}${nouveau ? " nouveau" : ""}`, role: "treeitem", tabindex: "0",
+      class: `ligne dossier f-${c.format} p-${plateformeDe(c)}${nouveau ? " nouveau" : ""}${recent ? " recent" : ""}`, role: "treeitem", tabindex: "0",
       "aria-expanded": String(ouvert), "aria-selected": String(choisiDossier && !ouvert), dataset: { nav: `d:${k}` },
-      "aria-label": `${c.titre}, ${c.format === "reel" ? "reel" : "carrousel"}, ${c.a_toi ? "attend ta réponse" : c.libelle}`,
+      "aria-label": `${c.titre}, ${fmt.un}, ${c.a_toi ? "attend ta réponse" : c.libelle}`,
     });
     const chevron = el("button", { class: "chevron", type: "button", tabindex: "-1", "aria-label": ouvert ? "Fermer le dossier" : "Ouvrir le dossier", html: icone("fleche") });
     chevron.addEventListener("click", (e) => { e.stopPropagation(); this.basculer(k); });
     // Pas de case à cocher (lot 11) : les actions en lot se choisissent dans la vue qui les concerne
     // (Tournages, Poster, ou le fichier où vit le bouton de l'action).
-    const parts = [chevron];
+    // L'icône du format à côté du titre (le thème décide de la montrer).
+    const parts = [chevron, el("span", { class: `ligne-format p-${plateformeDe(c)}`, "aria-hidden": "true", html: svgFormat(c.format) })];
     const tags = this.etiquettes(c, avecTags, avecQuand);
     parts.push(el("span", { class: "ligne-corps" }, el("span", { class: "ligne-titre" }, c.titre),
       tags.length ? el("span", { class: "ligne-meta" }, ...tags) : null,

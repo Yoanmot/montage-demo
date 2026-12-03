@@ -7,6 +7,7 @@
 
 import { el } from "./outils.js";
 import { plageSemaine, dateSemaine } from "./tableau.js";
+import { infoFormat, svgFormat } from "./formats.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const svgEl = (nom, attrs = {}, ...enfants) => {
@@ -93,7 +94,9 @@ export function barresSemaines(barres, { unite = (n) => nombreFr(n), absent = "p
       else if (b.valeur === 0) f = svgEl("rect", { class: `sem-zero${b.en_cours ? " sem-en-cours" : ""}`, x: x0, y: yb - 2, width: larg, height: 2 });
       else {
         const y = Y(b.valeur); const h = Math.max(2, yb - y); const r = Math.min(3, h, larg / 2); const yt = yb - h;
-        f = svgEl("path", { class: `sem-barre${b.en_cours ? " sem-en-cours" : ""}`, d: `M${x0},${yb} V${yt + r} Q${x0},${yt} ${x0 + r},${yt} H${x1 - r} Q${x1},${yt} ${x1},${yt + r} V${yb} Z` });
+        // La semaine la plus haute (finie) porte « sem-pic » : le thème peut la détacher des autres.
+        const pic = !b.en_cours && b.valeur === Math.max(...bs.filter((x) => !x.en_cours && typeof x.valeur === "number").map((x) => x.valeur));
+        f = svgEl("path", { class: `sem-barre${b.en_cours ? " sem-en-cours" : ""}${pic ? " sem-pic" : ""}`, d: `M${x0},${yb} V${yt + r} Q${x0},${yt} ${x0 + r},${yt} H${x1 - r} Q${x1},${yt} ${x1},${yt + r} V${yb} Z` });
       }
       svg.append(f);
       return { f, cx, y: b.valeur ? Y(b.valeur) : yb };
@@ -136,7 +139,8 @@ export function etapesFormat({ format, titre, total, etapes }) {
     el("i", { class: "etp-tiret", "aria-hidden": "true" }),
     el("span", { class: "etp-nom" }, e.nom)));
   return el("section", { class: `etapes f-${format}`, "aria-label": `${titre} : ${total} en tout` },
-    el("h4", { class: "etapes-titre" }, el("span", { class: `pastille pastille-${format}`, "aria-hidden": "true" }), titre,
+    el("h4", { class: "etapes-titre" }, el("span", { class: `pastille pastille-${format}`, "aria-hidden": "true" }),
+      el("span", { class: `format-ico p-${infoFormat(format).plateforme}`, "aria-hidden": "true", html: svgFormat(format) }), titre,
       el("span", { class: "etapes-total" }, `${total} en tout`)),
     el("div", { class: "etapes-ligne", role: "list", style: `--n:${etapes.length}` }, ...cases));
 }

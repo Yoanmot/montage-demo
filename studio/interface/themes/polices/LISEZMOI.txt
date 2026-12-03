@@ -5,4 +5,5 @@ sous licence SIL OFL 1.1 (voir OFL-Instrument-Sans.txt), jeu de caractères lati
 Source : charte de @ia.yoan (polices de la banque de contenu).
 jetbrains-mono-latin.woff2 : JetBrains Mono (variable), sous licence SIL OFL 1.1 (voir OFL-JetBrainsMono.txt), jeu de
 caractères latin, woff2. Sert aux nombres (compteurs, chiffres, minutage), le rôle « service » de la charte.
-Le logo (yoan-logo.svg) est dessiné en Satoshi Black vectorisé : la police Satoshi n'est pas dans le dépôt.
+Le logo (yoan-logo.svg) est dessiné en Satoshi Black vectorisé : la police Satoshi n'est pas dans le dépôt. Sans fond
+(lettres seules) : le thème s'en sert comme masque, il prend la couleur du texte en clair comme en sombre.

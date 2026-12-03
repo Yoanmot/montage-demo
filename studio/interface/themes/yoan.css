@@ -1,109 +1,363 @@
-/* Studio de Yoan (@ia.yoan). Thème tiré de la charte v1 (content/banque/da) :
-   noir chaud #0A0A09, orange de surface #C2700B, orange d'éclat #FFA31A, texte #F2EEE8,
-   Satoshi Black en capitales pour le titre du fichier ouvert (lot 10, voir plus bas), Instrument Sans pour tout le
-   reste, JetBrains Mono pour les nombres
-   (le rôle « service » de la charte : numéros, minutage). Aucune serif italique. Aucune couleur froide : les
-   formats et les états restent dans des teintes chaudes.
-   Ce qui le distingue du studio de Romain (même base, style.css) : logo « studio. » en Satoshi Black (la police de
-   ses sous-titres) blanc sur noir, titres Satoshi Black capitales, orange ocre de sa charte, arrondis serrés (6 / 4 / 3 px :
-   un atelier, pas une appli ronde), nombres en JetBrains Mono, formats en sable et terre cuite.
-   Mêmes variables que le thème de Romain : ce fichier les redéfinit toutes. Le serveur le charge AVANT
-   style.css : les sélecteurs du logo, plus bas, sont donc préfixés par :root pour l'emporter.
-   Les polices sont à côté, dans polices/ (chemins relatifs à ce fichier).
+/* Studio de Yoan (@ia.yoan) : « Atelier noir » (proposition A choisie par Yoan le 03/12/2026, maquette et raisons dans
+   execution/studio-yoan/maquettes-ui/notes-a.md).
+   - Noir chaud en quatre plans (#0A0A09 fond, #11100E colonnes et cards, #181714 cartes de contenu, #221F1B survol et
+     champs) : la profondeur vient des plans, pas des ombres. Crème #F2EEE8 pour tout ce qui compte.
+   - Orange #FFA31A, une seule signification : « à toi d'agir » (bouton du haut, étiquette « attend ta réponse », encart
+     du chat, compteur de la Galerie). Graphiques, logo et sélection restent crème.
+   - Le cadre de visée : quatre crochets, comme ceux des sous-titres de ses reels. Il marque « là où tu es » (logo, entrée
+     active de la navigation), « ce qui vient d'arriver » (le dossier créé pendant que le studio est ouvert) et, en
+     orange, l'encart « À toi de répondre ».
+   - Satoshi Black en capitales pour les titres (la voix de ses reels), Instrument Sans pour lire, JetBrains Mono pour les
+     gros chiffres et les axes seulement. Aucune serif italique.
+   - Repères de format : fond de carte selon la plateforme (Instagram : son dégradé dosé à 17-21 % ; YouTube : rouge
+     #FF0000 à 26 % vers 11 %), pastille d'icône pleine à côté du titre.
+   - Un thème clair (même langage sur papier crème) quand le Mac est en clair, ou avec ?theme=light.
+   Le serveur charge ce fichier AVANT style.css : les règles de forme sont préfixées par :root[data-theme-client]
+   (posé par le serveur sur <html>) pour l'emporter sur la base sans !important. */
 
-   Orange : un seul par thème, jamais les deux côte à côte.
-   Sombre (le thème de la marque) : #FFA31A, l'orange des petits éléments sur fond noir.
-   Clair : #C2700B pour les aplats (texte noir dessus), #8A4C00 pour l'orange écrit en texte et le contour du focus. */
-
-/* Titres (lot 10, demande de Yoan : « la police de son monteur, pas celle des carrousels ») : Satoshi Black en capitales,
-   la voix de ses reels (sous-titres, plein écran, CTA : content/monteur/style/REGLES.md). Anton, l'autre police du
-   monteur, est aussi le titre de toutes ses slides de carrousel (banque/da/typographie.md) : c'est elle que Yoan voit
-   comme « la police des carrousels ». Satoshi (licence Fontshare) n'entre pas dans le dépôt public : l'installation la
-   copie depuis son fichier (polices_locales de clients/yoan.json) et le serveur la sert sous /app/polices-client/.
-   Absente : repli sur Instrument Sans en gras, capitales (même voix pleine, sans la police des carrousels). */
+/* Titres : Satoshi (licence Fontshare) n'entre pas dans le dépôt public : l'installation la copie depuis son fichier
+   (polices_locales de clients/yoan.json) et le serveur la sert sous /app/polices-client/. Absente : repli sur
+   Instrument Sans en gras, capitales. */
 @font-face { font-family: "Satoshi"; src: url("/app/polices-client/Satoshi-Black.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("polices/instrument-sans-latin.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("polices/instrument-sans-italic-latin.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("polices/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; }
 
+/* ---------- Couleurs : clair (papier crème) ---------- */
 :root {
+  --surface: #FBF9F6;
   --fond: #F2EEE8;
   --fond-2: #E9E4DC;
   --fond-3: #DED8CE;
-  --surface: #FBF9F6;
   --encre: #0A0A09;
   --encre-2: #4D4740;
   --encre-3: #69625A;
-  --trait: #E0DAD1;
-  --trait-fort: #C2BAAE;
+  --zero: #736C63;
+  --trait: rgb(10 10 9 / 0.10);
+  --trait-fort: rgb(10 10 9 / 0.20);
   --trait-champ: #857B6F;
   --inverse: #F7F4EF;
   --orange: #C2700B;
   --orange-encre: #8A4C00;
-  --focus: #8A4C00;
+  --focus: #0A0A09;
   --orange-pale: #F7E6CC;
   --sur-orange: #0A0A09;
-  --reel: #6B5530;
-  --reel-pale: #ECE3D0;
-  --carrousel: #8A4A38;
-  --carrousel-pale: #F1E1D9;
-  --reel-fond: #EFE8DB;
-  --carrousel-fond: #F2E6DF;
+  --reel: #4D4740; --reel-pale: #EADFE3;
+  --carrousel: #4D4740; --carrousel-pale: #EADFE3;
+  --reel-fond: #EEE2E2; --carrousel-fond: #EEE2E2;
   --vert: #3F5F22; --vert-pale: #E4EAD8;
   --ambre: #7F5200; --ambre-pale: #F5EACD;
   --rouge: #A3261B; --rouge-pale: #F8E0DB;
   --ombre: 0 18px 50px -12px rgb(40 26 8 / 0.26), 0 4px 12px -4px rgb(40 26 8 / 0.12);
   --ombre-pop: 0 10px 30px -8px rgb(40 26 8 / 0.24);
-  --rayon: 6px;
+  /* Plateformes : le dégradé officiel d'Instagram (pastille pleine, fond de carte dosé), le rouge de YouTube. */
+  --ig-logo: radial-gradient(circle at 28% 108%, #FEDA75 0%, #FA7E1E 22%, #D62976 48%, #962FBF 72%, #4F5BD5 100%);
+  --ig-fond: linear-gradient(100deg, rgb(254 218 117 / .30) 0%, rgb(250 126 30 / .16) 24%, rgb(214 41 118 / .14) 52%, rgb(150 47 191 / .14) 78%, rgb(79 91 213 / .14) 100%);
+  --ig-bord: rgb(214 41 118 / .22);
+  --yt: #FF0000;
+  --yt-fond: linear-gradient(100deg, rgb(255 0 0 / .16) 0%, rgb(255 0 0 / .06) 100%);
+  --yt-bord: rgb(255 0 0 / .26);
+  --voile: rgb(10 10 9 / .04);
+  --etiquette-fond: rgb(251 249 246 / .78);
+  --barre-vide: rgb(10 10 9 / .12);
+  --rayon: 8px;
   --rayon-petit: 4px;
   --rayon-mini: 3px;
   --texte: "Instrument Sans", system-ui, -apple-system, sans-serif;
   --titres: "Satoshi", "Instrument Sans", system-ui, sans-serif;
-  /* Satoshi n'est posée qu'en Black (900), droite ; interlettrage de ses pleins écrans (-0,01 em). */
   --titres-style: normal;
   --titres-graisse: 900;
   --titres-casse: uppercase;
-  --titres-interlettrage: -0.01em;
-  --titre-taille: 28px;
+  --titres-interlettrage: -0.005em;
+  --titre-taille: 26px;
   --titre-interligne: 1.08;
-  --mot-taille: 23px;
+  --mot-taille: 25px;
   --chiffres: "JetBrains Mono", ui-monospace, monospace;
   --courbe: cubic-bezier(0.16, 1, 0.3, 1);
-  --arbre-l: 312px;
-  --chat-l: 384px;
+  --arbre-l: 310px;
+  --chat-l: 385px;
   color-scheme: light;
 }
+
+/* ---------- Couleurs : sombre, l'atelier noir (Mac en sombre, ou ?theme=dark) ---------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --fond: #0A0A09; --fond-2: #151513; --fond-3: #22201E; --surface: #1A1917;
-    --encre: #F2EEE8; --encre-2: #C8C0B5; --encre-3: #A39B90;
-    --trait: #232120; --trait-fort: #3B3B39; --trait-champ: #716A61; --inverse: #0A0A09;
-    --orange: #FFA31A; --orange-encre: #FFA31A; --focus: #FFA31A; --orange-pale: #2B1D09; --sur-orange: #0A0A09;
-    --reel: #DCC39A; --reel-pale: #2A2416; --carrousel: #E0A28D; --carrousel-pale: #2E1D17;
-    --reel-fond: #1B1812; --carrousel-fond: #1D1512;
+    --surface: #0A0A09; --fond: #11100E; --fond-2: #181714; --fond-3: #221F1B;
+    --encre: #F2EEE8; --encre-2: #BDB6AB; --encre-3: #8E887E; --zero: #817B71;
+    --trait: rgb(242 238 232 / .08); --trait-fort: rgb(242 238 232 / .16); --trait-champ: #716A61; --inverse: #16130F;
+    --orange: #FFA31A; --orange-encre: #FFA31A; --focus: #F2EEE8; --orange-pale: #291F0F; --sur-orange: #140C00;
+    --reel: #F2EEE8; --reel-pale: #2E1C26; --carrousel: #F2EEE8; --carrousel-pale: #2E1C26;
+    --reel-fond: #261A20; --carrousel-fond: #261A20;
     --vert: #A9C77F; --vert-pale: #1B2414; --ambre: #F2C46B; --ambre-pale: #2B2210; --rouge: #FF8A7A; --rouge-pale: #301613;
-    --ombre: 0 18px 50px -12px rgb(0 0 0 / 0.75), 0 4px 12px -4px rgb(0 0 0 / 0.55);
-    --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / 0.75);
+    --ombre: 0 18px 50px -12px rgb(0 0 0 / .75), 0 4px 12px -4px rgb(0 0 0 / .55);
+    --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / .75);
+    --ig-fond: linear-gradient(100deg, rgb(254 218 117 / .17) 0%, rgb(250 126 30 / .16) 24%, rgb(214 41 118 / .20) 52%, rgb(150 47 191 / .21) 78%, rgb(79 91 213 / .21) 100%);
+    --yt-fond: linear-gradient(100deg, rgb(255 0 0 / .26) 0%, rgb(255 0 0 / .11) 100%);
+    --voile: rgb(242 238 232 / .05);
+    --etiquette-fond: rgb(10 10 9 / .55);
+    --barre-vide: rgb(242 238 232 / .16);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --fond: #0A0A09; --fond-2: #151513; --fond-3: #22201E; --surface: #1A1917;
-  --encre: #F2EEE8; --encre-2: #C8C0B5; --encre-3: #A39B90;
-  --trait: #232120; --trait-fort: #3B3B39; --trait-champ: #716A61; --inverse: #0A0A09;
-  --orange: #FFA31A; --orange-encre: #FFA31A; --focus: #FFA31A; --orange-pale: #2B1D09; --sur-orange: #0A0A09;
-  --reel: #DCC39A; --reel-pale: #2A2416; --carrousel: #E0A28D; --carrousel-pale: #2E1D17;
-  --reel-fond: #1B1812; --carrousel-fond: #1D1512;
+  --surface: #0A0A09; --fond: #11100E; --fond-2: #181714; --fond-3: #221F1B;
+  --encre: #F2EEE8; --encre-2: #BDB6AB; --encre-3: #8E887E; --zero: #817B71;
+  --trait: rgb(242 238 232 / .08); --trait-fort: rgb(242 238 232 / .16); --trait-champ: #716A61; --inverse: #16130F;
+  --orange: #FFA31A; --orange-encre: #FFA31A; --focus: #F2EEE8; --orange-pale: #291F0F; --sur-orange: #140C00;
+  --reel: #F2EEE8; --reel-pale: #2E1C26; --carrousel: #F2EEE8; --carrousel-pale: #2E1C26;
+  --reel-fond: #261A20; --carrousel-fond: #261A20;
   --vert: #A9C77F; --vert-pale: #1B2414; --ambre: #F2C46B; --ambre-pale: #2B2210; --rouge: #FF8A7A; --rouge-pale: #301613;
-  --ombre: 0 18px 50px -12px rgb(0 0 0 / 0.75), 0 4px 12px -4px rgb(0 0 0 / 0.55);
-  --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / 0.75);
+  --ombre: 0 18px 50px -12px rgb(0 0 0 / .75), 0 4px 12px -4px rgb(0 0 0 / .55);
+  --ombre-pop: 0 10px 30px -8px rgb(0 0 0 / .75);
+  --ig-fond: linear-gradient(100deg, rgb(254 218 117 / .17) 0%, rgb(250 126 30 / .16) 24%, rgb(214 41 118 / .20) 52%, rgb(150 47 191 / .21) 78%, rgb(79 91 213 / .21) 100%);
+  --yt-fond: linear-gradient(100deg, rgb(255 0 0 / .26) 0%, rgb(255 0 0 / .11) 100%);
+  --voile: rgb(242 238 232 / .05);
+  --etiquette-fond: rgb(10 10 9 / .55);
+  --barre-vide: rgb(242 238 232 / .16);
   color-scheme: dark;
 }
 
-/* Le logo : « studio. » en Satoshi Black (la police des sous-titres de ses reels, en minuscules, la plus grasse),
-   blanc sur une tuile noire, dessiné en vecteurs (yoan-logo.svg). Le texte reste dans la page pour les lecteurs
-   d'écran ; il n'est juste pas peint. */
-:root .mot { display: block; width: calc(var(--mot-taille) * 3.95); height: calc(var(--mot-taille) * 1.25); background: url("yoan-logo.svg") no-repeat left center / contain; color: transparent; font-size: 0; overflow: hidden; }
-:root .mot::after { content: none; }
-:root .non-connecte-msg .mot { width: calc(var(--mot-taille) * 7.1); height: calc(var(--mot-taille) * 2.25); font-size: 0; color: transparent; }
-:root .marque { align-items: center; }
+/* ---------- Le cadre de visée (quatre crochets) ---------- */
+:root[data-theme-client] .entree[aria-selected="true"]::after,
+:root[data-theme-client] .ligne.recent::after,
+:root[data-theme-client] .chat-a-toi::after,
+:root[data-theme-client] .mot::after {
+  content: ""; position: absolute; inset: -4px; pointer-events: none; --c: var(--encre); --l: 9px; --e: 1.5px;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) top left / var(--e) var(--l),
+    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) top right / var(--e) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--e) var(--l),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--e),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--e) var(--l);
+  background-repeat: no-repeat;
+}
+
+/* ---------- Base ---------- */
+:root[data-theme-client] body { caret-color: var(--encre); }
+:root[data-theme-client] .ico { stroke-linecap: square; stroke-linejoin: miter; }
+:root[data-theme-client] :focus-visible { border-radius: var(--rayon-petit); }
+:root[data-theme-client] .bouton { border-radius: var(--rayon-petit); }
+:root[data-theme-client] .bouton-plein:hover:not(:disabled) { background: color-mix(in srgb, var(--encre) 88%, var(--surface)); }
+:root[data-theme-client] input[type="checkbox"], :root[data-theme-client] input[type="radio"],
+:root[data-theme-client] .prise-tete input, :root[data-theme-client] .rp-case input { accent-color: var(--encre); }
+:root[data-theme-client] .apercu-curseur, :root[data-theme-client] .pj-progres { accent-color: var(--encre); }
+:root[data-theme-client] .msg-studio.partiel > :last-child::after { background: var(--encre); }
+
+/* ---------- Barre du haut ---------- */
+:root[data-theme-client] .barre { min-height: 56px; padding: 0 20px 0 22px; gap: 18px; background: var(--surface); }
+/* Le logo : « studio. » en Satoshi Black vectorisé (yoan-logo.svg, utilisé comme masque : il prend la couleur du
+   thème), dans son cadre de visée. Le texte reste dans la page pour les lecteurs d'écran. */
+:root[data-theme-client] .marque { align-items: center; gap: 0; }
+:root[data-theme-client] .mot { position: relative; display: block; width: calc(var(--mot-taille) * 3.2 + 14px); height: calc(var(--mot-taille) * .82 + 12px); color: transparent; font-size: 0; overflow: visible; }
+:root[data-theme-client] .mot::before { content: ""; position: absolute; inset: 6px 7px; background: var(--encre);
+  -webkit-mask: url("yoan-logo.svg") no-repeat left center / contain; mask: url("yoan-logo.svg") no-repeat left center / contain; }
+:root[data-theme-client] .mot::after { inset: 0; color: transparent; }
+:root[data-theme-client] .marque .prenom { margin-left: 18px; padding-left: 14px; border-left: 1px solid var(--trait-fort); line-height: 20px; font-size: 14px; font-weight: 600; color: var(--encre-2); }
+:root[data-theme-client] .marque .etiquette-maquette { margin-left: 12px; }
+:root[data-theme-client] .non-connecte-msg .mot { width: calc(var(--mot-taille) * 5.8 + 14px); height: calc(var(--mot-taille) * 1.5 + 12px); }
+:root[data-theme-client] .barre-droite { gap: 18px; }
+:root[data-theme-client] .conso { color: var(--encre-2); }
+:root[data-theme-client] .conso-jauge { display: inline-block; width: 64px; height: 4px; margin-right: 10px; vertical-align: 3px; border-radius: 2px; background: var(--barre-vide); overflow: hidden; }
+:root[data-theme-client] .conso-jauge::before { content: ""; display: block; height: 100%; width: var(--pct); background: var(--encre); }
+:root[data-theme-client] .conso-proche .conso-jauge::before, :root[data-theme-client] .conso-atteinte .conso-jauge::before { background: var(--ambre); }
+:root[data-theme-client] .conso-pct { font-weight: 700; color: var(--encre); font-variant-numeric: tabular-nums; }
+:root[data-theme-client] .conso-proche .conso-pct, :root[data-theme-client] .conso-atteinte .conso-pct { color: var(--ambre); }
+:root[data-theme-client] .file-bouton { height: 34px; border-radius: var(--rayon-petit); border-color: var(--trait-fort); background: transparent; color: var(--encre-2); }
+:root[data-theme-client] .file-bouton:hover { background: var(--fond-3); color: var(--encre); }
+/* Ce qui attend ta réponse : le seul bouton orange de la barre, le nombre dans sa case sombre. */
+:root[data-theme-client] .file-bouton.a-toi { border-color: transparent; background: var(--orange); color: var(--sur-orange); font-weight: 700; }
+:root[data-theme-client] .file-bouton.a-toi:hover { background: color-mix(in srgb, var(--orange) 85%, var(--inverse)); }
+:root[data-theme-client] .file-bouton.a-toi:active { transform: translateY(1px); }
+:root[data-theme-client] .file-bouton.a-toi .file-signe { border-color: var(--sur-orange); border-top-color: transparent; }
+:root[data-theme-client] .file-bouton.a-toi:not(.travaille) .file-signe { display: none; }
+:root[data-theme-client] .file-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; margin-right: 2px; border-radius: var(--rayon-mini);
+  font-family: var(--chiffres); font-size: 12px; font-weight: 700; background: var(--sur-orange); color: var(--orange); vertical-align: 1px; }
+:root[data-theme-client] .file-bouton:not(.a-toi) .file-n { background: none; color: inherit; min-width: 0; padding: 0; margin: 0; font-family: inherit; font-size: inherit; }
+:root[data-theme-client] .sync { color: var(--encre-3); }
+
+/* ---------- Colonne gauche ---------- */
+:root[data-theme-client] .arbre-outils { padding: 12px 12px 0; border-bottom: 0; }
+:root[data-theme-client] .filtre-format.segment { display: grid; grid-auto-flow: column; grid-template-columns: 46px; grid-auto-columns: minmax(0, 1fr);
+  gap: 3px; padding: 3px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); }
+:root[data-theme-client] .filtre-format button { flex-direction: column; justify-content: center; gap: 4px; height: 46px; padding: 0 2px; border-radius: 5px;
+  font-size: 11px; font-weight: 600; color: var(--encre-3); min-width: 0; }
+:root[data-theme-client] .filtre-format button:hover { color: var(--encre); background: var(--fond-2); }
+:root[data-theme-client] .filtre-format button[aria-pressed="true"] { background: var(--fond-3); color: var(--encre); box-shadow: inset 0 0 0 1px var(--trait-fort); }
+:root[data-theme-client] .filtre-format button[data-format="tous"] { font-family: var(--titres); font-weight: 900; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+:root[data-theme-client] .filtre-format .pastille { display: none; }
+:root[data-theme-client] .format-ico { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 6px; color: #fff; }
+:root[data-theme-client] .format-ico.p-instagram, :root[data-theme-client] .ligne-format.p-instagram { background: var(--ig-logo); }
+:root[data-theme-client] .format-ico.p-youtube, :root[data-theme-client] .ligne-format.p-youtube { background: var(--yt); }
+:root[data-theme-client] .ico-format { display: block; }
+:root[data-theme-client] .filtre-format button[aria-pressed="false"] .format-ico { opacity: .45; }
+:root[data-theme-client] .filtre-format.filtre-tout button .format-ico { opacity: 1; }
+
+:root[data-theme-client] .arbre { padding: 12px 12px 28px; }
+:root[data-theme-client] .entrees { gap: 1px; margin: 0 0 6px; padding-bottom: 8px; }
+:root[data-theme-client] .entree { position: relative; gap: 11px; min-height: 33px; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--encre-2); }
+:root[data-theme-client] .entree:hover { background: var(--fond-2); color: var(--encre); }
+:root[data-theme-client] .entree[aria-selected="true"] { background: var(--fond-2); color: var(--encre); box-shadow: none; }
+:root[data-theme-client] .entree .ico { width: 16px; height: 16px; color: currentColor; }
+:root[data-theme-client] .entree .entree-nb { font-family: var(--chiffres); font-size: 12px; font-weight: 500; color: var(--encre-3); }
+:root[data-theme-client] .entree.urgente .entree-nb { background: var(--orange); color: var(--sur-orange); font-weight: 700; padding: 1px 6px; border-radius: var(--rayon-mini); }
+
+:root[data-theme-client] .groupe + .groupe { margin-top: 6px; }
+:root[data-theme-client] .groupe-tete { height: 32px; padding: 0 6px; gap: 8px; color: var(--encre-3); border-radius: var(--rayon-petit); }
+:root[data-theme-client] .groupe-tete span:not(.compte) { font-family: var(--titres); font-weight: 900; font-size: 11.5px; letter-spacing: .07em; }
+:root[data-theme-client] .groupe-tete .ico { width: 12px; height: 12px; }
+:root[data-theme-client] .groupe-tete .compte { font-family: var(--chiffres); font-weight: 500; font-size: 12px; }
+:root[data-theme-client] .groupe > [role="group"] { display: flex; flex-direction: column; gap: 5px; padding: 2px 2px 6px; }
+:root[data-theme-client] .groupe-vide { padding: 4px 6px 8px; font-size: 12.5px; }
+
+/* Une carte de contenu : le fond de sa plateforme, l'icône du format à côté du titre, le chevron à droite. */
+:root[data-theme-client] .ligne { gap: 9px; margin-top: 0; padding: 8px 8px 8px 10px; border-radius: var(--rayon); border: 1px solid var(--trait); background: var(--fond-2); }
+:root[data-theme-client] .ligne.p-instagram { background: var(--ig-fond), var(--fond-2); border-color: var(--ig-bord); }
+:root[data-theme-client] .ligne.p-youtube { background: var(--yt-fond), var(--fond-2); border-color: var(--yt-bord); }
+:root[data-theme-client] .ligne:hover { background: linear-gradient(var(--voile), var(--voile)), var(--ig-fond), var(--fond-2); }
+:root[data-theme-client] .ligne.p-youtube:hover { background: linear-gradient(var(--voile), var(--voile)), var(--yt-fond), var(--fond-2); }
+:root[data-theme-client] .groupe-publies .ligne, :root[data-theme-client] .groupe-cote .ligne { background: var(--fond-2); border-color: var(--trait); }
+:root[data-theme-client] .groupe-publies .ligne:hover, :root[data-theme-client] .groupe-cote .ligne:hover { background: var(--fond-3); }
+:root[data-theme-client] .groupe-publies .ligne-format, :root[data-theme-client] .groupe-cote .ligne-format { opacity: .7; }
+:root[data-theme-client] .ligne[aria-selected="true"] { box-shadow: inset 0 0 0 1.5px var(--encre); }
+:root[data-theme-client] .ligne[aria-selected="true"]::before { display: none; }
+:root[data-theme-client] .ligne.recent::after { inset: -2px; --l: 8px; }
+:root[data-theme-client] .ligne.nouveau { animation: none; }
+:root[data-theme-client] .ligne-format { display: grid; place-items: center; width: 22px; height: 22px; flex: none; margin-top: 1px; border-radius: 6px; color: #fff; }
+:root[data-theme-client] .ligne .chevron { order: 3; width: 18px; height: 22px; margin-left: auto; color: var(--encre-2); opacity: .55; }
+:root[data-theme-client] .ligne:hover .chevron, :root[data-theme-client] .ligne:focus-visible .chevron, :root[data-theme-client] .ligne[aria-expanded="true"] .chevron { opacity: 1; }
+:root[data-theme-client] .ligne .chevron .ico { width: 13px; height: 13px; }
+:root[data-theme-client] .ligne-corps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+:root[data-theme-client] .ligne-titre { flex: 1 1 100%; font-size: 13.5px; font-weight: 600; line-height: 1.28; letter-spacing: -.003em; }
+:root[data-theme-client] .ligne-meta { gap: 6px; row-gap: 6px; }
+:root[data-theme-client] .ligne .tag-stade { height: auto; padding: 2px 6px; border-radius: var(--rayon-mini); background: var(--etiquette-fond); color: var(--encre); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+:root[data-theme-client] .tag-a-toi { font-weight: 700; padding: 0 7px 0 6px; }
+:root[data-theme-client] .ligne .progression { flex: 1 1 60px; min-width: 60px; max-width: none; margin: 0 0 0 6px; gap: 2px; }
+:root[data-theme-client] .ligne .progression i { height: 3px; border-radius: 1px; background: var(--barre-vide); }
+:root[data-theme-client] .ligne .progression i.fait { background: var(--encre); }
+
+/* Les fichiers d'un dossier ouvert : sous la carte, alignés sur son titre. */
+:root[data-theme-client] .fichiers { margin: 2px 0 4px; padding-left: 41px; }
+:root[data-theme-client] .fichiers::before { left: 21px; bottom: 12px; background: var(--trait-fort); }
+:root[data-theme-client] .fichier { min-height: 28px; padding: 3px 8px; font-size: 13px; font-weight: 500; color: var(--encre); }
+:root[data-theme-client] .fichier .ico { width: 14px; height: 14px; color: var(--encre-2); }
+:root[data-theme-client] .fichier[aria-selected="true"] { background: var(--fond-2); box-shadow: inset 0 0 0 1px var(--trait-fort); }
+:root[data-theme-client] .fichier-etat { font-size: 11.5px; font-weight: 500; color: var(--encre-2); }
+:root[data-theme-client] .fichier-etat.a-toi { color: var(--orange-encre); font-weight: 700; }
+:root[data-theme-client] .ligne.cible-on { background: var(--fond-3) !important; outline: 1.5px dashed var(--encre) !important; }
+
+/* ---------- Colonnes ---------- */
+:root[data-theme-client] .col-arbre { background: var(--fond); }
+:root[data-theme-client] .col-vue { background: var(--surface); }
+:root[data-theme-client] .col-chat { background: var(--fond); }
+
+/* ---------- Le fichier ouvert et les vues ---------- */
+:root[data-theme-client] .vue { padding: 22px 28px 40px; }
+:root[data-theme-client] .vue-chemin { font-size: 12.5px; }
+:root[data-theme-client] .vue-tete { margin-bottom: 16px; }
+:root[data-theme-client] .vue-accueil .vue-tete > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+:root[data-theme-client] .vue-accueil .vue-tete .vide-doux { margin-top: 0 !important; font-size: 13px; }
+:root[data-theme-client] .vue-titre-simple { font-family: var(--titres); font-weight: 900; text-transform: uppercase; font-size: 22px; letter-spacing: -.005em; line-height: 1.1; }
+:root[data-theme-client] .bloc-tete { padding-bottom: 10px; border-bottom-color: var(--trait-fort); }
+:root[data-theme-client] .bloc-tete h3 { font-family: var(--titres); font-weight: 900; font-size: 15px; letter-spacing: .005em; color: var(--encre); align-items: baseline; gap: 12px; }
+:root[data-theme-client] .bloc-tete h3 .aide { font-family: var(--texte); font-weight: 400; color: var(--encre-3); }
+:root[data-theme-client] .vue-accueil .bloc { margin-bottom: 30px; }
+:root[data-theme-client] .vue-accueil .bloc-tete h3 { font-size: 19px; }
+:root[data-theme-client] .etape, :root[data-theme-client] .idee-source, :root[data-theme-client] .choix-idee { border-radius: var(--rayon); }
+:root[data-theme-client] .tag-format.f-reel, :root[data-theme-client] .tag-format.f-carrousel,
+:root[data-theme-client] .tag-format.f-story { background: var(--ig-fond), var(--fond-2); color: var(--encre); box-shadow: inset 0 0 0 1px var(--ig-bord); }
+:root[data-theme-client] .tag-format.f-youtube { background: var(--yt-fond), var(--fond-2); color: var(--encre); box-shadow: inset 0 0 0 1px var(--yt-bord); }
+/* Partout ailleurs, la petite pastille d'un format porte la couleur de sa plateforme. */
+:root[data-theme-client] .pastille-reel, :root[data-theme-client] .pastille-carrousel, :root[data-theme-client] .pastille-story { background: var(--ig-logo); }
+:root[data-theme-client] .pastille-youtube { background: var(--yt); }
+:root[data-theme-client] .slide-n { background: var(--fond-3); color: var(--encre); font-family: var(--chiffres); }
+:root[data-theme-client] .agenda-post.f-reel, :root[data-theme-client] .agenda-post.f-carrousel,
+:root[data-theme-client] .choix-ligne.f-reel, :root[data-theme-client] .choix-ligne.f-carrousel { background: var(--ig-fond), var(--fond-2); border-color: var(--ig-bord); }
+:root[data-theme-client] .choix-ligne.f-reel, :root[data-theme-client] .choix-ligne.f-carrousel { border: 1px solid var(--ig-bord); }
+/* Aujourd'hui dans le planning : un repère crème (l'orange reste à « à toi d'agir »). */
+:root[data-theme-client] .agenda-aujourdhui { border-color: var(--encre); box-shadow: inset 0 3px 0 var(--encre); }
+:root[data-theme-client] .accroche.choisie { border-color: var(--encre); background: var(--fond-2); }
+:root[data-theme-client] .accroche.choisie .accroche-rond { border-color: var(--encre); background: radial-gradient(circle, var(--encre) 0 4px, transparent 5px); }
+:root[data-theme-client] .accroche-etiquette { color: var(--encre-2); }
+:root[data-theme-client] .debut-accroche { border-left-color: var(--encre); }
+:root[data-theme-client] .prises-titre, :root[data-theme-client] .recap-titre { font-family: var(--titres); font-weight: 900; text-transform: uppercase; letter-spacing: .005em; }
+:root[data-theme-client] .apercu-titre, :root[data-theme-client] .rp-bloc-titre { font-family: var(--titres); font-weight: 900; letter-spacing: .07em; }
+:root[data-theme-client] .apercu-dessin.actif { box-shadow: inset 0 0 0 3px var(--encre); }
+:root[data-theme-client] .chat.pj-survol { outline-color: var(--encre); }
+
+/* ---------- Vue d'ensemble : les cards de chiffres ---------- */
+:root[data-theme-client] .tb-periodes { gap: 3px; padding: 3px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--surface); }
+:root[data-theme-client] .tb-periode { border-radius: 5px; color: var(--encre-3); font-weight: 600; }
+:root[data-theme-client] .tb-periode:hover { background: var(--fond-2); color: var(--encre); }
+:root[data-theme-client] .tb-periode[aria-pressed="true"] { background: var(--fond-3); color: var(--encre); box-shadow: inset 0 0 0 1px var(--trait-fort); }
+:root[data-theme-client] .tb-abonnes strong { font-weight: 700; letter-spacing: -.03em; }
+:root[data-theme-client] .tb-grille { gap: 10px; }
+:root[data-theme-client] .tb-carte { gap: 0; padding: 14px 16px 12px; border-radius: var(--rayon); background: var(--fond); border-color: var(--trait); }
+:root[data-theme-client] .tb-titre { font-family: var(--titres); font-weight: 900; font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--encre-2); }
+:root[data-theme-client] .tb-total { margin-top: 6px; gap: 0 8px; color: var(--encre-2); }
+:root[data-theme-client] .tb-total strong { font-size: 34px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+:root[data-theme-client] .tb-lecture { margin-top: 5px; font-size: 12.5px; color: var(--encre-2); }
+:root[data-theme-client] .tb-lecture strong { color: var(--encre); }
+:root[data-theme-client] .evolution, :root[data-theme-client] .evolution.hausse { color: var(--encre); font-weight: 700; }
+:root[data-theme-client] .evolution .doux { color: var(--encre-2); font-weight: 400; }
+:root[data-theme-client] .tb-carte .graph-cadre { margin-top: 10px; }
+/* Barres crème : la semaine la plus haute en plein, les autres plus douces, la semaine en cours en pointillés. */
+:root[data-theme-client] .graph-grille { stroke: var(--trait-fort); stroke-dasharray: 3 3; }
+:root[data-theme-client] .graph-axe { font-size: 10.5px; }
+:root[data-theme-client] .sem-barre, :root[data-theme-client] .sem-zero { fill: var(--encre-2); }
+:root[data-theme-client] .sem-barre.sem-pic { fill: var(--encre); }
+:root[data-theme-client] .sem-barre.sem-en-cours, :root[data-theme-client] .sem-zero.sem-en-cours { fill: transparent; stroke: var(--encre-2); stroke-width: 1.5; stroke-dasharray: 3 2; }
+:root[data-theme-client] .sem-absente { fill: var(--encre-3); }
+:root[data-theme-client] .sem-barre.actif, :root[data-theme-client] .sem-zero.actif { stroke: var(--encre); stroke-width: 1.5; stroke-dasharray: none; }
+
+/* « Tes contenus » : une rangée par format, un gros chiffre par étape, les zéros en retrait. */
+:root[data-theme-client] .etapes-formats { gap: 0; }
+:root[data-theme-client] .etapes { padding: 16px 0 18px; border-bottom: 1px solid var(--trait); }
+:root[data-theme-client] .etapes-titre { gap: 9px; font-size: 14.5px; font-weight: 700; }
+:root[data-theme-client] .etapes-titre .pastille { display: none; }
+:root[data-theme-client] .etapes-total { font-size: 13px; color: var(--encre-3); }
+:root[data-theme-client] .etapes-ligne { column-gap: 8px; }
+:root[data-theme-client] .etp-n { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+:root[data-theme-client] .etp.zero .etp-n { color: var(--zero); font-weight: 500; }
+:root[data-theme-client] .etp-tiret { height: 3px; border-radius: 1px; background: var(--barre-vide); }
+:root[data-theme-client] .etp:not(.zero) .etp-tiret { background: var(--encre); }
+:root[data-theme-client] .etp-nom { font-size: 11.5px; line-height: 1.25; color: var(--encre-3); }
+:root[data-theme-client] .etp:not(.zero) .etp-nom { color: var(--encre-2); }
+
+/* ---------- Chat ---------- */
+:root[data-theme-client] .chat-tete { padding: 16px 18px 14px; }
+:root[data-theme-client] .chat-portee { font-family: var(--titres); font-weight: 900; font-size: 11.5px; letter-spacing: .07em; color: var(--encre-3); }
+:root[data-theme-client] .chat-portee.monteur { color: var(--encre); }
+:root[data-theme-client] .chat-nouvelle { color: var(--encre-2); font-weight: 600; }
+:root[data-theme-client] .chat-tete h2 { margin-top: 6px; font-family: var(--titres); font-weight: 900; font-size: 20px; line-height: 1.05; text-transform: uppercase; letter-spacing: -.005em; }
+:root[data-theme-client] .chat-sous { margin-top: 6px; }
+:root[data-theme-client] .chat-fil { padding: 16px 18px 12px; gap: 8px; }
+:root[data-theme-client] .msg-romain .bulle { padding: 10px 13px; border-radius: 12px 12px 3px 12px; font-size: 14px; line-height: 1.42; font-weight: 500; }
+:root[data-theme-client] .msg-romain time { font-size: 11px; }
+:root[data-theme-client] .msg-activite .trait { background: var(--encre-3); }
+:root[data-theme-client] .msg-studio { font-size: 14.5px; line-height: 1.55; }
+:root[data-theme-client] .chat-saisie { padding: 10px 14px 12px; }
+:root[data-theme-client] .chat-a-toi { position: relative; margin: 2px 2px 2px; padding: 9px 12px; border-radius: var(--rayon-petit); background: var(--orange-pale); box-shadow: none; color: var(--encre-2); font-size: 13px; }
+:root[data-theme-client] .chat-a-toi strong { color: var(--orange-encre); font-weight: 700; }
+:root[data-theme-client] .chat-a-toi::after { --c: var(--orange); inset: -3px; }
+:root[data-theme-client] .chat-ligne { gap: 7px; }
+:root[data-theme-client] .chat-champ { min-height: 42px; padding: 10px 12px; border-radius: var(--rayon); border-color: var(--trait-fort); background: var(--surface); font-size: 14px; }
+:root[data-theme-client] .chat-champ:hover { border-color: var(--trait-champ); }
+/* L'exemple du champ vide tient sur deux lignes plutôt que d'être coupé. */
+:root[data-theme-client] .chat-champ:placeholder-shown { min-height: 62px; }
+:root[data-theme-client] .chat-joindre { width: 42px; height: 42px; border: 1px solid var(--trait-fort); border-radius: var(--rayon-petit); }
+:root[data-theme-client] .chat-joindre .ico { width: 17px; height: 17px; }
+:root[data-theme-client] .chat-envoyer, :root[data-theme-client] .chat-stop { height: 42px; border-radius: var(--rayon); font-weight: 700; }
+:root[data-theme-client] .chat-envoyer:disabled { opacity: 1; background: var(--fond-3); border-color: var(--fond-3); color: var(--encre-3); }
+:root[data-theme-client] .chat-aide { font-size: 11.5px; }
+
+@media (max-width: 1360px) {
+  :root[data-theme-client] .conso { gap: 8px; }
+}
+@media (max-width: 860px) {
+  :root[data-theme-client] .filtre-format button { min-height: 48px; }
+  :root[data-theme-client] .ligne .chevron { width: 32px; height: 44px; margin: -11px -6px -11px auto; }
+  :root[data-theme-client] .vue { padding: 18px 16px 32px; }
+}

@@ -9,6 +9,7 @@ import { Arbre } from "./arbre.js";
 import { Vue } from "./vue.js";
 import { Rangement } from "./rangement.js";
 import { NOMS_ACTION, cle, fichierParDefaut, ETROIT, ouArbre } from "./commun.js";
+import { formatsActifs, svgFormat, basculerFormat } from "./formats.js";
 
 const params = new URLSearchParams(location.search);
 const MAQUETTE = params.get("maquette") === "1";
@@ -25,7 +26,8 @@ class Studio {
     this.cartes = new Map();
     this.a_ranger = []; this.file = []; this.sync = null; this.tournages = []; this.changements = null; this.stats = null;
     this.config = { prenom: document.documentElement.dataset.prenom || "", jours_par_defaut: [], heures_par_defaut: { reel: "18:30", carrousel: "12:15" } };
-    this.filtres = { format: "tous" };
+    // Les formats montrés dans l'arborescence : vide = tous (choix multiple, 03/12/2026).
+    this.filtres = { formats: new Set() };
     this.ouverts = new Set();
     this.sel = { genre: "accueil" };
     this.chats = new Map();
@@ -75,12 +77,22 @@ class Studio {
 
   monterBarre() {
     this.q(".marque").addEventListener("click", () => this.selectionner({ genre: "accueil" }));
-    this.q(".filtre-format").addEventListener("click", (e) => {
+    // Un onglet par format actif (formats.js) : la pastille de couleur du thème, et l'icône du format (que le thème montre
+    // ou non). Choix multiple : « Tout » est allumé quand aucun format n'est isolé.
+    const barre = this.q(".filtre-format");
+    barre.replaceChildren(el("button", { type: "button", "data-format": "tous", "aria-pressed": "true" }, "Tout"),
+      ...formatsActifs().map((f) => el("button", { type: "button", "data-format": f.id, "aria-pressed": "false" },
+        el("span", { class: `pastille pastille-${f.id}`, "aria-hidden": "true" }),
+        el("span", { class: `format-ico p-${f.plateforme}`, "aria-hidden": "true", html: svgFormat(f.id) }), f.nom)));
+    barre.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-format]"); if (!b) return;
-      this.filtres.format = b.dataset.format;
-      this.q(".filtre-format").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      this.filtres.formats = basculerFormat(this.filtres.formats, b.dataset.format);
+      const choisis = this.filtres.formats;
+      barre.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.format === "tous" ? !choisis.size : choisis.has(x.dataset.format))));
+      barre.classList.toggle("filtre-tout", !choisis.size);
       this.arbre.dessiner();
     });
+    barre.classList.add("filtre-tout");
     // Chat général (lot 12) : repartir d'une conversation neuve. L'ancienne est gardée de côté, pas montrée.
     this.q(".chat-nouvelle").addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
@@ -142,7 +154,14 @@ class Studio {
     const passee = c?.jusqua && Date.parse(c.jusqua) <= Date.now();
     z.hidden = !c || passee;
     z.className = `conso conso-${c?.niveau || "large"}`;
-    z.textContent = c && !passee ? c.phrase : "";
+    const phrase = c && !passee ? c.phrase : "";
+    // Le pourcentage de la limite, quand la phrase en donne un : une petite jauge devant, le chiffre détaché (le thème
+    // décide de les montrer ; le texte lu reste la phrase entière).
+    const m = /^(.*?)(\d+(?:[.,]\d+)?) ?%(.*)$/.exec(phrase);
+    if (!m) { z.textContent = phrase; return; }
+    const pct = Math.max(0, Math.min(100, Number(m[2].replace(",", "."))));
+    z.replaceChildren(el("span", { class: "conso-jauge", "aria-hidden": "true", style: `--pct:${pct}%` }),
+      m[1], el("strong", { class: "conso-pct" }, `${m[2]} %`), m[3]);
   }
 
   // « Nouvelle conversation » : seulement dans le chat général, quand il a un fil et qu'il ne travaille pas.
@@ -332,12 +351,13 @@ class Studio {
     const attente = actives.filter((a) => a.statut === "en_file" && a.type !== "description").length;
     if (attente) morceaux.push(`${attente} en attente`);
     const atoi = actives.filter((a) => a.statut === "a_toi").length;
-    if (atoi) morceaux.push(`${atoi} attend${atoi > 1 ? "ent" : ""} ta réponse`);
+    if (atoi) morceaux.push([el("b", { class: "file-n" }, String(atoi)), ` attend${atoi > 1 ? "ent" : ""} ta réponse`]);
     const err = actives.filter((a) => a.statut === "erreur").length;
     if (err) morceaux.push(`${err} en souci`);
     // En pause (limite de l'abonnement, compte déconnecté) : c'est la première chose à dire.
     if (pause) morceaux.unshift(pause.motif === "limite" ? "En pause jusqu'à la reprise de ton abonnement" : "En pause : compte Claude déconnecté");
-    texte.textContent = morceaux.join(", ");
+    texte.replaceChildren(...morceaux.flatMap((x, k) => [k ? ", " : null, ...[x].flat()]).filter(Boolean));
+    b.classList.toggle("a-toi", atoi > 0);
     b.classList.toggle("en-pause", Boolean(pause));
     b.classList.toggle("travaille", cours.length > 0);
     const liste = this.q("#file-liste");
