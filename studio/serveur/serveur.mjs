@@ -31,7 +31,7 @@ import { executer } from "./commandes.mjs";
 import { preparerNotes } from "./notes.mjs";
 import { dispositionTournage, ecransDuMac, ouvrirFenetre, zoneDeTournage } from "./fenetres.mjs";
 import { lireSuivi, ecrireSuivi, verifierArrivees, bulles, suiviPublic, receptionDuPlan, resteARanger, tailleLisible, planEffectif, dejaFilme, lienMindmap } from "./tournage.mjs";
-import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage, sourceEnregistreur } from "../rangement/lib/commun.mjs";
+import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage, sourceEnregistreur, nomICloud } from "../rangement/lib/commun.mjs";
 import { Ressources, ressourcesActives, motParLeServeur } from "./ressources.mjs";
 import { adresser, clientActif } from "./client.mjs";
 import { vignetteReel, apercuRessource } from "./vignettes.mjs";
@@ -514,6 +514,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     arrivees.on("entre", () => { apresGalerie(); rafraichir(); });
     arrivees.on("analyse", () => { apresGalerie(); rafraichir(); });
     arrivees.on("reception", (reception) => diffuser("galerie", { le: isoZurich(), reception }));
+    arrivees.on("a_placer", (a) => diffuser("galerie", { le: isoZurich(), a_placer: a.length }));
   }
   const rangementsTournage = new Set(); // plans dont le rangement tourne (lot 12)
 
@@ -1054,6 +1055,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // chaque vidéo ; plus de rangement. Les types de la Galerie viennent du fichier du client.
           galerie_d_abord: gda,
           galerie_types: typesGalerie(config),
+          // Le dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12) : son nom (« Studio »), pour que les textes
+          // disent où enregistrer ses vidéos. Null : Téléchargements et AirDrop (Romain).
+          arrivees_icloud: nomICloud(config.arrivees),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },
@@ -1848,7 +1852,17 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "GET" && p.length === 1) {
         const pour = url.searchParams.get("pour");
         return envoyerJson(res, 200, vueGalerie(config, { actions: actionsFile(), pour: pour && SLUG_RE.test(pour) ? pour : null, cartes: [...cartes.values()],
-          reception: arrivees?.enReception() || [] }));
+          reception: arrivees?.enReception() || [], aPlacer: arrivees?.aPlacer() || [] }));
+      }
+      // « Arrivés, à placer » (dossier d'arrivée dans iCloud Drive) : le client met ces fichiers dans sa Galerie.
+      if (m === "POST" && p[1] === "arrivees" && p.length === 2) {
+        const noms = Array.isArray(corps.noms) ? corps.noms.map(String) : [];
+        if (!arrivees?.icloud || !noms.length || noms.length > 200 || noms.some((n) => !n || n !== path.basename(n) || n.startsWith("."))) {
+          throw new ErreurStudio("FICHIER", "Je ne trouve plus ce fichier.", 404);
+        }
+        const r = await arrivees.placer(noms);
+        apresGalerie(); rafraichir();
+        return envoyerJson(res, 200, { entres: r.entres.length, laisses: r.laisses });
       }
       // Un fichier mis de côté par le rangement (photo ou b-roll d'avant la Galerie) : il entre dans la Galerie.
       if (m === "POST" && p[1] === "a-ranger" && p.length === 2) {

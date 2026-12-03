@@ -229,11 +229,13 @@ PYEOF
   arrivees() {
     local f="$GARDE_STUDIO_HOME/acces-arrivees.json" dossier node r
     [ -d "$GARDE_STUDIO_HOME" ] || return 0
-    [ -f "$f" ] && [ -z "$(find "$f" -mmin +1440 2>/dev/null)" ] && return 0
-    node="$(command -v node 2>/dev/null)"; [ -n "$node" ] || return 0
     dossier="$(/usr/bin/plutil -extract arrivees raw -o - "$GARDE_STUDIO_HOME/studio.config.json" 2>/dev/null)"
     { [ -z "$dossier" ] || [ "$dossier" = "null" ]; } && dossier="~/Downloads"
     case "$dossier" in "~") dossier="$HOME";; "~/"*) dossier="$HOME/${dossier#\~/}";; esac
+    # Une fois par jour, et tout de suite quand le dossier change (Téléchargements -> iCloud Drive).
+    [ -f "$f" ] && [ -z "$(find "$f" -mmin +1440 2>/dev/null)" ] \
+      && [ "$(/usr/bin/plutil -extract dossier raw -o - "$f" 2>/dev/null)" = "$dossier" ] && return 0
+    node="$(command -v node 2>/dev/null)"; [ -n "$node" ] || return 0
     r="$(avec_limite 20 "$node" -e 'try { require("fs").readdirSync(process.argv[1]); console.log("OK"); } catch (e) { console.log(e.code || "ERREUR"); }' "$dossier" 2>/dev/null | tail -1)"
     [ -n "$r" ] || r="SANS_REPONSE"
     local avant; avant="$(/usr/bin/plutil -extract ok raw -o - "$f" 2>/dev/null)"

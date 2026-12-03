@@ -37,6 +37,7 @@
   "galerie_sons": false,
   "actions_directes": false,
   "galerie_d_abord": false,
+  "arrivees": null,
   "galerie_types": null,
   "rangement": {
     "ecoute_s": null,

@@ -103,7 +103,7 @@ function lesPaires(fichiers) {
   return r;
 }
 
-export function vueGalerie(config, { actions = [], pour = null, cartes = [], reception = [] } = {}) {
+export function vueGalerie(config, { actions = [], pour = null, cartes = [], reception = [], aPlacer = [] } = {}) {
   const g = galerieDe(config);
   const enFile = descriptions(actions);
   const gda = galerieDAbord(config);
@@ -141,7 +141,9 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
     }
     extra.tournages = [...t.values()].sort((a, b) => b.dernier.localeCompare(a.dernier));
     extra.types = Object.fromEntries(typesGalerie(config).map((x) => [x.id, fichiers.filter((f) => (f.type_vu || f.type) === x.id).length]));
-    extra.reception = reception.map((x) => ({ type: x.type, taille: x.taille }));
+    extra.reception = reception.map((x) => ({ type: x.type, taille: x.taille, ...(x.icloud ? { icloud: true } : {}) }));
+    // Dossier d'arrivée dans iCloud Drive (studio de Yoan) : ce qui y est arrivé hors tournage attend qu'il le place.
+    extra.a_placer = aPlacer.map((x) => ({ nom: x.nom, type: x.type, taille: x.taille, arrive_le: x.arrive_le }));
     extra.en_analyse = fichiers.filter((f) => f.analyse && f.analyse !== "faite" && f.analyse !== "erreur").length;
   }
   return {

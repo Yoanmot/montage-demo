@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { contact } from "./client.mjs";
 import { lireJson } from "./outils.mjs";
+import { nomICloud } from "../rangement/lib/commun.mjs";
 
 const GO = 1024 ** 3;
 export const SEUIL_BAS = 20 * GO;      // environ dix reels de marge
@@ -61,16 +62,19 @@ export function alerteConnexion(client, { maintenant = Date.now(), racine = proc
 
 // home : le dossier du studio (config.home), où le garde note s'il peut lire le dossier d'arrivée.
 // galerie : la Galerie d'abord (studio de Yoan) : ce qui arrive entre dans la Galerie, on ne parle pas de rangement.
-export function alerteArrivees(home, { galerie = false } = {}) {
+// icloud : le nom du dossier d'arrivée dans iCloud Drive (« Studio », studio de Yoan depuis le 03/12/2026), sinon null.
+export function alerteArrivees(home, { galerie = false, icloud = null } = {}) {
   const a = home ? lireJson(path.join(home, "acces-arrivees.json"), null) : null;
   if (!a || a.ok !== false) return null;
   return { id: "arrivees", genre: "attention",
-    texte: galerie
+    texte: icloud
+      ? `Ton studio n'arrive pas à ouvrir ton dossier « ${icloud} » d'iCloud Drive : les vidéos que tu y enregistres ne peuvent pas arriver toutes seules dans ta Galerie. Tu peux toujours les ajouter avec « Ajouter » dans ta Galerie. Préviens ${contact()} : iCloud Drive est peut-être coupé sur ce Mac, ou une autorisation est à donner dans ses réglages.`
+      : galerie
       ? `Ton studio n'a pas le droit d'ouvrir ton dossier Téléchargements : les vidéos que tu envoies par AirDrop ne peuvent pas arriver toutes seules dans ta Galerie. Tu peux toujours les ajouter avec « Ajouter » dans ta Galerie. Préviens ${contact()} : une autorisation est à donner dans les réglages de ton Mac.`
       : `Ton studio n'a pas le droit d'ouvrir ton dossier Téléchargements : les vidéos que tu envoies par AirDrop ne peuvent pas être rangées toutes seules. Tu peux toujours les ajouter avec « Ajouter une vidéo ». Préviens ${contact()} : une autorisation est à donner dans les réglages de ton Mac.` };
 }
 
 export function alertes(config, client, options = {}) {
   return [alerteDisque(config, options), alerteConnexion(client, options),
-    alerteArrivees(config.home, { galerie: client?.galerie_d_abord === true })].filter(Boolean);
+    alerteArrivees(config.home, { galerie: client?.galerie_d_abord === true, icloud: nomICloud(config.arrivees) })].filter(Boolean);
 }

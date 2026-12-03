@@ -37,6 +37,7 @@
   "galerie_sons": true,
   "actions_directes": true,
   "galerie_d_abord": true,
+  "arrivees": "~/Library/Mobile Documents/com~apple~CloudDocs/Studio",
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },
     { "id": "ecran", "nom": "Écran" },

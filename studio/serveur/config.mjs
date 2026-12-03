@@ -45,6 +45,9 @@ export function defautsDuClient(client) {
     // Client à configuration Claude isolée : le dossier média (dossier des sessions du monteur) vit sous
     // la racine, hors de la maison, pour que claude n'y trouve en remontant ni ~/.claude ni un CLAUDE.md.
     ...(client.config_claude ? { media: `${r}/Contenu` } : {}),
+    // Le dossier d'arrivée des vidéos du client s'il en fixe un (« arrivees » de clients/<id>.json ; studio de Yoan,
+    // 03/12/2026 : le dossier « Studio » d'iCloud Drive, et seulement lui). Sinon celui de l'exemple (Téléchargements).
+    ...(typeof client.arrivees === "string" && client.arrivees.trim() ? { arrivees: client.arrivees.trim() } : {}),
     // Modèles du client (clients/<id>.json, « claude ») : seulement ceux qu'il fixe. Romain n'en fixe aucun :
     // ses valeurs restent celles de l'exemple (abonnement par défaut, rangement en sonnet).
     ...(modelesDuClient(client) ? { claude: modelesDuClient(client) } : {}),

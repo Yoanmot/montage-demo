@@ -17,6 +17,11 @@ const genreFichier = (nom, sons = false) => (VIDEOS.includes(ext(nom)) ? "video"
 const GENRES_SON = { bruitage: "Bruitage", musique: "Musique" };
 
 // « 212 Mo », « 4,1 Mo », « 11,4 Go ».
+// Le dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12/2026 : plus d'AirDrop) : son nom (« Studio »), sinon
+// null (Téléchargements et AirDrop, Romain). Et la phrase qui dit où enregistrer ses vidéos.
+export const dossierICloud = (config) => config?.arrivees_icloud || null;
+export const enregistreDans = (config) => `enregistre-les dans Fichiers, dossier ${dossierICloud(config)} d'iCloud Drive`;
+
 export function poids(o) {
   const n = Number(o) || 0;
   const f = (x) => x.toLocaleString("fr-CH", { maximumFractionDigits: 1 });
@@ -365,7 +370,7 @@ export class ChoixGalerie {
     });
     const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Fermer");
     non.addEventListener("click", () => this.fermer?.());
-    const vide = !d.fichiers.length ? "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules."
+    const vide = !d.fichiers.length ? (dossierICloud(this.studio?.config) ? `Ta Galerie est vide : ${enregistreDans(this.studio.config)}, elles arrivent ici toutes seules.` : "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules.")
       : !visibles.length ? (f.q ? "Rien ne correspond à ta recherche." : "Rien de ce genre dans ce tournage.") : null;
     this.racine.replaceChildren(
       el("div", { class: "gal-outils" }, el("label", { class: "gal-tri gal-tournage" }, "Tournage", tournage), seg),
@@ -400,8 +405,9 @@ export class VueGalerie {
 
   // Les fichiers arrivés qui attendent sa décision : une face caméra pas reconnue (elle va dans son reel), et ce que
   // le rangement d'avant la Galerie avait mis de côté.
-  bandeau() {
+  bandeau(d) {
     const s = this.studio;
+    if (this.gda && d?.a_placer?.length) return this.aPlacer(d.a_placer);
     const liste = s.a_ranger || [];
     if (!liste.length || this.gda) return null;
     s.rangement.dessiner();
@@ -410,6 +416,50 @@ export class VueGalerie {
     const aide = [videos ? pluriel(videos, "vidéo", "vidéos") : null, photos ? pluriel(photos, "photo", "photos") : null].filter(Boolean).join(", ");
     return el("section", { class: "gal-arrives", "aria-label": "Arrivés, à placer" },
       el("header", { class: "bloc-tete" }, el("h3", {}, "Arrivés, à placer", el("span", { class: "aide" }, aide))), s.rangement.racine);
+  }
+
+  // « Arrivés, à placer » (dossier d'arrivée dans iCloud Drive) : ce qu'il y a enregistré en dehors d'un tournage. Rien
+  // n'entre sans lui : « Mettre dans ma Galerie » l'y fait entrer (le fichier quitte alors le dossier d'iCloud Drive).
+  aPlacer(liste) {
+    const dossier = dossierICloud(this.studio.config) || "Studio";
+    const videos = liste.filter((f) => f.type !== "photo").length;
+    const photos = liste.length - videos;
+    const aide = [videos ? pluriel(videos, "vidéo", "vidéos") : null, photos ? pluriel(photos, "photo", "photos") : null].filter(Boolean).join(", ");
+    const placer = async (noms, boutons) => {
+      boutons.forEach((b) => { b.disabled = true; });
+      try {
+        const r = await this.api.placerArrivees(noms);
+        const laisses = r.laisses || [];
+        if (r.entres) annoncer(r.entres > 1 ? `C'est dans ta Galerie : ${r.entres} fichiers. Je les regarde.` : "C'est dans ta Galerie. Je le regarde.");
+        if (laisses.some((x) => x.pourquoi === "DOUBLON")) annoncer("Celui-là était déjà dans ta Galerie : je l'ai gardé une seule fois.");
+        else if (laisses.length) annoncer(laisses.some((x) => x.pourquoi === "ICLOUD") ? "Il n'est pas encore arrivé en entier sur ton Mac : réessaie dans un instant." : "Je n'ai pas pu le mettre dans ta Galerie : réessaie dans un instant.", "erreur");
+      } catch (e) { annoncer(e.message, "erreur"); }
+      this.vue.afficher();
+    };
+    const tous = [];
+    const cartes = liste.map((f) => {
+      const photo = f.type === "photo";
+      const b = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("galerie")}<span>Mettre dans ma Galerie</span>` });
+      tous.push(b);
+      b.addEventListener("click", () => placer([f.nom], [b]));
+      const quand = f.arrive_le ? `${photo ? "Arrivée" : "Arrivé"} le ${jour(f.arrive_le)} à ${new Date(f.arrive_le).toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" })}` : null;
+      return el("article", { class: "ranger-fichier gal-a-placer", "aria-label": f.nom },
+        el("div", { class: "ranger-media" }, el("span", { class: "ranger-vignette ranger-vignette-vide", html: icone(photo ? "photo" : "video") })),
+        el("div", { class: "ranger-corps" },
+          el("p", { class: "ranger-nom" }, f.nom),
+          el("p", { class: "ranger-raison" }, [photo ? "Photo" : "Vidéo", poids(f.taille), quand].filter(Boolean).join(", ")),
+          el("div", { class: "ranger-actions" }, b)));
+    });
+    let toutMettre = null;
+    if (liste.length > 1) {
+      toutMettre = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("galerie")}<span>Tout mettre dans ma Galerie</span>` });
+      toutMettre.addEventListener("click", () => placer(liste.map((f) => f.nom), [...tous, toutMettre]));
+    }
+    return el("section", { class: "gal-arrives", "aria-label": "Arrivés, à placer" },
+      el("header", { class: "bloc-tete" }, el("h3", {}, "Arrivés, à placer", el("span", { class: "aide" }, aide))),
+      el("p", { class: "ranger-raison" }, `Dans ton dossier ${dossier} d'iCloud Drive, arrivés en dehors d'un tournage. Mets-les dans ta Galerie pour t'en servir : ils quittent alors ce dossier.`),
+      el("div", { class: "ranger-liste" }, ...cartes),
+      toutMettre ? el("div", { class: "gal-boutons" }, toutMettre) : null);
   }
 
   async page(jeton) {
@@ -429,7 +479,7 @@ export class VueGalerie {
     const tete = el("header", { class: "vue-tete" }, el("div", {}, el("h1", { class: "vue-titre" }, "Galerie"), intro),
       d.total ? el("div", { class: "vue-reglages" }, ajouter) : null);
     const art = el("article", { class: "vue vue-galerie" }, this.chemin(), tete);
-    const b = this.bandeau();
+    const b = this.bandeau(d);
     if (b) art.append(b);
     if (!d.total) {
       const gros = el("button", { class: "bouton bouton-plein bouton-grand", type: "button", html: `${icone("plus")}<span>Ajouter des photos et des vidéos</span>` });
@@ -441,7 +491,7 @@ export class VueGalerie {
         el("div", { class: "gal-vide-idees", "aria-label": "Ce qui resservira le plus" },
           ...["Ton lieu de travail et ton matériel", "Tes repas et ta cuisine", "Tes trajets et tes sorties", "Tes carnets et tes programmes", "Les lieux où tu coaches"].map((t) => el("span", {}, t))),
         el("div", { class: "gal-boutons gal-centre" }, gros),
-        el("p", { class: "doux" }, this.gda ? "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac : ils arrivent ici tout seuls."
+        el("p", { class: "doux" }, this.gda ? (dossierICloud(this.studio.config) ? `Ou glisse-les ici, ou ${enregistreDans(this.studio.config)} : ils arrivent ici tout seuls.` : "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac : ils arrivent ici tout seuls.")
           : "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac. Pas tes vidéos face caméra : elles vont dans leur reel."),
         this.sons ? el("p", { class: "doux" }, "Tes sons aussi (bruitages, musiques) : glisse-les ici, ils serviront au montage.") : null,
         this.ajout.racine);
@@ -497,7 +547,9 @@ export class VueGalerie {
 
   zoneDepot() {
     return el("div", { class: "gal-depot" }, el("span", { html: icone("telecharger") }),
-      this.gda
+      this.gda && dossierICloud(this.studio.config)
+        ? el("p", {}, el("strong", {}, `Enregistre tes vidéos dans Fichiers, dossier ${dossierICloud(this.studio.config)} d'iCloud Drive`), `${this.studio.config?.ecran_partage ? ", et mets-y aussi les vidéos de ton enregistreur" : ""} : celles d'un tournage arrivent ici toutes seules, les autres t'attendent en haut de ta Galerie. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
+        : this.gda
         ? el("p", {}, el("strong", {}, "Envoie par AirDrop sur ce Mac"), `${this.studio.config?.ecran_partage ? ", ou mets les vidéos de ton enregistreur dans tes Téléchargements" : " pendant un tournage"} : elles arrivent ici toutes seules. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
         : this.sons
         ? el("p", {}, el("strong", {}, "Glisse ici tes photos, tes vidéos et tes sons"), ", ou envoie-les par AirDrop sur ce Mac. Je décris chaque photo et chaque vidéo à son arrivée ; un son garde le nom de son fichier.")
@@ -711,7 +763,10 @@ export class VueGalerie {
     const n = d.en_analyse || 0;
     if (!r.length && !n) return null;
     const morceaux = [];
-    if (r.length === 1) morceaux.push(`${r[0].type === "photo" ? "Une photo arrive" : "Une vidéo arrive"} sur ton Mac (${poids(r[0].taille)} pour l'instant).`);
+    // iCloud Drive : un fichier pas encore descendu sur le Mac n'a pas de taille qui avance, on dit d'où il vient.
+    if (r.length === 1 && r[0].icloud) morceaux.push(`${r[0].type === "photo" ? "Une photo arrive" : "Une vidéo arrive"} de ton dossier ${dossierICloud(this.studio.config) || "Studio"} d'iCloud Drive.`);
+    else if (r.length === 1) morceaux.push(`${r[0].type === "photo" ? "Une photo arrive" : "Une vidéo arrive"} sur ton Mac (${poids(r[0].taille)} pour l'instant).`);
+    else if (r.length && r.every((x) => x.icloud)) morceaux.push(`${r.length} fichiers arrivent de ton dossier ${dossierICloud(this.studio.config) || "Studio"} d'iCloud Drive.`);
     else if (r.length) morceaux.push(`${r.length} fichiers arrivent sur ton Mac.`);
     if (n) morceaux.push(n > 1 ? `Je regarde les ${n} derniers arrivés : leur type et leur titre se complètent tout seuls.` : "Je regarde le dernier arrivé : son type et son titre se complètent tout seuls.");
     return el("p", { class: "recap-charge gal-reception", role: "status" }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")), morceaux.join(" "));

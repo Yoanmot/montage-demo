@@ -275,6 +275,68 @@ test("studio.sh installer : autre client isolé, tout dans sa racine, rien de Ro
   fs.rmSync(t, { recursive: true, force: true });
 });
 
+test("studio.sh : le dossier d'arrivée du client (iCloud Drive chez Yoan) posé à l'installation, rattrapé à la mise à jour, un choix gardé", () => {
+  const t = tmp();
+  const hoc = fauxHoc(t);
+  const maison = path.join(t, "maison");
+  const icloud = path.join(maison, "Library/Mobile Documents/com~apple~CloudDocs");
+  fs.mkdirSync(icloud, { recursive: true });
+  const racine = path.join(t, "racine");
+  const c = path.join(t, "copie");
+  fs.cpSync(path.join(DEPOT, "studio"), path.join(c, "studio"), { recursive: true, filter: (s) => !/\/(node_modules|tests)(\/|$)/.test(s) });
+  fs.cpSync(path.join(DEPOT, "installation"), path.join(c, "installation"), { recursive: true });
+  fs.writeFileSync(path.join(c, "studio/clients/essai.json"), JSON.stringify({
+    id: "essai", prenom: "Camille", contact: "", racine, label_launchd: "com.essai.studio",
+    appli: { nom: "Studio Camille", icone: "essai" }, port: 4799, theme: "essai",
+    head_of_content: { depot: hoc, cle_ssh: `${racine}/cle-hoc` }, zernio: { compte: "camille", profil: null },
+    ressources: { site: null }, branche_mise_a_jour: "essai", config_claude: `${racine}/claude`,
+    arrivees: "~/Library/Mobile Documents/com~apple~CloudDocs/Studio",
+  }));
+  const env = envDe(maison, { STUDIO_CLIENT: "essai", STUDIO_SERVICES_DOSSIER: path.join(t, "services"), STUDIO_APPLIS_DOSSIER: path.join(t, "applis") });
+  const r = bash(path.join(c, "installation/studio.sh"), ["installer"], env);
+  assert.doesNotMatch(r.sortie, /^ECHEC (?!studio-serveur)/m, r.sortie);
+  assert.match(r.sortie, /studio-arrivees dossier d'arrivée du client en place/, r.sortie);
+  const conf = path.join(racine, "studio/studio.config.json");
+  const lire = () => JSON.parse(fs.readFileSync(conf, "utf8")).arrivees;
+  assert.equal(lire(), "~/Library/Mobile Documents/com~apple~CloudDocs/Studio");
+  assert.ok(fs.statSync(path.join(icloud, "Studio")).isDirectory(), "dossier Studio créé dans iCloud Drive");
+  // Installation d'avant (Téléchargements) : la mise à jour pose iCloud et demande un redémarrage.
+  const ecrire = (v) => { const d = JSON.parse(fs.readFileSync(conf, "utf8")); d.arrivees = v; fs.writeFileSync(conf, JSON.stringify(d)); };
+  ecrire("~/Downloads");
+  fs.rmSync(path.join(racine, "studio/redemarrage-demande"), { force: true });
+  let x = bash(path.join(c, "installation/studio.sh"), ["rattraper"], env);
+  assert.match(x.sortie, /^RATTRAPAGE arrivees : ~\/Library\/Mobile Documents\/com~apple~CloudDocs\/Studio \(redémarrage du studio demandé\)$/m, x.sortie);
+  assert.equal(lire(), "~/Library/Mobile Documents/com~apple~CloudDocs/Studio");
+  assert.match(fs.readFileSync(path.join(racine, "studio/redemarrage-demande"), "utf8"), /arrivees/);
+  // Deuxième passage : rien.
+  x = bash(path.join(c, "installation/studio.sh"), ["rattraper"], env);
+  assert.doesNotMatch(x.sortie, /arrivees/, x.sortie);
+  // Un autre dossier choisi à la main : gardé.
+  ecrire("/Volumes/Rushs");
+  x = bash(path.join(c, "installation/studio.sh"), ["rattraper"], env);
+  assert.doesNotMatch(x.sortie, /arrivees/, x.sortie);
+  assert.equal(lire(), "/Volumes/Rushs");
+  // iCloud Drive coupé sur ce Mac : dit, rien de créé.
+  ecrire(null);
+  fs.rmSync(path.join(maison, "Library"), { recursive: true, force: true });
+  x = bash(path.join(c, "installation/studio.sh"), ["rattraper"], env);
+  assert.match(x.sortie, /^RATTRAPAGE arrivees : .*\(iCloud Drive n'est pas activé sur ce Mac\)/m, x.sortie);
+  assert.ok(!fs.existsSync(path.join(maison, "Library/Mobile Documents")), "rien créé dans iCloud Drive");
+});
+
+test("studio.sh : Romain et un client sans dossier d'arrivée gardent leur config (rien sur iCloud)", () => {
+  const t = tmp();
+  const maison = path.join(t, "maison");
+  fs.mkdirSync(path.join(maison, "Library/Mobile Documents/com~apple~CloudDocs"), { recursive: true });
+  const racine = path.join(maison, ".montage-yoan");
+  fs.mkdirSync(path.join(racine, "studio"), { recursive: true });
+  fs.writeFileSync(path.join(racine, "studio/studio.config.json"), JSON.stringify({ version: 1, arrivees: "~/Downloads" }));
+  const x = bash(path.join(DEPOT, "installation/studio.sh"), ["rattraper"], envDe(maison, { STUDIO_CLIENT: "romain" }));
+  assert.doesNotMatch(x.sortie, /arrivees/, x.sortie);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(racine, "studio/studio.config.json"), "utf8")).arrivees, "~/Downloads");
+  assert.ok(!fs.existsSync(path.join(maison, "Library/Mobile Documents/com~apple~CloudDocs/Studio")));
+});
+
 test("mettre-a-jour.sh : liens, branche et mémoire dans la config Claude du client isolé", () => {
   const t = tmp();
   const maison = path.join(t, "maison");

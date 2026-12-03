@@ -176,6 +176,47 @@ print("CHANGE %s" % voulu)
 PYEOF
 }
 
+# Le dossier d'arrivée des vidéos fixé par le fichier du client (« arrivees » ; studio de Yoan, 03/12/2026 : le dossier
+# « Studio » d'iCloud Drive, et seulement lui, à la place des Téléchargements et d'AirDrop). Posé dans la config si elle a
+# encore celui d'avant (Téléchargements, ou rien) ; un autre dossier choisi dans la config est gardé. Le dossier est créé
+# s'il manque (dans iCloud Drive, seulement si iCloud Drive est activé). Client sans ce réglage (Romain) : rien.
+# Rend DEJA [note] | CHANGE <dossier> [note] | GARDE <raison> | RIEN.
+arrivees_client() {
+  { [ -f "$STUDIO_CONF" ] && [ -f "${CLIENT_FICHIER:-}" ]; } || { echo RIEN; return 0; }
+  "$PY" - "$STUDIO_CONF" "$CLIENT_FICHIER" "$HOME" <<'PYEOF'
+import json, os, sys
+p, cf, maison = sys.argv[1:4]
+voulu = json.load(open(cf, encoding="utf-8")).get("arrivees")
+if not isinstance(voulu, str) or not voulu.strip():
+    print("RIEN"); sys.exit(0)
+voulu = voulu.strip()
+deplier = lambda v: os.path.join(maison, v[2:]) if v.startswith("~/") else v
+reel = deplier(voulu)
+def creer():
+    icloud = os.path.join(maison, "Library", "Mobile Documents", "com~apple~CloudDocs")
+    if reel.startswith(icloud + os.sep) and not os.path.isdir(icloud):
+        return "iCloud Drive n'est pas activé sur ce Mac"
+    try:
+        os.makedirs(reel, exist_ok=True)
+    except OSError as e:
+        return "dossier pas créé : %s" % e
+    return None
+d = json.load(open(p, encoding="utf-8"))
+v = d.get("arrivees")
+if v == voulu or (isinstance(v, str) and deplier(v) == reel):
+    e = creer(); print("DEJA" + (" (%s)" % e if e else "")); sys.exit(0)
+if v not in (None, "", "~/Downloads", "~/Downloads/", os.path.join(maison, "Downloads")):
+    print("GARDE dossier choisi dans la config (%s)" % v); sys.exit(0)
+d["arrivees"] = voulu
+tmp = p + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(d, f, indent=2, ensure_ascii=False); f.write("\n")
+os.chmod(tmp, 0o600); os.replace(tmp, p)
+e = creer()
+print("CHANGE %s%s" % (voulu, " (%s)" % e if e else ""))
+PYEOF
+}
+
 # Date de pose du jeton de connexion de claude (jamais sa valeur) : <racine>/connexion-claude.json, lu par le studio
 # pour prévenir avant l'expiration (un an). $1 source (cles.sh | date-du-fichier), $2 date en secondes (défaut maintenant).
 STUDIO_CONNEXION_CLAUDE="$BASE/connexion-claude.json"
@@ -334,6 +375,14 @@ cmd_rattraper() {
     DEJA|RIEN|GARDE*) ;;
     *) echo "RATTRAPAGE_IMPOSSIBLE carrousels : $(echo "$r" | tail -1 | cut -c1-120)";;
   esac
+  r="$(arrivees_client 2>&1)"
+  case "$r" in
+    CHANGE*) echo "RATTRAPAGE arrivees : ${r#CHANGE } (redémarrage du studio demandé)"
+      [ -d "$STUDIO_HOME" ] && date '+%Y-%m-%d %H:%M:%S arrivees' > "$STUDIO_REPERE_REDEMARRAGE";;
+    DEJA|RIEN|GARDE*) ;;
+    "DEJA ("*) echo "RATTRAPAGE_IMPOSSIBLE arrivees : ${r#DEJA }";;
+    *) echo "RATTRAPAGE_IMPOSSIBLE arrivees : $(echo "$r" | tail -1 | cut -c1-120)";;
+  esac
   r="$(connexion_rattraper 2>&1)"
   case "$r" in
     POSEE*) echo "RATTRAPAGE connexion-claude : date de pose notée (${r#POSEE }, d'après le fichier du jeton)";;
@@ -426,6 +475,18 @@ PYEOF
   done <<EOF_REG
 $(reglages_par_defaut)
 EOF_REG
+
+  # Le dossier d'arrivée des vidéos du client (iCloud Drive chez Yoan) : posé et créé.
+  local rc_arr; rc_arr="$(arrivees_client 2>&1)"
+  case "$rc_arr" in
+    "CHANGE "*"("*) echec "studio-arrivees dossier ${rc_arr#CHANGE }";;
+    CHANGE*) installe "studio-arrivees vidéos attendues dans ${rc_arr#CHANGE }";;
+    "DEJA ("*) echec "studio-arrivees ${rc_arr#DEJA }";;
+    DEJA) ok "studio-arrivees dossier d'arrivée du client en place";;
+    GARDE*) ok "studio-arrivees laissé (${rc_arr#GARDE })";;
+    RIEN) ;;
+    *) echec "studio-arrivees : config illisible ($(echo "$rc_arr" | tail -1 | cut -c1-100))";;
+  esac
 
   # Client isolé : ses carrousels sous sa racine, pas dans le dossier Images de l'utilisateur du Mac.
   local rc_car; rc_car="$(carrousels_racine 2>&1)"

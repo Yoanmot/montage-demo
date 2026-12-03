@@ -349,6 +349,62 @@ function copieFinderEnCours(chemin) {
 // en train d'arriver.
 export const CALME_S = () => Number(process.env.ARRIVEES_CALME_S ?? 20);
 
+// ---------- Le dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12/2026) ----------
+// Plus d'AirDrop chez Yoan : à la fin d'un tournage, il enregistre ses vidéos depuis l'iPhone dans Fichiers, dossier
+// « Studio » d'iCloud Drive (réglage « arrivees » de son fichier client). Ce dossier ne sert qu'au studio : tout ce qui
+// y est compte, quelle que soit sa date. Ce que fait iCloud sur macOS 15 (essais du 03/12/2026) :
+//  - un fichier pas encore sur le Mac (évincé, ou annoncé par iCloud avant d'être téléchargé) est « sans données » :
+//    drapeau SF_DATALESS (0x40000000) de stat, taille complète annoncée, aucun bloc ; toute lecture le ferait télécharger
+//    en bloquant. Le drapeau tombe d'un coup quand le contenu est là (le contenu arrive en entier, jamais à moitié) ;
+//  - les anciennes versions d'iCloud posaient à la place un fichier caché « .<nom>.icloud » ;
+//  - les dates de création et de modification sont celles de l'iPhone (prise de vue), seule la date de changement dit
+//    quand il est arrivé sur le Mac.
+// Un fichier pas encore là n'est donc ni prêt, ni lu, ni déplacé : il est « en cours d'arrivée », et on le redemande à
+// iCloud (redemanderICloud).
+export const ICLOUD_RACINE = path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+const SF_DATALESS = 0x40000000;
+
+// Le nom du dossier dans iCloud Drive (« Studio ») si le dossier y est, sinon null.
+export function nomICloud(dossier) {
+  const m = /\/Library\/Mobile Documents\/com~apple~CloudDocs\/(.+?)\/*$/.exec(String(dossier || ''));
+  return m ? m[1] : null;
+}
+export const estICloud = (dossier) => /\/Library\/Mobile Documents\//.test(String(dossier || ''));
+
+// Les fichiers sans données (pas encore sur le Mac) parmi des chemins : un seul appel à stat pour tous.
+// ICLOUD_SANS_DONNEES (essais) : noms de fichiers à traiter comme pas encore là, séparés par des virgules.
+export function sansDonnees(chemins) {
+  const r = new Set();
+  if (!chemins.length) return r;
+  const faux = process.env.ICLOUD_SANS_DONNEES;
+  if (faux != null) {
+    const noms = new Set(faux.split(',').map((x) => x.trim()).filter(Boolean));
+    for (const c of chemins) if (noms.has(path.basename(c))) r.add(c);
+    return r;
+  }
+  if (process.platform !== 'darwin') return r;
+  const x = spawnSync('/usr/bin/stat', ['-f', '%Xf', '--', ...chemins], { encoding: 'utf8' });
+  const lignes = String(x.stdout || '').split('\n');
+  // stat saute un fichier disparu entre-temps (message d'erreur à part) : on ne lit les drapeaux que s'il y a une ligne
+  // par chemin, sinon un par un.
+  if (lignes.filter(Boolean).length === chemins.length) {
+    chemins.forEach((c, i) => { if (parseInt(lignes[i], 16) & SF_DATALESS) r.add(c); });
+    return r;
+  }
+  for (const c of chemins) {
+    const y = spawnSync('/usr/bin/stat', ['-f', '%Xf', '--', c], { encoding: 'utf8' });
+    if (y.status === 0 && parseInt(String(y.stdout).trim(), 16) & SF_DATALESS) r.add(c);
+  }
+  return r;
+}
+export const estSansDonnees = (chemin) => sansDonnees([chemin]).has(chemin);
+
+// Le nom réel derrière un fichier de substitution d'iCloud (« .IMG_1.mov.icloud » -> « IMG_1.mov »), sinon null.
+export function nomDuSubstitut(nom) {
+  const m = /^\.(.+)\.icloud$/.exec(String(nom || ''));
+  return m && !m[1].startsWith('.') ? m[1] : null;
+}
+
 // Les arrivées pertinentes : [{ nom, chemin, type: 'video' | 'photo' | 'audio', taille, quand }], les fichiers encore en
 // cours de réception (en_cours : même forme, taille du moment) et ceux à extension partielle (partiels : noms),
 // pour pouvoir dire « attends que l'envoi soit fini ». Un fichier en cours n'est jamais compté comme reçu.
@@ -356,14 +412,27 @@ export const CALME_S = () => Number(process.env.ARRIVEES_CALME_S ?? 20);
 export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), audio = false, media = null, sourcesConnues = null } = {}) {
   const r = { fichiers: [], partiels: [], en_cours: [], sorties: [] };
   if (!dossier || !fs.existsSync(dossier)) return r;
-  const seuil = depuis instanceof Date ? depuis.getTime() : Number(depuis) || 0;
+  // Dossier d'iCloud Drive : réservé au studio, tout ce qui y est compte (pas de date de départ).
+  const icloud = estICloud(dossier);
+  const seuil = icloud ? 0 : depuis instanceof Date ? depuis.getTime() : Number(depuis) || 0;
   const calme = CALME_S() * 1000;
   const noms = fs.readdirSync(dossier);
   // sorties : la sortie principale d'un tournage enregistré source par source (voir sourceEnregistreur), ni comptée,
   // ni rangée, ni dans la Galerie ; laissée où elle est. sourcesConnues (Galerie d'abord) : les noms des sources déjà
   // entrées dans la Galerie, pour reconnaître la sortie principale restée seule dans les Téléchargements.
   const sources = horodatagesSources([...noms, ...(sourcesConnues || [])], media);
+  const candidats = [];
   for (const nom of noms) {
+    // iCloud (ancienne façon) : « .IMG_1.mov.icloud » tient la place d'IMG_1.mov, pas encore sur le Mac.
+    const substitut = icloud ? nomDuSubstitut(nom) : null;
+    if (substitut && !noms.includes(substitut)) {
+      const ext = path.extname(substitut).toLowerCase();
+      const type = ARRIVEES_VIDEOS.has(ext) ? 'video' : ARRIVEES_PHOTOS.has(ext) ? 'photo' : audio && ARRIVEES_AUDIOS.has(ext) ? 'audio' : null;
+      let st = null;
+      try { st = fs.lstatSync(path.join(dossier, nom)); } catch { /* parti entre-temps */ }
+      if (type && st?.isFile()) r.en_cours.push({ nom: substitut, chemin: path.join(dossier, substitut), substitut: path.join(dossier, nom), type, taille: 0, quand: st.ctimeMs, airdrop: false, icloud: 'absent' });
+      continue;
+    }
     if (nom.startsWith('.')) continue;
     const chemin = path.join(dossier, nom);
     let st;
@@ -382,14 +451,21 @@ export function arriveesPertinentes(dossier, depuis, { maintenant = Date.now(), 
     if (attrs.has('com.apple.metadata:kMDItemWhereFroms')) continue;   // téléchargé d'internet
     const q = attrs.has('com.apple.quarantine') ? quarantaine(chemin) : null;
     const airdrop = Boolean(q && /sharingd/i.test(q.agent));
-    const quand = airdrop && q.quand ? q.quand : cree;
+    // iCloud : arrivé sur le Mac à sa date de changement (création et modification sont celles de l'iPhone).
+    const quand = airdrop && q.quand ? q.quand : icloud ? Math.max(cree, st.ctimeMs || 0) : cree;
     if (quand < seuil) continue;
     const bouge = calme > 0 && maintenant - Math.max(st.mtimeMs || 0, st.ctimeMs || 0) < calme;
     const enCours = st.size === 0
       || attrs.has('com.apple.progress.fractionCompleted')
       || (attrs.has('com.apple.FinderInfo') && copieFinderEnCours(chemin))
       || (!airdrop && bouge);
-    (enCours ? r.en_cours : r.fichiers).push({ nom, chemin, type, taille: st.size, quand, airdrop });
+    candidats.push({ x: { nom, chemin, type, taille: st.size, quand, airdrop }, enCours });
+  }
+  // iCloud : un fichier sans données (pas encore téléchargé sur le Mac) est en cours d'arrivée, quoi qu'il annonce.
+  const absents = icloud ? sansDonnees(candidats.map((c) => c.x.chemin)) : new Set();
+  for (const { x, enCours } of candidats) {
+    if (absents.has(x.chemin)) r.en_cours.push({ ...x, icloud: 'absent' });
+    else (enCours ? r.en_cours : r.fichiers).push(icloud ? { ...x, icloud: 'la' } : x);
   }
   r.fichiers.sort((a, b) => a.quand - b.quand || a.nom.localeCompare(b.nom));
   r.en_cours.sort((a, b) => a.nom.localeCompare(b.nom));

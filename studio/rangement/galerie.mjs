@@ -35,7 +35,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { lireConfig, lireJson, ecrireJson, prendreVerrou, SLUG, typeFichier, isoZurich, outil, sonder, sourceEnregistreur, venuDInternet, quarantaine } from './lib/commun.mjs';
+import { lireConfig, lireJson, ecrireJson, prendreVerrou, SLUG, typeFichier, isoZurich, outil, sonder, sourceEnregistreur, venuDInternet, quarantaine, estICloud, estSansDonnees } from './lib/commun.mjs';
 import { typeParLeNom } from './lib/analyse.mjs';
 import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
@@ -336,7 +336,8 @@ function regler() {
 
 // ---------------------------------------------------------------- la Galerie d'abord (studio de Yoan)
 
-// Un fichier arrivé dans le dossier d'arrivée (ses Téléchargements : AirDrop, enregistreur) entre dans la Galerie tel
+// Un fichier arrivé dans le dossier d'arrivée (ses Téléchargements : AirDrop, enregistreur ; chez Yoan depuis le 03/12,
+// le dossier « Studio » d'iCloud Drive) entre dans la Galerie tel
 // quel, rattaché au plan de tournage en cours à son arrivée (sinon à son jour). Seulement un fichier posé directement
 // dans le dossier d'arrivée, une vidéo ou une photo, jamais un téléchargement venu d'internet. Le serveur ne le donne
 // qu'une fois arrivé en entier (arriveesPertinentes).
@@ -357,6 +358,8 @@ function entrer() {
     const genre = typeFichier(nom);
     if ((genre !== 'photo' && genre !== 'video') || nom.startsWith('.')) { laisse('FORMAT'); continue; }
     if (venuDInternet(reel)) { laisse('FORMAT'); continue; }
+    // iCloud Drive : un fichier pas encore sur le Mac n'est ni lu ni déplacé (le serveur le redemande à iCloud).
+    if (estICloud(racine) && estSansDonnees(reel)) { laisse('ICLOUD'); continue; }
     const infos = infosEntree(reel, nom);
     if (!infos) { laisse('ILLISIBLE'); continue; }
     // L'instant d'arrivée : celui de la réception AirDrop (quarantaine), sinon la dernière écriture du fichier.
