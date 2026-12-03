@@ -1460,11 +1460,11 @@ export class Vue {
   recusDuTournage(id, g, suivi, ecranPartage) {
     const f = suivi.fenetre || null;
     const fini = Boolean(suivi.valide_le);
-    // Dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12/2026) : ce qu'il y enregistre hors tournage l'attend en
-    // haut de sa Galerie (« Arrivés, à placer »), rien n'est ignoré.
+    // Dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12/2026) : tout ce qu'il y enregistre entre dans sa Galerie,
+    // hors tournage aussi (sans tournage), rien n'est ignoré.
     const icloud = dossierICloud(this.studio.config);
     const fenetre = icloud
-      ? (fini ? `Tournage fermé : ce que tu enregistres maintenant dans ton dossier ${icloud} t'attend en haut de ta Galerie, dans « Arrivés, à placer ». Sauf une vidéo filmée pendant le tournage et enregistrée en retard : elle va avec ce tournage.`
+      ? (fini ? `Tournage fermé : ce que tu enregistres maintenant dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, sans tournage. Sauf une vidéo filmée pendant le tournage et enregistrée en retard : elle va avec ce tournage.`
         : f?.ouverte_le ? `Tournage ouvert : ce que tu enregistres dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, jusqu'à « Valider la fin du tournage ».`
           : `Dès ta première prise cochée${ecranPartage ? " (ou « Préparer ton écran de tournage »)" : ""}, ce que tu enregistres dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, avec ce tournage.`)
       : fini ? "Tournage fermé : ce que tu reçois maintenant ne va plus dans ta Galerie, sauf une vidéo filmée pendant le tournage et envoyée en retard."

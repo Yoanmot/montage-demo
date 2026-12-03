@@ -13,8 +13,9 @@
 //  - un fichier pas encore sur le Mac (iCloud ne l'a pas encore téléchargé, ou l'a retiré du Mac pour faire de la
 //    place) est « en cours d'arrivée » : jamais prêt, jamais lu ni déplacé ; on le redemande à iCloud (icloud.py
 //    telecharger, au plus une fois par minute et par fichier) et il entre au passage qui le voit complet ;
-//  - ce qui arrive pendant un tournage entre dans la Galerie comme avant ; le reste n'est pas ignoré (il l'a posé là
-//    exprès) : il attend dans « Arrivés, à placer » de la Galerie, où il le met dans sa Galerie d'un clic (placer).
+//  - tout ce qui y arrive entre dans la Galerie, sans bouton (décision de Yoan, 03/12/2026 : ce dossier ne sert qu'à
+//    remplir la Galerie, on n'y met rien par erreur) : rattaché au tournage ouvert s'il y en a un (ou filmé pendant et
+//    enregistré en retard), sinon dans la Galerie sans tournage (rattaché à son jour).
 import fs from "node:fs";
 import path from "node:path";
 import { EventEmitter } from "node:events";
@@ -66,9 +67,8 @@ export class ArriveesGalerie extends EventEmitter {
     this.minuterie = null;
     this.veille = null;
     this.arrete = false;
-    // iCloud Drive : ce qui attend d'être placé à la main (hors tournage) et les demandes de téléchargement faites.
+    // iCloud Drive : les demandes de téléchargement faites.
     this.icloud = estICloud(config.arrivees);
-    this.aPlacerListe = [];
     this.demandes = new Map();
     this.prises = new Map();
   }
@@ -134,10 +134,10 @@ export class ArriveesGalerie extends EventEmitter {
         if (JSON.stringify(reception) !== JSON.stringify(this.reception)) { this.reception = reception; this.emit("reception", reception); }
         // iCloud : ce qui n'est pas encore sur le Mac est redemandé (jamais lu ici, la lecture bloquerait).
         if (this.icloud) await this.redemander(lu.en_cours.filter((f) => f.icloud === "absent"));
-        const horsTournage = [];
         // Tout ce qui est arrivé en entier entre d'un coup (un seul lancement de l'outil pour un envoi AirDrop entier).
         // La fenêtre de tournage : seul ce qui arrive pendant un tournage (ou filmé pendant et envoyé peu après) entre ;
         // le reste (photos perso, documents...) est ignoré sans bruit, une fois pour toutes (tant qu'il ne change pas).
+        // Sauf dans le dossier d'iCloud Drive : hors tournage, tout y entre quand même, sans tournage (clé "").
         const fenetres = fenetresTournage(this.config);
         const x = this.etat();
         let vus = false;
@@ -146,18 +146,16 @@ export class ArriveesGalerie extends EventEmitter {
           let cle;
           try { const st = fs.statSync(f.chemin); cle = `${st.size}:${Math.round(st.ctimeMs)}`; } catch { continue; }
           if (e.vus[f.nom] === cle) continue;
-          const plan = planDeLArrivee(fenetres, f.quand, fenetres.length ? this.prise(f, cle) : null);
-          if (!plan && this.icloud) { horsTournage.push({ nom: f.nom, type: f.type, taille: f.taille, arrive_le: isoZurich(new Date(f.quand)) }); continue; }
-          if (!plan) { x.vus[f.nom] = cle; vus = true; this.journal("galerie_hors_tournage", { type: f.type }); continue; }
+          const plan = planDeLArrivee(fenetres, f.quand, fenetres.length ? this.prise(f, cle) : null) || (this.icloud ? "" : null);
+          if (plan === null) { x.vus[f.nom] = cle; vus = true; this.journal("galerie_hors_tournage", { type: f.type }); continue; }
           if (!parPlan.has(plan)) parPlan.set(plan, new Map());
           parPlan.get(plan).set(f.nom, { f, cle });
         }
         if (vus) ecrireJson(this.etatP, x);
-        if (this.icloud) this.majAPlacer(horsTournage);
         for (const [plan, cles] of parPlan) {
         if (this.arrete) break;
         const debut = Date.now();
-        const r = await executer(process.execPath, [path.join(CODE, "rangement", "galerie.mjs"), "entrer", ...[...cles.values()].map((y) => y.f.chemin), "--plan", plan, "--config", this.config.fichier], {
+        const r = await executer(process.execPath, [path.join(CODE, "rangement", "galerie.mjs"), "entrer", ...[...cles.values()].map((y) => y.f.chemin), ...(plan ? ["--plan", plan] : ["--sans-tournage"]), "--config", this.config.fichier], {
           cwd: CODE, env: { ...process.env, STUDIO_CONFIG: this.config.fichier, ...(this.config.client?.id ? { STUDIO_CLIENT: this.config.client.id } : {}) }, delaiMs: 5 * 60000,
         });
         const sortie = r.sortie || "";
@@ -186,7 +184,7 @@ export class ArriveesGalerie extends EventEmitter {
     }
   }
 
-  // La date de prise d'un fichier, lue une fois par version (un fichier qui attend d'être placé est revu à chaque passage).
+  // La date de prise d'un fichier, lue une fois par version.
   prise(f, cle) {
     const k = `${f.nom}|${cle}`;
     if (!this.prises.has(k)) {
@@ -204,52 +202,6 @@ export class ArriveesGalerie extends EventEmitter {
     for (const c of a) this.demandes.set(c, maintenant);
     const r = await redemanderICloud(a);
     this.journal("icloud_redemande", { n: a.length, code: r.code });
-  }
-
-  majAPlacer(liste) {
-    liste.sort((a, b) => String(b.arrive_le).localeCompare(String(a.arrive_le)) || a.nom.localeCompare(b.nom));
-    if (JSON.stringify(liste) === JSON.stringify(this.aPlacerListe)) return;
-    this.aPlacerListe = liste;
-    this.emit("a_placer", liste);
-  }
-
-  // Ce qui attend dans « Arrivés, à placer » (iCloud Drive, hors tournage) : { nom, type, taille, arrive_le }.
-  aPlacer() { return this.aPlacerListe; }
-
-  // Le client met dans sa Galerie des fichiers arrivés hors tournage (noms du dossier d'arrivée) : ils y entrent
-  // (déplacés hors du dossier d'iCloud), rattachés au tournage de leur arrivée s'il y en a un, sinon à leur jour.
-  // Rend { entres: [ids], laisses: [{ nom, pourquoi }] }. Attend la fin d'un passage en cours.
-  async placer(noms) {
-    if (!this.icloud || !this.config.arrivees) return { entres: [], laisses: noms.map((nom) => ({ nom, pourquoi: "FICHIER" })) };
-    while (this.occupe) await new Promise((r) => setTimeout(r, 100));
-    this.occupe = true;
-    try {
-      const connus = new Map(this.aPlacerListe.map((f) => [f.nom, f]));
-      const ok = noms.filter((n) => connus.has(n));
-      const r = { entres: [], laisses: noms.filter((n) => !connus.has(n)).map((nom) => ({ nom, pourquoi: "FICHIER" })) };
-      if (!ok.length) return r;
-      const x = await executer(process.execPath, [path.join(CODE, "rangement", "galerie.mjs"), "entrer", ...ok.map((n) => path.join(this.config.arrivees, n)), "--config", this.config.fichier], {
-        cwd: CODE, env: { ...process.env, STUDIO_CONFIG: this.config.fichier, ...(this.config.client?.id ? { STUDIO_CLIENT: this.config.client.id } : {}) }, delaiMs: 5 * 60000,
-      });
-      const sortie = x.sortie || "";
-      for (const nom of ok) {
-        const entre = sortie.split("\n").find((l) => l.startsWith("ENTRE ") && l.endsWith(` ${nom}`));
-        const doublon = sortie.split("\n").find((l) => l.startsWith("DOUBLON ") && l.endsWith(` ${nom}`));
-        const laisse = sortie.split("\n").find((l) => l.startsWith("LAISSE ") && l.endsWith(` ${nom}`));
-        if (entre) {
-          const [, id] = entre.split(" ");
-          r.entres.push(id);
-          this.journal("galerie_placee", { id });
-          this.emit("entre", { id });
-          this.analyser(id);
-        } else if (doublon) r.laisses.push({ nom, pourquoi: "DOUBLON" });
-        else r.laisses.push({ nom, pourquoi: laisse ? laisse.split(" ")[1] : `code ${x.code}` });
-      }
-      return r;
-    } finally {
-      this.occupe = false;
-      setImmediate(() => this.chercher());
-    }
   }
 
   // L'analyse en fond d'un fichier (analyser.mjs), deux à la fois au plus.

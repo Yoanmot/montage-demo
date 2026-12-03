@@ -23,7 +23,7 @@
 //   node galerie.mjs reindexer [--config C]
 //
 // Galerie d'abord (studio de Yoan, réglage « galerie_d_abord ») :
-//   node galerie.mjs entrer <chemin>... [--config C]                      -> ENTRE <id> <type> <nom> ; DOUBLON <id> <nom> ;
+//   node galerie.mjs entrer <chemin>... [--plan P | --sans-tournage] [--config C] -> ENTRE <id> <type> <nom> ; DOUBLON <id> <nom> ;
 //                                                                            LAISSE <code> <nom> : les fichiers arrivés (dossier
 //                                                                            d'arrivée seulement) entrent tels quels
 //   node galerie.mjs type <id> <face|ecran|b-roll> [--config C]           -> TYPE <id> <type> ; les liens des contenus suivent
@@ -54,6 +54,7 @@ function args(argv) {
     if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre', '--type', '--plan'].includes(a)) o[a.slice(2)] = argv[++i];
     else if (a === '--envoi') o.envoi = true;
     else if (a === '--a-ranger') o.aRanger = true;
+    else if (a === '--sans-tournage') o.sansTournage = true;
     else o.pos.push(a);
   }
   return o;
@@ -375,8 +376,9 @@ function entrer() {
     media.ouvrir('galerie', null);
     try {
       for (const x of prets) {
-        // --plan : le plan dont la fenêtre de tournage l'a fait entrer (le serveur le sait) ; sinon le plan en cours.
-        const tournage = o.plan && /^[A-Za-z0-9-]{1,64}$/.test(o.plan) ? o.plan : tournageAuMoment(config, x.quand);
+        // --plan : le plan dont la fenêtre de tournage l'a fait entrer (le serveur le sait) ; --sans-tournage : arrivé hors
+        // tournage dans le dossier d'iCloud Drive (rattaché à son jour) ; sinon le plan en cours.
+        const tournage = o.plan && /^[A-Za-z0-9-]{1,64}$/.test(o.plan) ? o.plan : o.sansTournage ? null : tournageAuMoment(config, x.quand);
         const fiche = galerie.entrer(x.reel, { ...x.infos, type: x.t.type, type_raison: x.t.raison, nom_origine: x.nom, arrive_le: x.quand,
           origine: { genre: 'arrivee', tournage, jour: jourDe(x.infos.date || new Date(x.quand)), paire: x.src?.horodatage || null, source: x.src?.source || null } }, { media });
         say(fiche.doublon ? `DOUBLON ${fiche.id} ${x.nom}` : `ENTRE ${fiche.id} ${fiche.type} ${x.nom}`);

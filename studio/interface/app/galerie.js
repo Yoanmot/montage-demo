@@ -1,5 +1,5 @@
 // La Galerie (lot 15, CONTRAT-STUDIO.md section 18) : les photos et les b-rolls gardés pour resservir. La vue de la
-// Galerie (bandeau « Arrivés, à placer », recherche, filtres, tri, grille, ajout par bouton ou glisser-déposer), la
+// Galerie (bandeau « Arrivés, à placer » sans la Galerie d'abord, recherche, filtres, tri, grille, ajout par bouton ou glisser-déposer), la
 // fiche d'un fichier (page à part), le sélecteur réutilisé par les carrousels, le brief d'un reel et le montage.
 // Tout ce qui s'affiche vient du serveur (fiches écrites par des scripts), jamais de la mémoire d'un modèle.
 
@@ -407,7 +407,6 @@ export class VueGalerie {
   // le rangement d'avant la Galerie avait mis de côté.
   bandeau(d) {
     const s = this.studio;
-    if (this.gda && d?.a_placer?.length) return this.aPlacer(d.a_placer);
     const liste = s.a_ranger || [];
     if (!liste.length || this.gda) return null;
     s.rangement.dessiner();
@@ -416,50 +415,6 @@ export class VueGalerie {
     const aide = [videos ? pluriel(videos, "vidéo", "vidéos") : null, photos ? pluriel(photos, "photo", "photos") : null].filter(Boolean).join(", ");
     return el("section", { class: "gal-arrives", "aria-label": "Arrivés, à placer" },
       el("header", { class: "bloc-tete" }, el("h3", {}, "Arrivés, à placer", el("span", { class: "aide" }, aide))), s.rangement.racine);
-  }
-
-  // « Arrivés, à placer » (dossier d'arrivée dans iCloud Drive) : ce qu'il y a enregistré en dehors d'un tournage. Rien
-  // n'entre sans lui : « Mettre dans ma Galerie » l'y fait entrer (le fichier quitte alors le dossier d'iCloud Drive).
-  aPlacer(liste) {
-    const dossier = dossierICloud(this.studio.config) || "Studio";
-    const videos = liste.filter((f) => f.type !== "photo").length;
-    const photos = liste.length - videos;
-    const aide = [videos ? pluriel(videos, "vidéo", "vidéos") : null, photos ? pluriel(photos, "photo", "photos") : null].filter(Boolean).join(", ");
-    const placer = async (noms, boutons) => {
-      boutons.forEach((b) => { b.disabled = true; });
-      try {
-        const r = await this.api.placerArrivees(noms);
-        const laisses = r.laisses || [];
-        if (r.entres) annoncer(r.entres > 1 ? `C'est dans ta Galerie : ${r.entres} fichiers. Je les regarde.` : "C'est dans ta Galerie. Je le regarde.");
-        if (laisses.some((x) => x.pourquoi === "DOUBLON")) annoncer("Celui-là était déjà dans ta Galerie : je l'ai gardé une seule fois.");
-        else if (laisses.length) annoncer(laisses.some((x) => x.pourquoi === "ICLOUD") ? "Il n'est pas encore arrivé en entier sur ton Mac : réessaie dans un instant." : "Je n'ai pas pu le mettre dans ta Galerie : réessaie dans un instant.", "erreur");
-      } catch (e) { annoncer(e.message, "erreur"); }
-      this.vue.afficher();
-    };
-    const tous = [];
-    const cartes = liste.map((f) => {
-      const photo = f.type === "photo";
-      const b = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("galerie")}<span>Mettre dans ma Galerie</span>` });
-      tous.push(b);
-      b.addEventListener("click", () => placer([f.nom], [b]));
-      const quand = f.arrive_le ? `${photo ? "arrivée" : "arrivé"} le ${jour(f.arrive_le)} à ${new Date(f.arrive_le).toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" })}` : null;
-      return el("article", { class: "ranger-fichier gal-a-placer", "aria-label": f.nom },
-        el("div", { class: "ranger-media" }, el("span", { class: "ranger-vignette ranger-vignette-vide", html: icone(photo ? "photo" : "video") })),
-        el("div", { class: "ranger-corps" },
-          el("p", { class: "ranger-nom" }, f.nom),
-          el("p", { class: "ranger-raison" }, [photo ? "Photo" : "Vidéo", poids(f.taille), quand].filter(Boolean).join(", ")),
-          el("div", { class: "ranger-actions" }, b)));
-    });
-    let toutMettre = null;
-    if (liste.length > 1) {
-      toutMettre = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("galerie")}<span>Tout mettre dans ma Galerie</span>` });
-      toutMettre.addEventListener("click", () => placer(liste.map((f) => f.nom), [...tous, toutMettre]));
-    }
-    return el("section", { class: "gal-arrives", "aria-label": "Arrivés, à placer" },
-      el("header", { class: "bloc-tete" }, el("h3", {}, "Arrivés, à placer", el("span", { class: "aide" }, aide))),
-      el("p", { class: "ranger-raison" }, `Dans ton dossier ${dossier} d'iCloud Drive, arrivés en dehors d'un tournage. Mets-les dans ta Galerie pour t'en servir : ils quittent alors ce dossier.`),
-      el("div", { class: "ranger-liste" }, ...cartes),
-      toutMettre ? el("div", { class: "gal-boutons" }, toutMettre) : null);
   }
 
   async page(jeton) {
@@ -548,7 +503,7 @@ export class VueGalerie {
   zoneDepot() {
     return el("div", { class: "gal-depot" }, el("span", { html: icone("telecharger") }),
       this.gda && dossierICloud(this.studio.config)
-        ? el("p", {}, el("strong", {}, `Enregistre tes vidéos dans Fichiers, dossier ${dossierICloud(this.studio.config)} d'iCloud Drive`), `${this.studio.config?.ecran_partage ? ", et mets-y aussi les vidéos de ton enregistreur" : ""} : celles d'un tournage arrivent ici toutes seules, les autres t'attendent en haut de ta Galerie. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
+        ? el("p", {}, el("strong", {}, `Enregistre tes vidéos dans Fichiers, dossier ${dossierICloud(this.studio.config)} d'iCloud Drive`), `${this.studio.config?.ecran_partage ? ", et mets-y aussi les vidéos de ton enregistreur" : ""} : elles arrivent ici toutes seules, avec leur tournage s'il y en a un ouvert. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
         : this.gda
         ? el("p", {}, el("strong", {}, "Envoie par AirDrop sur ce Mac"), `${this.studio.config?.ecran_partage ? ", ou mets les vidéos de ton enregistreur dans tes Téléchargements" : " pendant un tournage"} : elles arrivent ici toutes seules. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
         : this.sons

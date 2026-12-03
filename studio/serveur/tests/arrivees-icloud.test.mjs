@@ -4,8 +4,8 @@
 //  1. réglage : Yoan a ce dossier dans une config neuve, Romain et le témoin gardent les Téléchargements ;
 //  2. un fichier pas encore sur le Mac (sans données, ou « .<nom>.icloud ») est en cours d'arrivée : ni prêt, ni lu, ni
 //     déplacé, redemandé à iCloud ; il devient prêt une fois là ;
-//  3. pendant un tournage : il entre dans la Galerie (déplacé hors du dossier) ; hors tournage : il attend dans
-//     « Arrivés, à placer », et « Mettre dans ma Galerie » l'y fait entrer ;
+//  3. tout ce qui y arrive entre dans la Galerie sans bouton (décision de Yoan, 03/12/2026), déplacé hors du dossier :
+//     pendant un tournage, rattaché à ce tournage ; hors tournage, sans tournage (rattaché à son jour) ;
 //  4. les textes de la Galerie et du plan parlent du dossier Studio d'iCloud Drive (config arrivees_icloud).
 // Les essais sur le vrai iCloud (fichier évincé puis redemandé) sont dans le rapport arrivees-icloud.md du studio de Yoan.
 import { test, after } from "node:test";
@@ -161,7 +161,7 @@ test("iCloud, pendant un tournage : pas encore là -> en cours d'arrivée et red
   await attendreQue(async () => (await x.api("GET", "/api/galerie")).json?.reception?.length === 1, 10000);
   const g = (await x.api("GET", "/api/galerie")).json;
   assert.deepEqual(g.reception, [{ type: "video", taille: fs.statSync(f).size, icloud: true }]);
-  assert.deepEqual(g.a_placer, []);
+  assert.equal(g.a_placer, undefined, "plus de bandeau « Arrivés, à placer »");
   assert.equal(g.total, 0);
   await attendreQue(() => fs.existsSync(x.demandes), 5000);
   assert.equal(fs.readFileSync(x.demandes, "utf8").trim(), `telecharger | ${f}`, "redemandé à iCloud");
@@ -179,40 +179,30 @@ test("iCloud, pendant un tournage : pas encore là -> en cours d'arrivée et red
   assert.equal(fiche.origine.tournage, "2026-12-03-1000");
   const apres = (await x.api("GET", "/api/galerie")).json;
   assert.deepEqual(apres.reception, []);
-  assert.deepEqual(apres.a_placer, []);
   delete process.env.ICLOUD_SANS_DONNEES;
 });
 
-test("iCloud, hors tournage : rien n'entre tout seul, le fichier attend dans « Arrivés, à placer » ; « Mettre dans ma Galerie » le fait entrer", { skip: SKIP }, async () => {
+test("iCloud, hors tournage : tout entre dans la Galerie sans bouton, sans tournage, déplacé hors du dossier", { skip: SKIP }, async () => {
+  // Un plan créé il y a une heure, jamais ouvert : hors tournage, rien ne s'y rattache (le jour d'arrivée seulement).
   const x = await studio("yoan");
   const etat = (await x.api("GET", "/api/etat")).json;
   assert.equal(etat.config.arrivees_icloud, "Studio");
-  const src = path.join(x.m.racine, "a.mov");
-  video(src);
-  const f = depuisIPhone(src, x.icloud, "IMG_8007.mov");
+  const f = depuisIPhone(video(path.join(x.m.racine, "a.mov")), x.icloud, "IMG_8007.mov");
   const p = depuisIPhone(video(path.join(x.m.racine, "b.mov"), 3), x.icloud, "IMG_8008.mov");
-  await attendreQue(async () => (await x.api("GET", "/api/galerie")).json?.a_placer?.length === 2, 10000);
-  let g = (await x.api("GET", "/api/galerie")).json;
-  assert.deepEqual(g.a_placer.map((a) => [a.nom, a.type, a.taille]).sort(), [["IMG_8007.mov", "video", fs.statSync(f).size], ["IMG_8008.mov", "video", fs.statSync(p).size]]);
-  assert.ok(g.a_placer.every((a) => Date.parse(a.arrive_le) > Date.now() - 600e3), "arrivé maintenant, pas la veille");
-  // Rien n'a bougé, même après plusieurs passages.
-  await new Promise((r) => setTimeout(r, 800));
-  assert.ok(fs.existsSync(f) && fs.existsSync(p));
-  assert.equal(x.g.index().fichiers.length, 0);
-  // Un nom inconnu ou un chemin : refusé.
-  assert.equal((await x.api("POST", "/api/galerie/arrivees", { json: { noms: ["../a.mov"] } })).statut, 404);
-  const inconnu = (await x.api("POST", "/api/galerie/arrivees", { json: { noms: ["IMG_0000.mov"] } })).json;
-  assert.deepEqual(inconnu, { entres: 0, laisses: [{ nom: "IMG_0000.mov", pourquoi: "FICHIER" }] });
-  // Il le met dans sa Galerie : déplacé hors du dossier d'iCloud, analysé, plus à placer.
-  const r = (await x.api("POST", "/api/galerie/arrivees", { json: { noms: ["IMG_8007.mov"] } })).json;
-  assert.deepEqual(r, { entres: 1, laisses: [] });
-  assert.ok(!fs.existsSync(f), "déplacé hors d'iCloud");
-  assert.ok(fs.existsSync(p), "l'autre reste");
-  assert.equal(x.g.index().fichiers.length, 1);
-  assert.equal(x.g.index().fichiers[0].origine.genre, "arrivee");
-  await attendreQue(async () => (await x.api("GET", "/api/galerie")).json?.a_placer?.length === 1, 5000);
-  g = (await x.api("GET", "/api/galerie")).json;
-  assert.deepEqual(g.a_placer.map((a) => a.nom), ["IMG_8008.mov"]);
+  await attendreQue(() => x.g.index().fichiers.length === 2, 15000);
+  assert.ok(!fs.existsSync(f) && !fs.existsSync(p), "déplacés hors d'iCloud");
+  const fiches = x.g.index().fichiers;
+  assert.deepEqual(fiches.map((y) => y.nom_origine).sort(), ["IMG_8007.mov", "IMG_8008.mov"]);
+  for (const y of fiches) {
+    assert.equal(y.origine.genre, "arrivee");
+    assert.equal(y.origine.tournage, null, "sans tournage");
+    assert.match(y.origine.jour, /^\d{4}-\d{2}-\d{2}$/);
+  }
+  const g = (await x.api("GET", "/api/galerie")).json;
+  assert.equal(g.total, 2);
+  assert.equal(g.a_placer, undefined);
+  // Le geste d'avant n'existe plus.
+  assert.equal((await x.api("POST", "/api/galerie/arrivees", { json: { noms: ["IMG_8007.mov"] } })).statut, 404);
 });
 
 test("Romain et le témoin : rien d'iCloud (Téléchargements, textes d'AirDrop)", { skip: SKIP }, async () => {

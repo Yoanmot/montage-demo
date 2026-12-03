@@ -514,7 +514,6 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     arrivees.on("entre", () => { apresGalerie(); rafraichir(); });
     arrivees.on("analyse", () => { apresGalerie(); rafraichir(); });
     arrivees.on("reception", (reception) => diffuser("galerie", { le: isoZurich(), reception }));
-    arrivees.on("a_placer", (a) => diffuser("galerie", { le: isoZurich(), a_placer: a.length }));
   }
   const rangementsTournage = new Set(); // plans dont le rangement tourne (lot 12)
 
@@ -1852,17 +1851,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "GET" && p.length === 1) {
         const pour = url.searchParams.get("pour");
         return envoyerJson(res, 200, vueGalerie(config, { actions: actionsFile(), pour: pour && SLUG_RE.test(pour) ? pour : null, cartes: [...cartes.values()],
-          reception: arrivees?.enReception() || [], aPlacer: arrivees?.aPlacer() || [] }));
-      }
-      // « Arrivés, à placer » (dossier d'arrivée dans iCloud Drive) : le client met ces fichiers dans sa Galerie.
-      if (m === "POST" && p[1] === "arrivees" && p.length === 2) {
-        const noms = Array.isArray(corps.noms) ? corps.noms.map(String) : [];
-        if (!arrivees?.icloud || !noms.length || noms.length > 200 || noms.some((n) => !n || n !== path.basename(n) || n.startsWith("."))) {
-          throw new ErreurStudio("FICHIER", "Je ne trouve plus ce fichier.", 404);
-        }
-        const r = await arrivees.placer(noms);
-        apresGalerie(); rafraichir();
-        return envoyerJson(res, 200, { entres: r.entres.length, laisses: r.laisses });
+          reception: arrivees?.enReception() || [] }));
       }
       // Un fichier mis de côté par le rangement (photo ou b-roll d'avant la Galerie) : il entre dans la Galerie.
       if (m === "POST" && p[1] === "a-ranger" && p.length === 2) {
