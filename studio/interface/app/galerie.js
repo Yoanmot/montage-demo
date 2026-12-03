@@ -442,7 +442,7 @@ export class VueGalerie {
       const b = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("galerie")}<span>Mettre dans ma Galerie</span>` });
       tous.push(b);
       b.addEventListener("click", () => placer([f.nom], [b]));
-      const quand = f.arrive_le ? `${photo ? "Arrivée" : "Arrivé"} le ${jour(f.arrive_le)} à ${new Date(f.arrive_le).toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" })}` : null;
+      const quand = f.arrive_le ? `${photo ? "arrivée" : "arrivé"} le ${jour(f.arrive_le)} à ${new Date(f.arrive_le).toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" })}` : null;
       return el("article", { class: "ranger-fichier gal-a-placer", "aria-label": f.nom },
         el("div", { class: "ranger-media" }, el("span", { class: "ranger-vignette ranger-vignette-vide", html: icone(photo ? "photo" : "video") })),
         el("div", { class: "ranger-corps" },
