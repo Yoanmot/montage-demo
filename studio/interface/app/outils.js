@@ -195,6 +195,12 @@ const P = {
   trombone: '<path d="M15 9.2l-5.6 5.6a3.3 3.3 0 0 1-4.7-4.7l6.2-6.2a2.2 2.2 0 0 1 3.1 3.1l-6 6a1.1 1.1 0 0 1-1.6-1.6l5.5-5.5"/>',
   maison: '<path d="M3.5 9.5L10 4l6.5 5.5"/><path d="M5.5 8v8h9V8"/>',
   ecarter: '<path d="M4 6.5h12M8 6.5V4.5h4v2M5.5 6.5l.8 9a1.5 1.5 0 0 0 1.5 1.4h4.4a1.5 1.5 0 0 0 1.5-1.4l.8-9"/>',
+  // Page « Poster » en calendrier (04/12/2026) : vues, heure, semaine d'avant, filtres, chat replié.
+  oeil: '<path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z"/><circle cx="10" cy="10" r="2.2"/>',
+  horloge: '<circle cx="10" cy="10" r="6.5"/><path d="M10 6.5V10l2.5 1.6"/>',
+  gauche: '<path d="M12 5l-5 5 5 5"/>',
+  filtres: '<path d="M4 6h7M15 6h1M4 14h1M9 14h7"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/>',
+  replier: '<path d="M12 5l-5 5 5 5M15.5 4.5v11"/>',
 };
 export function icone(nom, cls = "ico") {
   return `<svg class="${cls}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[nom] || ""}</svg>`;

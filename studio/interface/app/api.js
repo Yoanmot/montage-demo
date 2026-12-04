@@ -97,6 +97,8 @@ export function creerApiServeur() {
     reessayer: (slug, plateforme) => appel("POST", "/api/publication/reessayer", { slug, plateforme }),
     poserMot: (slug, ressource) => appel("POST", "/api/publication/poser-mot", { slug, ressource }),
     ressources: () => appel("GET", "/api/ressources"),
+    // Les filtres de la page « Poster » en calendrier, écrits par le serveur (relus avec l'état du studio).
+    posterFiltres: (filtres) => appel("POST", "/api/poster/filtres", { filtres }),
     // Paramètres : les comptes suivis par la veille (contrat, section 19).
     comptesVeille: () => appel("GET", "/api/parametres/comptes"),
     ajouterCompteVeille: (compte) => appel("POST", "/api/parametres/comptes", { compte }),

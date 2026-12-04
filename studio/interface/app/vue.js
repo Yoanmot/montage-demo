@@ -16,6 +16,7 @@ import { planning, lireQuand } from "./programmes.js";
 import { AjoutVideos } from "./ajout.js";
 import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
 import { PageParametres } from "./parametres.js";
+import { PagePoster } from "./poster.js";
 import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids, unites, media as mediaGalerie, titreDe as titreGalerie, nomType as typeGalerie, enAnalyse, dossierICloud } from "./galerie.js";
 
 // Réglages de cet écran retenus par ce Mac (la période du tableau de bord) : le navigateur seulement, rien d'écrit
@@ -68,6 +69,7 @@ export class Vue {
     // La Galerie (lot 15) : sa vue, et ce qui reste ouvert d'un affichage à l'autre (sélecteurs, envois d'une slide).
     this.galerie = new VueGalerie(this);
     this.parametres = new PageParametres(this);
+    this.poster = new PagePoster(this);
     this.ouvertsGalerie = new Map();   // clé (slide ou plan) -> "selecteur" | "ajout"
     this.ajoutsSlides = new Map();     // `${slug}:${n}` -> AjoutGalerie
   }
@@ -107,7 +109,8 @@ export class Vue {
         if (meme) this.racine.scrollTop = garde;
         return undefined;
       }
-      if (sel.quoi === "publier") return this.poser(this.vuePublier());
+      // La page en calendrier (studio de Yoan, 04/12/2026, réglage `poster_calendrier`) ; sinon l'ancienne page.
+      if (sel.quoi === "publier") return this.poser(this.studio.config.poster_calendrier ? this.poster.rendre() : this.vuePublier());
       // Paramètres (04/12/2026) : seulement pour un client qui a une liste de comptes réglable.
       if (sel.quoi === "parametres" && this.studio.config.parametres) {
         if (!meme) this.poser(el("article", { class: "vue param-vue" }, ...this.entete("Paramètres"), attente("J'ouvre ta liste de comptes")));

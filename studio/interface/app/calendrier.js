@@ -1,0 +1,275 @@
+// La page « Poster » en calendrier (direction A validée par Yoan le 04/12/2026, réglage `poster_calendrier` du fichier
+// du client ; Romain garde l'ancienne page tant que Yoan ne la lui donne pas). Module pur, sans page : le serveur
+// l'importe (filtres enregistrés) et les tests le jouent seul.
+//
+// - La grille : des semaines entières, du lundi au dimanche. Par défaut 4 semaines : la précédente, la courante et les
+//   deux suivantes. Les autres périodes : 2 semaines (la courante et la suivante), le mois (les semaines qui le
+//   couvrent) et 3 mois (ce mois et les deux suivants). La navigation avance d'une semaine (périodes en semaines) ou
+//   d'un mois (périodes en mois).
+// - Dans chaque case : ce qui est publié (avec ses vues, lues dans les chiffres d'Instagram), ce qui est programmé
+//   (heure, plateformes), et les déclinaisons prévues (« à poster vers le », en pointillé), plus ce que Yoan est en train
+//   de régler (« nouveau »). Rien n'est deviné : l'état vient des cartes du serveur (registre des publications) et des
+//   chiffres.
+// - Les filtres (période, statut, format, plateforme) s'écrivent côté serveur (STUDIO_HOME/poster-filtres.json) : ce
+//   qui est décoché est noté dans `sans`, pour qu'un format ou une plateforme ajouté plus tard soit coché d'office.
+
+export const FUSEAU = "Europe/Zurich";
+const fJour = new Intl.DateTimeFormat("en-CA", { timeZone: FUSEAU, year: "numeric", month: "2-digit", day: "2-digit" });
+export function jourDe(date = new Date()) { return fJour.format(date); }
+
+// Jour + n, calculé à midi UTC (aucun changement d'heure ne fait sauter ou doubler un jour).
+export function plusJours(jour, n) {
+  const [a, m, d] = jour.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + n, 12)).toISOString().slice(0, 10);
+}
+const jourSemaine = (jour) => new Date(`${jour}T12:00:00Z`).getUTCDay(); // 0 = dimanche
+export function lundiDe(jour) { return plusJours(jour, -((jourSemaine(jour) + 6) % 7)); }
+function premierDuMois(jour, decalageMois = 0) {
+  const [a, m] = jour.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1 + decalageMois, 1, 12)).toISOString().slice(0, 10);
+}
+function dernierDuMois(jour) {
+  const [a, m] = jour.split("-").map(Number);
+  return new Date(Date.UTC(a, m, 0, 12)).toISOString().slice(0, 10);
+}
+
+export const PERIODES = [
+  { id: "2s", nom: "2 semaines", unite: "semaine" },
+  { id: "4s", nom: "4 semaines", unite: "semaine" },
+  { id: "mois", nom: "Mois", unite: "mois" },
+  { id: "3m", nom: "3 mois", unite: "mois" },
+];
+export const STATUTS = [
+  { id: "publie", nom: "Publiés" },
+  { id: "programme", nom: "Programmés" },
+  { id: "a_poster", nom: "À poster" },
+  { id: "declinaison", nom: "Déclinaisons" },
+];
+export const PLATEFORMES = [
+  { id: "instagram", nom: "Instagram", court: "IG" },
+  { id: "tiktok", nom: "TikTok", court: "TT" },
+  { id: "youtube", nom: "YouTube", court: "YT" },
+];
+const NOMS_JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+// Les semaines montrées : une liste de lundis, chacun avec ses 7 jours. `decalage` : semaines (ou mois) depuis aujourd'hui.
+export function semaines(auj, periode = "4s", decalage = 0) {
+  const p = PERIODES.find((x) => x.id === periode) ? periode : "4s";
+  const lundi = lundiDe(auj);
+  let debut, n;
+  if (p === "2s") { debut = plusJours(lundi, 7 * decalage); n = 2; }
+  else if (p === "4s") { debut = plusJours(lundi, 7 * (decalage - 1)); n = 4; }
+  else {
+    const premier = premierDuMois(auj, decalage);
+    const dernier = dernierDuMois(p === "mois" ? premier : premierDuMois(premier, 2));
+    debut = lundiDe(premier);
+    n = Math.round((Date.parse(`${lundiDe(dernier)}T12:00:00Z`) - Date.parse(`${debut}T12:00:00Z`)) / (7 * 864e5)) + 1;
+  }
+  const liste = Array.from({ length: n }, (_, i) => {
+    const l = plusJours(debut, 7 * i);
+    return { lundi: l, jours: Array.from({ length: 7 }, (_, k) => plusJours(l, k)) };
+  });
+  return { periode: p, debut, fin: plusJours(debut, 7 * n - 1), semaines: liste };
+}
+
+// « 23 nov. au 20 déc. » ; l'année seulement si elle n'est pas celle d'aujourd'hui.
+export function jourCourtFr(jour, auj = null) {
+  const [a, m, d] = jour.split("-").map(Number);
+  const annee = auj && Number(auj.slice(0, 4)) !== a ? ` ${a}` : "";
+  return `${d === 1 ? "1er" : d} ${MOIS[m - 1]}${annee}`;
+}
+export function textePeriode(debut, fin, auj = null) { return `${jourCourtFr(debut, auj)} au ${jourCourtFr(fin, auj)}`; }
+
+// Le nom d'une ligne de la grille : « Semaine dernière », « Cette semaine », « Semaine prochaine », sinon les dates.
+export function nomSemaine(lundi, auj) {
+  const ici = lundiDe(auj);
+  if (lundi === plusJours(ici, -7)) return "Semaine dernière";
+  if (lundi === ici) return "Cette semaine";
+  if (lundi === plusJours(ici, 7)) return "Semaine prochaine";
+  const fin = plusJours(lundi, 6);
+  const [, m1, d1] = lundi.split("-").map(Number);
+  const [, m2, d2] = fin.split("-").map(Number);
+  return m1 === m2 ? `${d1} au ${d2} ${MOIS[m2 - 1]}` : `${d1} ${MOIS[m1 - 1]} au ${d2} ${MOIS[m2 - 1]}`;
+}
+
+// ---------------------------------------------------------------- filtres
+
+// Défaut d'origine : 4 semaines, tout coché. `formats` : ceux du client (un format inconnu ne se décoche pas).
+export function filtresParDefaut() { return { periode: "4s", sans: { statuts: [], formats: [], plateformes: [] } }; }
+
+// Ce qui arrive (fichier, requête) -> un objet propre ; tout ce qui est faux retombe sur le défaut.
+export function normaliserFiltres(x, { formats = ["reel", "carrousel", "youtube"] } = {}) {
+  const d = filtresParDefaut();
+  if (!x || typeof x !== "object" || Array.isArray(x)) return d;
+  const liste = (v, permis) => (Array.isArray(v) ? [...new Set(v.map(String).filter((k) => permis.includes(k)))].sort() : []);
+  const sans = x.sans && typeof x.sans === "object" ? x.sans : {};
+  return {
+    periode: PERIODES.some((p) => p.id === x.periode) ? x.periode : d.periode,
+    sans: {
+      statuts: liste(sans.statuts, STATUTS.map((s) => s.id)),
+      formats: liste(sans.formats, formats),
+      plateformes: liste(sans.plateformes, PLATEFORMES.map((p) => p.id)),
+    },
+  };
+}
+export function estDefaut(f) {
+  const d = filtresParDefaut();
+  return f.periode === d.periode && !f.sans.statuts.length && !f.sans.formats.length && !f.sans.plateformes.length;
+}
+// Combien de choses s'écartent du défaut d'origine (le bouton « Filtres » le montre discrètement).
+export function ecartsAuDefaut(f) {
+  return (f.periode !== "4s" ? 1 : 0) + f.sans.statuts.length + f.sans.formats.length + f.sans.plateformes.length;
+}
+
+// ---------------------------------------------------------------- le contenu de la grille
+
+const QUAND_RE = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}):(\d{2}))?/;
+export function lireQuand(q) {
+  const m = QUAND_RE.exec(String(q || ""));
+  return m ? { jour: m[1], heure: m[2] ? `${m[2]}:${m[3]}` : null } : null;
+}
+const plateformeFormat = (format) => (format === "youtube" ? "youtube" : "instagram");
+
+// Les éléments de la grille, par jour. `nouveaux` : Map slug -> quand ("AAAA-MM-JJ HH:MM") des contenus en réglage.
+// Rend { jours: Map jour -> [element], parSemaine: Map lundi -> { vues, programmes, declinaisons, publies } }.
+export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new Map(), filtres = filtresParDefaut(), debut, fin }) {
+  const sans = filtres.sans;
+  const vuesDe = new Map();
+  for (const p of stats?.publications || []) if (p.slug && typeof p.vues === "number") vuesDe.set(p.slug, Math.max(vuesDe.get(p.slug) || 0, p.vues));
+  const elements = [];
+  const slugsCartes = new Set();
+  for (const c of cartes) {
+    if (c.slug) slugsCartes.add(c.slug);
+    if (c.slug && nouveaux.has(c.slug)) {
+      const q = lireQuand(nouveaux.get(c.slug));
+      if (q) elements.push({ genre: "nouveau", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure, plateformes: [] });
+      continue;
+    }
+    if (c.stade === "publie" || c.stade === "programme") {
+      const q = lireQuand(c.publication_quand);
+      if (!q) continue;
+      const pl = Array.isArray(c.publication_plateformes) && c.publication_plateformes.length ? c.publication_plateformes : [plateformeFormat(c.format)];
+      elements.push({ genre: c.stade === "publie" ? "publie" : "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure,
+        plateformes: pl, vues: c.stade === "publie" ? (vuesDe.has(c.slug) ? vuesDe.get(c.slug) : null) : null, souci: c.stade === "programme" && !/^programmé( |$)/.test(c.libelle || "") ? c.libelle : null });
+    } else if (c.stade === "proposee" && c.declinaison?.poster_vers) {
+      elements.push({ genre: "declinaison", cle: `p:${c.proposition_id}`, proposition_id: c.proposition_id, titre: c.titre, format: c.format,
+        jour: c.declinaison.poster_vers, heure: null, plateformes: [plateformeFormat(c.format)] });
+    }
+  }
+  // Ce qui est sorti sur Instagram sans passer par le studio : lu dans les chiffres, avec ses vues.
+  for (const p of stats?.publications || []) {
+    if (p.slug && slugsCartes.has(p.slug)) continue;
+    const q = lireQuand(String(p.le || "").replace("T", " "));
+    if (!q) continue;
+    elements.push({ genre: "publie", cle: `stats:${p.le}:${p.titre || ""}`, slug: null, titre: p.titre || (p.type === "carrousel" ? "Carrousel" : "Reel"),
+      format: p.type === "carrousel" ? "carrousel" : "reel", jour: q.jour, heure: q.heure, plateformes: ["instagram"], vues: typeof p.vues === "number" ? p.vues : null, lien: p.lien || null });
+  }
+  const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre);
+  const visibles = elements.filter((e) => (!debut || e.jour >= debut) && (!fin || e.jour <= fin)
+    && (e.genre === "nouveau" || !sans.statuts.includes(statutDe(e)))
+    && (e.genre === "nouveau" || !sans.formats.includes(e.format))
+    && (e.genre === "nouveau" || e.plateformes.some((p) => !sans.plateformes.includes(p))));
+  const ordre = { publie: 0, programme: 1, nouveau: 2, declinaison: 3 };
+  visibles.sort((a, b) => String(a.heure || "99").localeCompare(String(b.heure || "99")) || ordre[a.genre] - ordre[b.genre] || String(a.titre).localeCompare(String(b.titre), "fr"));
+  const jours = new Map();
+  const parSemaine = new Map();
+  for (const e of visibles) {
+    if (!jours.has(e.jour)) jours.set(e.jour, []);
+    jours.get(e.jour).push(e);
+    const l = lundiDe(e.jour);
+    const s = parSemaine.get(l) || { vues: null, publies: 0, programmes: 0, declinaisons: 0, nouveaux: 0 };
+    if (e.genre === "publie") { s.publies += 1; if (typeof e.vues === "number") s.vues = (s.vues || 0) + e.vues; }
+    if (e.genre === "programme") s.programmes += 1;
+    if (e.genre === "declinaison") s.declinaisons += 1;
+    if (e.genre === "nouveau") s.nouveaux += 1;
+    parSemaine.set(l, s);
+  }
+  return { jours, parSemaine };
+}
+
+// ---------------------------------------------------------------- programmer
+
+// Ce qui peut se poster d'ici : monté ou mis en page, et jamais une vidéo YouTube (elle ne part ni sur Instagram ni
+// sur TikTok depuis le studio).
+export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade);
+export const estProgrammable = (c) => estPret(c) && c.format !== "youtube";
+export const RAISON_YOUTUBE = "Ne part ni sur Instagram ni sur TikTok d'ici.";
+
+// L'heure habituelle d'un format (réglage du studio), sinon celle de toujours.
+export function heureHabituelle(format, heures = {}) {
+  return (heures && heures[format]) || (format === "carrousel" ? "12:15" : "18:30");
+}
+
+// Lâcher un contenu sur un jour : ce jour, à l'heure habituelle de son format. null : pas posable là (vidéo YouTube,
+// jour déjà passé).
+export function quandDepose(c, jour, { heures = {}, auj = jourDe() } = {}) {
+  if (!estProgrammable(c) || !/^\d{4}-\d{2}-\d{2}$/.test(jour || "") || jour < auj) return null;
+  return `${jour} ${heureHabituelle(c.format, heures)}`;
+}
+
+// Le prochain jour habituel libre à partir de `depuis` (inclus). `jours` : noms (« mardi »...) ; vide = tous les jours.
+export function prochainJourHabituel(jours, depuis, pris = new Set()) {
+  let j = depuis;
+  for (let i = 0; i < 60; i++) {
+    if ((!jours?.length || jours.includes(NOMS_JOURS[jourSemaine(j)])) && !pris.has(j)) return j;
+    j = plusJours(j, 1);
+  }
+  return depuis;
+}
+
+export const MODES_JOURS = [
+  { id: "habituels", nom: "Tes jours habituels encore libres" },
+  { id: "suite", nom: "Un par jour, à partir de demain" },
+  { id: "garder", nom: "Garder le jour de chacun" },
+];
+
+// Le bloc « pour les N » : un quand pour chaque contenu du lot. elements : [{ slug, format }] dans l'ordre du panneau ;
+// actuels : Map slug -> quand actuel (pour « garder ») ; pris : jours déjà occupés par un programmé (jamais deux posts le
+// même jour par ce bloc). Rend une Map slug -> "AAAA-MM-JJ HH:MM".
+export function appliquerLot(elements, { mode = "habituels", heures = {}, joursHabituels = [], auj = jourDe(), pris = new Set(), actuels = new Map() } = {}) {
+  const r = new Map();
+  const occupes = new Set(pris);
+  const demain = plusJours(auj, 1);
+  let suivant = demain;
+  for (const e of elements) {
+    const h = heureHabituelle(e.format, heures);
+    let jour;
+    if (mode === "garder") jour = lireQuand(actuels.get(e.slug))?.jour || prochainJourHabituel(joursHabituels, demain, occupes);
+    else if (mode === "suite") { jour = prochainJourHabituel([], suivant, occupes); suivant = plusJours(jour, 1); }
+    else jour = prochainJourHabituel(joursHabituels, demain, occupes);
+    occupes.add(jour);
+    r.set(e.slug, `${jour} ${h}`);
+  }
+  return r;
+}
+
+// Un jour où une déclinaison est prévue : un avertissement, jamais un blocage.
+export function avertissementJour(jour, cartes = []) {
+  const d = cartes.filter((c) => c.stade === "proposee" && c.declinaison?.poster_vers === jour);
+  if (!d.length) return null;
+  const t = d.map((c) => `« ${c.titre} »`).join(" et ");
+  return `${d.length > 1 ? "Des déclinaisons sont prévues" : "Une déclinaison est prévue"} ce jour-là (${t}). Tu peux garder ce jour, ou en choisir un autre pour ne pas poster deux fois.`;
+}
+
+// « 3 contenus, du mardi 8 au dimanche 13 déc. »
+export function resumeLot(quands) {
+  const jours = [...quands].map((q) => lireQuand(q)?.jour).filter(Boolean).sort();
+  if (!jours.length) return "";
+  const nom = (j) => `${NOMS_JOURS[jourSemaine(j)]} ${Number(j.slice(8, 10)) === 1 ? "1er" : Number(j.slice(8, 10))}`;
+  const n = quands.length;
+  const debut = jours[0], fin = jours[jours.length - 1];
+  const mois = (j) => MOIS[Number(j.slice(5, 7)) - 1];
+  if (debut === fin) return `${n > 1 ? `${n} contenus, le` : "1 contenu, le"} ${nom(debut)} ${mois(debut)}`;
+  return `${n} contenus, du ${nom(debut)}${mois(debut) !== mois(fin) ? ` ${mois(debut)}` : ""} au ${nom(fin)} ${mois(fin)}`;
+}
+
+// « mar. 8 déc., 18:30 » (en-tête d'un contenu dans le panneau).
+const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+export function quandCourt(q) {
+  if (q === "maintenant") return "tout de suite";
+  const x = lireQuand(q);
+  if (!x) return "pas encore de date";
+  const [, m, d] = x.jour.split("-").map(Number);
+  return `${JOURS_COURTS[jourSemaine(x.jour)]} ${d === 1 ? "1er" : d} ${MOIS[m - 1]}${x.heure ? `, ${x.heure}` : ""}`;
+}

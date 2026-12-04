@@ -42,7 +42,7 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
   assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "declinaisons", "ecran_partage", "formats", "galerie_analyse", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
-    "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "veille_comptes", "zernio"]);
+    "monteur", "planning_programmes", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.
   assert.deepEqual(r.veille_comptes, { fichier: "veille/comptes.json" });
   assert.deepEqual(y.veille_comptes, { depot: "git@github.com:Yoanmot/head-of-content.git", cle_ssh: "~/.ssh/studio_veille_yoan", fichier: "veille/selection.json", format: "selection" });
@@ -59,6 +59,8 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual([r.formats, y.formats], [["reel", "carrousel"], ["reel", "carrousel", "youtube"]]);
   // Déclinaisons de ce qui marche (04/12) : chez Yoan seulement (Romain les recevra après l'essai chez Yoan).
   assert.deepEqual([r.declinaisons, y.declinaisons], [false, true]);
+  // La page « Poster » en calendrier (04/12) : Yoan seulement ; Romain garde l'ancienne tant que Yoan ne la lui donne pas.
+  assert.deepEqual([r.poster_calendrier, y.poster_calendrier], [false, true]);
   // Écran partagé (23/11) : chez Yoan seulement.
   assert.deepEqual([r.ecran_partage, y.ecran_partage], [false, true]);
   // « Programmé » à part et planning des 7 jours (30/11) : chez Yoan seulement.

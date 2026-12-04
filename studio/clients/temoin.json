@@ -39,6 +39,7 @@
   "actions_directes": false,
   "galerie_d_abord": false,
   "declinaisons": false,
+  "poster_calendrier": false,
   "veille_comptes": null,
   "arrivees": null,
   "galerie_types": null,
