@@ -41,7 +41,8 @@ function suivre(z, n) {
   return [z.ancre[0] + dx * f, z.ancre[1] + dy * f];
 }
 
-// Le plan caméra à l'image n : zoom, décalage (px sur 1920), flou (rayon en px sur 1080, assombrissement).
+// Le plan caméra à l'image n : zoom, décalage (px sur la hauteur du cadre, 1920 en vertical), flou (rayon en px sur sa
+// largeur, 1080 en vertical ; assombrissement).
 export function planA(d, n) {
   const z = zoomA(d.zooms, n);
   let dy = 0;

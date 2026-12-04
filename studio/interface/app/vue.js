@@ -11,6 +11,7 @@ import { Apercu } from "./apercu.js";
 import { barresSemaines, etapesFormat, nombreFr } from "./graphiques.js";
 import { PERIODES, periode, resumer } from "./tableau.js";
 import { comptesParFormat } from "./etapes.js";
+import { estVideo } from "./formats.js";
 import { planning, lireQuand } from "./programmes.js";
 import { AjoutVideos } from "./ajout.js";
 import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
@@ -405,8 +406,13 @@ export class Vue {
     let etape = null;
     if (d.stade === "gardee" && !enCours(d)) {
       // Lot 12 : plus de bloc « plusieurs briefs d'un coup » ici ; Romain le demande au chat général.
-      etape = this.etape(`<strong>Idée gardée.</strong> Quand tu veux, demande ${d.format === "reel" ? "son brief (texte, plans à tourner, légende)" : "le texte de ses images et sa légende"}.`,
-        this.boutonAction("script", d.format === "reel" ? "Écrire le brief" : "Écrire le carrousel", "ecrire", d));
+      // Une vidéo YouTube (04/12/2026) : le brief est facultatif, une vidéo tournée au fil de l'eau va droit au montage.
+      etape = d.format === "youtube"
+        ? this.etape(`<strong>Idée gardée.</strong> Tu la tournes au fil de l'eau ? Choisis tes rushs dans « Montage », ils partent au montage sans brief. Tu veux d'abord un brief (plan, chapitres) ? Demande-le.`,
+          el("div", { class: "rp-liens" }, (d.fichiers || []).includes("montage") ? this.aller(d, "montage", "Choisir mes rushs", "ciseaux") : null,
+            this.boutonAction("script", "Écrire le brief", "ecrire", d)))
+        : this.etape(`<strong>Idée gardée.</strong> Quand tu veux, demande ${d.format === "reel" ? "son brief (texte, plans à tourner, légende)" : "le texte de ses images et sa légende"}.`,
+          this.boutonAction("script", d.format === "reel" ? "Écrire le brief" : "Écrire le carrousel", "ecrire", d));
     } else if (d.stade === "gardee") {
       etape = this.etape(`J'écris le brief. Si j'ai une question, je te la pose dans le chat ${ouChat()}.`, null, { cours: true });
     } else if ((d.fichiers || []).includes("brief")) {
@@ -422,7 +428,7 @@ export class Vue {
     const b = d.brief;
     if (!b) return el("p", { class: "vide-doux" }, `Pas encore de brief : demande-le dans le chat ${ouChat()}.`);
     const r = [];
-    const reel = d.format === "reel";
+    const reel = estVideo(d.format);
     if (d.stade === "script_ecrit") {
       const v = el("button", { class: "bouton bouton-plein", type: "button", disabled: enCours(d) || null, html: `${icone("coche")}<span>Valider le brief</span>` });
       v.addEventListener("click", async () => { v.disabled = true; try { await this.api.valider(d.slug); annoncer("C'est validé."); } catch (e) { annoncer(e.message, "erreur"); v.disabled = false; } });
@@ -873,7 +879,7 @@ export class Vue {
       r.push(this.etape(`<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : coche ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""} et tes plans, puis envoie au montage.`, null, { aToi: true }));
     }
     if (d.medias?.apercu && (d.stade === "planche" || retouche)) r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
-    const grille = el("div", { class: "rushs-grille" }, ...m.rushs.map((x) => this.rush(d, x, verifiable)));
+    const grille = el("div", { class: `rushs-grille${d.format === "youtube" ? " rushs-large" : ""}` }, ...m.rushs.map((x) => this.rush(d, x, verifiable)));
     // Ajouter une vidéo du Mac (19/11) : tant que le montage n'a pas commencé, ou pendant un envoi déjà lancé.
     let ajout = this.ajouts.get(d.slug);
     if (!ajout && !montageLance && !enCours(d)) {
@@ -981,7 +987,8 @@ export class Vue {
     const m = d.medias || {};
     return el("div", {}, this.etapePublication(d),
       m.video_montee && m.apercu?.retouche ? this.etape("<strong>C'est la version d'avant tes corrections.</strong> Les corrections sont dans l'aperçu, pas encore dans cette vidéo.", this.aller(d, "montage", "Voir l'aperçu", "film")) : null,
-      m.video_montee ? el("video", { class: "video video-seule", src: m.video_montee, controls: true, preload: "metadata", playsinline: true, width: "340", height: "604" }) : el("p", { class: "vide-doux" }, "Pas encore de vidéo montée."),
+      m.video_montee ? el("video", { class: `video video-seule${d.format === "youtube" ? " video-large" : ""}`, src: m.video_montee, controls: true, preload: "metadata", playsinline: true,
+        width: d.format === "youtube" ? "640" : "340", height: d.format === "youtube" ? "360" : "604" }) : el("p", { class: "vide-doux" }, "Pas encore de vidéo montée."),
       m.video_montee ? this.telechargement(d) : null,
       this.finMontage(d));
   }
@@ -1041,14 +1048,15 @@ export class Vue {
 
   // Télécharger la vidéo montée (19/11), pour la poster soi-même depuis l'appli Instagram.
   telechargement(d) {
+    const yt = d.format === "youtube";
     const b = el("button", { class: "bouton", type: "button", html: `${icone("telecharger")}<span>Télécharger la vidéo</span>` });
-    const info = el("p", { class: "vide-doux", role: "status" }, "Pour la poster toi-même : elle va dans Téléchargements, puis tu l'envoies sur ton iPhone par AirDrop.");
+    const info = el("p", { class: "vide-doux", role: "status" }, yt ? "Elle va dans Téléchargements : tu la mets toi-même sur ta chaîne YouTube." : "Pour la poster toi-même : elle va dans Téléchargements, puis tu l'envoies sur ton iPhone par AirDrop.");
     b.addEventListener("click", async () => {
       b.disabled = true;
       info.textContent = "Je la copie dans Téléchargements…";
       try {
         const r = await this.api.telecharger(d.slug);
-        info.textContent = `C'est fait : « ${r.nom} » est dans Téléchargements. Le Finder te la montre : clic droit, Partager, AirDrop, pour l'envoyer sur ton iPhone.`;
+        info.textContent = yt ? `C'est fait : « ${r.nom} » est dans Téléchargements, le Finder te la montre.` : `C'est fait : « ${r.nom} » est dans Téléchargements. Le Finder te la montre : clic droit, Partager, AirDrop, pour l'envoyer sur ton iPhone.`;
       } catch (e) {
         info.textContent = e?.message || "Je n'arrive pas à la copier. Réessaie dans un moment.";
       } finally {
@@ -1192,6 +1200,10 @@ export class Vue {
         el("button", { class: "bouton", type: "button", html: `${icone("envoi")}<span>Ouvrir Poster</span>`,
           onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug }) }));
     }
+    // Une vidéo YouTube (04/12/2026) : rien ne la publie encore, pas de bouton qui ne mène à rien.
+    if (d.stade === "monte" && d.format === "youtube") {
+      return this.etape("<strong>Ta vidéo YouTube est prête.</strong> Elle ne part pas sur Instagram, et le studio ne publie pas encore sur YouTube : télécharge-la ci-dessous pour la mettre toi-même sur ta chaîne. La publication sur YouTube depuis le studio viendra plus tard.");
+    }
     if (["monte", "mis_en_page"].includes(d.stade)) {
       return this.etape(`<strong>Prêt à poster.</strong> Tu le prépares dans « Poster » : tu choisis où il part (Instagram, TikTok ou les deux), tu relis sa légende et ce qu'il offre, puis tu choisis quand il part.`,
         el("button", { class: "bouton", type: "button", html: `${icone("envoi")}<span>Ouvrir Poster</span>`,
@@ -1249,7 +1261,7 @@ export class Vue {
         el("p", { class: "vide-doux", style: "margin-top:8px" }, "Tes chiffres Instagram, et où en sont tes contenus."))),
       this.blocStats(),
       this.bloc("Tes contenus", el("div", { class: "etapes-formats" }, ...formats.map((f) => etapesFormat(f))),
-        { aide: "combien à chaque étape, reels puis carrousels" }));
+        { aide: formats.length > 2 ? "combien à chaque étape, reels, carrousels puis vidéos YouTube" : "combien à chaque étape, reels puis carrousels" }));
   }
 
   // Le tableau de bord (lot 11) : six cards, une barre par semaine, la période choisie en haut à gauche (retenue par ce
@@ -1360,7 +1372,7 @@ export class Vue {
 
   vueTournages() {
     const s = this.studio;
-    const tournables = [...s.cartes.values()].filter((c) => c.slug && c.format === "reel" && ["script_ecrit", "valide", "tournage_prevu"].includes(c.stade))
+    const tournables = [...s.cartes.values()].filter((c) => c.slug && estVideo(c.format) && ["script_ecrit", "valide", "tournage_prevu"].includes(c.stade))
       .sort((a, b) => ["valide", "script_ecrit", "tournage_prevu"].indexOf(a.stade) - ["valide", "script_ecrit", "tournage_prevu"].indexOf(b.stade) || a.titre.localeCompare(b.titre, "fr"));
     // Les cases cochées survivent aux mises à jour de l'écran ; « Faire un plan de tournage » sur un
     // brief validé arrive ici avec ce contenu déjà coché. C'est le seul endroit où l'on choisit ce
@@ -2168,7 +2180,8 @@ export class Vue {
   vuePublier() {
     const s = this.studio;
     const cs = [...s.cartes.values()];
-    const prets = cs.filter((c) => ["monte", "mis_en_page"].includes(c.stade)).sort((a, b) => (a.format === b.format ? 0 : a.format === "reel" ? -1 : 1) || a.titre.localeCompare(b.titre, "fr"));
+    // Une vidéo YouTube ne part pas sur Instagram (04/12/2026) : elle n'est pas ici, sa vidéo montée dit pourquoi.
+    const prets = cs.filter((c) => ["monte", "mis_en_page"].includes(c.stade) && c.format !== "youtube").sort((a, b) => (a.format === b.format ? 0 : a.format === "reel" ? -1 : 1) || a.titre.localeCompare(b.titre, "fr"));
     const programmes = cs.filter((c) => c.stade === "programme").sort((a, b) => String(a.publication_quand).localeCompare(String(b.publication_quand)));
     this.choixPublier ||= new Set();
     for (const k of [...this.choixPublier]) if (!prets.some((c) => c.slug === k)) this.choixPublier.delete(k);

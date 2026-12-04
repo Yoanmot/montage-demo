@@ -2,6 +2,7 @@
 // Romain choisit « Mettre dans… » ou glisse le fichier sur un dossier de l'arborescence, puis confirme.
 
 import { el, icone, annoncer } from "./outils.js";
+import { estVideo } from "./formats.js";
 
 const TYPES = [["face", "vidéo face caméra"], ["b-roll", "plan filmé en plus"], ["photo", "photo"]];
 // Écran partagé (studio de Yoan) : seulement chez un client qui a le format.
@@ -134,9 +135,9 @@ export class Rangement {
 
   menu(f) {
     let { cands, autres } = this.candidatsDe(f);
-    // Une face caméra (ou un enregistrement d'écran) ne va que dans un reel.
+    // Une face caméra (ou un enregistrement d'écran) ne va que dans une vidéo (reel, vidéo YouTube).
     const face = f.type === "face" || f.type === "ecran";
-    if (face) { cands = cands.filter((x) => x.carte.format === "reel"); autres = autres.filter((c) => c.format === "reel"); }
+    if (face) { cands = cands.filter((x) => estVideo(x.carte.format)); autres = autres.filter((c) => estVideo(c.format)); }
     const sel = el("select", { class: "champ", "aria-label": face ? "Mettre dans quel reel" : "Mettre dans quel contenu" },
       el("option", { value: "" }, face ? "Mettre dans le reel..." : "Mettre dans..."),
       cands.length ? el("optgroup", { label: "Le plus probable" }, ...cands.map((x) => el("option", { value: x.slug }, x.carte.titre))) : null,

@@ -126,6 +126,11 @@ export class Apercu {
     }
     if (url !== this.url) return;
     this.d = d;
+    // Le cadre de la vidéo (04/12/2026) : celui écrit par le monteur (1920 x 1080 pour une vidéo YouTube), sinon 1080 x 1920.
+    this.L = Number(d.largeur) || 1080; this.H = Number(d.hauteur) || 1920;
+    const autre = this.L !== 1080 || this.H !== 1920;
+    this.ecran.style.aspectRatio = autre ? `${this.L} / ${this.H}` : "";
+    this.racine.querySelector(".apercu-grille")?.classList.toggle("apercu-large", this.L > this.H);
     this.curseur.max = String(d.images - 1);
     this.ecarts.textContent = "C'est un aperçu : en pause, chaque image est celle de la vidéo finale. En lecture, une image peut sauter. La vidéo fabriquée sera plus nette"
       + (d.derriere ? ", et le contour autour de toi plus précis." : ".");
@@ -137,6 +142,7 @@ export class Apercu {
     const cadre = (c) => {
       const f = el("iframe", { class: "apercu-calque", title: "", tabindex: "-1", "aria-hidden": "true",
         src: `${this.base}${c.dossier.split("/").map(encodeURIComponent).join("/")}/index.html?v=${encodeURIComponent(c.version || "")}` });
+      if (this.L !== 1080 || this.H !== 1920) { f.style.width = `${this.L}px`; f.style.height = `${this.H}px`; }
       const x = { c, f, tl: null, videos: [] };
       // Un cadre qui se recharge (lecteur sorti puis remis dans la page) reprend sa timeline et se recale.
       f.addEventListener("load", () => {
@@ -193,7 +199,7 @@ export class Apercu {
   taille() {
     const w = this.ecran.clientWidth, h = this.ecran.clientHeight;
     if (!w) return;
-    this.k = w / 1080;
+    this.k = w / (this.L || 1080);
     for (const x of this.calques) x.f.style.transform = `scale(${this.k})`;
     const dpr = window.devicePixelRatio || 1;
     for (const c of [this.personne, this.dessin]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
@@ -206,10 +212,10 @@ export class Apercu {
     const d = this.d; if (!d) return;
     this.n = n;
     const p = planA(d, n);
-    const k = this.k || (this.ecran.clientWidth / 1080);
+    const k = this.k || (this.ecran.clientWidth / (this.L || 1080));
     this.cam.style.transformOrigin = `${p.ancre[0] * 100}% ${p.ancre[1] * 100}%`;
     this.cam.style.transform = p.s === 1 ? "" : `scale(${p.s})`;
-    this.plan.style.transform = p.dy ? `translateY(${p.dy * (this.ecran.clientHeight / 1920)}px)` : "";
+    this.plan.style.transform = p.dy ? `translateY(${p.dy * (this.ecran.clientHeight / (this.H || 1920))}px)` : "";
     this.plan.style.filter = p.flou ? `blur(${p.flou.rayon * k}px) brightness(${p.flou.assombrir})` : "";
     for (const x of this.calques) {
       const dedans = n >= x.c.debut && n < x.c.debut + x.c.images;
@@ -272,9 +278,9 @@ export class Apercu {
     if (this.cam.readyState < 2) return;
     const W = this.personne.width, H = this.personne.height;
     const p = planA(this.d, n);
-    const k = W / 1080;
+    const k = W / (this.L || 1080);
     ctx.filter = p.flou ? `blur(${p.flou.rayon * k}px) brightness(${p.flou.assombrir})` : "none";
-    ctx.setTransform(p.s, 0, 0, p.s, p.ancre[0] * W * (1 - p.s), p.ancre[1] * H * (1 - p.s) + p.dy * H / 1920);
+    ctx.setTransform(p.s, 0, 0, p.s, p.ancre[0] * W * (1 - p.s), p.ancre[1] * H * (1 - p.s) + p.dy * H / (this.H || 1920));
     ctx.drawImage(this.cam, 0, 0, W, H);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.filter = "none";

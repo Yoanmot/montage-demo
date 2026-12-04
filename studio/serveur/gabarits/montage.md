@@ -26,13 +26,16 @@ Variables :
   {{stock}}     (lot 15) les plans du brief pris dans la Galerie : une ligne par plan effectif « stock »
                 (plan, phrase, chemin du lien dans MEDIA/<slug>/b-roll/ ou photos/, passage proposé, ce que le
                 plan doit montrer et le détail qui peut différer) ; vide s'il n'y en a pas.
+  {{format}}    (04/12, studio de Yoan) un saut de ligne puis « Ce contenu est une vidéo YouTube (horizontale) : monte-la en
+                1920 x 1080. » pour un contenu au format youtube ; vide sinon (toujours chez Romain). Sans script.md, {{script}}
+                dit alors qu'il n'y a pas de brief (vlog tourné au fil de l'eau).
   {{sons}}      (30/11, studio de Yoan) les sons de sa Galerie : l'index (Galerie/sons.json) et une ligne par son (nom,
                 genre, durée, id) ; vide chez Romain ou sans son.
 
 Pour une reprise (Romain répond dans le chat, une note sur l'aperçu, « Fabrique la vidéo »), le serveur n'utilise pas ce gabarit : il envoie le texte
 de Romain tel quel avec --resume.
 -->
-Monte la vidéo du contenu {{slug}} : « {{titre}} » (mode studio).
+Monte la vidéo du contenu {{slug}} : « {{titre}} » (mode studio).{{format}}
 
 Vidéo face caméra : {{video}}{{genre}}{{ecran}}
 

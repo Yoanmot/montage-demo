@@ -9,6 +9,7 @@ import {
 } from "./outils.mjs";
 import { stade, libelle, estMonte, estOriginale, sortieAConfirmer } from "./stades.mjs";
 import { contact } from "./client.mjs";
+import { estVideo } from "../interface/app/formats.js";
 import { ressourcesActives, dossiersDeContenus, ressourceDuDossier } from "./ressources.mjs";
 import { videoMonteeDe, versionVideo } from "./vignettes.mjs";
 import { autresFichiers } from "./autres.mjs";
@@ -248,8 +249,8 @@ export function lireDepot(depot) {
 }
 
 function formatDe(etat, idee, fichiers) {
-  if (etat?.format === "reel" || etat?.format === "carrousel") return etat.format;
-  const m = /format\s*:\s*\**\s*(reel|carrousel)/i.exec(idee || "");
+  if (["reel", "carrousel", "youtube"].includes(etat?.format)) return etat.format;
+  const m = /format\s*:\s*\**\s*(reel|carrousel|youtube)/i.exec(idee || "");
   if (m) return m[1].toLowerCase();
   if (fichiers.brouillon || fichiers.a_rendre || fichiers.rendu) return "carrousel";
   return "reel";
@@ -377,7 +378,7 @@ function carteContenu(config, slug, depotLu, etatLocal) {
 }
 
 function vignetteDe(config, slug, format) {
-  if (format === "reel") {
+  if (estVideo(format)) {
     const v = videoMonteeDe(config, slug);
     return v ? `/api/cartes/${encodeURIComponent(slug)}/vignette?v=${versionVideo(v)}` : null;
   }
@@ -393,7 +394,7 @@ function carteProposition(p) {
   return {
     slug: null,
     titre: p.titre || "",
-    format: p.format === "carrousel" ? "carrousel" : "reel",
+    format: ["carrousel", "youtube"].includes(p.format) ? p.format : "reel",
     stade: r.stade,
     libelle: libelle(r.stade),
     activite: null,
@@ -408,7 +409,7 @@ function carteProposition(p) {
     source: p.source || null,
     pourquoi_maintenant: p.pourquoi_maintenant || "",
     republication: p.republication === true,
-    ...(p.format !== "carrousel" && GENRES.includes(p.genre) && p.genre !== "face-camera" ? { genre: p.genre } : {}),
+    ...((!p.format || p.format === "reel") && GENRES.includes(p.genre) && p.genre !== "face-camera" ? { genre: p.genre } : {}),
     fichiers: ["idee"],
   };
 }
@@ -428,7 +429,8 @@ function fichiersDuDossier(config, slug, format, f, { pret = false } = {}) {
   if (f.script) r.push("brief");
   const rushs = (f.face || []).some(estOriginale) || clipsBroll(path.join(base, "b-roll")).length > 0
     || imagesDe(path.join(base, "photos")).length > 0 || videosEcran(config, slug).length > 0;
-  if (rushs || f.planche || (f.face || []).some(estMonte) || (pret && galerieDAbord(config))) r.push("montage");
+  // Une vidéo YouTube (04/12/2026) : le brief est facultatif (vlog tourné au fil de l'eau), le Montage est là dès l'idée gardée.
+  if (rushs || f.planche || (f.face || []).some(estMonte) || ((pret || format === "youtube") && galerieDAbord(config))) r.push("montage");
   if ((f.face || []).some(estMonte)) r.push("video");
   return r;
 }
@@ -565,7 +567,7 @@ export function detail(config, slug, etatLocal) {
   // Lot 15 : les plans du brief déjà en stock ou à tourner (stock.json du head of content, choix du client), et les
   // photos d'un carrousel choisies slide par slide dans la Galerie (avec les propositions de l'agent s'il y en a).
   try {
-    if (carte.format === "reel") { const st = stockDuBrief(config, slug); if (st) r.stock = st; }
+    if (estVideo(carte.format)) { const st = stockDuBrief(config, slug); if (st) r.stock = st; }
     else r.photos_slides = photosDuCarrousel(config, slug);
   } catch { /* Galerie illisible : le brief s'affiche comme avant */ }
   if (carte.fichiers.includes("montage")) r.montage = montageDe(config, slug, lu, tournage);

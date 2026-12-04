@@ -1,4 +1,5 @@
 // Ce que l'arborescence, le fichier ouvert et le reste de l'interface partagent.
+import { estVideo } from "./formats.js";
 
 // Les actions qui se lancent sur plusieurs dossiers d'un coup, depuis le fichier où vit leur bouton
 // (lot 11 : plus de cases dans l'arborescence). Le plan de tournage se choisit dans « Tournages », la
@@ -6,7 +7,7 @@
 export const ACTIONS_LOT = [
   { type: "script", titre: "Plusieurs briefs d'un coup", libelle: (n) => `Écrire les ${n} briefs`, ok: (c) => c.stade === "gardee",
     note: "Je les écris l'un après l'autre. Si j'ai une question, le dossier concerné te la pose." },
-  { type: "montage", titre: "Plusieurs vidéos au montage", libelle: (n) => `Envoyer les ${n} au montage`, ok: (c) => c.format === "reel" && c.stade === "rushs_recus",
+  { type: "montage", titre: "Plusieurs vidéos au montage", libelle: (n) => `Envoyer les ${n} au montage`, ok: (c) => estVideo(c.format) && c.stade === "rushs_recus",
     note: "Vérifie d'abord les vidéos rangées de chacune. Je les monte l'une après l'autre, chacune s'arrête à son aperçu." },
   { type: "mise_en_page", titre: "Plusieurs carrousels d'un coup", libelle: (n) => `Mettre les ${n} en page`, ok: (c) => c.format === "carrousel" && c.stade === "valide",
     note: "Je les mets en page l'un après l'autre." },
@@ -28,8 +29,8 @@ export function fichierParDefaut(c) {
   const f = c.fichiers || ["idee"];
   const veut = {
     proposee: "idee", refusee: "idee", gardee: "idee", script_ecrit: "brief", valide: "brief", tournage_prevu: "brief",
-    rushs_recus: "montage", planche: "montage", monte: "video", mis_en_page: "slides", programme: c.format === "reel" ? "video" : "slides",
-    publie: c.format === "reel" ? "video" : "slides", abandonne: "idee", de_cote: "idee",
+    rushs_recus: "montage", planche: "montage", monte: "video", mis_en_page: "slides", programme: estVideo(c.format) ? "video" : "slides",
+    publie: estVideo(c.format) ? "video" : "slides", abandonne: "idee", de_cote: "idee",
   }[c.stade];
   // « Autres fichiers » ne s'ouvre jamais tout seul : c'est un rangement, pas une étape.
   const etapes = f.filter((x) => x !== "autres");

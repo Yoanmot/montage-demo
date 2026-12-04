@@ -396,7 +396,7 @@ function lireTexte(chemin) {
 
 function typeDe(slug, depot, media) {
   const etat = lireJson(path.join(depot, 'contenus', slug, 'etat.json'), null);
-  if (etat && (etat.format === 'reel' || etat.format === 'carrousel')) return etat.format;
+  if (etat && ['reel', 'carrousel', 'youtube'].includes(etat.format)) return etat.format;
   for (const d of ['a-rendre', 'rendus']) {
     if (fs.existsSync(path.join(depot, d, 'carrousels', slug + '.md'))) return 'carrousel';
   }
@@ -658,6 +658,11 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
   }
   el.type = typeDe(slug, depot, media);
   el.titre = titreDe(slug, depot);
+  // Une vidéo YouTube (04/12/2026) ne part jamais sur Instagram ni TikTok ; la publication sur YouTube viendra plus tard.
+  if (el.type === 'youtube') {
+    bloquerTout("Cette vidéo est pour YouTube : elle ne part pas sur Instagram. La publication sur YouTube depuis le studio viendra plus tard.");
+    return el;
+  }
   // Le texte d'où vient la légende d'un reel : son empreinte garde une retouche du récapitulatif d'écraser
   // un texte changé entre-temps (brief.py ecrire --empreinte).
   if (el.type === 'reel') el.script_empreinte = empreinteFichier(path.join(depot, 'contenus', slug, 'script.md'));

@@ -34,6 +34,7 @@ import { lireSuivi, ecrireSuivi, verifierArrivees, bulles, suiviPublic, receptio
 import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage, sourceEnregistreur, nomICloud } from "../rangement/lib/commun.mjs";
 import { Ressources, ressourcesActives, motParLeServeur } from "./ressources.mjs";
 import { adresser, clientActif } from "./client.mjs";
+import { formatsDuClient, estVideo } from "../interface/app/formats.js";
 import { vignetteReel, apercuRessource } from "./vignettes.mjs";
 import { fichierAutre } from "./autres.mjs";
 import { nomJoint, genreJoint, refusJoint, dossierJoints, placerJoint, ligneJoints, JOINTS_PAR_MESSAGE } from "./joints.mjs";
@@ -97,6 +98,8 @@ const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp
 export function pageAccueil(html, config) {
   const nom = echapper(config.appli?.nom || "Studio");
   const theme = /^[a-z0-9-]+$/.test(config.theme || "") ? config.theme : "romain";
+  // Les formats du client (04/12/2026, `formats` de son fichier) : les onglets de l'arborescence. Absent : reel et carrousel.
+  const formats = formatsDuClient(config.client?.formats);
   const liens = theme === "romain"
     ? '<link rel="preload" href="/app/polices/manrope.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="/app/themes/romain.css">'
     : `<link rel="stylesheet" href="/app/themes/${theme}.css">`;
@@ -104,7 +107,7 @@ export function pageAccueil(html, config) {
     .replace(/<!-- theme :[^>]*-->[\s\S]*?<!-- \/theme -->/, liens)
     .replace("<title>Studio</title>", `<title>${nom}</title>`)
     .replace(/(<(span|p) class="mot">)Studio(<\/\2>)/g, `$1${nom}$3`)
-    .replace('<html lang="fr">', `<html lang="fr" data-prenom="${echapper(config.prenom)}" data-contact="${echapper(config.contact)}" data-theme-client="${theme}">`);
+    .replace('<html lang="fr">', `<html lang="fr" data-prenom="${echapper(config.prenom)}" data-contact="${echapper(config.contact)}" data-theme-client="${theme}"${formats ? ` data-formats="${formats.join(",")}"` : ""}>`);
 }
 
 const PAGE_ATTENTE = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Studio</title>
@@ -1172,7 +1175,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (occupe) throw new ErreurStudio("OCCUPE", "Je travaille encore sur ce brief ou sur son plan de tournage : attends que j'aie fini pour retirer un plan.", 409);
         const lu = lireDepot(config.depot);
         const inst = instantane(config, slug, lu);
-        if (inst.contenu.format !== "reel") throw new ErreurStudio("FORMAT", "Ce contenu n'a pas de plans à tourner.", 400);
+        if (!estVideo(inst.contenu.format)) throw new ErreurStudio("FORMAT", "Ce contenu n'a pas de plans à tourner.", 400);
         const st = stadeDe(inst.contenu, inst.fichiers, etatLocal()).stade;
         if (!["script_ecrit", "valide", "tournage_prevu"].includes(st)) {
           throw new ErreurStudio("TROP_TARD", "Ta vidéo est déjà tournée : ce plan ne se retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.", 409);

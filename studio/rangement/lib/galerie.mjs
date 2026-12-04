@@ -628,7 +628,9 @@ export function postes(depot, { maintenant = Date.now() } = {}) {
     const quand = lireDate(e.publie_le) || lireDate(e.prevu_le) || lireDate(e.enregistre_le);
     if (e.statut === 'programmé' && (!quand || quand.getTime() > maintenant)) continue;
     const etat = lireJson(path.join(depot, 'contenus', slug, 'etat.json'), null);
-    const format = etat?.format === 'carrousel' || (!etat && fs.existsSync(path.join(depot, 'rendus', 'carrousels', `${slug}.md`))) ? 'carrousel' : 'reel';
+    // Une vidéo YouTube (04/12/2026) garde son format : la règle des 3 vidéos compte les reels d'Instagram.
+    const format = etat?.format === 'carrousel' || (!etat && fs.existsSync(path.join(depot, 'rendus', 'carrousels', `${slug}.md`))) ? 'carrousel'
+      : etat?.format === 'youtube' ? 'youtube' : 'reel';
     r.push({ slug, quand: quand ? quand.getTime() : 0, format });
   }
   return r.sort((a, b) => a.quand - b.quand || a.slug.localeCompare(b.slug));

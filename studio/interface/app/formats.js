@@ -2,8 +2,10 @@
 // d'une carte, et la plateforme qui donne le fond de la carte (Instagram : le dégradé d'Instagram ; YouTube : le rouge).
 // Module pur, sans page : le serveur peut l'importer pour ses tests.
 //
-// Ajouter un format : passer `actif` à vrai. Son onglet apparaît en haut de l'arborescence, ses cartes prennent son
-// icône et le fond de sa plateforme. Un format inactif n'a pas d'onglet (pas de bouton qui ne mène à rien).
+// Les formats d'un client (04/12/2026) : la clé `formats` de son fichier (studio/clients/<id>.json), posée par le serveur
+// sur <html data-formats>. Sans cette clé, les formats `actif` ci-dessous (reel et carrousel : Romain ne change pas).
+// Un format du client a son onglet en haut de l'arborescence ; ses cartes prennent son icône et le fond de sa
+// plateforme. Un format absent n'a pas d'onglet (pas de bouton qui ne mène à rien).
 
 export const FORMATS = [
   { id: "reel", nom: "Reels", un: "reel", plateforme: "instagram", actif: true },
@@ -12,10 +14,25 @@ export const FORMATS = [
   { id: "youtube", nom: "YouTube", un: "vidéo YouTube", plateforme: "youtube", actif: false },
 ];
 
-export const formatsActifs = () => FORMATS.filter((f) => f.actif);
+export const IDS_FORMATS = FORMATS.map((f) => f.id);
+// La liste écrite d'un client : les formats connus seulement, dans l'ordre de FORMATS ; vide ou absente = null (défaut).
+export function formatsDuClient(liste) {
+  if (!Array.isArray(liste)) return null;
+  const r = FORMATS.filter((f) => liste.includes(f.id)).map((f) => f.id);
+  return r.length ? r : null;
+}
+const formatsDeLaPage = () => globalThis.document?.documentElement?.dataset?.formats || "";
+// Les formats actifs : ceux du client (liste, ou la page), sinon ceux marqués `actif`.
+export function formatsActifs(ids = formatsDeLaPage()) {
+  const l = formatsDuClient(Array.isArray(ids) ? ids : String(ids || "").split(",").filter(Boolean));
+  return l ? FORMATS.filter((f) => l.includes(f.id)) : FORMATS.filter((f) => f.actif);
+}
 export const infoFormat = (id) => FORMATS.find((f) => f.id === id) || FORMATS[0];
 // La plateforme d'un contenu : la sienne si elle est écrite, sinon celle de son format.
 export const plateformeDe = (c) => c?.plateforme || infoFormat(c?.format).plateforme;
+// Un format filmé (reel, vidéo YouTube) : il a des rushs, un montage, une vidéo montée. Le reste (carrousel, story) se
+// met en page.
+export const estVideo = (format) => format !== "carrousel" && format !== "story";
 
 // Icônes en 16 x 16, angles vifs, une par format : clap de Reels, pile de cartes, anneau de story segmenté, bouton lecture.
 const DESSINS = {

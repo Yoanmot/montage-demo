@@ -29,6 +29,7 @@
   },
   "skill_carrousel": "carrousel",
   "reels_essai": true,
+  "formats": ["reel", "carrousel"],
   "ecran_partage": false,
   "planning_programmes": true,
   "changer_programmation": true,

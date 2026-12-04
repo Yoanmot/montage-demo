@@ -17,7 +17,9 @@ const AVANCEMENT = ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs
 function progression(c) {
   const { i, n } = position(c);
   if (i < 0) return null;
-  return el("span", { class: "progression", role: "img", "aria-label": i === n - 1 ? "prêt à poster" : `étape ${i + 1} sur ${n} avant d'être prêt à poster` },
+  // Une vidéo YouTube n'est pas postée depuis le studio (04/12/2026) : « prête », pas « prête à poster ».
+  const fin = c.format === "youtube" ? "prête" : "prêt à poster";
+  return el("span", { class: "progression", role: "img", "aria-label": i === n - 1 ? fin : `étape ${i + 1} sur ${n} avant d'être ${fin}` },
     ...Array.from({ length: n }, (_, k) => el("i", { class: k <= i ? "fait" : null })));
 }
 
@@ -51,6 +53,7 @@ function etatFichier(c, f, etatsRessources = null) {
   if (f === "video" || f === "slides") {
     if (s === "programme") return ["programmée", false];
     if (s === "publie") return ["publiée", false];
+    if (s === "monte" && c.format === "youtube") return ["prête", false];
     if (s === "monte" || s === "mis_en_page") return ["à poster", false];
   }
   return null;
@@ -124,7 +127,7 @@ export class Arbre {
     };
     const cs = [...s.cartes.values()];
     entree("accueil", "Vue d'ensemble", "maison");
-    entree("publier", "Poster", "envoi", cs.filter((c) => ["monte", "mis_en_page"].includes(c.stade)).length || null);
+    entree("publier", "Poster", "envoi", cs.filter((c) => ["monte", "mis_en_page"].includes(c.stade) && c.format !== "youtube").length || null);
     entree("tournage", "Tournages", "camera", s.tournages.filter((t) => t.en_cours || t.a_finir).length || null);
     // Seulement pour un client qui a un site de ressources gratuites (studio de Yoan).
     if (s.config.ressources) entree("ressources", "Ressources gratuites", "cadeau");

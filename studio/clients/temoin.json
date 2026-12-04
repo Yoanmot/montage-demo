@@ -28,6 +28,7 @@
   "skill_carrousel": "carrousel",
   "monteur": "monteur",
   "reels_essai": false,
+  "formats": ["reel", "carrousel"],
   "ecran_partage": false,
   "planning_programmes": false,
   "changer_programmation": false,

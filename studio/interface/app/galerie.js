@@ -927,7 +927,7 @@ export class VueGalerie {
     const zone = el("div", { class: "gal-sup" });
     if (!f.supprimable.ok) {
       const b = f.supprimable;
-      const genre = b.format === "carrousel" ? "carrousel" : "reel";
+      const genre = b.format === "carrousel" ? "carrousel" : b.format === "youtube" ? "contenu" : "reel";
       const ouvrir = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("fleche")}<span>Ouvrir le ${genre}</span>` });
       ouvrir.addEventListener("click", () => s.selectionner({ genre: "dossier", cle: b.slug }));
       zone.append(el("div", { class: "gal-refus", role: "status" },

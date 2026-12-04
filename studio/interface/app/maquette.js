@@ -4,6 +4,7 @@
 
 import { aujourdhui, ajouterJours, lundiDe, CONTACT } from "./outils.js";
 import { ErreurStudio } from "./api.js";
+import { formatsActifs } from "./formats.js";
 
 const LIBELLES = {
   proposee: "idée proposée", gardee: "brief à écrire", script_ecrit: "brief à relire",
@@ -12,6 +13,7 @@ const LIBELLES = {
   publie: "publié", abandonne: "mis de côté", refusee: "refusée", de_cote: "mise de côté",
 };
 function libelle(c) {
+  if (c.format === "youtube" && c.stade === "gardee") return "idée gardée";
   if (c.stade === "valide") return LIBELLES[`valide_${c.format}`];
   if (c.stade === "programme") {
     if (!c.programme_le) return "programmé";
@@ -25,9 +27,11 @@ const apres = (s, x) => ORDRE.indexOf(s) >= ORDRE.indexOf(x);
 function fichiersDe(c) {
   if (!c.slug) return ["idee"];
   const f = ["idee"];
-  if (c.stade !== "gardee") f.push("brief");
-  if (c.format === "reel" && ["rushs_recus", "planche", "monte", "programme", "publie"].includes(c.stade)) f.push("montage");
-  if (c.format === "reel" && ["monte", "programme", "publie"].includes(c.stade)) f.push("video");
+  if (c.stade !== "gardee" && !c.sans_brief) f.push("brief");
+  const video = c.format === "reel" || c.format === "youtube";
+  // Une vidéo YouTube : Montage dès l'idée gardée (brief facultatif).
+  if (video && (["rushs_recus", "planche", "monte", "programme", "publie"].includes(c.stade) || c.format === "youtube")) f.push("montage");
+  if (video && ["monte", "programme", "publie"].includes(c.stade)) f.push("video");
   if (c.format === "carrousel" && ["mis_en_page", "programme", "publie"].includes(c.stade)) f.push("slides");
   return f;
 }
@@ -107,6 +111,11 @@ function fabriquer() {
     { slug: "squat-sans-douleur", titre: "Le squat sans douleur aux genoux", format: "reel", stade: "publie", jour_prevu: j(auj, -6), publication_quand: `${j(auj, -6)} 18:30` },
     { slug: "3-erreurs-abdos", titre: "3 erreurs sur tes abdos", format: "carrousel", stade: "publie", jour_prevu: j(auj, -9), publication_quand: `${j(auj, -9)} 12:15` },
     { slug: "cardio-a-jeun", titre: "Le cardio à jeun", format: "reel", stade: "abandonne" },
+    // Vidéos YouTube (04/12/2026) : seulement chez un client qui a ce format.
+    ...(formatsActifs().some((f) => f.id === "youtube") ? [
+      { slug: "vlog-apres-midi-creation", titre: "Mon après-midi de création, en vlog", format: "youtube", stade: "gardee", jour_prevu: j(prochain, 2), sans_brief: true },
+      { slug: "mon-systeme-de-contenu", titre: "Mon système de contenu, de A à Z", format: "youtube", stade: "monte", jour_prevu: j(lundi, 4), sans_brief: true },
+    ] : []),
   ].map(carte);
   for (const c of contenus) if (c.programme_le) c.publication_quand = c.programme_le;
 
@@ -302,6 +311,8 @@ export function creerApiMaquette() {
 
   function montageDe(c) {
     if (c.montage) return c.montage;
+    // Une vidéo YouTube pas encore tournée : rien de choisi (elle n'a pas de plan de tournage).
+    if (c.format === "youtube" && c.stade === "gardee") return (c.montage = { rushs: [], manquants: [] });
     c.montage = {
       rushs: [
         { id: "face/IMG_2001.MOV", url: VIDEO, type: "face", titre: "Plan face caméra", detail: "Reconnu à ce que tu dis dans ton texte.", vignette_url: vignette("salon", "#3d3530") },
@@ -321,7 +332,7 @@ export function creerApiMaquette() {
     const textes = { idee: `# ${c.titre}\n\n- Format : ${c.format}\n- Source : idée de ${config.prenom} du 12/11\n\n**L'angle** : ce que tu fais faire à tes clients, montré simplement, avec une erreur fréquente et sa correction.\n\n**Ce que tu en as dit** : « je le vois tout le temps en séance ».` };
     const medias = { rushs: [] };
     const res = { ...c, textes, medias };
-    if (c.stade !== "gardee") res.brief = briefDe(c);
+    if (c.fichiers.includes("brief")) res.brief = briefDe(c);
     if (c.fichiers.includes("montage")) res.montage = montageDe(c);
     if (c.fichiers.includes("video")) medias.video_montee = VIDEO;
     if (c.fichiers.includes("slides")) medias.slides = [slide(1, c.titre, "#111111", "#F3F3F3"), slide(2, "Une par semaine", "#F5F3EF", "#151515"), slide(3, "Deux, c'est bien", "#F5F3EF", "#151515"), slide(4, "Trois si tu peux", "#F15A24", "#111111"), slide(5, "Enregistre", "#111111", "#F3F3F3")];

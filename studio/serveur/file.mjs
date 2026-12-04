@@ -120,7 +120,9 @@ export function messageAction(a, config) {
       skill: format === "carrousel" ? "carrousel-script" : "reel-script",
       ou_ecrire: format === "carrousel"
         ? `Le brouillon va dans contenus/${a.slug}/carrousel.md (la validation le recopiera pour la mise en page).`
-        : `Le script va dans contenus/${a.slug}/script.md.`,
+        : format === "youtube"
+          ? `Le script va dans contenus/${a.slug}/script.md. C'est une vidéo YouTube, pas un reel : suis tes consignes pour une vidéo YouTube (plus longue, avec des chapitres et de quoi tenir l'attention).`
+          : `Le script va dans contenus/${a.slug}/script.md.`,
     });
   }
   if (a.type === "tournage") {
@@ -128,6 +130,7 @@ export function messageAction(a, config) {
     return remplir(gabarit("tournage.md"), { prenom, slugs: liste });
   }
   if (a.type === "montage") {
+    const format = formatDuContenu(config, a.slug);
     const video = videoFace(config, a.slug);
     const autres = videosFace(config, a.slug).filter((v) => v !== video);
     const clips = brolls(config, a.slug).sort();
@@ -137,7 +140,10 @@ export function messageAction(a, config) {
       slug: a.slug, titre: titre.replace(/\*/g, ""),
       video: (video || "aucune") + (autres.length ? ` (autres prises : ${autres.join(", ")})` : ""),
       clips: clips.length ? clips.map((c) => `- ${c}`).join("\n") : "- aucun",
-      script: path.join(config.depot, "contenus", a.slug, "script.md"),
+      script: format === "youtube" && !existe(path.join(config.depot, "contenus", a.slug, "script.md"))
+        ? "aucun. Pas de brief : vidéo tournée au fil de l'eau. Monte à partir de ce qu'il dit dans ses rushs."
+        : path.join(config.depot, "contenus", a.slug, "script.md"),
+      format: format === "youtube" ? "\nCe contenu est une vidéo YouTube (horizontale) : monte-la en 1920 x 1080. Suis « Vidéo YouTube » de tes consignes." : "",
       tournage: tournages.map((t) => `Plan de tournage groupé : ${path.join(config.depot, "tournages", t.fichier)}`).join("\n"),
       genre: GENRE_MONTAGE[genreDuContenu(config, a.slug)] ? `\n${GENRE_MONTAGE[genreDuContenu(config, a.slug)]}` : "",
       stock: stockDuMontage(config, a.slug),

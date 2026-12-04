@@ -4,7 +4,7 @@
 //
 // stade(contenu, fichiers, etatLocal) -> { stade, activite, a_toi }
 //
-// contenu : { slug, format: "reel" | "carrousel", etat: <etat.json> | null,
+// contenu : { slug, format: "reel" | "carrousel" | "youtube" (suit le chemin du reel), etat: <etat.json> | null,
 //             proposition?: { id, statut } }            (proposition seule : pas de slug)
 // fichiers : {
 //   dossier: bool,                 contenus/<slug>/ existe
@@ -52,6 +52,8 @@ export function sortieAConfirmer(publication, maintenant = new Date()) {
 
 export function libelle(stade, format, publication) {
   if (stade === "valide" && format === "carrousel") return "à mettre en page";
+  // Une vidéo YouTube gardée n'attend pas forcément un brief (vlog tourné au fil de l'eau, 04/12/2026).
+  if (stade === "gardee" && format === "youtube") return "idée gardée";
   if (publication?.statut === "failed" && ["monte", "mis_en_page"].includes(stade)) return "refusé par Instagram";
   if (stade === "programme" && sortieAConfirmer(publication)) return "sortie à confirmer";
   // Lot 13 : parti sur une plateforme, refusé sur l'autre ; la carte dit lequel et propose de réessayer.
