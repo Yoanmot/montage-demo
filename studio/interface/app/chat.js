@@ -79,6 +79,7 @@ export class Chat {
     });
     this.bouton.addEventListener("click", () => this.envoyer());
     this.stop.addEventListener("click", () => this.arreter());
+    this.marquerVide();
 
     // Glisser un fichier du Mac n'importe où sur le chat.
     const fichiers = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
@@ -137,6 +138,7 @@ export class Chat {
 
   dessinerJoints() {
     this.pastilles.hidden = !this.joints.length;
+    this.marquerVide();
     this.pastilles.replaceChildren(...this.joints.map((j) => {
       const vignette = j.apercu
         ? el("img", { class: "pj-vignette", src: j.apercu, alt: "", width: "36", height: "36" })
@@ -181,7 +183,11 @@ export class Chat {
     }));
   }
 
-  ajuster() { this.champ.style.height = "auto"; this.champ.style.height = Math.min(this.champ.scrollHeight, 200) + "px"; }
+  ajuster() { this.champ.style.height = "auto"; this.champ.style.height = Math.min(this.champ.scrollHeight, 200) + "px"; this.marquerVide(); }
+
+  // Rien à envoyer (champ vide ou seulement des espaces, aucun fichier joint) : le bouton porte data-vide, que le thème
+  // peut griser. Le clic garde son effet (le curseur va dans le champ), Entrée aussi.
+  marquerVide() { this.bouton.toggleAttribute("data-vide", !this.champ.value.trim() && !this.joints.length); }
 
   async charger() {
     this.fil.classList.add("charge");

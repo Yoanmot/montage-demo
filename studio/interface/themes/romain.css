@@ -337,10 +337,12 @@
 /* Pourcentages en gras craie : le vert ne sert qu'à la hausse d'abonnés. */
 :root[data-theme-client] .evolution, :root[data-theme-client] .evolution.hausse { color: var(--encre); font-weight: 700; }
 :root[data-theme-client] .evolution .doux { color: var(--encre-2); font-weight: 400; }
-:root[data-theme-client] .tb-carte .graph-cadre { margin-top: 12px; }
+:root[data-theme-client] .tb-carte .graph-cadre { margin-top: 16px; }
+/* Hauteur de R4 : 76 px de barres, l'axe du haut posé sur la ligne pointillée, les dates dessous (96 px en tout). */
+:root[data-theme-client] .tb-carte .graph-zone { min-height: 96px; --graph-hauteur: 96; --graph-marge-haut: 0; }
 /* Barres grises, la semaine la plus haute en craie, la semaine en cours en pointillés : l'œil va au pic. */
 :root[data-theme-client] .graph-grille { stroke: var(--trait-fort); stroke-dasharray: 3 3; }
-:root[data-theme-client] .graph-axe { font-size: 11px; fill: var(--encre-3); }
+:root[data-theme-client] .graph-axe { font-size: 11px; fill: var(--encre-3); font-variant-numeric: tabular-nums; }
 :root[data-theme-client] .sem-barre, :root[data-theme-client] .sem-zero { fill: var(--barre); }
 :root[data-theme-client] .sem-barre.sem-pic { fill: var(--encre); }
 :root[data-theme-client] .sem-barre.sem-en-cours, :root[data-theme-client] .sem-zero.sem-en-cours { fill: transparent; stroke: var(--barre); stroke-width: 1.5; stroke-dasharray: 3 2; }
@@ -390,6 +392,10 @@
 :root[data-theme-client] .chat-envoyer:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--fond), 0 0 0 3px var(--encre-2); }
 :root[data-theme-client] .chat-envoyer:disabled { opacity: 1; background: var(--fond-3); border-color: var(--fond-3); color: var(--encre-2); }
 :root[data-theme-client] .chat-envoyer:disabled .ico { display: none; }
+/* Rien à envoyer (champ vide, aucun fichier joint) : grisé comme en R4, sans survol ; le clic met le curseur dans le champ. */
+:root[data-theme-client] .chat-envoyer[data-vide], :root[data-theme-client] .chat-envoyer[data-vide]:hover:not(:disabled),
+:root[data-theme-client] .chat-envoyer[data-vide]:active:not(:disabled) { background: var(--fond-3); border-color: var(--fond-3); color: var(--encre-2); box-shadow: none; transform: none; cursor: not-allowed; }
+:root[data-theme-client] .chat-envoyer[data-vide] .ico { display: none; }
 :root[data-theme-client] .chat-aide { font-size: 12px; color: var(--encre-3); }
 
 /* Colonne étroite (fenêtre de 861 à 1120 px) : l'icône du format au-dessus de son nom, pour que « Carrousels » tienne. */

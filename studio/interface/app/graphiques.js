@@ -37,7 +37,7 @@ function cadreAdaptatif(classe, dessiner) {
     if (!l || l === derniere) return;
     derniere = l;
     bulle.hidden = true;
-    zone.replaceChildren(dessiner(l, bulle));
+    zone.replaceChildren(dessiner(l, bulle, zone));
   };
   // Retiré de la page (la vue est redessinée) : sa taille passe à zéro, on cesse d'observer.
   const obs = new ResizeObserver(() => { if (!zone.isConnected) { obs.disconnect(); return; } peindre(); });
@@ -67,8 +67,11 @@ function vide(texte) {
 export function barresSemaines(barres, { unite = (n) => nombreFr(n), absent = "pas de chiffre", titre = "" } = {}) {
   const bs = barres || [];
   if (!bs.length) return vide("Pas encore de semaine à montrer.");
-  return cadreAdaptatif("graph-semaines", (L, bulle) => {
-    const H = 112, g = 34, d = 4, haut = 12, bas = 20;
+  return cadreAdaptatif("graph-semaines", (L, bulle, zone) => {
+    // Hauteur et marge du haut : 112 et 12 par défaut ; un thème peut les régler (--graph-hauteur, --graph-marge-haut).
+    const css = getComputedStyle(zone);
+    const reglage = (nom, defaut) => { const v = parseFloat(css.getPropertyValue(nom)); return Number.isFinite(v) && v >= 0 ? v : defaut; };
+    const H = reglage("--graph-hauteur", 112), g = 34, d = 4, haut = reglage("--graph-marge-haut", 12), bas = 20;
     const vals = bs.map((b) => b.valeur).filter((v) => typeof v === "number");
     const top = Math.max(1, ...vals);
     const pas = pasRond(top, 1);
