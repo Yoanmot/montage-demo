@@ -32,8 +32,10 @@ print("Commente !")
 print("MOT aucun")
 print("OK prêt")
 `;
-const SCRIPT_A = `# Ta routine du soir\n\n## Légende\nCommente SOIREE et je t'envoie ma routine.\n\n## Message automatique\n- Mot : SOIREE\n- Lien : ${LIEN}\n- Bouton : Ouvrir ma routine\n- Message :\n  > Salut {{first_name}}, voilà ta routine du soir.\n- Validé par Romain : 20/11/2026\n`;
-const SCRIPT_C = `# Le téléphone au lit\n\n## Message automatique\n- Mot : ECRAN\n- Lien : ${LIEN}\n- Bouton : Ma routine\n- Message :\n  > Salut {{first_name}}, pose le téléphone.\n- Validé par Romain : 21/11/2026\n`;
+// Réponses publiques par défaut du head of content (zernio.py REPONSES_DEFAUT), quand le script n'en donne pas.
+const REPONSES_DEFAUT = ["C'est envoyé !", "Check tes DMs !", "Regarde tes messages !", "Envoyé en message !", "C'est dans tes DMs !"];
+const SCRIPT_A = `# Ta routine du soir\n\n## Légende\nCommente SOIREE et je t'envoie ma routine.\n\n## Message automatique\n- Mot : SOIREE\n- Lien : ${LIEN}\n- Message :\n  > Salut {{first_name}}, voilà ta routine du soir.\n- Validé par Romain : 20/11/2026\n`;
+const SCRIPT_C = `# Le téléphone au lit\n\n## Message automatique\n- Mot : ECRAN\n- Lien : ${LIEN}\n- Message :\n  > Salut {{first_name}}, pose le téléphone.\n- Validé par Romain : 21/11/2026\n`;
 
 let m, s, port, cookie, journal, site, distant;
 
@@ -85,9 +87,9 @@ before(async () => {
   for (const slug of ["dormir-apres-la-salle", "deja-poste"]) m.ecrire(`Contenu/${slug}/face/rush-monte.mp4`, "video");
   // Déjà offerte avant ce lot : le mot du 1er reel attend sa vidéo, celui de « Déjà posté » est branché.
   m.json("depot/publications/a-brancher.json", { version: 1, mots: {
-    [R]: { mot: "SOIREE", lien: LIEN, bouton: "Ouvrir ma routine", message: "Salut {{first_name}}, voilà ta routine du soir.", reponses: [],
+    [R]: { mot: "SOIREE", lien: LIEN, message: "Salut {{first_name}}, voilà ta routine du soir.", reponses: REPONSES_DEFAUT,
       valide: "20/11/2026", source: `contenus/${R}/script.md`, prevu_le: "2026-11-24", cree_le: "2026-11-21T10:00:00Z", statut: "en attente" },
-    "deja-poste": { mot: "NUITEE", lien: LIEN, bouton: "Ouvrir", message: "Salut {{first_name}}, la voilà.", reponses: [], valide: "19/11/2026",
+    "deja-poste": { mot: "NUITEE", lien: LIEN, message: "Salut {{first_name}}, la voilà.", reponses: [], valide: "19/11/2026",
       source: "contenus/deja-poste/script.md", cree_le: "2026-11-19T10:00:00Z", statut: "branché", video: "https://www.instagram.com/reel/AAA/", automatisation: "a1" },
   } });
   git(m.depot, "add", "-A");
@@ -143,13 +145,13 @@ t("liste : chaque contenu avec son mot, son message et où en est son mot chez l
 t("Enregistrer dans le dossier : liaison et mot en attente au même push, par l'outil, l'autre contenu inchangé, jamais Zernio", async () => {
   const avant = motsEnLigne();
   const r = await requete("/api/ressources/relier", { methode: "POST", corps: { contenu: "dormir-apres-la-salle", ressource: R,
-    mot: "dormir", message: "Salut [son prénom], la routine pour bien dormir après la salle.", bouton: "Dormir mieux" } });
+    mot: "dormir", message: "Salut [son prénom], la routine pour bien dormir après la salle." } });
   assert.equal(r.statut, 200, r.texte);
   const mots = motsEnLigne();
   assert.deepEqual(mots[R], avant[R], "le mot déjà en attente n'a pas bougé");
   assert.deepEqual(mots["deja-poste"], avant["deja-poste"], "le mot branché n'a pas bougé");
   const b = mots["dormir-apres-la-salle"];
-  assert.deepEqual([b.mot, b.lien, b.bouton, b.statut], ["DORMIR", LIEN, "Dormir mieux", "en attente"]);
+  assert.deepEqual([b.mot, b.lien, b.bouton, b.statut], ["DORMIR", LIEN, undefined, "en attente"], "plus de bouton : le lien part en clair");
   assert.equal(b.message, "Salut {{first_name}}, la routine pour bien dormir après la salle.");
   const l = JSON.parse(enLigne("contenus/dormir-apres-la-salle/ressource-liee.json"));
   assert.equal(l.ressource, R);
@@ -189,7 +191,7 @@ t("au moment de poster : le mot et le message du contenu, retouchables ; rien à
   const e = r.json.elements[0];
   assert.equal(e.ressource, undefined);
   assert.deepEqual([e.mot_serveur.ressource, e.mot_serveur.mot, e.mot_serveur.bouton, e.mot_serveur.etat],
-    [R, "DORMIR", "Dormir mieux", "en_attente"]);
+    [R, "DORMIR", null, "en_attente"]);
   assert.equal(e.mot_serveur.message, "Salut [son prénom], la routine pour bien dormir après la salle.");
   assert.equal(e.mot_serveur.ressource_titre, "Ta routine du soir");
   const v = JSON.parse(fs.readFileSync(journal, "utf8").trim().split("\n").pop());
