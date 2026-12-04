@@ -21,10 +21,15 @@ export function plusJours(jour, n) {
 export const JOURS_PLANNING = 7;
 
 // Les sections de l'arborescence, dans l'ordre. `aPart` : le client range ce qui est programmé à part.
-export function groupesArbre(aPart = false) {
+// `declinaisons` : le client reçoit les déclinaisons de ce qui marche (studio de Yoan, 04/12/2026) ; elles ont leur
+// dossier entre « Idées proposées » et « En cours », fermé au départ, avec la pastille des nouvelles pas encore vues.
+export function groupesArbre(aPart = false, declinaisons = false) {
   const enCours = (c) => c.slug && !["publie", "abandonne"].includes(c.stade) && !(aPart && c.stade === "programme");
+  const estDeclinaison = (c) => declinaisons && c.stade === "proposee" && Boolean(c.declinaison);
   return [
-    { id: "proposees", titre: "Idées proposées", ok: (c) => c.stade === "proposee", vide: "Demande « fais-moi 10 idées » dans le chat : chaque idée arrive ici dans son dossier." },
+    { id: "proposees", titre: "Idées proposées", ok: (c) => c.stade === "proposee" && !estDeclinaison(c), vide: "Demande « fais-moi 10 idées » dans le chat : chaque idée arrive ici dans son dossier." },
+    ...(declinaisons ? [{ id: "declinaisons", titre: "Déclinaisons", ok: estDeclinaison, ferme: true, toujours: true, nouvelles: true,
+      vide: "Chaque lundi, ce qui a le mieux marché il y a une à deux semaines revient ici, décliné. Rien au-dessus de ta normale : rien cette semaine." }] : []),
     { id: "en-cours", titre: "En cours", ok: enCours, tags: true },
     ...(aPart ? [{ id: "programmes", titre: "Programmé", ok: (c) => c.stade === "programme", quand: true, toujours: true,
       vide: "Ce que tu programmes dans « Poster » arrive ici, puis passe dans « Publiés » une fois sorti." }] : []),

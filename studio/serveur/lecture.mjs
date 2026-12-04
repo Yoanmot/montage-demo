@@ -17,6 +17,7 @@ import { listePlateformes } from "../publication/plateformes.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, galerieDAbord } from "../rangement/lib/galerie.mjs";
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
+import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
 
 export function urlMedia(...segments) {
   return "/api/media/" + segments.flatMap((s) => String(s).split("/")).filter(Boolean)
@@ -169,7 +170,7 @@ export function ideePourClient(md, titreDuSlug = () => null) {
       continue;
     }
     if (/^ce que [\p{L}-]+ en a dit$/iu.test(cle)) { r.push(`- Ce que tu en as dit : ${v}`); continue; }
-    if (/^(propos[ée]e le|gard[ée]e le|jour pr[ée]vu)$/i.test(cle)) {
+    if (/^(propos[ée]e le|gard[ée]e le|jour pr[ée]vu|[àa] poster vers le)$/i.test(cle)) {
       r.push(`- ${cle} : ${enDate(v.replace(/\s*\([^)]*\)\s*$/, ""))}`);
       continue;
     }
@@ -389,7 +390,7 @@ function vignetteDe(config, slug, format) {
   return toutes.length ? `${urlMedia(slug, "slides", toutes[0])}?v=${v}` : null;
 }
 
-function carteProposition(p) {
+function carteProposition(p, infos = null) {
   const r = stade({ slug: null, proposition: { id: p.id, statut: p.statut } });
   return {
     slug: null,
@@ -409,6 +410,8 @@ function carteProposition(p) {
     source: p.source || null,
     pourquoi_maintenant: p.pourquoi_maintenant || "",
     republication: p.republication === true,
+    // Une déclinaison (studio de Yoan, 04/12) : l'original, ses chiffres, ce qu'elle garde, à poster vers le, nouvelle.
+    ...(infos ? { declinaison: infos } : {}),
     ...((!p.format || p.format === "reel") && GENRES.includes(p.genre) && p.genre !== "face-camera" ? { genre: p.genre } : {}),
     fichiers: ["idee"],
   };
@@ -442,9 +445,17 @@ export function cleCarte(c) {
 export function construireCartes(config, etatLocal) {
   const lu = lireDepot(config.depot);
   const cartes = [];
+  // Les déclinaisons (réglage « declinaisons » du client) : lues une fois pour toutes les cartes.
+  const avecDecl = declinaisonsActives(config);
+  const etatDecl = avecDecl ? lireJson(fichierEtatDecl(config), null) : null;
+  const vus = avecDecl ? vuesDecl(config) : null;
+  const titreDe = (s) => (lu.contenus.includes(s) ? lireJson(path.join(config.depot, "contenus", s, "etat.json"), null)?.titre || null : null);
   for (const p of lu.propositions) {
     // Une idée supprimée (« refusee ») n'a plus de carte (lot 12) ; mise de côté : dans « Mis de côté ».
-    if (p.statut === "proposee" || p.statut === "de_cote") cartes.push(carteProposition(p));
+    if (p.statut === "proposee" || p.statut === "de_cote") {
+      const infos = avecDecl && p.source?.type === "declinaison" ? infosDeclinaison(config, p, { etat: etatDecl, vus, titreDe }) : null;
+      cartes.push(carteProposition(p, infos));
+    }
   }
   for (const slug of dossiersDeContenus(config, lu.contenus)) cartes.push(carteContenu(config, slug, lu, etatLocal));
   return cartes;

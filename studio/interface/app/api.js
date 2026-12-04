@@ -48,6 +48,8 @@ export function creerApiServeur() {
     supprimer: (id, raison) => appel("POST", `/api/propositions/${enc(id)}/supprimer`, raison ? { raison } : {}),
     mettreDeCote: (id) => appel("POST", `/api/propositions/${enc(id)}/mettre-de-cote`, {}),
     reprendre: (id) => appel("POST", `/api/propositions/${enc(id)}/reprendre`, {}),
+    // Le dossier « Déclinaisons » déroulé : ces propositions sont vues (la pastille s'éteint).
+    declinaisonsVues: (ids) => appel("POST", "/api/declinaisons/vues", { ids }),
     accroche: (slug, n, empreinte) => appel("POST", `/api/cartes/${enc(slug)}/accroche`, { n, empreinte }),
     cocherPlan: (id, cle, coche) => appel("POST", `/api/tournages/${enc(id)}/cocher`, { cle, coche }),
     sauterPrise: (id, n, sautee, meme = null) => appel("POST", `/api/tournages/${enc(id)}/sauter`, { n, sautee, ...(meme != null ? { meme } : {}) }),

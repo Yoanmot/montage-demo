@@ -5,6 +5,7 @@ import { lireJson, lister, stat, lireDate } from "./outils.mjs";
 import { estMonte } from "./stades.mjs";
 import { lireDepot, instantane } from "./lecture.mjs";
 import { descriptionFaitePar } from "./galerie.mjs";
+import { declinaisonsProposees } from "./declinaisons.mjs";
 
 const MARGE_MS = 2000;
 
@@ -51,6 +52,9 @@ export function attenduPresent(action, config) {
       const rendu = lireDate(e.rendu_le);
       return !rendu || rendu.getTime() >= debut - MARGE_MS;
     }
+    // Les déclinaisons de la semaine : chaque original retenu a une déclinaison proposée depuis le début de l'action.
+    case "declinaisons":
+      return declinaisonsProposees(config, action, debut, lireDepot(d).propositions);
     default:
       return false;
   }

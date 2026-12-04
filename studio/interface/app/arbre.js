@@ -63,7 +63,7 @@ export class Arbre {
   constructor(studio, racine) {
     this.studio = studio;
     this.racine = racine;
-    this.groupesFermes = new Set(groupesArbre(true).filter((g) => g.ferme).map((g) => g.id));
+    this.groupesFermes = new Set(groupesArbre(true, true).filter((g) => g.ferme).map((g) => g.id));
     this.connus = null; // clés déjà vues : une nouvelle idée s'allume en arrivant
     this.fichiersConnus = new Map();
     // Les dossiers arrivés pendant que le studio est ouvert (créés par le chat, par exemple) : le thème peut les marquer
@@ -89,15 +89,23 @@ export class Arbre {
     const ordre = (a, b) => (rang(b) - rang(a)) || (b.a_toi - a.a_toi)
       || String(a.jour_prevu || "9999").localeCompare(String(b.jour_prevu || "9999")) || a.titre.localeCompare(b.titre, "fr");
     // « Programmé » à part, entre « En cours » et « Publiés », chez un client qui le demande (Yoan, 30/11/2026).
-    for (const g of groupesArbre(Boolean(s.config?.planning_programmes))) {
+    for (const g of groupesArbre(Boolean(s.config?.planning_programmes), Boolean(s.config?.declinaisons))) {
       const cs = toutes.filter(g.ok);
       if (g.id === "proposees") cs.sort((a, b) => String(b.maj || "").localeCompare(String(a.maj || "")) || a.titre.localeCompare(b.titre, "fr"));
       else if (g.quand) cs.sort((a, b) => String(a.publication_quand || "~").localeCompare(String(b.publication_quand || "~")) || a.titre.localeCompare(b.titre, "fr"));
       else cs.sort(ordre);
       if (!cs.length && g.id !== "proposees" && g.id !== "en-cours" && !g.toujours) continue;
       const ferme = this.groupesFermes.has(g.id);
-      const tete = el("button", { class: "groupe-tete", type: "button", "aria-expanded": String(!ferme), html: `${icone("bas")}<span>${g.titre}</span><span class="compte">${cs.length}</span>` });
-      tete.addEventListener("click", () => { if (ferme) this.groupesFermes.delete(g.id); else this.groupesFermes.add(g.id); this.dessiner(); });
+      // Les déclinaisons pas encore vues (studio de Yoan, 04/12) : une pastille à côté du titre, éteinte quand il déroule
+      // le dossier (état « vu » écrit par le serveur, jamais retenu par la page).
+      const nouvelles = g.nouvelles ? cs.filter((c) => c.declinaison?.nouvelle) : [];
+      const pastille = nouvelles.length ? `<span class="groupe-nb" aria-label="${nouvelles.length} ${nouvelles.length > 1 ? "nouvelles" : "nouvelle"}">${nouvelles.length}</span>` : "";
+      const tete = el("button", { class: "groupe-tete", type: "button", "aria-expanded": String(!ferme), html: `${icone("bas")}<span>${g.titre}</span>${pastille}<span class="compte">${cs.length}</span>` });
+      tete.addEventListener("click", () => {
+        if (ferme) this.groupesFermes.delete(g.id); else this.groupesFermes.add(g.id);
+        if (ferme && nouvelles.length) this.studio.api.declinaisonsVues(nouvelles.map((c) => c.proposition_id)).catch(() => {});
+        this.dessiner();
+      });
       const corps = el("div", { role: "group" });
       if (!ferme) {
         if (!cs.length) corps.append(el("p", { class: "groupe-vide" }, g.vide || "Rien pour l'instant."));

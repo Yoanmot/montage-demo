@@ -41,7 +41,7 @@ export async function demarrer({ env = process.env, silencieux = false } = {}) {
   // Avant chaque action : tirer, et renvoyer ce qui serait resté hors ligne (une mise en page tourne
   // dans la copie des scripts du Mac, qui ne voit que le dépôt en ligne).
   const file = new File({ config, pont, journal, avant: () => synchro.pousser() }).charger();
-  const app = creerServeur({ config, jeton, pont, file, synchro, journal });
+  const app = creerServeur({ config, jeton, pont, file, synchro, journal, env });
   await app.ecouter();
   const url = `http://127.0.0.1:${config.port}/?t=${jeton}`;
   journal("demarrage", { port: config.port, simulation: config.simulation });

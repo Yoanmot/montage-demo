@@ -138,11 +138,14 @@ input[type="checkbox"] { accent-color: var(--encre); width: 16px; height: 16px; 
 .arbre-outils .segment button { flex: 1; justify-content: center; }
 .arbre { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 24px; }
 .groupe + .groupe { margin-top: 10px; }
-.groupe-tete { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 6px 8px; font-size: 12px; font-weight: 750; letter-spacing: .02em; color: var(--encre-3); text-transform: uppercase; border-radius: var(--rayon-mini); }
+.groupe-tete { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 6px 8px; font-size: 13px; font-weight: 800; letter-spacing: .02em; color: var(--encre-2); text-transform: uppercase; border-radius: var(--rayon-mini); }
 .groupe-tete:hover { color: var(--encre); }
 .groupe-tete .ico { width: 14px; height: 14px; transition: transform .15s; }
 .groupe-tete[aria-expanded="false"] .ico { transform: rotate(-90deg); }
 .groupe-tete .compte { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+/* Les nouveautés pas encore vues d'un dossier (Déclinaisons, 04/12/2026) : pastille orange à côté du titre. */
+.groupe-tete .groupe-nb { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
+  background: var(--orange); color: var(--sur-orange); font-size: 11.5px; font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .groupe-vide { font-size: 13px; color: var(--encre-3); padding: 2px 10px 6px; }
 
 /* Une ligne de dossier : fond teinté selon le format (reel bleu, carrousel vert), plus d'icône. */
@@ -253,6 +256,12 @@ details.repli > div { padding-top: 8px; }
 .idee-source .ico { width: 20px; height: 20px; color: var(--encre-2); margin-top: 2px; }
 .idee-source p { font-size: 14px; color: var(--encre-2); }
 .idee-source a { font-weight: 700; color: var(--encre); }
+/* Une déclinaison : l'original et ses chiffres (04/12/2026). Classes préfixées decl-. */
+.decl-origine { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--rayon); background: var(--fond); border: 1px solid var(--trait); border-left: 3px solid var(--orange); margin-bottom: 22px; }
+.decl-origine p { font-size: 14px; color: var(--encre-2); }
+.decl-origine strong { color: var(--encre); }
+.decl-origine a { font-weight: 700; color: var(--encre); }
+.decl-origine .decl-chiffres { font-variant-numeric: tabular-nums; color: var(--encre); font-weight: 600; }
 .choix-idee { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 16px; border-radius: var(--rayon); background: var(--fond); border: 1px solid var(--trait); }
 .choix-idee .champ { height: 36px; }
 .choix-idee .refus { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 260px; }

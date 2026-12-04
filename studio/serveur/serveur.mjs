@@ -45,6 +45,7 @@ import {
 } from "./galerie.mjs";
 import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices } from "../rangement/lib/galerie.mjs";
 import { ArriveesGalerie } from "./arrivees.mjs";
+import { JobDeclinaisons, declinaisonsActives, marquerVues } from "./declinaisons.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -253,7 +254,7 @@ function versionDuCode() {
   return `d${Date.now()}`;
 }
 
-export function creerServeur({ config, jeton, pont, file, synchro, journal = () => {} }) {
+export function creerServeur({ config, jeton, pont, file, synchro, journal = () => {}, env = process.env }) {
   const VERSION = versionDuCode();
   const port = config.port;
   const hotes = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -314,6 +315,11 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     direct: actionsDirectes ? { env: ENV_DIFFERE, apres: () => envoyerEnFond() } : null });
   const publication = new Publication({ config, file, synchro, journal, etatLocal, ressources });
   const stats = new Stats({ config, journal });
+  // Les déclinaisons de la semaine (réglage « declinaisons » du client, studio de Yoan, 04/12) : lundi 7 h, ou à la
+  // première ouverture après. L'outil écrit la semaine faite dans le dépôt (jamais retenue ici).
+  const jobDeclinaisons = new JobDeclinaisons({ config, file, journal,
+    outil: (script, args) => outilClic(script, args, "declinaisons"),
+    ...(env.STUDIO_MAINTENANT ? { maintenant: () => new Date(env.STUDIO_MAINTENANT) } : {}) });
 
   // ------------------------------------------------------------ SSE
 
@@ -1057,6 +1063,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // chaque vidéo ; plus de rangement. Les types de la Galerie viennent du fichier du client.
           galerie_d_abord: gda,
           galerie_types: typesGalerie(config),
+          // Les déclinaisons de ce qui marche (studio de Yoan, 04/12) : dossier « Déclinaisons » entre les idées et « En cours ».
+          declinaisons: declinaisonsActives(config),
           // Le dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12) : son nom (« Studio »), pour que les textes
           // disent où enregistrer ses vidéos. Null : Téléchargements et AirDrop (Romain).
           arrivees_icloud: nomICloud(config.arrivees),
@@ -1666,6 +1674,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       return envoyerJson(res, 200, r);
     }
 
+    // Le client a déroulé le dossier « Déclinaisons » : ces propositions sont vues (la pastille s'éteint). État écrit.
+    if (m === "POST" && p[0] === "declinaisons" && p[1] === "vues" && p.length === 2) {
+      const ids = Array.isArray(corps.ids) ? corps.ids.slice(0, 200) : [];
+      const n = marquerVues(config, ids);
+      if (n) rafraichir();
+      return envoyerJson(res, 200, { vues: n });
+    }
+
     if (p[0] === "chats" && p.length >= 2) {
       const chatId = decodeURIComponent(p[1]);
       // Un fichier joint (22/11) : lu en flux, avant tout contrôle qui répondrait sans couper la connexion.
@@ -2127,6 +2143,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     arrivees?.demarrer();
     remiseAuPropre();
     rafraichir();
+    jobDeclinaisons.demarrer(Number(env.STUDIO_DECLINAISONS_DELAI_MS) || 60e3);
     // Reprise : un fichier entré dans la Galerie sans description (arrêt pendant un rangement) repart dans la file.
     try { if (existe(config.galerie)) apresGalerie(); } catch { /* Galerie illisible */ }
     return new Promise((resolve, reject) => {
@@ -2142,6 +2159,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     clearInterval(ping); clearInterval(veilleChangements);
     clearInterval(attentes);
     clearInterval(veilleConso);
+    jobDeclinaisons.arreter();
     clearTimeout(attente);
     for (const w of veilleurs) { try { w.close(); } catch { /* rien */ } }
     for (const c of clients) { try { c.end(); } catch { /* rien */ } }
@@ -2149,5 +2167,5 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     await new Promise((r) => { serveur.close(() => r()); serveur.closeAllConnections?.(); });
   }
 
-  return { serveur, ecouter, fermer, rafraichir, diffuser, publication, stats, ressources, rangerMaintenant, etatLocal, attenduPresent };
+  return { serveur, ecouter, fermer, rafraichir, diffuser, publication, stats, ressources, rangerMaintenant, etatLocal, attenduPresent, jobDeclinaisons };
 }

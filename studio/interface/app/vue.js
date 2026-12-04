@@ -334,6 +334,27 @@ export class Vue {
   }
 
   // ---------- Idée ----------
+  // Une déclinaison (studio de Yoan, 04/12) : de quel contenu elle est tirée, ses chiffres face à ta normale, ce qu'elle
+  // en garde, et le jour conseillé (calculé par le head of content, jamais par la page).
+  blocDeclinaison(c) {
+    const d = c.declinaison;
+    const ch = d.chiffres;
+    const virg = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
+    const morceaux = [];
+    if (ch?.vues != null) morceaux.push(`${nombreFr(ch.vues)} vues${ch.x_vues != null ? `, ${virg(ch.x_vues)} fois ta normale` : ""}`);
+    if (ch?.partages != null) morceaux.push(pluriel(ch.partages, "partage", "partages"));
+    if (ch?.enregistrements != null) morceaux.push(pluriel(ch.enregistrements, "enregistrement", "enregistrements"));
+    if (ch?.commentaires != null) morceaux.push(pluriel(ch.commentaires, "commentaire", "commentaires"));
+    const original = this.studio.cartes.get(d.de);
+    const titre = original ? el("a", { href: "#", class: "decl-lien" }, `« ${original.titre} »`) : `« ${d.titre_de || "un de tes contenus"} »`;
+    if (original) titre.addEventListener("click", (e) => { e.preventDefault(); this.studio.selectionner({ genre: "dossier", cle: d.de }); });
+    return el("div", { class: "decl-origine" },
+      el("p", {}, el("strong", {}, "Tirée de : "), titre, d.lien_de ? [" ", el("a", { href: d.lien_de, target: "_blank", rel: "noopener" }, "(voir le post)")] : null),
+      morceaux.length ? el("p", { class: "decl-chiffres" }, morceaux.join(" · ")) : null,
+      d.garde ? el("p", {}, el("strong", {}, "Ce qu'elle garde : "), d.garde) : null,
+      d.poster_vers ? el("p", {}, el("strong", {}, "À poster vers le "), jourCourt(d.poster_vers)) : null);
+  }
+
   vueProposition(c) {
     const src = c.source || {};
     const origine = src.type === "outlier"
@@ -382,7 +403,10 @@ export class Vue {
     const corps = el("div", {},
       this.etape(deCote
         ? "<strong>Une idée mise de côté.</strong> Garde-la quand c'est le moment, remets-la dans tes idées, ou supprime-la."
-        : "<strong>Une idée proposée.</strong> Garde-la si elle te parle : elle aura son dossier. Bonne mais pas pour maintenant : mets-la de côté. Pas pour toi : supprime-la."),
+        : c.declinaison
+          ? "<strong>Une déclinaison de ce qui a marché.</strong> Garde-la si elle te parle : elle aura son dossier. Bonne mais pas pour maintenant : mets-la de côté. Pas pour toi : supprime-la."
+          : "<strong>Une idée proposée.</strong> Garde-la si elle te parle : elle aura son dossier. Bonne mais pas pour maintenant : mets-la de côté. Pas pour toi : supprime-la."),
+      c.declinaison ? this.blocDeclinaison(c) : null,
       c.angle ? this.bloc("L'angle", el("div", { class: "prose", html: markdown(c.angle) })) : null,
       c.accroche ? this.bloc("Une accroche possible", el("div", { class: "prose", html: markdown(`« ${c.accroche} »`) })) : null,
       el("div", { class: "idee-source" }, el("span", { html: icone(src.type === "outlier" ? "lien" : "idee") }), el("div", {}, origine,
