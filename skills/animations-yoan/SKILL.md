@@ -99,6 +99,14 @@ le torse ; logos seulement dans une tuile, jamais de fausse capture d'interface 
 du style (doré #F2B544 avec halo, crème, fond granuleux ; Satoshi, Inter, JetBrains Mono, Anton) ; pas de `will-change`,
 pas d'échelle sur une surface à texte (translation), bascules en `display`.
 
+## Vidéo YouTube (`format.json` dans le dossier)
+`format.py youtube` (brique `rendu`) pose la clé `youtube` de `moteur/style/style.json` par-dessus le style, avant
+`style-video.json` : 1920 x 1080, sous-titres en bas (`sousTitres.bas`), plein écran et faisceau au cadre 16:9, zooms
+plus doux (`camera.eclair` et `camera.adouci`, passés à la brique zooms par `yoan.py zooms`). `valider` permet les
+coupes franches et refuse ce qui est dessiné pour le 9:16 : hook, CTA, demi-écran, mot derrière la tête, gabarits de
+motion. Une animation sur mesure se dessine sur la page du montage : `scripts/sur-mesure.mjs` lit le format du
+dossier de montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur`).
+
 ## Les erreurs
 - `PLAN_REFUSÉ` / `FAUTE ...` : le plan est faux, corrige-le (skill plan-montage-yoan).
 - `MESURE_IMPOSSIBLE` : personne n'est vu à l'image d'un mot derrière la tête ou du CTA : déplace le geste.

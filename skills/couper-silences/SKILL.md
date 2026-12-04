@@ -66,6 +66,12 @@ Les coupes sont prêtes. Rends la main à l'agent monteur : la brique rendu fabr
 - **une prise précise** : « garde plutôt la 2e prise de telle phrase » se règle dans `cuts.json`, puis `compiler`.
 Ensuite, le monteur refait la vidéo (brique rendu). Rien de tout ça ne renvoie la vidéo au serveur ni ne consomme de crédit.
 
+### Plusieurs rushs pour une seule vidéo (vlog en plusieurs prises)
+Avant de transcrire : `assembler "<sortie>.mov" "<rush 1>" "<rush 2>" ...` les met bout à bout dans l'ordre donné, sans
+réencodage quand ils viennent du même appareil avec les mêmes réglages (`PRÊT_ASSEMBLÉ video=...`). Formats
+différents : `ASSEMBLAGE_FORMATS_DIFFERENTS` (code 9) ; relance avec `--reencoder` (ProRes 422 HQ au cadre et à la
+cadence du premier rush). Puis `transcrire` sur la vidéo assemblée.
+
 ## Ce qui reste dans le dossier `<nom>-montage`
 `words.cut.json` (le texte calé sur la vidéo coupée) sert aux autres briques (sous-titres, zooms, animations), et `filtre.txt` (les coupes) à la brique rendu. `discours.txt` garde la dernière sortie de `compiler`. `info.json` note la vidéo d'origine : les briques prennent d'abord la vidéo qui est à côté du dossier (même nom sans `-montage`), donc un dossier copié ou déplacé avec sa vidéo retrouve la sienne. Ne supprime pas ce dossier.
 

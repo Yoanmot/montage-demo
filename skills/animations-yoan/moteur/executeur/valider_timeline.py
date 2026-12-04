@@ -23,6 +23,7 @@ PONCT = "«»\"“”.,;:!?…()[]"
 
 
 ECRAN_PARTAGE = False   # écran partagé (ecran-partage.json dans le dossier de montage) : les coupes restent visibles
+YOUTUBE = False    # vidéo YouTube (format.json) : coupes franches permises, densité de gestes plus basse
 COMMANDE = False   # --commande : un sur_mesure sans calque est commandé au constructeur (passe 2 du planificateur)
 
 
@@ -519,7 +520,7 @@ def regles(res, A, fautes, avert):
     for k, j in enumerate(res["joints"]):
         # Écran partagé (monteur de Yoan) : la coupe se voit sur les deux moitiés à la fois, comme dans un tutoriel
         # d'écran ; elle n'a pas à être cachée (un faisceau reste possible).
-        if not caches(j) and not ECRAN_PARTAGE: fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
+        if not caches(j) and not ECRAN_PARTAGE and not YOUTUBE: fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
     caches_cam = [(r["de"], r["a"], r["_nom"]) for r in E if r["type"] in ("plein_ecran", "broll") or (r["type"] == "motion" and r["support"] == "plein")]
     for r in E:
         if r["type"] != "zoom": continue
@@ -574,6 +575,7 @@ def regles(res, A, fautes, avert):
     ev = densite(res); par10 = len(ev) / D * 10
     res["densite_mesuree"] = dict(evenements=len(ev), par_10_s=round(par10, 2), liste=[[round(t, 3), l] for t, l in ev])
     lo, hi = (1.5, 3.5) if res["densite"] == "sobre" else (5.0, 8.0)
+    if YOUTUBE: lo, hi = 0.0, 3.5   # YouTube : peu de gestes, coupes franches ; seulement un plafond
     if not lo <= par10 <= hi:
         avert.append(f"densité {par10:.1f} gestes / 10 s ({len(ev)} en {D:.1f} s), régime {res['densite']} attendu {lo} à {hi}")
 

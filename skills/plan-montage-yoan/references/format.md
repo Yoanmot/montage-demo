@@ -97,3 +97,10 @@ haut), et il entre après la descente (0,7 s après `de`).
 ] }
 ```
 Un exemple complet écrit par le planificateur de Yoan : `exemple-demo.json` (ses ancres sont celles d'une autre vidéo).
+
+## Vidéo YouTube (`format.json` dans le dossier : 1920 x 1080)
+Même format de plan. Ce qui change : pas de `hook`, `cta`, `demi_ecran`, `mot_derriere` ni `motion` (refusés par
+`valider`, dessinés pour le 9:16) ; les coupes peuvent rester visibles (aucun geste obligatoire dessus) ; `densite`
+`sobre`. Positions en px de 1920 x 1080 : sous-titres en bas (bloc de x 260 à 1660, bas à y 984), plein écran centré
+(lignes de 1400 px à 110 px : 18 caractères par ligne environ) ; une animation sur mesure prend toute la page 1920 x 1080.
+

@@ -162,6 +162,8 @@ def cmd_zooms(w):
         m = mot_de(A, e["a"])
         typ = "eclair" if e["geste"] == "eclair" else "rapprochement"
         z = {"type": typ, "mot": m["r"], "pourquoi": f"zoom {e['geste']} du plan sur « {m['text']} »"}
+        if VT.YOUTUBE:   # YouTube : zooms plus doux (clé « youtube » de style.json, camera.eclair / camera.adouci)
+            z["echelle"] = STYLE["camera"]["eclair" if typ == "eclair" else "adouci"]["echelle"]
         s = e.get("sortie") or ({"a": e["fin"]} if e.get("fin") else None)
         if s and s.get("a"):
             t = A.t(s["a"], avance=0)
@@ -633,24 +635,38 @@ def cmd_regarder(w, temps):
     from PIL import Image, ImageDraw
     if not temps: echec(2, "REGARDER : donne 1 à 8 instants en secondes")
     T = Tete(w); ims = []
+    tw, th = (270, 480) if H >= W else (480, 270)   # 16:9 en YouTube
     for t in temps[:8]:
-        im = Image.fromarray(T._image(img(float(t)))).resize((270, 480)); ImageDraw.Draw(im).text((8, 8), f"{float(t):.1f} s", fill=(255, 220, 0)); ims.append(im)
+        im = Image.fromarray(T._image(img(float(t)))).resize((tw, th)); ImageDraw.Draw(im).text((8, 8), f"{float(t):.1f} s", fill=(255, 220, 0)); ims.append(im)
     T.fin()
-    pl = Image.new("RGB", (270 * min(4, len(ims)), 480 * ((len(ims) + 3) // 4)))
-    for k, im in enumerate(ims): pl.paste(im, (270 * (k % 4), 480 * (k // 4)))
+    pl = Image.new("RGB", (tw * min(4, len(ims)), th * ((len(ims) + 3) // 4)))
+    for k, im in enumerate(ims): pl.paste(im, (tw * (k % 4), th * (k // 4)))
     d = w / "animations-yoan"; d.mkdir(exist_ok=True); pl.save(d / "regard.png")
     dire(f"PRÊT {d / 'regard.png'} ({len(ims)} images) : regarde-la avec Read")
 
 
+def regler_style(w):
+    """Style de CETTE vidéo appliqué (style-video.json ; en YouTube, format.json et la clé « youtube » du style d'abord),
+    puis la définition de l'image qui en découle (W, H : 1080 x 1920, ou 1920 x 1080 en YouTube)."""
+    global W, H
+    P.style_video(w)   # sans fichier, rien ne change
+    W, H = STYLE["format"]["largeur"], STYLE["format"]["hauteur"]
+
+
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "regarder":
-        return cmd_regarder(P.dossier_de(sys.argv[2]), sys.argv[3:])
+        w = P.dossier_de(sys.argv[2])
+        try:
+            regler_style(w)
+        except P.PlanFaux as e:
+            echec(3, str(e))
+        return cmd_regarder(w, sys.argv[3:])
     if len(sys.argv) < 3 or sys.argv[1] not in ("texte", "valider", "zooms", "calques", "sons"):
         echec(2, __doc__)
     w = P.dossier_de(sys.argv[2])
     if not (w / "words.cut.json").exists(): echec(2, f"DOSSIER_INCONNU : {w} (couper-silences d'abord)")
     try:
-        P.style_video(w)   # réglages de CETTE vidéo (style-video.json, clé « style ») ; sans fichier, rien ne change
+        regler_style(w)   # réglages de CETTE vidéo ; 1920 x 1080 en YouTube (format.json)
         {"texte": cmd_texte, "valider": cmd_valider, "zooms": cmd_zooms, "calques": cmd_calques, "sons": cmd_sons}[sys.argv[1]](w)
     except P.PlanFaux as e:
         echec(3, str(e))

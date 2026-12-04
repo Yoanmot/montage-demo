@@ -107,6 +107,11 @@ seconde, image 0 = début de la vidéo coupée. Toute position s'exprime en **im
 - `fichier` : relatif à `../animations/bibliotheque/sons/`, ou chemin absolu pour un son généré pour la vidéo.
 - `niveau` : une des deux mesures de `STYLE.md` (« Sons et niveaux »).
 
+### `format.json` (2026-12-04, monteur de Yoan)
+Facultatif : `{ "format": "youtube", "largeur": 1920, "hauteur": 1080 }`, écrit seulement par `rendu/scripts/format.py`.
+Absent : 1080 x 1920, tout ce qui précède vaut tel quel. Présent : calques, vidéo montée, aperçu et planche en
+1920 x 1080 (lu par `regler_definition` de rendu.py, la seule lecture côté rendu).
+
 ## Ordre de composition (brique `rendu`)
 1. Plan caméra depuis l'original : coupes, puis zooms, puis effets `plan` (décalage, flou), puis étalonnage
    « contrasté net » (`ETALONNAGE` de `commun.mjs`).

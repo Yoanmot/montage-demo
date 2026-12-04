@@ -27,6 +27,15 @@ import rendu as R   # noqa: E402  (même dossier : coupes, plan, masques et son 
 FPS, BW, BH = R.FPS, R.BASE_W, R.BASE_H
 AW, AH = 720, 1280           # vidéo légère
 MW, MH = 216, 384            # masques basse définition
+
+
+def regler_definition(w):
+    """Le format du dossier (format.json, voir format.py) : 1080 x 1920 sans rien (vidéo légère 720 x 1280, masques
+    216 x 384), 1920 x 1080 en YouTube (vidéo légère 1280 x 720, masques 384 x 216). apercu.json porte la définition."""
+    global BW, BH, AW, AH, MW, MH
+    BW, BH = R.regler_definition(w)
+    if BW > BH:
+        AW, AH, MW, MH = 1280, 720, 384, 216
 CRF, GOP = 23, 10            # une image clé toutes les 10 images : l'image par image reste instantané
 VERSION = 1
 
@@ -229,6 +238,7 @@ def main():
         R.echec(2, f"VIDÉO_INTROUVABLE : {info.get('video')}")
     if not re.search(rf"fps={FPS}\b", (w / "filtre.txt").read_text(encoding="utf-8-sig").split(";")[0]):
         R.echec(2, "COUCHE_MANQUANTE coupes : filtre.txt n'est pas à 30 images/s ; relance la compilation des coupes.")
+    regler_definition(w)
     ff, node, biblio = R.trouve_ffmpeg(), R.trouve_node(), R.bibliotheque()
     C = R.constantes(node, biblio, w)
     total = int(R.lit_json(w / "edl.json", 3, "COUPES")["segments"][-1]["outOutF"])

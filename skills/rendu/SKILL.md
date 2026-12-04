@@ -50,6 +50,17 @@ claire, plus contrastée...), le monteur l'écrit dans `<nom>-montage/style-vide
 - Sans fichier (ou sans ces clés) : l'étalonnage du style, rien ne change. La clé `style` du même fichier est pour les
   sous-titres et les animations (voir leurs SKILL.md).
 
+## Le format de la vidéo (`format.json`, `scripts/format.py`)
+Sans rien : un reel, 1080 x 1920 (le monteur de Romain ne pose jamais de format). Pour une vidéo YouTube horizontale,
+le monteur de Yoan lance une fois, juste après les coupes :
+`/usr/bin/python3 "<dossier du skill>/scripts/format.py" youtube "<dossier>-montage"` (`PRÊT format=youtube 1920x1080`).
+C'est le seul endroit qui décide : `format.json` est relu par le rendu, l'aperçu et la planche (définition des calques
+et de la vidéo, vidéo légère 1280 x 720, masques 384 x 216, vignettes 16:9) et, chez Yoan, par `animations-yoan` et
+`sous-titres-yoan` (son style décliné en horizontal). En YouTube : un calque d'une autre définition est refusé
+(`CALQUE_MAUVAIS_FORMAT`, code 4), pas de plafond de poids (seulement le débit maximal du style), et le vignettage de
+l'étalonnage est recentré en hauteur (sinon ses coins du bas sortent noirs en 16:9). `format.py reel` revient au
+vertical ; l'écran partagé reste vertical (`FORMAT_IMPOSSIBLE`, code 3).
+
 ## Ce qu'elle fait, dans l'ordre
 0. **Vidéo d'origine** : celle qui est à côté du dossier de montage (`<nom>.<ext>` à côté de `<nom>-montage`), sinon le
    chemin de `info.json`. Une vidéo **HDR** (iPhone : HLG ; ou PQ) est convertie en SDR bt709 à l'entrée du graphe, dans

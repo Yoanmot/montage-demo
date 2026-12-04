@@ -845,5 +845,29 @@
   "_etatMin": "durée minimale d'un état demi-écran ou plein écran (refus). Accepté par Yoan dans la démo v1 : plein écran de 1,60 s après une bascule par faisceau, demi-écran de 2,23 s. Refusé (démo v1 à 48 s) : demi-écran de 1,47 s puis plein écran de 1,13 s puis caméra. Carte r3-03a : 1,6 s de demi-écran avant la bascule.",
   "etatConseille": 2.4,
   "_etatConseille": "plus court état demi ou plein du reel 4 (plein écran 4,77 -> 7,17 s ; demi-écran 54,03 -> 56,57 s, 2,53 s) : avertissement en dessous."
+ },
+ "youtube": {
+  "_source": "2026-12-04 : la DA de Yoan déclinée pour une vidéo YouTube horizontale (1920 x 1080), appliquée par-dessus le style quand le dossier de montage a format.json (format.py youtube, brique rendu). Mêmes polices, couleurs, sons et étalonnage ; ce qui change : le cadre, les sous-titres en bas (plus petits, lus sur un ordinateur), les zooms plus doux, le plein écran et le faisceau mis au cadre 16:9. Le hook derrière la tête, le CTA au-dessus de la tête, les demi-écrans, le mot derrière la tête et les gabarits de motion (dessinés pour le 9:16) ne sont pas posés en YouTube (refus de yoan.py valider).",
+  "format": { "largeur": 1920, "hauteur": 1080, "ips": 30 },
+  "sousTitres": {
+   "_source": "en bas, centrés, dans la zone sûre (96 px du bord bas : au-dessus de la barre de lecture de YouTube) ; 56 px sur 1080 de haut, lisible sur un ordinateur sans couvrir le visage ; une ligne de 4 mots tient toujours (ligneMax 1380 dans un bloc de 1400)",
+   "taille": 56,
+   "bas": 96,
+   "gauche": 260,
+   "largeur": 1400,
+   "ligneMax": 1380,
+   "accentFort": { "taille": 80, "top": 860, "largeurMax": 1400 }
+  },
+  "pleinEcran": { "taille": 110, "ligne": 120, "gauche": 260, "largeur": 1400, "centreY": 540 },
+  "faisceau": {
+   "_source": "même faisceau, agrandi pour couvrir 1920 x 1080 au moment plein (bande centrée sur l'image, même rotation, mêmes durées)",
+   "largeur": 3400, "hauteur": 2400, "gauche": -740, "haut": -660, "depart": 3300, "arrivee": -3500
+  },
+  "fond": { "L": { "cx": 1820, "cy": -126.2, "r": 1500 } },
+  "camera": {
+   "_source": "zooms plus doux en YouTube : échelles passées à la brique zooms par yoan.py zooms (éclair 108 %, rapprochement 106 %)",
+   "eclair": { "echelle": 1.08 },
+   "adouci": { "echelle": 1.06 }
+  }
  }
 }

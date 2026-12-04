@@ -17,7 +17,7 @@ Ordre de composition (CONTRAT, « Ordre de composition ») :
      étalonné), ou fond complet avec Romain détouré posé dessus (`plan.detoure`) ;
   3. B-rolls ; 4. calques `devant` par `ordre` croissant, sous-titres en dernier ;
   5. audio : voix loudnorm (-16 LUFS, -1,5 dBTP, LRA 11) plus les sons de sons.json à leurs niveaux, crête < -1 dBFS ;
-  6. H.264 yuv420p bt709 en 1080 x 1920, sous le plafond de poids du style (RENDU.fullMaxMo), AAC 192 kb/s 48 kHz,
+  6. H.264 yuv420p bt709 en 1080 x 1920 (1920 x 1080 en YouTube : format.json, voir format.py), sous le plafond de poids du style (RENDU.fullMaxMo), AAC 192 kb/s 48 kHz,
      faststart.
 Vidéo HDR (iPhone HLG ou PQ) : convertie en SDR bt709 à l'entrée du graphe (même passage, aucun encodage de plus) ;
 vidéo à 60 i/s ou à cadence variable : remise à 30 i/s par les coupes (filtre.txt).
@@ -36,6 +36,23 @@ SKILL = Path(__file__).resolve().parent.parent
 COUCHES = ["coupes", "zooms", "b-roll", "animations", "sous-titres", "sons"]
 FPS, SR = 30, 48000
 BASE_W, BASE_H = 1080, 1920          # définition des calques (CONTRAT) et de sortie minimale
+FORMAT = "reel"                      # format du dossier (format.json, voir regler_definition) ; reel = 1080 x 1920
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import format as FMT  # noqa: E402  (format.py, même dossier : la seule source du format de la vidéo)
+
+
+def regler_definition(w):
+    """Format du dossier de montage (format.json, écrit par format.py) : pose BASE_W, BASE_H (définition des calques et
+    de la vidéo montée) et FORMAT. Sans format.json : 1080 x 1920, comme toujours. À appeler en tête de main() (rendu,
+    aperçu, planche), avant tout calcul. Écran partagé et 16:9 ensemble : refusé (l'écran partagé reste vertical)."""
+    global BASE_W, BASE_H, FORMAT
+    try:
+        FORMAT, BASE_W, BASE_H = FMT.lire(w)
+    except FMT.FormatFaux as e:
+        echec(3, str(e))
+    if FORMAT != FMT.DEFAUT and ecran_partage(w):
+        echec(3, "FORMAT_IMPOSSIBLE : l'écran partagé reste vertical ; retire format.json (format.py reel) ou ecran-partage.json.")
+    return BASE_W, BASE_H
 HYPERFRAMES = "hyperframes@0.7.55"
 
 
@@ -161,12 +178,21 @@ def constantes(node, biblio, w=None):
     C = json.loads(r.stdout)
     if w is not None:
         etalonnage_video(C, w)
+        if FORMAT == "youtube":
+            C["ETALONNAGE"] = vignette_centree(C["ETALONNAGE"])
         if ecran_partage(w):
             # Écran partagé (monteur de Yoan) : l'étalonnage ne touche que la caméra (moitié haute), posé à l'entrée par
             # filtre_coupes ; le plan entier n'en reçoit plus (la moitié basse garde les couleurs de l'écran).
             C["ETALONNAGE_CAMERA"] = C["ETALONNAGE"]
             C["ETALONNAGE"] = "null"
     return C
+
+
+def vignette_centree(chaine):
+    """16:9 (YouTube) : le filtre vignette de l'étalonnage recentré en hauteur (y0=h/2). Ailleurs que sur un reel, un
+    centre plus haut (y0=h*0.42 du style de Yoan) met les coins du bas au-delà de la distance maximale du filtre, qui
+    les rend noirs (coins en biseau noirs vus sur le premier rendu 1920 x 1080 du 04/12/2026). Le reste ne change pas."""
+    return re.sub(r"(vignette=[^,]*?)y0=[^:,]+", r"\1y0=h/2", chaine)
 
 
 # ------------------------------------------------------------------------------------------------ style de la vidéo
@@ -338,6 +364,13 @@ def rend_calque(c, cache, ff):
         journal.write_text(r.stdout + "\n" + r.stderr)
         shutil.rmtree(tmp, ignore_errors=True)
         echec(4, f"CALQUE_RATÉ {c['id']} : HyperFrames n'a pas pu le rendre (journal : {journal}).")
+    if FORMAT != FMT.DEFAUT:   # un calque d'une autre définition se poserait de travers (16:9 : contrôlé, reel : inchangé)
+        from PIL import Image
+        with Image.open(tmp / "frame_000001.png") as im:
+            if im.size != (BASE_W, BASE_H):
+                shutil.rmtree(tmp, ignore_errors=True)
+                echec(4, f"CALQUE_MAUVAIS_FORMAT {c['id']} : {im.size[0]}x{im.size[1]} pour une vidéo {BASE_W}x{BASE_H} "
+                         f"(data-width et data-height du calque, {FORMAT}).")
     tmp.rename(out)
     return out, True
 
@@ -928,14 +961,16 @@ def main():
     if not re.search(rf"fps={FPS}\b", (w / "filtre.txt").read_text(encoding="utf-8-sig").split(";")[0]):
         echec(2, "COUCHE_MANQUANTE coupes : filtre.txt n'est pas à 30 images/s ; relance la compilation des coupes (couper-silences compiler).")
     t_debut = time.time()
+    regler_definition(w)
     ff = trouve_ffmpeg()
     node = trouve_node()
     biblio = bibliotheque()
     C = constantes(node, biblio, w)
     total = int(lit_json(w / "edl.json", 3, "COUPES")["segments"][-1]["outOutF"])
     W0, H0 = int(info["largeur"]), int(info["hauteur"])
-    OW, OH = BASE_W, BASE_H   # toujours 1080 x 1920 (définition d'Instagram ; une 4K garde sa finesse dans les zooms,
-    #                           faits avant la mise à la définition de sortie) : le plafond de poids du style tient
+    OW, OH = BASE_W, BASE_H   # 1080 x 1920 (définition d'Instagram), 1920 x 1080 en YouTube (format.json) ; une 4K garde
+    #                           sa finesse dans les zooms, faits avant la mise à la définition de sortie : le plafond de
+    #                           poids du style tient
     cache = w / "rendu-cache"; cache.mkdir(exist_ok=True)
     sdr = transfert(ff, video)
     if sdr:
@@ -1048,6 +1083,10 @@ def main():
     # débit vidéo maximal est tiré de la durée (marge de 6 % pour le conteneur et le tampon) : qualité constante (crf)
     # là où l'image est simple, plafonnée là où elle est chargée. Un seul encodage, toujours depuis l'originale.
     plafond_mo = float(C["RENDU"]["fullMaxMo"])
+    # YouTube (format.json) : pas de plafond de poids (il vise Instagram ; sur une vidéo de 10 min il ramènerait le débit
+    # sous 3 Mb/s) : seulement le débit maximal du style.
+    if FORMAT == "youtube":
+        plafond_mo = float("inf")
     kbps = int(min(float(C["RENDU"]["fullMaxMbps"]) * 1000,
                    (plafond_mo * 8e3 * 0.94) / (total / FPS) - 192))
     cmd = [ff, "-nostdin", "-v", "error", "-y", *entrees, "-/filter_complex", graphe.name, "-map", "[vout]", "-map", f"{ia}:a",

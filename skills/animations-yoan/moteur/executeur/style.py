@@ -40,14 +40,33 @@ def _fusion(cible, ajout):
             cible[k] = v
 
 
+def format_youtube(w):
+    """Le dossier de montage est-il une vidéo YouTube (format.json écrit par format.py de la brique rendu) ? Lu ici sans
+    importer la brique : format.json dit « format » ; la déclinaison 16:9 du style est la clé « youtube » de style.json."""
+    f = Path(w) / "format.json"
+    if not f.exists():
+        return False
+    try:
+        nom = json.loads(f.read_text(encoding="utf-8-sig")).get("format")
+    except Exception as e:
+        raise ValueError(f"FORMAT_ILLISIBLE : {f} ({e})")
+    if nom not in ("reel", "youtube"):
+        raise ValueError(f"FORMAT_INCONNU : {f} (« format » : reel ou youtube)")
+    return nom == "youtube"
+
+
 def appliquer_style_video(w):
     """Applique la clé « style » de <w>/style-video.json au style. Rend le dict appliqué (ou None).
+    Vidéo YouTube (<w>/format.json) : la clé « youtube » de style.json (1920 x 1080, sous-titres en bas...) passe d'abord.
     Écran partagé (<w>/ecran-partage.json, brique ecran-partage) : sa clé « style » (le format : sous-titres sur la
     jointure...) passe d'abord, la demande de Yoan pour cette vidéo par-dessus ; les pages lisent alors la fusion des
     deux, écrite dans <w>/animations-yoan/style-applique.json."""
     p = Path(w) / STYLE_VIDEO
     fmt = Path(w) / "ecran-partage.json"
     couches = []
+    yt = format_youtube(w)
+    if yt:   # vidéo YouTube (format.json, brique rendu) : la déclinaison 16:9 de son style passe en premier
+        couches.append((Path(w) / "format.json", json.loads(json.dumps(STYLE["youtube"]))))
     for f in (fmt, p):
         if not f.exists():
             continue
@@ -58,9 +77,10 @@ def appliquer_style_video(w):
         inconnues = [k for k in sv if k not in STYLE and not k.startswith("_")]
         if inconnues:
             raise ValueError(f"STYLE_VIDEO_CLE_INCONNUE {', '.join(inconnues)} dans {f} (clés de style.json : {', '.join(k for k in STYLE if not k.startswith('_'))})")
-        for k in ("format",):
+        for k in ("format", "youtube"):
             if k in sv:
-                raise ValueError(f"STYLE_VIDEO_CLE_INTERDITE {k} dans {f} : le format de la vidéo ne change pas")
+                raise ValueError(f"STYLE_VIDEO_CLE_INTERDITE {k} dans {f} : le format de la vidéo ne change pas"
+                                 " (vidéo YouTube : format.py de la brique rendu)")
         couches.append((f, sv))
     if not couches:
         os.environ.pop("STYLE_VIDEO", None)

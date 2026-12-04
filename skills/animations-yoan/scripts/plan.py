@@ -273,6 +273,7 @@ def resoudre(w, commande=False):
     tl["_prep"] = str(w)
     VT.COMMANDE = commande
     VT.ECRAN_PARTAGE = ecran_partage(w)
+    VT.YOUTUBE = youtube(w)
     for x in ("edl.json", "words.cut.json"):
         if not (w / x).exists(): raise PlanFaux(f"COUPES_INTROUVABLES : {x} manque (couper-silences d'abord).")
     edl = json.loads((w / "edl.json").read_text()); wc = json.loads((w / "words.cut.json").read_text())
@@ -291,7 +292,37 @@ def resoudre(w, commande=False):
         if VT.ECRAN_PARTAGE:
             f2, a2 = contraintes_ecran_partage(res)
             fautes += f2; avert += a2
+        if VT.YOUTUBE:
+            fautes += contraintes_youtube(res)
     return res, fautes, avert, tl
+
+
+# ------------------------------------------------------------------------------------------------ vidéo YouTube
+def youtube(w):
+    """Vidéo YouTube horizontale (format.json, écrit par format.py de la brique rendu) : 1920 x 1080, style décliné
+    (clé « youtube » de style.json, appliquée par style_video)."""
+    import style as _style
+    try:
+        return _style.format_youtube(w)
+    except ValueError as e:
+        raise PlanFaux(str(e))
+
+
+YOUTUBE_SANS = {
+    "hook": "pas de titre derrière la tête en YouTube : la vidéo s'ouvre sur lui qui parle (le titre et la miniature de "
+            "YouTube font l'accroche) ; s'il veut un titre à l'ouverture, un plein écran à mots court",
+    "cta": "pas de CTA au-dessus de la tête en YouTube (il le dit à voix haute ; l'écran de fin se règle sur YouTube)",
+    "demi_ecran": "pas de demi-écran en YouTube (dessiné pour le 9:16) ; un plan filmé en plus ou un plein écran à mots",
+    "mot_derriere": "pas de mot derrière la tête en YouTube (dessiné pour le 9:16)",
+    "motion": "les gabarits de motion sont dessinés pour le 9:16 : en YouTube, un plein écran à mots ou une animation sur "
+              "mesure en 1920 x 1080",
+}
+
+
+def contraintes_youtube(res):
+    """Ce qui n'est pas décliné en 16:9 : refusé avec la raison et ce qu'on pose à la place. Les coupes peuvent rester
+    visibles (coupes franches, normales sur YouTube : VT.YOUTUBE dans le validateur)."""
+    return [f"{r['_nom']} : {YOUTUBE_SANS[r['type']]} ; enlève-le" for r in res["elements"] if r["type"] in YOUTUBE_SANS]
 
 
 # ------------------------------------------------------------------------------------------------ écran partagé

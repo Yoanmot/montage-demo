@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rendu as R   # noqa: E402  (même dossier : le plan caméra et les masques viennent du rendu, pas d'une copie)
 
-FPS, BW, BH = R.FPS, R.BASE_W, R.BASE_H
+FPS, BW, BH = R.FPS, R.BASE_W, R.BASE_H   # 1080 x 1920 ; 1920 x 1080 en YouTube (format.json, posé dans main)
 DECALAGE_DEFAUT = 15      # images après le dernier élément calé d'un calque : son apparition est finie (0,5 s)
 MAX_CONSEILLE = 12
 TRAVAUX = 4               # prises d'images HyperFrames en parallèle (un Chrome chacune)
@@ -268,8 +268,8 @@ def coupe_lignes(draw, texte, police, largeur, max_lignes):
 
 def planche_png(vignettes, titre, biblio, out, C=None):
     from PIL import Image, ImageDraw
-    COL, TW, G = 4, 420, 36
-    TH = TW * 16 // 9
+    COL, TW, G = (4, 420, 36) if BH >= BW else (3, 640, 36)   # vignettes verticales, ou 16:9 en YouTube
+    TH = TW * BH // BW
     P = polices(biblio, C)
     f_titre, f_aide, f_num, f_temps, f_mots, f_ligne = P(56, 800), P(30, 500), P(44, 800), P(30, 700), P(27, 600), P(27, 450)
     mesure = ImageDraw.Draw(Image.new("RGB", (10, 10)))
@@ -314,7 +314,7 @@ def planche_html(vignettes, titre, out):
     cartes = []
     for v in vignettes:
         b = io.BytesIO()
-        Image.open(v["fichier"]).convert("RGB").resize((540, 960), Image.LANCZOS).save(b, "JPEG", quality=82)
+        Image.open(v["fichier"]).convert("RGB").resize((BW // 2, BH // 2), Image.LANCZOS).save(b, "JPEG", quality=82)
         src = "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
         cartes.append(f"""<figure><div class="img"><img src="{src}" alt="moment {v['numero']}"><span class="num">{v['numero']}</span></div>
 <figcaption><p class="t">{v['minutage']}</p><p class="m">« {esc(v['texte'])} »</p><p class="l">{esc(v['ligne'])}</p></figcaption></figure>""")
@@ -324,7 +324,7 @@ def planche_html(vignettes, titre, out):
 *{{box-sizing:border-box}}body{{margin:0;background:var(--fond);color:var(--texte);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;padding:24px 16px 48px}}
 header{{max-width:1500px;margin:0 auto 24px}}h1{{font-size:clamp(24px,4vw,36px);margin:0 0 8px;line-height:1.15}}header p{{margin:0;color:var(--doux)}}
 main{{max-width:1500px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:28px 20px}}
-figure{{margin:0}}.img{{position:relative;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#000}}
+figure{{margin:0}}.img{{position:relative;aspect-ratio:{BW}/{BH};border-radius:10px;overflow:hidden;background:#000}}
 .img img{{width:100%;height:100%;object-fit:cover;display:block}}
 .num{{position:absolute;top:10px;left:10px;width:52px;height:52px;border-radius:50%;background:var(--orange);color:var(--fond);font-weight:800;font-size:28px;display:flex;align-items:center;justify-content:center}}
 figcaption p{{margin:8px 0 0}}.t{{color:var(--orange);font-weight:700}}.m{{font-weight:600}}.l{{color:var(--doux)}}
@@ -343,11 +343,13 @@ def main():
     info = R.lit_json(w / "info.json", 3, "INFO")
     if not R.video_de(w, info).exists():
         R.echec(2, f"VIDÉO_INTROUVABLE : {info.get('video')}")
+    global BW, BH
+    BW, BH = R.regler_definition(w)
     ff, node, biblio = R.trouve_ffmpeg(), R.trouve_node(), R.bibliotheque()
     C = R.constantes(node, biblio, w)
     total = int(R.lit_json(w / "edl.json", 3, "COUPES")["segments"][-1]["outOutF"])
     W0, H0 = int(info["largeur"]), int(info["hauteur"])
-    OW, OH = BW, BH   # comme le rendu : toujours 1080 x 1920
+    OW, OH = BW, BH   # comme le rendu : 1080 x 1920, ou 1920 x 1080 en YouTube
 
     # couches : celles de planche.json, sinon tout ce qui est préparé dans le dossier (ce que le rendu posera)
     brute = R.lit_json(w / "planche.json", 3, "PLANCHE") if (w / "planche.json").exists() else {}

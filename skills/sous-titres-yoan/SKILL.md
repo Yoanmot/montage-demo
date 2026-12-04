@@ -44,6 +44,11 @@ Ce qui reste possible quand il le demande :
 - Pas de sous-titres pendant le titre du hook, un plein écran à mots ou le CTA ; ils restent pendant les demi-écrans,
   les gabarits sur la caméra et les gabarits en plein écran (en haut). Pas de crochets sur un plan filmé en plus.
 
+## Vidéo YouTube (`format.json` dans le dossier)
+Même police et même arrivée, mais en bas et centrés : Inter 56 px dans un bloc de 1400 px, posé à 96 px du bord bas
+(`sousTitres.bas` : le bloc se pose par le bas, une ligne ou deux), clé `youtube` de `style.json`. Une demande pour la
+vidéo passe par-dessus comme d'habitude.
+
 ## Le style de cette vidéo (`style-video.json`)
 Ce style est le défaut. Une demande pour **cette vidéo** s'écrit dans `<nom>-montage/style-video.json`, clé `style`
 (mêmes noms que `animations-yoan/moteur/style/style.json`, seules les valeurs qui changent), puis `preparer` et l'aperçu.

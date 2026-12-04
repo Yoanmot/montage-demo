@@ -202,6 +202,8 @@ const resserre = (id, T) => resserreJs(id, T, ST.crochet.D);
 // (comme la transcription). Crochets autour du doré : seulement si sousTitres.crochets.afficher (faux par défaut depuis
 // le 2026-11-30 ; vrai dans style-video.json quand Yoan les demande), et jamais si le calque ou le groupe les retire.
 const CASSE = { minuscules: 'lowercase', capitales: 'uppercase', texte: 'none' };
+// sousTitres.bas (vidéo YouTube, clé « youtube » de style.json) : le bloc se pose par le bas (px du bord bas de l'image au
+// bas de la dernière ligne), une ligne ou deux ; sans « bas » : par le haut (sousTitres.top), comme toujours.
 export function sousTitres(gs, p = 's', o = {}) {
   const Cr = ST.crochet, avecCrochets = o.crochets ?? STS.crochets.afficher ?? true;
   const casse = CASSE[STS.casse ?? 'capitales'];
@@ -214,7 +216,7 @@ export function sousTitres(gs, p = 's', o = {}) {
   const arrivee = (cible, t0) => `tl.fromTo('${cible}', { opacity: 0, filter: 'blur(${E.flou}px)'${deX} }, { opacity: 1, filter: 'blur(0px)'${versX}, duration: ${E.duree}, ease: '${E.courbe}', immediateRender: false }, ${t0});\n`;
   const poidsST = POLICES[STS.police].poids || 900;
   let css = `
-.grp{position:absolute;left:${STS.gauche}px;top:${ST.top}px;width:${STS.largeur}px;text-align:center;opacity:0;z-index:${STS.z};
+.grp{position:absolute;left:${STS.gauche}px;${STS.bas != null ? `bottom:${STS.bas}px` : `top:${ST.top}px`};width:${STS.largeur}px;text-align:center;opacity:0;z-index:${STS.z};
   font-family:'${POLICES[STS.police].family}';font-weight:${poidsST};font-size:${ST.taille}px;line-height:${ST.lh};color:${STS.couleur ?? S.blanc};text-transform:${casse};
   text-shadow:${STS.ombre};}
 .m{display:none;opacity:0;margin:0 ${STS.espace}em;}
@@ -301,7 +303,7 @@ function sousTitresFort(g, id) {
   lignes.forEach((l, li) => {
     const ws = l.map((m) => m[0].replace(/[.,;:!?]+$/, ''));
     const larg = ws.reduce((a, w) => a + largeurSatoshi(w, T, ls) + 2 * esp, 0);
-    const x0 = 540 - larg / 2, top = AF.top + li * T * lh;
+    const x0 = W / 2 - larg / 2, top = AF.top + li * T * lh;
     const e0 = encre(ws[0], T, lh, ls), e1 = encre(ws[ws.length - 1], T, lh, ls);
     ix0 = Math.min(ix0, x0 + esp + e0.gauche); ix1 = Math.max(ix1, x0 + larg - esp - e1.droite);
     const hauts = ws.map((w) => encre(w, T, lh, ls)), bas = Math.min(...hauts.map((e) => e.bas));

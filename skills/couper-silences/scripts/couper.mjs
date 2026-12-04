@@ -8,11 +8,18 @@
 //   node couper.mjs suivre <dossier>               reprend l'attente d'une transcription pas finie
 //   node couper.mjs compiler <dossier> [rythme]    compile cuts.json (rythme : normal | serre | tres-serre), affiche le discours final
 //   node couper.mjs sans-parole <vidéo>            vidéo sans voix : toute la vidéo gardée, sans coupe ni transcription
+//   node couper.mjs assembler <sortie> <rush1> <rush2> [...] [--reencoder]
+//                                                  plusieurs rushs face caméra (un vlog en plusieurs prises) mis bout à
+//                                                  bout dans l'ordre donné, en une vidéo à transcrire ensuite comme une
+//                                                  seule : sans réencodage quand les rushs ont le même format (même
+//                                                  appareil, mêmes réglages) ; sinon refus, ou --reencoder (ProRes 422 HQ,
+//                                                  au cadre et à la cadence du premier rush, son en PCM 48 kHz)
 //
 // Base de temps : toujours 30 images par seconde (vidéo de 60 i/s ou à cadence variable comprise : la coupe la remet
 // à 30 i/s, la brique rendu aussi). Une vidéo HDR est acceptée : la brique rendu la convertit.
 // Codes de sortie : 0 ok · 2 fichier introuvable · 3 code manquant · 4 code refusé · 5 erreur serveur
-//                   6 réseau · 7 outil vidéo manquant · 8 coupes refusées · 10 pas encore fini
+//                   6 réseau · 7 outil vidéo manquant · 8 coupes refusées · 9 rushs de formats différents (assembler)
+//                   10 pas encore fini
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -235,6 +242,63 @@ async function cmdSansParole(video) {
   say(`PRÊT_SANS_PAROLE dossier=${w} : ${N} images (${(N / FPS).toFixed(1)} s) gardées sans coupe, ${avecSon ? 'son d\'origine gardé' : 'pas de son (silence)'}.`);
 }
 
+// Plusieurs rushs face caméra en une vidéo (vlog tourné en plusieurs prises). Le montage se fait ensuite sur elle comme
+// sur une seule rush (transcrire, compiler...). Même format partout : concaténation sans réencodage (l'image reste
+// celle de l'appareil ; le rendu ne l'encode qu'une fois). Formats différents : refusé, sauf --reencoder (un encodage
+// intermédiaire quasi sans perte, ProRes 422 HQ, dit à l'écran).
+function formatRush(ffprobe, f) {
+  const j = JSON.parse(execFileSync(ffprobe, ['-v', 'error', '-show_entries',
+    'stream=codec_type,codec_name,width,height,pix_fmt,r_frame_rate,sample_rate,channels,color_transfer:stream_side_data=rotation:format=duration',
+    '-of', 'json', f], { encoding: 'utf8' }));
+  const v = j.streams.find((x) => x.codec_type === 'video'), a = j.streams.find((x) => x.codec_type === 'audio');
+  if (!v) fail(2, `RUSH_SANS_IMAGE : ${f}`);
+  if (!a) fail(2, `RUSH_SANS_SON : ${f} (une face caméra a sa voix)`);
+  const rot = v.side_data_list?.find((d) => 'rotation' in d)?.rotation || 0;
+  return { cle: [v.codec_name, v.width, v.height, v.pix_fmt, v.r_frame_rate, rot, v.color_transfer ?? '', a.codec_name, a.sample_rate, a.channels].join('|'),
+    largeur: Math.abs(rot) % 180 === 90 ? v.height : v.width, hauteur: Math.abs(rot) % 180 === 90 ? v.width : v.height,
+    duree: +j.format.duration };
+}
+
+async function cmdAssembler(args) {
+  const reenc = args.includes('--reencoder');
+  const [sortie, ...rushs] = args.filter((x) => x !== '--reencoder');
+  if (!sortie || rushs.length < 2) fail(1, 'Usage : couper.mjs assembler <sortie> <rush1> <rush2> [...] [--reencoder]');
+  for (const r of rushs) if (!fs.existsSync(r)) fail(2, `VIDÉO_INTROUVABLE : ${r}`);
+  const out = path.resolve(sortie);
+  if (rushs.some((r) => path.resolve(r) === out)) fail(2, `SORTIE_INVALIDE : ${out} est un des rushs`);
+  const ffmpeg = tool('ffmpeg'), ffprobe = tool('ffprobe');
+  const fm = rushs.map((r) => formatRush(ffprobe, r));
+  const pareil = fm.every((f) => f.cle === fm[0].cle);
+  if (!pareil && !reenc) {
+    fail(9, `ASSEMBLAGE_FORMATS_DIFFERENTS : ${rushs.map((r, i) => `${path.basename(r)} (${fm[i].largeur}x${fm[i].hauteur})`).join(', ')} `
+      + "n'ont pas le même format : relance avec --reencoder (un encodage intermédiaire quasi sans perte).");
+  }
+  const tmp = `${out}.partiel${path.extname(out) || '.mov'}`;
+  fs.rmSync(tmp, { force: true });
+  let r;
+  if (pareil) {
+    const liste = `${out}.liste.txt`;
+    ecrire(liste, rushs.map((x) => `file '${path.resolve(x).replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+    r = spawnSync(ffmpeg, ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', liste,
+      '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy', '-movflags', '+faststart', tmp], { encoding: 'utf8' });
+    fs.rmSync(liste, { force: true });
+  } else {
+    const { largeur: L, hauteur: H } = fm[0];
+    const ent = rushs.flatMap((x) => ['-i', x]);
+    const g = rushs.map((_, i) => `[${i}:v:0]scale=${L}:${H}:force_original_aspect_ratio=increase,crop=${L}:${H},setsar=1,fps=${FPS},format=yuv422p10le[v${i}];`
+      + `[${i}:a:0]aresample=48000,aformat=channel_layouts=stereo[a${i}]`).join(';')
+      + `;${rushs.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${rushs.length}:v=1:a=1[v][a]`;
+    say(`Formats différents : je les remets au format du premier rush (${L}x${H}, ${FPS} i/s), un encodage quasi sans perte.`);
+    r = spawnSync(ffmpeg, ['-nostdin', '-v', 'error', '-y', ...ent, '-filter_complex', g, '-map', '[v]', '-map', '[a]',
+      '-c:v', 'prores_ks', '-profile:v', '3', '-c:a', 'pcm_s16le', tmp], { encoding: 'utf8' });
+  }
+  if (r.status !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); fail(7, `ASSEMBLAGE_RATÉ : ${(r.stderr || '').trim().slice(-400)}`); }
+  const total = fm.reduce((a, f) => a + f.duree, 0), d = formatRush(ffprobe, tmp).duree;
+  if (Math.abs(d - total) > 0.5 * rushs.length) { fs.rmSync(tmp, { force: true }); fail(7, `ASSEMBLAGE_RATÉ : ${d.toFixed(1)} s pour ${total.toFixed(1)} s de rushs.`); }
+  fs.renameSync(tmp, out);
+  say(`PRÊT_ASSEMBLÉ video=${out} : ${rushs.length} rushs, ${d.toFixed(1)} s, ${pareil ? 'sans réencodage' : 'réencodé en ProRes 422 HQ'}. Transcris maintenant cette vidéo.`);
+}
+
 const [commande, a1, a2] = process.argv.slice(2);
 switch (commande) {
   case 'code': await cmdCode(a1); break;
@@ -242,5 +306,6 @@ switch (commande) {
   case 'suivre': await cmdSuivre(a1); break;
   case 'compiler': await cmdCompiler(a1, a2 || 'serre'); break;
   case 'sans-parole': await cmdSansParole(a1); break;
-  default: say('Usage : couper.mjs code <code> | transcrire <vidéo> | suivre <dossier> | compiler <dossier> [rythme] | sans-parole <vidéo>'); process.exit(1);
+  case 'assembler': await cmdAssembler(process.argv.slice(3)); break;
+  default: say('Usage : couper.mjs code <code> | transcrire <vidéo> | suivre <dossier> | compiler <dossier> [rythme] | sans-parole <vidéo> | assembler <sortie> <rush1> <rush2> [...]'); process.exit(1);
 }
