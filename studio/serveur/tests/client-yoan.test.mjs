@@ -42,7 +42,10 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
   assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "ecran_partage", "formats", "galerie_analyse", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
-    "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "zernio"]);
+    "monteur", "planning_programmes", "polices_locales", "port", "prenom", "racine", "rangement", "reels_essai", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "veille_comptes", "zernio"]);
+  // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.
+  assert.deepEqual(r.veille_comptes, { fichier: "veille/comptes.json" });
+  assert.deepEqual(y.veille_comptes, { depot: "git@github.com:Yoanmot/head-of-content.git", cle_ssh: "~/.ssh/studio_veille_yoan", fichier: "veille/selection.json", format: "selection" });
   // Reconnaissance au rangement (29/11/2026) : début de la vidéo et part du texte entendue chez Yoan ; Romain comme avant.
   // 30/11/2026 : indices (plan, morceaux courts, voisins, demander plutôt que la Galerie) et délai des arrivées en retard.
   assert.deepEqual(r.rangement, { ecoute_s: null, couverture: false, indices: false, retard_h: 24 });

@@ -363,6 +363,32 @@ EOF_PLIST
 }
 
 # Ce que la mise à jour rattrape sur une installation existante (une ligne par changement, rien sinon).
+# La clé de la liste des comptes de la veille (page Paramètres), pour un client dont la liste vit dans un autre dépôt
+# (« veille_comptes.depot » et « .cle_ssh » : studio de Yoan). Clé de déploiement en écriture limitée à ce dépôt, créée
+# sur ce Mac si elle manque, jamais affichée (seule sa partie publique l'est, pour la déclarer sur GitHub).
+# $1 = creer | verifier. Sortie : RIEN | ABSENTE | CREEE <pub> | OK | REFUSEE <pub> | ECHEC <raison>
+cle_veille() {
+  [ -n "${CLIENT_VEILLE_DEPOT:-}" ] && [ -n "${CLIENT_VEILLE_CLE:-}" ] || { echo RIEN; return 0; }
+  local cle="$CLIENT_VEILLE_CLE" creee=""
+  if [ ! -f "$cle" ]; then
+    [ "$1" = creer ] || { echo ABSENTE; return 0; }
+    mkdir -p "$(dirname "$cle")" && chmod 700 "$(dirname "$cle")"
+    ssh-keygen -q -t ed25519 -N "" -C "mac-$CLIENT_ID-veille-comptes" -f "$cle" >/dev/null 2>&1 || { echo "ECHEC ssh-keygen"; return 0; }
+    chmod 600 "$cle"; creee=1
+  fi
+  # Droit d'écriture, sans rien envoyer : un envoi à blanc d'un enregistrement vide (GitHub refuse la connexion d'envoi
+  # à une clé inconnue ou en lecture seule).
+  local d essai
+  d="$(mktemp -d)"
+  essai="$(cd "$d" && git init -q . && git -c user.name=essai -c user.email=essai@exemple.invalid commit -q --allow-empty -m essai \
+    && GIT_SSH_COMMAND="ssh -i \"$cle\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=10" \
+       git push --dry-run -q "$CLIENT_VEILLE_DEPOT" HEAD:refs/heads/studio-essai-ecriture 2>&1; echo "CODE=$?")"
+  rm -rf "$d"
+  if echo "$essai" | grep -q "CODE=0"; then echo OK
+  elif [ -n "$creee" ]; then echo "CREEE $(cat "$cle.pub" 2>/dev/null)"
+  else echo "REFUSEE $(cat "$cle.pub" 2>/dev/null)"; fi
+}
+
 cmd_rattraper() {
   [ -z "$CLIENT_ERREUR" ] || { echo "RATTRAPAGE_IMPOSSIBLE client : $CLIENT_ERREUR"; return 0; }
   local r
@@ -388,6 +414,12 @@ cmd_rattraper() {
     POSEE*) echo "RATTRAPAGE connexion-claude : date de pose notée (${r#POSEE }, d'après le fichier du jeton)";;
     DEJA|RIEN) ;;
     *) echo "RATTRAPAGE_IMPOSSIBLE connexion-claude : $(echo "$r" | tail -1 | cut -c1-120)";;
+  esac
+  r="$(cle_veille creer 2>&1)"
+  case "$r" in
+    CREEE*) echo "RATTRAPAGE cle-veille : clé de la liste des comptes créée ; à déclarer par Yoan sur $CLIENT_VEILLE_DEPOT (clé de déploiement, écriture) : ${r#CREEE }";;
+    ECHEC*) echo "RATTRAPAGE_IMPOSSIBLE cle-veille : ${r#ECHEC }";;
+    *) ;;
   esac
   r="$(identite_git 2>&1)"
   case "$r" in
@@ -562,6 +594,17 @@ EOF_REG
       ok "studio-hoc droit d'écriture"
     fi
   fi
+
+  # La liste des comptes de la veille (page Paramètres), quand elle vit dans un autre dépôt : sa clé à elle.
+  local cv; cv="$(cle_veille creer 2>&1)"
+  case "$cv" in
+    OK) ok "cle-veille la liste des comptes de la veille peut être changée depuis ce Mac";;
+    CREEE*) installe "cle-veille clé de la liste des comptes créée"
+      a_faire "CLE_VEILLE Yoan doit déclarer cette clé sur $CLIENT_VEILLE_DEPOT (clé de déploiement, écriture). Clé publique : ${cv#CREEE }";;
+    REFUSEE*) a_faire "CLE_VEILLE Yoan doit déclarer cette clé sur $CLIENT_VEILLE_DEPOT (clé de déploiement, écriture). Clé publique : ${cv#REFUSEE }";;
+    ECHEC*) echec "cle-veille : ${cv#ECHEC }";;
+    *) ;;
+  esac
 
   # Dossier des vidéos
   local MEDIA
@@ -773,6 +816,14 @@ cmd_verifier() {
   DEPOT="$(studio_chemin "$(studio_conf depot_hoc "$STUDIO_HOME/head-of-content")")"
   if [ -d "$DEPOT/.git" ]; then okv "studio-hoc copie de travail présente"
   else afv "studio-hoc : copie de travail absente (clé du Mac à ajouter par Yoan, puis relancer installer.sh)"; fi
+  local cv; cv="$(cle_veille verifier 2>&1)"
+  case "$cv" in
+    OK) okv "studio-cle-veille la liste des comptes de la veille peut être changée depuis ce Mac";;
+    ABSENTE) afv "CLE_VEILLE clé de la liste des comptes absente (relancer installer.sh)";;
+    REFUSEE*) afv "CLE_VEILLE Yoan doit déclarer cette clé sur $CLIENT_VEILLE_DEPOT (clé de déploiement, écriture) : ${cv#REFUSEE }";;
+    RIEN) ;;
+    *) kov "studio-cle-veille : $cv";;
+  esac
 
   if [ -n "${STUDIO_SANS_CLAUDE:-}" ]; then
     okv "studio-claude session d'essai sautée (test)"

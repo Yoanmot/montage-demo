@@ -31,6 +31,9 @@
 #   CLIENT_POLICES   polices que le dépôt public ne peut pas contenir (licence), une par ligne « nom<TAB>fichier source » :
 #                    polices_locales du fichier ({ "<nom>.woff2": "<fichier chez le client>" }), posées par
 #                    studio_poser_polices dans <racine>/studio/polices/ (servies par le studio, repli du thème sinon)
+#   CLIENT_VEILLE_DEPOT, CLIENT_VEILLE_CLE  dépôt et clé SSH de la liste des comptes de la veille quand elle vit dans un
+#                    autre dépôt (« veille_comptes.depot » et « .cle_ssh », studio de Yoan) ; vides sinon (Romain : sa liste est
+#                    dans le dépôt de son head of content, aucune clé de plus)
 #   CLIENT_SIMULATION_FORCEE  1 si simulation_forcee est vrai (installation d'essai : rien ne peut partir sur
 #                    Instagram, aucune clé de publication ; voir demarrer.sh, cles.sh, verifier.sh)
 #   CLIENT_STATS_REELLES  le compte de zernio.py (COMPTES) dont une installation d'essai lit les vrais chiffres, ou vide :
@@ -133,6 +136,8 @@ v = {
     "CLIENT_MONTEUR": g("monteur", defaut="monteur"),
     "CLIENT_PREVENIR": ("Envoie un message à %s." % contact) if contact else "",
     "CLIENT_SIMULATION_FORCEE": "1" if c.get("simulation_forcee") is True else "",
+    "CLIENT_VEILLE_DEPOT": (g("veille_comptes", "depot", defaut="") or "") if isinstance(c.get("veille_comptes"), dict) else "",
+    "CLIENT_VEILLE_CLE": deplier(g("veille_comptes", "cle_ssh", defaut="") or "") if isinstance(c.get("veille_comptes"), dict) else "",
     "CLIENT_STATS_REELLES": (lambda x: x if isinstance(x, str) and x.isalnum() else "")(g("stats_reelles", "compte", defaut="")),
     "CLIENT_POLICES": "\n".join("%s\t%s" % (n, deplier(src)) for n, src in sorted((c.get("polices_locales") or {}).items())
         if isinstance(src, str) and src and all(ch.isalnum() or ch in "._-" for ch in n) and n[0].isalnum()

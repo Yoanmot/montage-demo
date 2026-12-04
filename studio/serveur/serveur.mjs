@@ -33,6 +33,7 @@ import { dispositionTournage, ecransDuMac, ouvrirFenetre, zoneDeTournage } from 
 import { lireSuivi, ecrireSuivi, verifierArrivees, bulles, suiviPublic, receptionDuPlan, resteARanger, tailleLisible, planEffectif, dejaFilme, lienMindmap } from "./tournage.mjs";
 import { arriveesPertinentes, typeFichier, verrouPris, voixAttendues, NOM_ENREGISTREUR, slugsEcranPartage, sourceEnregistreur, nomICloud } from "../rangement/lib/commun.mjs";
 import { Ressources, ressourcesActives, motParLeServeur } from "./ressources.mjs";
+import { ComptesVeille, comptesVeilleActifs } from "./comptes-veille.mjs";
 import { adresser, clientActif } from "./client.mjs";
 import { formatsDuClient, estVideo } from "../interface/app/formats.js";
 import { vignetteReel, apercuRessource } from "./vignettes.mjs";
@@ -313,6 +314,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   const ressources = new Ressources({ config, journal, cartes: () => [...cartes.values()],
     direct: actionsDirectes ? { env: ENV_DIFFERE, apres: () => envoyerEnFond() } : null });
   const publication = new Publication({ config, file, synchro, journal, etatLocal, ressources });
+  // Paramètres (04/12/2026) : les comptes suivis par la veille, pour un client qui a « veille_comptes ».
+  const comptesVeille = new ComptesVeille({ config, journal, diffuser: (e, d) => diffuser(e, d),
+    direct: actionsDirectes ? { env: ENV_DIFFERE, apres: () => envoyerEnFond() } : null });
   const stats = new Stats({ config, journal });
 
   // ------------------------------------------------------------ SSE
@@ -1060,6 +1064,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // Le dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12) : son nom (« Studio »), pour que les textes
           // disent où enregistrer ses vidéos. Null : Téléchargements et AirDrop (Romain).
           arrivees_icloud: nomICloud(config.arrivees),
+          // La page « Paramètres » (04/12/2026) : seulement pour un client dont la veille a une liste réglable.
+          parametres: comptesVeilleActifs(config),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },
@@ -1771,6 +1777,16 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     // Ressources gratuites (studio de Yoan) : 404 pour un client sans site de ressources. La mise en ligne
     // est faite par le head of content dès qu'une ressource est prête (18/11/2026) ; le studio ne fait que
     // la supprimer, au clic (21/11/2026).
+    // Paramètres : les comptes suivis par la veille (contrat, section 19). 404 pour un client sans ce réglage.
+    if (p[0] === "parametres" && p[1] === "comptes") {
+      if (!comptesVeille.actif()) throw new ErreurStudio("INTROUVABLE", "Cette page n'existe pas.", 404);
+      if (m === "GET" && p.length === 2) return envoyerJson(res, 200, await comptesVeille.vue());
+      if (m === "POST" && p.length === 2) return envoyerJson(res, 200, await comptesVeille.ajouter(corps.compte));
+      if (m === "POST" && p.length === 3 && p[2] === "retirer") return envoyerJson(res, 200, await comptesVeille.retirer(corps.compte));
+      if (m === "POST" && p.length === 3 && p[2] === "oublier") return envoyerJson(res, 200, await comptesVeille.oublier(corps.id));
+      throw new ErreurStudio("INTROUVABLE", "Cette page n'existe pas.", 404);
+    }
+
     if (p[0] === "ressources") {
       ressources.exiger();
       if (m === "GET" && p.length === 1) return envoyerJson(res, 200, await ressources.lister());
@@ -2129,6 +2145,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     rafraichir();
     // Reprise : un fichier entré dans la Galerie sans description (arrêt pendant un rangement) repart dans la file.
     try { if (existe(config.galerie)) apresGalerie(); } catch { /* Galerie illisible */ }
+    // Reprise : une vérification de compte (Paramètres) partie avant un redémarrage est suivie jusqu'à sa réponse.
+    if (comptesVeille.actif() && existe(path.join(config.depot, "outils", "comptes.py"))) comptesVeille.suivre();
     return new Promise((resolve, reject) => {
       serveur.once("error", reject);
       serveur.listen(port, "127.0.0.1", () => resolve(serveur.address()));
@@ -2137,6 +2155,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
 
   async function fermer() {
     ressources.fermer();
+    comptesVeille.arreter();
     arrivees?.arreter();
     clearInterval(periodique);
     clearInterval(ping); clearInterval(veilleChangements);

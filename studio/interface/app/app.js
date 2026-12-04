@@ -77,6 +77,8 @@ class Studio {
 
   monterBarre() {
     this.q(".marque").addEventListener("click", () => this.selectionner({ genre: "accueil" }));
+    // Paramètres (04/12/2026) : un bouton discret en haut à droite, montré seulement si le client a quelque chose à régler.
+    this.q(".param-bouton")?.addEventListener("click", () => this.selectionner({ genre: "transverse", quoi: "parametres" }));
     // Un onglet par format actif (formats.js) : la pastille de couleur du thème, et l'icône du format (que le thème montre
     // ou non). Choix multiple : « Tout » est allumé quand aucun format n'est isolé.
     const barre = this.q(".filtre-format");
@@ -144,7 +146,14 @@ class Studio {
     this._rechargement = setInterval(() => { if (!occupe()) location.reload(); }, 3000);
   }
 
-  toutDessiner() { this.arbre.dessiner(); this.vue.afficher(); this.majChat(); this.dessinerFile(); this.dessinerSync(); this.dessinerAlertes(); this.dessinerConso(); }
+  dessinerBoutonParametres() {
+    const b = this.q(".param-bouton"); if (!b) return;
+    b.hidden = !this.config.parametres;
+    const ici = this.sel.genre === "transverse" && this.sel.quoi === "parametres";
+    if (ici) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+
+  toutDessiner() { this.dessinerBoutonParametres(); this.arbre.dessiner(); this.vue.afficher(); this.majChat(); this.dessinerFile(); this.dessinerSync(); this.dessinerAlertes(); this.dessinerConso(); }
 
   // ---------- Consommation de l'abonnement Claude : une ligne discrète, ambre quand la limite approche ----------
   dessinerConso() {
@@ -216,6 +225,7 @@ class Studio {
     else if (type === "tournages") { this.tournages = d.tournages || []; this.arbre.dessiner(); this.vue.transverseChangee(); }
     else if (type === "changements") { this.changements = d.changements || null; this.majChat(); if (this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.transverseChangee(); }
     else if (type === "galerie") { this.vue.galerieChangee(d); }
+    else if (type === "comptes") { if (this.sel.genre === "transverse" && this.sel.quoi === "parametres") this.vue.parametres.relire(); }
     else if (type === "stats") { this.stats = d; if (this.sel.genre === "accueil") this.vue.transverseChangee(); }
   }
 
@@ -232,7 +242,7 @@ class Studio {
     this.sel = sel;
     const h = sel.genre === "dossier" ? `#/d/${encodeURIComponent(sel.cle)}/${sel.fichier || ""}` : sel.genre === "transverse" ? `#/t/${sel.quoi}${sel.id ? `/${encodeURIComponent(sel.id)}` : ""}` : "#/";
     if (location.hash !== h) history.replaceState(null, "", h);
-    this.arbre.dessiner(); this.vue.afficher(); this.majChat();
+    this.dessinerBoutonParametres(); this.arbre.dessiner(); this.vue.afficher(); this.majChat();
   }
 
   lireAdresse() {

@@ -1,0 +1,58 @@
+/* La page « Paramètres » (04/12/2026) et son bouton dans la barre du haut. Classes « param- » seulement, couleurs et
+   rayons par les variables du thème (clair, sombre, Yoan, Romain) : aucune couleur écrite ici. */
+
+/* Le bouton d'accès : discret, comme la ligne de synchro à côté de lui. */
+.param-bouton { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--rayon-petit); background: transparent; color: var(--encre-2); font: inherit; font-size: 13px; font-weight: 600; }
+.param-bouton[hidden] { display: none; }
+.param-bouton .ico { width: 16px; height: 16px; }
+.param-bouton:hover { background: var(--fond-2); color: var(--encre); }
+.param-bouton:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.param-bouton[aria-current="page"] { color: var(--encre); border-color: var(--trait-fort); }
+@media (max-width: 860px) { .param-bouton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+
+/* La page */
+.param-vue { max-width: 760px; }
+.param-bloc { display: grid; gap: 16px; margin-top: 20px; }
+.param-titre { font-size: 17px; font-weight: 750; line-height: 1.3; color: var(--encre); }
+.param-intro { color: var(--encre-2); font-size: 14.5px; line-height: 1.55; max-width: 62ch; }
+
+.param-ajout { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--surface); }
+.param-label { font-size: 13px; font-weight: 700; color: var(--encre-2); }
+.param-ajout-ligne { display: flex; gap: 8px; flex-wrap: wrap; }
+.param-champ { flex: 1 1 260px; min-width: 0; }
+.param-aide { font-size: 13px; color: var(--encre-3); }
+
+.param-suivi, .param-liste { list-style: none; margin: 0; padding: 0; display: grid; }
+.param-suivi { gap: 8px; }
+.param-ligne { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.param-texte { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.param-texte p { overflow-wrap: anywhere; }
+.param-pseudo { font-weight: 700; color: var(--encre); text-decoration: none; }
+a.param-pseudo:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.param-pseudo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--rayon-mini); }
+.param-etat { font-size: 13.5px; color: var(--encre-2); }
+
+.param-attente, .param-refus { padding: 10px 12px; border-radius: var(--rayon-petit); background: var(--fond-2); }
+.param-signe { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--trait-fort); border-top-color: var(--encre-2); animation: tourne 1.1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .param-signe { animation: none; border-color: var(--encre-3); } }
+.param-refus { background: var(--ambre-pale); }
+.param-ico-refus { flex: none; display: grid; color: var(--ambre); }
+.param-ico-refus .ico { width: 18px; height: 18px; }
+
+.param-liste-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--trait); margin-top: 4px; }
+.param-nombre { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--encre-2); }
+.param-filtre { width: min(240px, 100%); }
+.param-compte { padding: 11px 0; border-bottom: 1px solid var(--trait); }
+.param-qui { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.param-nom { color: var(--encre-2); font-size: 14px; }
+.param-meta { font-size: 13px; color: var(--encre-3); }
+.param-souci { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ambre); font-weight: 600; }
+.param-souci .ico { width: 15px; height: 15px; }
+.param-retirer { flex: none; }
+.param-neuf .param-pseudo { color: var(--vert); }
+.param-confirme { flex-wrap: wrap; }
+.param-confirmation { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--rayon-petit); background: var(--fond-2); font-size: 14px; color: var(--encre); }
+.param-boutons { display: flex; gap: 6px; }
+.param-oui { border-color: var(--rouge); color: var(--rouge); }
+.param-oui:hover:not(:disabled) { background: var(--rouge-pale); border-color: var(--rouge); }
+.param-vide { padding: 14px 0; color: var(--encre-3); font-size: 14px; }
