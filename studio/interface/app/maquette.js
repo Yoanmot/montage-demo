@@ -473,7 +473,8 @@ export function creerApiMaquette() {
     },
     async valider(slug) { await attendre(400); majCarte(parSlug(slug), { stade: "valide", a_toi: false }); return {}; },
     async jour(slug, jour) { await attendre(250); majCarte(parSlug(slug), { jour_prevu: jour || null }); return {}; },
-    async abandonner(slug) { await attendre(250); majCarte(parSlug(slug), { stade: "abandonne", activite: null, a_toi: false }); return {}; },
+    async abandonner(slug) { await attendre(250); const c = parSlug(slug); majCarte(c, { stade: "abandonne", stade_avant: c.stade, activite: null, a_toi: false }); return {}; },
+    async reprendreContenu(slug) { await attendre(250); const c = parSlug(slug); majCarte(c, { stade: c.stade_avant || "valide", stade_avant: null }); return {}; },
     async brief(slug, corps) {
       await attendre(350);
       const c = parSlug(slug); const b = briefDe(c);

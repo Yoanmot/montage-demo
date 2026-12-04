@@ -56,6 +56,7 @@ export function creerApiServeur() {
     valider: (slug) => appel("POST", `/api/cartes/${enc(slug)}/valider`, {}),
     jour: (slug, jour) => appel("POST", `/api/cartes/${enc(slug)}/jour`, { jour: jour || null }),
     abandonner: (slug, raison) => appel("POST", `/api/cartes/${enc(slug)}/abandonner`, raison ? { raison } : {}),
+    reprendreContenu: (slug) => appel("POST", `/api/cartes/${enc(slug)}/reprendre`, {}),
     lancer: (type, slugs) => appel("POST", "/api/actions", { type, slugs }),
     arreterAction: (id) => appel("POST", `/api/actions/${enc(id)}/arreter`, {}),
     chat: (chatId) => appel("GET", `/api/chats/${enc(chatId)}`),

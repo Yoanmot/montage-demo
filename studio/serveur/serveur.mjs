@@ -1381,6 +1381,12 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         rafraichir();
         return envoyerJson(res, 200, { etat: r.champs.etat || null });
       }
+      // Un contenu mis de côté revient là où il en était (l'outil garde le statut d'avant).
+      if (m === "POST" && p[2] === "reprendre") {
+        await outilClic("etat.py", ["reprendre", slug], "reprendre");
+        rafraichir();
+        return envoyerJson(res, 200, {});
+      }
       if (m === "POST" && p[2] === "abandonner") {
         const raison = texteCourt(corps.raison, 20000);
         await outilClic("etat.py", ["abandonner", slug, ...(raison ? ["--raison", raison] : [])], "abandonner");

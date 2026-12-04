@@ -235,7 +235,17 @@ export class Vue {
   }
 
   reglages(c) {
-    if (["programme", "publie", "abandonne"].includes(c.stade)) return null;
+    if (c.stade === "abandonne") {
+      // Mis de côté : il revient là où il en était, ses fichiers n'ont jamais bougé.
+      const reprendre = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("fleche")}<span>Reprendre</span>` });
+      reprendre.addEventListener("click", async () => {
+        reprendre.disabled = true;
+        try { await this.api.reprendreContenu(c.slug); annoncer("C'est repris : il revient là où tu l'avais laissé."); }
+        catch (e) { annoncer(e.message, "erreur"); reprendre.disabled = false; }
+      });
+      return el("div", { class: "vue-reglages" }, reprendre);
+    }
+    if (["programme", "publie"].includes(c.stade)) return null;
     // Lot 10 : plus de « Jour prévu » ici. Le jour et l'heure se choisissent à la fin, au moment de poster.
     const z = el("div", { class: "vue-reglages" });
     const cote = el("button", { class: "bouton bouton-discret bouton-petit", type: "button", html: `${icone("ecarter")}<span>Mettre de côté</span>` });

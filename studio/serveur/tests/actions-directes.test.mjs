@@ -102,6 +102,7 @@ test("clics mécaniques : même outil, enregistré tout de suite, sans tirer ava
     ["POST", `/api/cartes/${SLUG}/jour`, { jour: "2026-12-02" }, ["etat.py", ["jour", SLUG, "2026-12-02", "--pousser"]]],
     ["POST", `/api/cartes/${SLUG}/accroche`, { n: 2 }, ["brief.py", ["accroche", SLUG, "2", "--pousser"]]],
     ["POST", `/api/cartes/${SLUG}/abandonner`, { raison: "pas maintenant" }, ["etat.py", ["abandonner", SLUG, "--raison", "pas maintenant", "--pousser"]]],
+    ["POST", `/api/cartes/${SLUG}/reprendre`, {}, ["etat.py", ["reprendre", SLUG, "--pousser"]]],
   ];
   for (const [meth, chemin, corps, [outil, argv]] of clics) {
     const r = await requete(meth, chemin, corps);
