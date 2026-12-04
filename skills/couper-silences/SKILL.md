@@ -67,7 +67,8 @@ Les coupes sont prêtes. Rends la main à l'agent monteur : la brique rendu fabr
 Ensuite, le monteur refait la vidéo (brique rendu). Rien de tout ça ne renvoie la vidéo au serveur ni ne consomme de crédit.
 
 ### Plusieurs rushs pour une seule vidéo (vlog en plusieurs prises)
-Avant de transcrire : `assembler "<sortie>.mov" "<rush 1>" "<rush 2>" ...` les met bout à bout dans l'ordre donné, sans
+Avant de transcrire : `assembler "<dossier face>/<slug>-coupe-assemble.mov" "<rush 1>" "<rush 2>" ...` (le nom de sortie
+doit contenir « -coupe » : sans ça, le studio la prendrait pour un rush de plus) les met bout à bout dans l'ordre donné, sans
 réencodage quand ils viennent du même appareil avec les mêmes réglages (`PRÊT_ASSEMBLÉ video=...`). Formats
 différents : `ASSEMBLAGE_FORMATS_DIFFERENTS` (code 9) ; relance avec `--reencoder` (ProRes 422 HQ au cadre et à la
 cadence du premier rush). Puis `transcrire` sur la vidéo assemblée.

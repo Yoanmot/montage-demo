@@ -150,8 +150,9 @@ change :
   Un nouveau dossier de montage (autre vidéo assemblée) : refais-le.
 - **Plusieurs rushs face caméra** (un vlog tourné en plusieurs prises : le premier message en donne plusieurs) : avant
   de transcrire, mets-les bout à bout dans l'ordre où il les a tournées (l'ordre de leurs noms, qui portent la date,
-  sauf s'il dit autrement) : `node "$SK/couper-silences/scripts/couper.mjs" assembler "<dossier face>/<slug>-assemble.mov"
-  <rush 1> <rush 2> ...` (`PRÊT_ASSEMBLÉ`), puis tout le déroulé sur cette vidéo. `ASSEMBLAGE_FORMATS_DIFFERENTS` (des
+  sauf s'il dit autrement) : `node "$SK/couper-silences/scripts/couper.mjs" assembler "<dossier face>/<slug>-coupe-assemble.mov"
+  <rush 1> <rush 2> ...` (`PRÊT_ASSEMBLÉ` ; le nom porte « -coupe » pour que le studio ne la prenne pas pour un rush),
+  puis tout le déroulé sur cette vidéo : c'est ta vidéo de départ, l'exception à « jamais d'une vidéo déjà fabriquée ». `ASSEMBLAGE_FORMATS_DIFFERENTS` (des
   prises de deux appareils) : relance avec `--reencoder`. Une prise ratée ou en double se coupe ensuite, comme une reprise.
 - **Pas de brief** (« Pas de brief : vidéo tournée au fil de l'eau ») : rien à lire avant les coupes ; tu montes sur ce
   qu'il dit dans ses rushs. Coupes : le début et la fin, les ratés et les redites ; ce qu'il raconte reste entier.
@@ -186,7 +187,8 @@ Chaque brique prépare sa couche sans toucher à la vidéo. On prépare tout ce 
 l'aperçu, puis on fabrique en un seul rendu depuis l'originale.
 
 ### 1. La vidéo
-En mode studio elle t'est donnée. Ne pars **jamais** d'une vidéo déjà fabriquée (`-monte.mp4`, `-coupe.mp4`) : retrouve
+En mode studio elle t'est donnée. Ne pars **jamais** d'une vidéo déjà fabriquée (`-monte.mp4`, `-coupe.mp4`), sauf la
+vidéo assemblée de plusieurs rushs (`<slug>-coupe-assemble.mov`, « Vidéo YouTube ») : retrouve
 l'originale et son dossier `<nom>-montage`.
 
 ### 2. Coupes et transcription (`couper-silences`)

@@ -8,7 +8,7 @@
 //   node couper.mjs suivre <dossier>               reprend l'attente d'une transcription pas finie
 //   node couper.mjs compiler <dossier> [rythme]    compile cuts.json (rythme : normal | serre | tres-serre), affiche le discours final
 //   node couper.mjs sans-parole <vidéo>            vidéo sans voix : toute la vidéo gardée, sans coupe ni transcription
-//   node couper.mjs assembler <sortie> <rush1> <rush2> [...] [--reencoder]
+//   node couper.mjs assembler <sortie> <rush1> <rush2> [...] [--reencoder]   (sortie : <slug>-coupe-assemble.mov)
 //                                                  plusieurs rushs face caméra (un vlog en plusieurs prises) mis bout à
 //                                                  bout dans l'ordre donné, en une vidéo à transcrire ensuite comme une
 //                                                  seule : sans réencodage quand les rushs ont le même format (même
@@ -266,6 +266,9 @@ async function cmdAssembler(args) {
   for (const r of rushs) if (!fs.existsSync(r)) fail(2, `VIDÉO_INTROUVABLE : ${r}`);
   const out = path.resolve(sortie);
   if (rushs.some((r) => path.resolve(r) === out)) fail(2, `SORTIE_INVALIDE : ${out} est un des rushs`);
+  // Le studio tient pour rush original toute vidéo de face/ sans « -monte » ni « -coupe » dans son nom : la vidéo
+  // assemblée porte « -coupe » (« <slug>-coupe-assemble.mov »), sinon elle serait prise pour un rush de plus.
+  if (!path.basename(out).includes('-coupe')) fail(2, `SORTIE_INVALIDE : ${path.basename(out)} : le nom doit contenir « -coupe » (ex. <slug>-coupe-assemble.mov), sinon le studio la prend pour un rush.`);
   const ffmpeg = tool('ffmpeg'), ffprobe = tool('ffprobe');
   const fm = rushs.map((r) => formatRush(ffprobe, r));
   const pareil = fm.every((f) => f.cle === fm[0].cle);
