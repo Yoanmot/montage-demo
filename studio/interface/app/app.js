@@ -372,7 +372,7 @@ class Studio {
     };
     // Relancer : seulement un travail fait par Claude (script, plan de tournage, montage, mise en page) ; les autres
     // se relancent depuis leur bouton, dans le dossier du contenu.
-    const RELANCABLES = new Set(["script", "tournage", "montage", "mise_en_page", "description"]);
+    const RELANCABLES = new Set(["script", "tournage", "montage", "mise_en_page", "description", "declinaisons"]);
     liste.replaceChildren(el("p", { class: "file-tete" }, "Ce qui tourne"),
       ...(pause ? [el("p", { class: "file-pause" }, pause.phrase)] : []),
       ...actives.map((a) => {

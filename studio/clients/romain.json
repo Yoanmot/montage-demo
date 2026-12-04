@@ -38,6 +38,7 @@
   "galerie_sons": true,
   "actions_directes": true,
   "galerie_d_abord": true,
+  "declinaisons": false,
   "arrivees": null,
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },

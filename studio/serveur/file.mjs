@@ -9,11 +9,12 @@ import { attenduPresent, formatDuContenu } from "./attendus.mjs";
 import { dansLePlan } from "../rangement/lib/commun.mjs";
 import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu } from "./lecture.mjs";
 import { contact, clientActif } from "./client.mjs";
+import { messageDeclinaisons } from "./declinaisons.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
 import { messageDescription, ecrireDescriptionDeSession, noterEchecDescription } from "./galerie.mjs";
 import { plansEffectifs, Galerie, dossierGalerie, sonsActifs, resumeSon } from "../rangement/lib/galerie.mjs";
 
-const TYPES_CLAUDE = new Set(["script", "tournage", "montage", "mise_en_page", "description"]);
+const TYPES_CLAUDE = new Set(["script", "tournage", "montage", "mise_en_page", "description", "declinaisons"]);
 // Au plus deux sessions de montage à la fois sur le Mac (celle de la file et une correction de Romain) : un rendu
 // prend tout le processeur, trois en même temps ralentiraient tout le Mac.
 export const MONTAGES_MAX = 2;
@@ -32,6 +33,8 @@ export function chatDeAction(a) {
       return `tournage:${a.lot}`;
     case "description":
       return `galerie:${a.galerie}`;
+    case "declinaisons":
+      return `declinaisons:${a.semaine}`;
     default:
       return null;
   }
@@ -110,6 +113,8 @@ function ligneEcran(config, slug) {
 export function messageAction(a, config) {
   // La description d'un fichier de la Galerie (lot 15) : la consigne et les images (null : le fichier est parti).
   if (a.type === "description") return messageDescription(config, a.galerie);
+  // Les déclinaisons de la semaine (studio de Yoan, 04/12) : les originaux retenus par declinaisons.py choisir.
+  if (a.type === "declinaisons") return messageDeclinaisons(config, a, (s) => titreDe(config, s));
   const titre = a.slug ? titreDe(config, a.slug) : "";
   // Le prénom du client dans les gabarits ({{prenom}}).
   const prenom = (config.client || clientActif()).prenom;
@@ -416,6 +421,19 @@ export class File extends EventEmitter {
     this.actions.push(a);
     this.sauver();
     this.journal("actions_ajoutees", { type: "description", lot: a.lot, n: 1 });
+    setImmediate(() => this.tick());
+    return a;
+  }
+
+  // Les déclinaisons d'une semaine (studio de Yoan, 04/12) : une seule action par semaine, une session pour tous les
+  // originaux retenus.
+  ajouterDeclinaisons(semaine, slugs) {
+    if (this.actions.some((a) => a.type === "declinaisons" && a.semaine === semaine)) return null;
+    const a = { id: this.nouvelId("a"), type: "declinaisons", semaine, slugs: [...slugs], lot: `l-${horodatage()}-${++this.compteur}`,
+      statut: "en_file", cree_le: isoZurich(), debut: null, fin: null, session: null, erreur: null };
+    this.actions.push(a);
+    this.sauver();
+    this.journal("actions_ajoutees", { type: "declinaisons", lot: a.lot, n: 1 });
     setImmediate(() => this.tick());
     return a;
   }

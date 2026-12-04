@@ -453,6 +453,11 @@ export function creerApiMaquette() {
       d.contenus.push(c); emettre("carte", { ...c });
       return { slug };
     },
+    async declinaisonsVues(ids) {
+      let n = 0;
+      for (const p of d.propositions) if (p.declinaison?.nouvelle && ids.includes(p.proposition_id)) { p.declinaison = { ...p.declinaison, nouvelle: false }; emettre("carte", { ...p }); n += 1; }
+      return { vues: n };
+    },
     async mettreDeCote(id) {
       await attendre(250);
       const p = d.propositions.find((x) => x.proposition_id === id);

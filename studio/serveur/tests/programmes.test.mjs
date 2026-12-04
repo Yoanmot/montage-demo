@@ -142,7 +142,7 @@ test("serveur : chez Romain le réglage est faux", async () => {
 
 test("interface : l'arborescence et « Poster » suivent le réglage, l'ancienne liste reste chez Romain", () => {
   const arbre = fs.readFileSync(new URL("../../interface/app/arbre.js", import.meta.url), "utf8");
-  assert.match(arbre, /groupesArbre\(Boolean\(s\.config\?\.planning_programmes\)\)/);
+  assert.match(arbre, /groupesArbre\(Boolean\(s\.config\?\.planning_programmes\), Boolean\(s\.config\?\.declinaisons\)\)/);
   const vue = fs.readFileSync(new URL("../../interface/app/vue.js", import.meta.url), "utf8");
   assert.match(vue, /s\.config\?\.planning_programmes\s*\?\s*this\.bloc\("Déjà programmés", this\.agenda\(/);
   assert.match(vue, /"Rien de programmé\."/, "la liste d'avant reste pour Romain");

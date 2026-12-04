@@ -71,6 +71,9 @@ export function typeDeChat(chatId) {
   // La description d'un fichier de la Galerie (lot 15) : une courte session sans outil, jamais montrée au client.
   m = /^galerie:(\d{8}-\d{6}-[a-z0-9]{4})$/.exec(chatId);
   if (m) return { genre: "galerie", id: m[1] };
+  // Les déclinaisons de la semaine (04/12) : une session du head of content dans le dépôt, lancée par le studio.
+  m = /^declinaisons:(\d{4}-\d{2}-\d{2})$/.exec(chatId);
+  if (m) return { genre: "declinaisons", id: m[1] };
   return null;
 }
 
