@@ -4,13 +4,20 @@ description: >-
   Brique du monteur. Prend soi-même les captures d'écran qu'il demande : une appli de son Mac (Claude, Notes...),
   un site où il est connecté (ChatGPT dans son Chrome), une page publique (un tarif, un site, un article), puis les
   recadre et floute ce qui est privé. Utiliser sur « prends un screen de... », « va sur mon ordi et capture... »,
-  « montre la vraie interface », ou dès qu'un plan montre une interface qui existe (jamais redessinée).
+  « montre la vraie interface », ou dès qu'un plan montre une interface qui existe (jamais redessinée). Jamais pour
+  regarder Instagram (un compte, ses posts, ses carrousels, ses reels) : le head of content les récupère par l'étude.
 ---
 
 # Captures d'écran
 
 `C` = `$SK/capture-ecran/scripts/capture.mjs`. Les fichiers vont dans `<nom>-montage/captures/` (le brut), et l'image
 recadrée qu'on affiche dans `<nom>-montage/animations/images/`.
+
+**Jamais pour regarder Instagram** : ni un compte, ni ses posts, ni ses carrousels, ni ses reels, même s'il
+demande de « les regarder » ou de « les comparer ». Le head of content les récupère sans toucher à son écran
+(`etudier.py demander <compte> --carrousels`, ou `--lien <lien>` pour un post précis), puis lit les images lui-même.
+Ouvrir Instagram dans son Chrome bloque son Mac pendant de longues minutes. Une capture d'Instagram ne se prend que
+pour la poser dans un montage, quand il demande ce plan-là.
 
 ## Choisir
 1. **Une page publique** (pas besoin d'être connecté) : `node "$C" page <adresse> <sortie.png>`. Invisible, ne demande
