@@ -38,11 +38,8 @@
   "galerie_sons": false,
   "actions_directes": false,
   "galerie_d_abord": false,
-<<<<<<< HEAD
   "declinaisons": false,
-=======
   "veille_comptes": null,
->>>>>>> origin/parametres
   "arrivees": null,
   "galerie_types": null,
   "rangement": {
