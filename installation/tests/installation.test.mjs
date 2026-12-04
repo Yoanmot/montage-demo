@@ -660,3 +660,29 @@ test("client.sh : polices locales du client (lot 10) posées dans <racine>/studi
   assert.equal(spawnSync("git", ["ls-files", "--", "*atoshi*.woff2", "*atoshi*.woff", "*atoshi*.ttf", "*atoshi*.otf"], { cwd: DEPOT, encoding: "utf8" }).stdout.trim(), "", "Satoshi n'est pas dans le dépôt");
   fs.rmSync(t, { recursive: true, force: true });
 });
+
+test("studio.sh : clé de la liste des comptes de la veille (liste dans un autre dépôt) créée, partie publique seule montrée ; Romain : rien", () => {
+  const t = tmp();
+  const maison = path.join(t, "maison");
+  fs.mkdirSync(maison);
+  const racine = path.join(t, "racine");
+  const cle = path.join(racine, "ssh", "cle-veille");
+  const fichier = path.join(t, "essai.json");
+  fs.writeFileSync(fichier, JSON.stringify({ id: "essai", racine, config_claude: `${racine}/claude`,
+    veille_comptes: { depot: path.join(t, "absent.git"), cle_ssh: cle, fichier: "veille/selection.json", format: "selection" } }));
+  const env = envDe(maison, { STUDIO_CLIENT: "essai", STUDIO_CLIENT_FICHIER: fichier });
+  let x = bash(path.join(DEPOT, "installation/studio.sh"), ["rattraper"], env);
+  assert.match(x.sortie, /^RATTRAPAGE cle-veille : clé de la liste des comptes créée ; à déclarer par Yoan sur .*absent\.git \(clé de déploiement, écriture\) : ssh-ed25519 \S+ mac-essai-veille-comptes$/m, x.sortie);
+  assert.doesNotMatch(x.sortie, /PRIVATE KEY/);
+  assert.equal((fs.statSync(cle).mode & 0o777).toString(8), "600");
+  // Déjà là : rien de plus à chaque mise à jour (l'installation et la vérification le redisent tant qu'elle n'est pas déclarée).
+  x = bash(path.join(DEPOT, "installation/studio.sh"), ["rattraper"], env);
+  assert.doesNotMatch(x.sortie, /cle-veille/, x.sortie);
+  // Romain : sa liste est dans le dépôt de son head of content, aucune clé de plus.
+  const m2 = path.join(t, "maison-romain");
+  fs.mkdirSync(path.join(m2, ".montage-yoan", "studio"), { recursive: true });
+  x = bash(path.join(DEPOT, "installation/studio.sh"), ["rattraper"], envDe(m2, { STUDIO_CLIENT: "romain" }));
+  assert.doesNotMatch(x.sortie, /cle-veille/, x.sortie);
+  assert.ok(!fs.existsSync(path.join(m2, ".ssh")), "aucune clé créée chez Romain");
+  fs.rmSync(t, { recursive: true, force: true });
+});

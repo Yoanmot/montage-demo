@@ -97,6 +97,11 @@ export function creerApiServeur() {
     reessayer: (slug, plateforme) => appel("POST", "/api/publication/reessayer", { slug, plateforme }),
     poserMot: (slug, ressource) => appel("POST", "/api/publication/poser-mot", { slug, ressource }),
     ressources: () => appel("GET", "/api/ressources"),
+    // Paramètres : les comptes suivis par la veille (contrat, section 19).
+    comptesVeille: () => appel("GET", "/api/parametres/comptes"),
+    ajouterCompteVeille: (compte) => appel("POST", "/api/parametres/comptes", { compte }),
+    retirerCompteVeille: (compte) => appel("POST", "/api/parametres/comptes/retirer", { compte }),
+    oublierVerification: (id) => appel("POST", "/api/parametres/comptes/oublier", { id }),
     supprimerRessource: (slug) => appel("POST", `/api/ressources/${enc(slug)}/supprimer`, {}),
     relierRessource: (contenu, ressource, textes = {}) => appel("POST", "/api/ressources/relier", { contenu, ressource, ...textes }),
     delierRessource: (contenu) => appel("POST", "/api/ressources/delier", { contenu }),
@@ -209,7 +214,7 @@ function envoyerJoint(chatId, fichier, onProgres = () => {}) {
 // Flux d'événements : reconnexion automatique avec attente croissante.
 // À chaque reconnexion, l'appli recharge l'état complet (onConnexion("ok")) pour ne rien rater.
 function ecouterServeur({ onEvenement, onConnexion }) {
-  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "changements", "galerie", "conso", "ping"];
+  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "changements", "galerie", "conso", "comptes", "ping"];
   let source = null; let attente = 1000; let minuteur = null; let ferme = false; let dernierSignal = Date.now();
   let veille = null;
 

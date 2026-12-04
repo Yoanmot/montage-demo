@@ -15,6 +15,7 @@ import { estVideo } from "./formats.js";
 import { planning, lireQuand } from "./programmes.js";
 import { AjoutVideos } from "./ajout.js";
 import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
+import { PageParametres } from "./parametres.js";
 import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids, unites, media as mediaGalerie, titreDe as titreGalerie, nomType as typeGalerie, enAnalyse, dossierICloud } from "./galerie.js";
 
 // Réglages de cet écran retenus par ce Mac (la période du tableau de bord) : le navigateur seulement, rien d'écrit
@@ -66,6 +67,7 @@ export class Vue {
     this.ajoutsPlan = new Map(); // plan -> AjoutGalerie (ajout depuis la page d'un tournage, Galerie d'abord)
     // La Galerie (lot 15) : sa vue, et ce qui reste ouvert d'un affichage à l'autre (sélecteurs, envois d'une slide).
     this.galerie = new VueGalerie(this);
+    this.parametres = new PageParametres(this);
     this.ouvertsGalerie = new Map();   // clé (slide ou plan) -> "selecteur" | "ajout"
     this.ajoutsSlides = new Map();     // `${slug}:${n}` -> AjoutGalerie
   }
@@ -106,6 +108,15 @@ export class Vue {
         return undefined;
       }
       if (sel.quoi === "publier") return this.poser(this.vuePublier());
+      // Paramètres (04/12/2026) : seulement pour un client qui a une liste de comptes réglable.
+      if (sel.quoi === "parametres" && this.studio.config.parametres) {
+        if (!meme) this.poser(el("article", { class: "vue param-vue" }, ...this.entete("Paramètres"), attente("J'ouvre ta liste de comptes")));
+        const vue = await this.parametres.rendre(jeton);
+        if (!vue || jeton !== this.jeton) return undefined;
+        this.poser(vue);
+        if (meme) this.racine.scrollTop = garde;
+        return undefined;
+      }
       return this.poser(this.vueAccueil());
     }
     const c = s.carteSel();
@@ -189,6 +200,8 @@ export class Vue {
     // Les ressources se relisent par leurs outils (et l'aperçu se recharge) : seulement à l'ouverture et
     // après une action, pas à chaque mouvement d'un dossier.
     if (s.sel.quoi === "ressources") return;
+    // Paramètres : relus à l'ouverture, après une action, et quand une vérification de compte revient (événement « comptes »).
+    if (s.sel.quoi === "parametres") return;
     // La Galerie : pas de rechargement pendant une recherche ou un choix en cours (le texte tapé resterait, mais pas
     // le curseur) ; elle se relit au prochain changement.
     if ((s.sel.quoi === "galerie" || s.sel.quoi === "ranger") && this.racine.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;

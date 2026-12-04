@@ -38,7 +38,11 @@
   "galerie_sons": true,
   "actions_directes": true,
   "galerie_d_abord": true,
+<<<<<<< HEAD
   "declinaisons": false,
+=======
+  "veille_comptes": {"fichier": "veille/comptes.json"},
+>>>>>>> origin/parametres
   "arrivees": null,
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },
