@@ -86,7 +86,10 @@ function fabriquer() {
     { proposition_id: "p-03", titre: "Les protéines expliquées avec ta main", format: "carrousel", stade: "proposee", maj: "2026-11-16T09:02:00+01:00",
       angle: "Ton reel sur le petit-déjeuner, repris en 5 images : une paume, un poing, un pouce.",
       source: { type: "declinaison", ref: "proteines-au-petit-dej" }, declinaison_de: "proteines-au-petit-dej",
-      pourquoi_maintenant: "Le reel n'est pas encore sorti : le carrousel peut le suivre de quelques jours." },
+      pourquoi_maintenant: "Le reel n'est pas encore sorti : le carrousel peut le suivre de quelques jours.",
+      // La date conseillée d'une déclinaison (page « Poster » en calendrier : en pointillé, « à poster vers le »).
+      declinaison: { de: "squat-sans-douleur", titre_de: "Le squat sans douleur aux genoux", lien_de: null, chiffres: { vues: 7900, x_vues: 2.5, partages: 41, enregistrements: 120, commentaires: 18, normale_vues: 3100 },
+        garde: "le même geste montré en gros plan, puis l'erreur", poster_vers: j(auj, 6), nouvelle: false } },
     { proposition_id: "p-04", titre: "Ton premier mois de reprise, semaine par semaine", format: "carrousel", stade: "de_cote", maj: "2026-11-14T10:00:00+01:00",
       angle: "Quatre semaines, une image par semaine : ce que tu fais, ce que tu sens, ce qui change.",
       source: { type: "chat", ref: null }, pourquoi_maintenant: "Pour janvier, quand tout le monde reprend." },
@@ -106,6 +109,7 @@ function fabriquer() {
     { slug: "proteines-au-petit-dej", titre: "Des protéines au petit-déj, sans te compliquer", format: "reel", stade: "planche", a_toi: true, jour_prevu: j(lundi, 3) },
     { slug: "mobilite-des-hanches", titre: "Mobilité des hanches en 3 minutes", format: "reel", stade: "monte", jour_prevu: j(lundi, 1) },
     { slug: "combien-de-seances", titre: "Combien de séances par semaine ?", format: "carrousel", stade: "mis_en_page", jour_prevu: j(lundi, 3) },
+    { slug: "mobilite-avant-seance", titre: "5 minutes de mobilité avant ta séance", format: "reel", stade: "monte", jour_prevu: null },
     { slug: "ton-dos-te-dit-merci", titre: "Ton dos te dit merci", format: "reel", stade: "programme", jour_prevu: j(auj, 2), programme_le: `${j(auj, 2)} 18:30` },
     { slug: "tu-ne-progresses-plus", titre: "Pourquoi tu ne progresses plus", format: "reel", stade: "publie", jour_prevu: j(auj, -2), publication_quand: `${j(auj, -2)} 18:30` },
     { slug: "squat-sans-douleur", titre: "Le squat sans douleur aux genoux", format: "reel", stade: "publie", jour_prevu: j(auj, -6), publication_quand: `${j(auj, -6)} 18:30` },
@@ -118,6 +122,9 @@ function fabriquer() {
     ] : []),
   ].map(carte);
   for (const c of contenus) if (c.programme_le) c.publication_quand = c.programme_le;
+  // Où chaque post est parti ou part (lu dans le registre par le vrai serveur).
+  for (const c of contenus) if (c.stade === "publie") c.publication_plateformes = ["instagram"];
+  for (const c of contenus) if (c.stade === "programme") c.publication_plateformes = ["instagram", "tiktok"];
 
   const file = [
     { id: "a-1", type: "script", slug: "mythe-des-10000-pas", lot: "l-1", statut: "en_cours", cree_le: maintenant(), debut: maintenant(), fin: null, session: null, erreur: null },
@@ -219,7 +226,14 @@ export function creerApiMaquette() {
     c.libelle = libelle(c); c.fichiers = fichiersDe(c); c.vignette = vignetteDe(c); c.semaine = c.jour_prevu ? lundiDe(c.jour_prevu) : null;
     emettre("carte", { ...c });
   };
-  const config = { prenom: document.documentElement.dataset.prenom || "Romain", jours_par_defaut: ["mardi", "jeudi", "dimanche"], heures_par_defaut: { reel: "18:30", carrousel: "12:15" } };
+  // La page « Poster » en calendrier : chez le client qui a YouTube (Yoan), ou forcée par ?poster=calendrier (captures du
+  // thème de Romain) ; ?poster=liste garde l'ancienne page.
+  const choixPoster = new URLSearchParams(location.search).get("poster");
+  const config = { prenom: document.documentElement.dataset.prenom || "Romain", jours_par_defaut: ["mardi", "jeudi", "dimanche"], heures_par_defaut: { reel: "18:30", carrousel: "12:15" },
+    poster_calendrier: choixPoster ? choixPoster === "calendrier" : formatsActifs().some((f) => f.id === "youtube") };
+  // Chez Yoan : le lien en clair et les réponses publiques retouchables (comme son vrai studio).
+  if (config.poster_calendrier) Object.assign(config, { lien_en_clair: true, reponses_modifiables: true });
+  let posterFiltres = null;
   let nAction = 10; const recaps = {};
 
   function chatDe(id) { return (d.chats[id] ||= { etat: null, messages: [] }); }
@@ -351,9 +365,26 @@ export function creerApiMaquette() {
       else e.slides_urls = [slide(1, c.titre, "#111111", "#F3F3F3"), slide(2, "Une par semaine", "#F5F3EF", "#151515"), slide(3, "Trois si tu peux", "#F15A24", "#111111")];
       if (!reel) { e.verdict = "ATTENTION"; e.messages = ["Pas de mot en commentaire : personne ne recevra de message automatique. Ça peut partir comme ça."]; }
       if (quand && quand !== "maintenant" && quand.slice(0, 10) < aujourdhui()) { e.verdict = "BLOQUE"; e.messages = ["Cette date est déjà passée : choisis un autre jour."]; }
+      // Page en calendrier : la ressource gratuite et le reel d'essai, comme chez Yoan.
+      if (config.poster_calendrier) {
+        e.plateformes = { tiktok: { possible: true, verdict: "OK", legende: e.legende, legende_source: "instagram", legende_modifiable: true, limite: 2200, interactions: { commentaires: true, duo: true, collage: true }, messages: [] } };
+        e.legende_modifiable = true;
+        if (reel) { e.reel_essai = { choix: null }; e.mot = null; }
+        if (reel && slug === "mobilite-des-hanches") {
+          e.ressource = "grille-mobilite"; e.ressource_titre = "La routine mobilité en une page";
+          e.message_dm = { mot: "HANCHES", message: "Salut [son prénom] ! Voilà la routine promise. Dis-moi comment ça se passe.", a_valider: false, ligne_lien: "Ta routine : ressources.exemple.com/mobilite", max: 600 };
+        }
+      }
       return e;
     });
     recaps[id] = els;
+    if (config.poster_calendrier) {
+      return { recap_id: id, elements: els, limites: { legende: 2200, message: 640, bouton: 20, legende_tiktok: 2200 },
+        ressources: [
+          { slug: "grille-mobilite", titre: "La routine mobilité en une page", mot: "HANCHES", disponible: true, message: "Salut [son prénom] ! Voilà la routine promise.", ligne_lien: "Ta routine : ressources.exemple.com/mobilite", message_max_texte: 600 },
+          { slug: "plan-seances", titre: "Ton plan de séances sur 4 semaines", mot: "SEANCES", disponible: true, message: "Salut [son prénom] ! Ton plan est là.", ligne_lien: "Ton plan : ressources.exemple.com/seances", message_max_texte: 600 },
+        ] };
+    }
     return { recap_id: id, elements: els };
   }
 
@@ -406,7 +437,8 @@ export function creerApiMaquette() {
       // ?conso=1 : la ligne de la limite Claude dans la barre du haut (capture).
       const conso = new URLSearchParams(location.search).get("conso") === "1"
         ? { niveau: "large", phrase: "Claude : 17 % de ta limite de la semaine, remise à zéro samedi vers 20 h", jusqua: new Date(Date.now() + 3 * 864e5).toISOString() } : null;
-      return { conso, cartes: toutes().map((c) => ({ ...c })), a_ranger: d.a_ranger.map((f) => ({ ...f })), file: d.file.map((a) => ({ ...a })), sync: { ...d.sync }, tournages: d.tournages.map((t) => ({ ...t })), config };
+      return { conso, cartes: toutes().map((c) => ({ ...c })), a_ranger: d.a_ranger.map((f) => ({ ...f })), file: d.file.map((a) => ({ ...a })), sync: { ...d.sync }, tournages: d.tournages.map((t) => ({ ...t })), config,
+        ...(config.poster_calendrier && posterFiltres ? { poster_filtres: posterFiltres } : {}) };
     },
     async carte(slug) { await attendre(100); return detail(slug); },
     async tournage(id) {
@@ -577,6 +609,8 @@ export function creerApiMaquette() {
     },
     async relancerRangement() { await attendre(300); return {}; },
     async recap(elements) { await attendre(450); return fabriquerRecap(elements); },
+    // Les filtres de la page « Poster » en calendrier (le vrai serveur les écrit ; ici, gardés le temps de la page).
+    async posterFiltres(filtres) { await attendre(120); posterFiltres = filtres; return { filtres }; },
     async stats() {
       await attendre(150);
       // ?stats=absent : l'écran quand les chiffres ne sont pas encore lus (capture).

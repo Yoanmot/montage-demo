@@ -117,6 +117,7 @@ class Studio {
       this.a_ranger = e.a_ranger || []; this.file = e.file || []; this.sync = syncHonnete(e.sync); this.tournages = e.tournages || []; this.changements = e.changements || null;
       this.filePause = e.file_pause || null; this.alertes = e.alertes || []; this.conso = e.conso || null;
       if (e.config) this.config = { ...this.config, ...e.config };
+      if (e.poster_filtres) this.posterFiltres = e.poster_filtres;
       // Le code du studio a changé (mise à jour, retour arrière) : la page se recharge pour parler au bon serveur.
       if (this.version && e.version && e.version !== this.version) { this.rechargerQuandLibre(); return; }
       if (e.version) this.version = e.version;
@@ -135,6 +136,7 @@ class Studio {
   async chargerStats() {
     try { this.stats = await this.api.stats(); } catch { return; }
     if (this.sel.genre === "accueil") this.vue.transverseChangee();
+    else if (this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.poster?.majGrille();
   }
 
   // Recharge la page, mais jamais pendant que la personne écrit (un message, un brief en cours de retouche) : on
@@ -208,6 +210,8 @@ class Studio {
       this.arbre.dessiner(); this.vue.carteChangee(d);
       if (this.sel.genre === "dossier" && this.sel.cle === cle(d)) this.majChat();
       if (this.sel.genre !== "dossier") this.vue.transverseChangee();
+      // Page « Poster » en calendrier, panneau ouvert : la grille montre tout de suite ce qui vient d'être programmé.
+      if (this.vue.edition === "poster" && this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.poster?.majGrille();
     } else if (type === "carte_retiree") {
       const k = d.slug || `p:${d.proposition_id}`;
       this.cartes.delete(k);
@@ -226,7 +230,12 @@ class Studio {
     else if (type === "changements") { this.changements = d.changements || null; this.majChat(); if (this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.transverseChangee(); }
     else if (type === "galerie") { this.vue.galerieChangee(d); }
     else if (type === "comptes") { if (this.sel.genre === "transverse" && this.sel.quoi === "parametres") this.vue.parametres.relire(); }
-    else if (type === "stats") { this.stats = d; if (this.sel.genre === "accueil") this.vue.transverseChangee(); }
+    else if (type === "stats") {
+      this.stats = d;
+      if (this.sel.genre === "accueil") this.vue.transverseChangee();
+      // Les vues de la grille de « Poster » (calendrier) se relisent sans toucher au panneau ouvert.
+      else if (this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.poster?.majGrille();
+    }
   }
 
   // ---------- Sélection (et adresse de la page, pour retrouver où on était) ----------
@@ -332,6 +341,40 @@ class Studio {
     while (pile.firstChild && pile.firstChild !== ch.racine) pile.firstChild.remove();
     for (const x of extra) pile.insertBefore(x, ch.racine);
     this.chatActif = ch;
+    this.majRail();
+  }
+
+  // ---------- Le chat replié en rail, sur la page « Poster » en calendrier seulement (studio de Yoan, 04/12/2026) ----------
+  // Un point orange et « attend ta réponse » quand une action attend ta réponse ; un clic le déplie (jusqu'à ce que tu
+  // quittes la page, ou que tu le replies). Sous 860 px les colonnes s'empilent : rien n'est replié.
+  majRail() {
+    const surPoster = Boolean(this.config.poster_calendrier) && this.sel.genre === "transverse" && this.sel.quoi === "publier";
+    if (!surPoster) this.chatDeplie = false;
+    const replie = surPoster && !this.chatDeplie && !ETROIT.matches;
+    const col = this.q(".col-chat");
+    let rail = col.querySelector(".pc-rail");
+    if (!rail && surPoster) {
+      const ouvrir = el("button", { class: "pc-rail-bouton", type: "button", "aria-label": "Ouvrir le chat", html: icone("replier") });
+      const chat = el("button", { class: "pc-rail-chat", type: "button", "aria-label": "Ouvrir le chat" }, el("span", { html: icone("bulle") }), el("span", { class: "pc-rail-point", hidden: true }));
+      const mot = el("span", { class: "pc-rail-mot", "aria-hidden": "true" }, "Chat");
+      const atoi = el("span", { class: "pc-rail-a-toi", hidden: true }, "attend ta réponse");
+      rail = el("div", { class: "pc-rail" }, ouvrir, chat, mot, atoi);
+      for (const b of [ouvrir, chat]) b.addEventListener("click", () => { this.chatDeplie = true; this.majRail(); this.chatActif?.focus?.(); });
+      col.prepend(rail);
+    }
+    let replier = col.querySelector(".pc-replier");
+    if (!replier && surPoster) {
+      replier = el("button", { class: "bouton bouton-discret bouton-petit pc-replier", type: "button", "aria-label": "Replier le chat", title: "Replier le chat", html: icone("fleche") });
+      replier.addEventListener("click", () => { this.chatDeplie = false; this.majRail(); col.querySelector(".pc-rail-bouton")?.focus(); });
+      col.querySelector(".chat-tete-ligne")?.append(replier);
+    }
+    if (replier) replier.hidden = !surPoster || replie || ETROIT.matches;
+    this.q(".colonnes").classList.toggle("pc-chat-replie", replie);
+    if (!rail) return;
+    const atoi = this.file.some((a) => a.statut === "a_toi");
+    rail.querySelector(".pc-rail-point").hidden = !atoi;
+    rail.querySelector(".pc-rail-a-toi").hidden = !atoi;
+    rail.querySelector(".pc-rail-chat").setAttribute("aria-label", atoi ? "Ouvrir le chat : une réponse t'attend" : "Ouvrir le chat");
   }
 
   // ---------- Lancer une action (un dossier, ou plusieurs choisis dans la vue concernée) ----------
@@ -349,6 +392,7 @@ class Studio {
     const actives = this.file.filter((a) => ["en_cours", "en_file", "a_toi", "erreur"].includes(a.statut));
     const pause = this.filePause;
     b.hidden = !actives.length && !pause;
+    this.majRail();
     if (!actives.length) { this.q("#file-liste").hidden = true; return; }
     const cours = actives.filter((a) => a.statut === "en_cours");
     const parType = {};

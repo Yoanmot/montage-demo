@@ -365,6 +365,11 @@ function carteContenu(config, slug, depotLu, etatLocal) {
   if (autresFichiers(dossier, { max: 1 }).length) carte.fichiers.push("autres");
   const quand = quandPublication(fichiers.publication);
   if (quand) carte.publication_quand = quand;
+  // Où il est parti ou part (calendrier de « Poster », 04/12/2026) : les plateformes du registre, sauf un refus.
+  if (quand) {
+    const pl = listePlateformes(fichiers.publication).filter((x) => x.statut !== "failed").map((x) => x.plateforme);
+    if (pl.length) carte.publication_plateformes = pl;
+  }
   carte.semaine = lundiDe(etat?.jour_prevu || (quand ? quand.slice(0, 10) : null)) || null;
   const t = tournageDe(depotLu, slug, config);
   if (t) carte.tournage_id = t.id || t.fichier.replace(/\.json$/, "");

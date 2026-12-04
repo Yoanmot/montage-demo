@@ -40,6 +40,7 @@
   "galerie_d_abord": false,
   "declinaisons": false,
   "tournage_par_video": false,
+  "poster_calendrier": false,
   "veille_comptes": null,
   "arrivees": null,
   "galerie_types": null,

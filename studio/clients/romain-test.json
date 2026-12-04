@@ -41,6 +41,7 @@
   "galerie_d_abord": true,
   "declinaisons": false,
   "tournage_par_video": false,
+  "poster_calendrier": false,
   "arrivees": null,
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },

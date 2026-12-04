@@ -40,6 +40,7 @@
   "galerie_d_abord": true,
   "declinaisons": false,
   "tournage_par_video": false,
+  "poster_calendrier": false,
   "veille_comptes": {"fichier": "veille/comptes.json"},
   "arrivees": null,
   "galerie_types": [

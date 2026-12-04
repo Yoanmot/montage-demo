@@ -47,6 +47,7 @@ import {
 import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices } from "../rangement/lib/galerie.mjs";
 import { ArriveesGalerie } from "./arrivees.mjs";
 import { JobDeclinaisons, declinaisonsActives, marquerVues } from "./declinaisons.mjs";
+import { posterCalendrierActif, lireFiltres, ecrireFiltres } from "./poster.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -1077,9 +1078,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           arrivees_icloud: nomICloud(config.arrivees),
           // La page « Paramètres » (04/12/2026) : seulement pour un client dont la veille a une liste réglable.
           parametres: comptesVeilleActifs(config),
+          // La page « Poster » en calendrier (studio de Yoan, 04/12) : grille des semaines, tiroir des prêts, panneau
+          // « Poster des contenus ». Faux (Romain) : l'ancienne page « Poster » reste.
+          poster_calendrier: posterCalendrierActif(config),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },
+        // Les filtres de la page « Poster » choisis la dernière fois (écrits par le serveur, relus à chaque ouverture).
+        ...(posterCalendrierActif(config) ? { poster_filtres: lireFiltres(config) } : {}),
       });
     }
 
@@ -1797,6 +1803,16 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     // est faite par le head of content dès qu'une ressource est prête (18/11/2026) ; le studio ne fait que
     // la supprimer, au clic (21/11/2026).
     // Paramètres : les comptes suivis par la veille (contrat, section 19). 404 pour un client sans ce réglage.
+    // Les filtres de la page « Poster » en calendrier : relus et écrits ici. 404 pour un client sans ce réglage.
+    if (p[0] === "poster" && p[1] === "filtres" && p.length === 2) {
+      if (!posterCalendrierActif(config)) throw new ErreurStudio("INTROUVABLE", "Cette page n'existe pas.", 404);
+      if (m === "GET") return envoyerJson(res, 200, { filtres: lireFiltres(config) });
+      if (m === "POST") {
+        const f = ecrireFiltres(config, corps.filtres);
+        journal("poster_filtres", { periode: f.periode, sans: Object.values(f.sans).flat().length });
+        return envoyerJson(res, 200, { filtres: f });
+      }
+    }
     if (p[0] === "parametres" && p[1] === "comptes") {
       if (!comptesVeille.actif()) throw new ErreurStudio("INTROUVABLE", "Cette page n'existe pas.", 404);
       if (m === "GET" && p.length === 2) return envoyerJson(res, 200, await comptesVeille.vue());

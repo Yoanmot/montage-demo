@@ -24,6 +24,7 @@
 import { el, icone, annoncer, quandLisible, pluriel } from "./outils.js";
 import { motAbsent } from "./mot-absent.js";
 import { apercuPost } from "./carrousel-vue.js";
+import { MODES_JOURS, appliquerLot, heureHabituelle, resumeLot, quandCourt } from "./calendrier.js";
 
 const VERDICTS = {
   OK: { cls: "ok", texte: "Prêt à partir" },
@@ -38,7 +39,11 @@ const retouchesDe = new WeakMap();
 const quandsDe = new WeakMap();
 
 // opts.quands : Map slug -> quand proposé au départ ; opts.fermer : refermer la préparation sans rien envoyer.
-export async function recapDans(studio, conteneur, chercher, { apres, quands, fermer } = {}) {
+// opts.panneau (page « Poster » en calendrier, 04/12/2026) : le même récapitulatif, rangé pour le panneau de droite :
+// un bloc « pour les N » (où ils partent, quels jours, à quelle heure par format) qui change tout le lot, puis chaque
+// contenu dépliable pour le régler seul. Mêmes contrôles, même clic, même route : rien d'autre ne part.
+//   { auQuand(slug, quand), avertir(jour) -> phrase | null, mode, heures, joursHabituels, auj, pris: Set de jours }
+export async function recapDans(studio, conteneur, chercher, { apres, quands, fermer, panneau } = {}) {
   if (quands) quandsDe.set(conteneur, new Map(quands));
   conteneur.replaceChildren(el("p", { class: "recap-charge" }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")), "Je prépare chaque publication"));
   let recap;
@@ -47,7 +52,7 @@ export async function recapDans(studio, conteneur, chercher, { apres, quands, fe
     conteneur.replaceChildren(el("div", { class: "recap-erreur-bloc" }, el("p", { class: "recap-erreur" }, e.message), boutonFermer(fermer)));
     return;
   }
-  dessiner(studio, conteneur, recap, apres, chercher, fermer);
+  dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau);
 }
 
 function boutonFermer(fermer) {
@@ -79,7 +84,10 @@ export const PHRASE_ACCORD_TIKTOK = "En cliquant, tu confirmes avoir relu ce pos
 // Le champ d'une erreur -> la plateforme qu'il concerne (le reste vaut pour toutes).
 const CHAMP_PLATEFORME = { legende: "instagram", message: "instagram", bouton: "instagram", mot: "instagram", mot_serveur: "instagram", legende_tiktok: "tiktok" };
 
-function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
+// Ce qui est ouvert dans le panneau (conteneur -> Set de slugs), gardé aux revérifications.
+const ouvertsDe = new WeakMap();
+
+function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = null) {
   const els = recap.elements || [];
   if (!els.length) {
     conteneur.replaceChildren(el("p", { class: "vide-doux" }, "Rien à poster ici : aucun contenu monté ou mis en page qui attend. Ce qui est déjà programmé ne bouge pas."));
@@ -112,9 +120,18 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
     // Le lien en clair (studio de Yoan, 02/12/2026) : pas de champ « Bouton », la ligne du lien finit le message.
     lienEnClair: Boolean(studio.config?.lien_en_clair),
     // Les réponses publiques sous le commentaire, retouchables ici (studio de Yoan, 02/12/2026).
-    reponsesModifiables: Boolean(studio.config?.reponses_modifiables) };
+    reponsesModifiables: Boolean(studio.config?.reponses_modifiables),
+    panneau, setQuand: new Map(), setPlat: new Map(), majTete: new Map(), lotQuands: new Map(), choixRessource };
+  if (panneau) {
+    // La page peut poser un quand de l'extérieur (un « nouveau » glissé sur un autre jour de la grille).
+    panneau.poser = (slug, q) => ctx.setQuand.get(slug)?.(q);
+    if (!ouvertsDe.has(conteneur)) ouvertsDe.set(conteneur, new Set(els.length ? [els[0].slug] : []));
+    ctx.ouverts = ouvertsDe.get(conteneur);
+    for (const e of els) ctx.lotQuands.set(e.slug, quands.get(e.slug));
+  }
   const lignes = els.map((e) => ligne(e, modifs, retires, () => majPied(), recap.ressources, choixRessource, ctx, choixEssai));
   const resume = el("p", { class: "recap-resume" });
+  const lotResume = el("p", { class: "pc-lot-resume", hidden: true });
   const ouListe = el("ul", { class: "rp-ou", "aria-label": "Où part chaque contenu" });
   const accord = el("p", { class: "rp-accord", hidden: true }, PHRASE_ACCORD_TIKTOK);
   const confirmer = el("button", { class: "bouton bouton-accent bouton-grand", type: "button" });
@@ -138,6 +155,12 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
     const n = restants.length;
     confirmer.innerHTML = `${icone("envoi")}<span>${tout ? (n > 1 ? `Poster les ${n} maintenant` : "Poster maintenant")
       : aucun ? (n > 1 ? `Programmer les ${n}` : "Programmer") : `Poster et programmer les ${n}`}</span>`;
+    if (panneau) {
+      const r = resumeLot(restants.map((e) => quands.get(e.slug)).filter((q) => q && q !== "maintenant"));
+      lotResume.textContent = r ? (r.endsWith(".") ? r : `${r}.`) : "";
+      lotResume.hidden = !r;
+      for (const e of restants) ctx.majTete.get(e.slug)?.();
+    }
     resume.textContent = change ? "Tu as changé quelque chose : je revérifie avant que tu confirmes."
       : sansChoix.length ? (n > 1 ? "Coche où part chaque contenu : Instagram, TikTok, ou les deux. Rien n'est coché d'office." : "Coche où il part : Instagram, TikTok, ou les deux. Rien n'est coché d'office.")
       : bloque ? "Une publication ne peut pas partir. Décoche l'endroit qui bloque, retire-la, ou corrige ce qui est dit, puis revérifie."
@@ -161,7 +184,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
       return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, ...(Array.isArray(recap.ressources) ? { ressource: r || "" } : r ? { ressource: r } : {}), ...(essai ? { essai } : {}) };
     });
     if (!elements.length) { conteneur.replaceChildren(); fermer?.(); return; }
-    recapDans(studio, conteneur, () => (chercher.length ? chercher(elements) : studio.api.recap(elements)), { apres, fermer });
+    recapDans(studio, conteneur, () => (chercher.length ? chercher(elements) : studio.api.recap(elements)), { apres, fermer, panneau });
   });
 
   confirmer.addEventListener("click", async () => {
@@ -199,10 +222,23 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer) {
     } catch (e) { annoncer(e.message, "erreur"); majPied(); }
   });
 
-  conteneur.replaceChildren(el("div", { class: "recap" },
-    el("h2", { class: "recap-titre" }, els.length > 1 ? `Préparer ${els.length} contenus à poster` : "Préparer à poster"),
-    ...lignes,
-    el("div", { class: "recap-pied" }, el("div", { class: "rp-pied-texte" }, resume, ouListe, accord), el("div", { class: "recap-boutons" }, boutonFermer(fermer), maj, confirmer))));
+  if (panneau) {
+    // Le panneau : le bloc « pour les N », les contenus dépliables, puis le pied (résumé, où part chaque contenu,
+    // l'accord de TikTok, et le seul bouton qui envoie).
+    conteneur.replaceChildren(el("div", { class: "recap pc-recap" },
+      el("div", { class: "pc-recap-corps" }, els.length > 1 ? blocLot(els, ctx, panneau) : null, ...lignes),
+      el("div", { class: "recap-pied pc-recap-pied" },
+        el("div", { class: "rp-pied-texte" }, lotResume, resume,
+          // La liste « titre : où, quand » reste en bas, repliée : chaque en-tête de contenu la dit déjà.
+          el("details", { class: "pc-ou" }, el("summary", {}, "Où et quand part chacun"), ouListe), accord,
+          el("p", { class: "pc-mac-ferme doux" }, "Ton Mac peut être fermé : tout part à l'heure prévue.")),
+        el("div", { class: "recap-boutons" }, maj, confirmer))));
+  } else {
+    conteneur.replaceChildren(el("div", { class: "recap" },
+      el("h2", { class: "recap-titre" }, els.length > 1 ? `Préparer ${els.length} contenus à poster` : "Préparer à poster"),
+      ...lignes,
+      el("div", { class: "recap-pied" }, el("div", { class: "rp-pied-texte" }, resume, ouListe, accord), el("div", { class: "recap-boutons" }, boutonFermer(fermer), maj, confirmer))));
+  }
   ctx.pret = true;
   majPied();
 }
@@ -312,11 +348,18 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
   if (tk.possible) blocTk.append(el("p", { class: "rp-bloc-titre" }, `TikTok${tk.nom ? ` (@${tk.nom})` : ""}`), messagesTiktok, champsTiktok(e, tk, c, ctx));
 
   for (const [k, x] of [["instagram", caseIg], ["tiktok", caseTk]]) {
-    x.addEventListener("change", () => { c[k] = x.checked; majMot(); majRessource(); post?.tiktok(Boolean(c.tiktok)); ctx.maj(); });
+    x.addEventListener("change", () => { c[k] = x.checked; majMot(); majRessource(); post?.tiktok(Boolean(c.tiktok)); ctx.majTete.get(e.slug)?.(); ctx.majLot?.(); ctx.maj(); });
   }
+  // Le bloc « pour les N » coche ou décoche une plateforme sur chaque contenu, comme un clic sur sa case.
+  ctx.setPlat.set(e.slug, (k, v) => {
+    const x = k === "instagram" ? caseIg : caseTk;
+    if (x.disabled || x.checked === v) return;
+    x.checked = v; x.dispatchEvent(new Event("change"));
+  });
   post?.tiktok(Boolean(c.tiktok));
   majMot(e.legende);
   majRessource();
+  if (ctx.panneau) return lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, ressource, c, ctx, ressources });
   n.append(
     media ? el("div", { class: "recap-media" }, media) : null,
     el("div", { class: "recap-infos" },
@@ -331,6 +374,101 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
         el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
       el("div", { class: "recap-ligne-pied" }, retirer)));
   return n;
+}
+
+// Un contenu dans le panneau (page « Poster » en calendrier) : une en-tête qui dit quand, où et quel mot, puis, déplié,
+// ses réglages à lui seul (date et heure, où il part, légende, reel d'essai, TikTok, ressource et message). Le retrait
+// passe par sa pastille en haut du panneau.
+function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, ressource, c, ctx, ressources }) {
+  const id = `pc-corps-${e.slug}`;
+  const ouvert = ctx.ouverts.has(e.slug);
+  const resume = el("p", { class: "pc-item-resume" });
+  const tete = el("button", { class: "pc-item-tete", type: "button", "aria-expanded": String(ouvert), "aria-controls": id },
+    el("span", { class: `pastille pastille-${e.type}`, "aria-hidden": "true" }),
+    el("span", { class: "pc-item-titres" }, el("span", { class: "pc-item-titre" }, e.titre), resume),
+    verdict,
+    el("span", { class: "pc-chevron", "aria-hidden": "true", html: icone("fleche") }));
+  const corps = el("div", { class: "pc-item-corps", id, hidden: ouvert ? null : true },
+    el("div", { class: "pc-item-grille" },
+      media ? el("div", { class: "recap-media" }, media) : null,
+      el("div", { class: "recap-infos" },
+        el("dl", { class: "recap-champs" }, el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
+        el("dl", { class: "recap-champs" }, el("dt", {}, "Où il part"), el("dd", {}, plateformes)),
+        blocIg, blocTk,
+        ressource.length ? el("dl", { class: "recap-champs" }, ...ressource) : null)));
+  tete.addEventListener("click", () => {
+    const o = corps.hidden;
+    corps.hidden = !o; tete.setAttribute("aria-expanded", String(o)); n.classList.toggle("ouvert", o);
+    if (o) ctx.ouverts.add(e.slug); else ctx.ouverts.delete(e.slug);
+    if (o) for (const z of corps.querySelectorAll("textarea.recap-texte")) { z.style.height = "auto"; z.style.height = `${Math.min(z.scrollHeight + 2, 460)}px`; }
+  });
+  ctx.majTete.set(e.slug, () => {
+    const q = ctx.quands.get(e.slug);
+    const p = ["instagram", "tiktok"].filter((k) => c[k]);
+    const rs = ctx.choixRessource.has(e.slug) ? ctx.choixRessource.get(e.slug) : e.ressource;
+    const t = ctx.retouches.get(e.slug);
+    const motRetouche = t && t.ressource === rs && typeof t.mot === "string" && t.mot.trim() ? t.mot.trim().toUpperCase() : null;
+    const mot = rs ? motRetouche || (rs === e.ressource && e.message_dm?.mot) || (Array.isArray(ressources) ? ressources.find((r) => r.slug === rs)?.mot : null) || e.mot || null : null;
+    const change = ctx.lotQuands.has(e.slug) && ctx.lotQuands.get(e.slug) !== q;
+    resume.replaceChildren(...[
+      el("span", { class: "pc-mono" }, quandCourt(q)),
+      el("span", {}, p.length ? ou(p) : "où il part : pas encore choisi"),
+      mot ? el("span", {}, "mot ", el("strong", { class: "mot-com" }, mot)) : Array.isArray(ressources) ? el("span", {}, "sans ressource") : null,
+      change ? el("span", { class: "pc-change" }, "changé ici") : null,
+    ].filter(Boolean));
+  });
+  n.classList.add("pc-item");
+  n.classList.toggle("ouvert", ouvert);
+  n.append(tete, corps);
+  ctx.majTete.get(e.slug)();
+  return n;
+}
+
+// « Pour les N » : où ils partent, quels jours, à quelle heure pour chaque format. Chaque changement se pose sur chaque
+// contenu, comme si tu l'avais fait à la main dans chacun (mêmes cases, mêmes champs, mêmes contrôles).
+function blocLot(els, ctx, p) {
+  const n = els.length;
+  const possible = (e, k) => k === "instagram" || Boolean(e.plateformes?.tiktok?.possible);
+  const boutons = ["instagram", "tiktok"].map((k) => {
+    const b = el("button", { type: "button", class: "pc-bascule", "aria-pressed": "false", disabled: els.some((e) => possible(e, k)) ? null : true },
+      el("span", { class: "pc-coche", "aria-hidden": "true", html: icone("coche") }), NOMS[k]);
+    b.addEventListener("click", () => {
+      const tous = els.every((e) => !possible(e, k) || ctx.choix.get(e.slug)?.[k]);
+      for (const e of els) ctx.setPlat.get(e.slug)?.(k, !tous);
+      ctx.majLot();
+    });
+    return [k, b];
+  });
+  ctx.majLot = () => {
+    for (const [k, b] of boutons) b.setAttribute("aria-pressed", String(els.some((e) => possible(e, k)) && els.every((e) => !possible(e, k) || ctx.choix.get(e.slug)?.[k])));
+  };
+  const formats = [...new Set(els.map((e) => e.type))].sort((a) => (a === "reel" ? -1 : 1));
+  const heures = new Map(formats.map((f) => [f, heureHabituelle(f, p.heures)]));
+  const habituels = (p.joursHabituels || []).map((j) => `${j.slice(0, 3)}.`).join(", ");
+  const mode = el("select", { class: "champ pc-jours", "aria-label": `Quels jours pour les ${n}` },
+    ...MODES_JOURS.map((m) => el("option", { value: m.id, selected: m.id === (p.mode || "habituels") ? true : null },
+      m.id === "habituels" && habituels ? `${m.nom} (${habituels})` : m.nom)));
+  const appliquer = (quelMode) => {
+    const actuels = new Map(els.map((e) => [e.slug, ctx.quands.get(e.slug)]));
+    const r = appliquerLot(els.map((e) => ({ slug: e.slug, format: e.type })),
+      { mode: quelMode, heures: Object.fromEntries(heures), joursHabituels: p.joursHabituels || [], auj: p.auj, pris: p.pris || new Set(), actuels });
+    for (const [slug, q] of r) { ctx.lotQuands.set(slug, q); ctx.setQuand.get(slug)?.(q); }
+  };
+  mode.addEventListener("change", () => appliquer(mode.value));
+  const champsHeures = formats.map((f) => {
+    const nom = f === "carrousel" ? "carrousels" : f === "youtube" ? "vidéos" : "reels";
+    const i = el("input", { type: "time", class: "champ champ-heure", value: heures.get(f), step: "300", "aria-label": `Heure des ${nom} de ce lot` });
+    // Changer l'heure garde le jour de chacun.
+    i.addEventListener("change", () => { if (/^\d{2}:\d{2}$/.test(i.value)) { heures.set(f, i.value); appliquer("garder"); } });
+    return el("label", { class: "pc-heure" }, el("span", {}, `${nom} à`), i);
+  });
+  ctx.majLot();
+  return el("section", { class: "pc-lot", "aria-label": `Réglages pour les ${n}` },
+    el("div", { class: "pc-lot-tete" }, el("h3", {}, `Pour les ${n}`), el("span", { class: "doux" }, "ce que tu changes ici change pour tous")),
+    el("dl", { class: "pc-champs" },
+      el("dt", {}, "Où ils partent"), el("dd", { class: "pc-bascules" }, ...boutons.map(([, b]) => b)),
+      el("dt", {}, "Quels jours"), el("dd", {}, mode),
+      el("dt", {}, "Heure"), el("dd", { class: "pc-heures" }, ...champsHeures)));
 }
 
 // TikTok : sa légende (la variante du brief, sinon celle d'Instagram) avec son compteur, ses réglages (ouverts par
@@ -385,6 +523,8 @@ function champQuand(e, ctx) {
   const date = el("input", { type: "date", class: "champ champ-date", value: j0, "aria-label": `Jour de « ${e.titre} »` });
   const heure = el("input", { type: "time", class: "champ champ-heure", value: h0, step: "300", "aria-label": `Heure de « ${e.titre} »` });
   const erreur = el("p", { class: "recap-champ-erreur", role: "alert", hidden: true });
+  // Panneau du calendrier : un jour où une déclinaison est prévue se signale, sans rien bloquer.
+  const avertir = el("p", { class: "pc-avertir", role: "status", hidden: true });
   const cle = `${e.slug}:quand`;
   const maj = () => {
     const q = toutDeSuite.checked ? "maintenant" : `${date.value} ${heure.value}`;
@@ -393,8 +533,20 @@ function champQuand(e, ctx) {
     const x = erreurQuand(q);
     erreur.textContent = x || ""; erreur.hidden = !x;
     if (x) ctx.erreurs.set(cle, x); else ctx.erreurs.delete(cle);
+    if (ctx.panneau) {
+      const a = !toutDeSuite.checked && ctx.panneau.avertir ? ctx.panneau.avertir(date.value) : null;
+      avertir.textContent = a || ""; avertir.hidden = !a;
+      ctx.panneau.auQuand?.(e.slug, q);
+      ctx.majTete.get(e.slug)?.();
+    }
     ctx.maj();
   };
+  // Le bloc « pour les N » pose un quand, comme si tu l'avais choisi ici.
+  ctx.setQuand?.set(e.slug, (q) => {
+    if (q === "maintenant") toutDeSuite.checked = true;
+    else { const [j, h] = q.split(" "); plusTard.checked = true; date.value = j; heure.value = h; }
+    maj();
+  });
   for (const n of [plusTard, toutDeSuite]) n.addEventListener("change", maj);
   for (const n of [date, heure]) {
     n.addEventListener("change", maj);
@@ -405,7 +557,7 @@ function champQuand(e, ctx) {
     el("legend", { class: "visuel-cache" }, `Quand « ${e.titre} » part`),
     el("div", { class: "recap-quand-option" }, el("label", { for: `${id}-date` }, plusTard, el("span", {}, "Programmer le")), el("span", { class: "quand-champs" }, date, el("span", { class: "doux" }, "à"), heure)),
     el("label", { class: "recap-quand-option", for: `${id}-maintenant` }, toutDeSuite, el("span", {}, "Tout de suite, dès que tu confirmes")),
-    erreur);
+    erreur, avertir);
 }
 
 // Le jour et l'heure proposés quand on passe de « tout de suite » à « programmer » : demain, à l'heure habituelle.
