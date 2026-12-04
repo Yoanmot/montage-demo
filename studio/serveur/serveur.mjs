@@ -1067,6 +1067,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // chaque vidéo ; plus de rangement. Les types de la Galerie viennent du fichier du client.
           galerie_d_abord: gda,
           galerie_types: typesGalerie(config),
+          // Le plan de tournage vidéo par vidéo (studio de Yoan, 04/12) : chaque vidéo avec sa face caméra puis ses plans, ce
+          // qui est fait remonte en haut, ce qu'il ne fait pas descend en bas. Faux (Romain) : sections par type, comme avant.
+          tournage_par_video: Boolean(config.client?.tournage_par_video),
           // Les déclinaisons de ce qui marche (studio de Yoan, 04/12) : dossier « Déclinaisons » entre les idées et « En cours ».
           declinaisons: declinaisonsActives(config),
           // Le dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12) : son nom (« Studio »), pour que les textes

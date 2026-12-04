@@ -39,6 +39,7 @@
   "actions_directes": true,
   "galerie_d_abord": true,
   "declinaisons": true,
+  "tournage_par_video": true,
   "veille_comptes": {"depot": "git@github.com:Yoanmot/head-of-content.git", "cle_ssh": "~/.ssh/studio_veille_yoan", "fichier": "veille/selection.json", "format": "selection"},
   "arrivees": "~/Library/Mobile Documents/com~apple~CloudDocs/Studio",
   "galerie_types": [

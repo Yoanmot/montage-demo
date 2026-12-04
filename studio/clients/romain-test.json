@@ -40,6 +40,7 @@
   "actions_directes": true,
   "galerie_d_abord": true,
   "declinaisons": false,
+  "tournage_par_video": false,
   "arrivees": null,
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },

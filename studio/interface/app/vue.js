@@ -6,6 +6,7 @@ import { el, icone, annoncer, markdown, texteBrut, copier, quandLisible, jourCou
 import { NOMS_FICHIERS, ICONES_FICHIERS, ACTIONS_LOT, cle, libre, fichierParDefaut, ouChat, ouArbre, titreTournage } from "./commun.js";
 import { recapDans, liensPlateformes, erreurReponses } from "./programmer.js";
 import { morceauxDuTexte } from "./morceaux.js";
+import { rangerParVideo } from "./plan-ordre.js";
 import { nomFormat, nomRole } from "./genres.js";
 import { Apercu } from "./apercu.js";
 import { barresSemaines, etapesFormat, nombreFr } from "./graphiques.js";
@@ -65,6 +66,7 @@ export class Vue {
     this.choix = new Map();    // slug -> ChoixGalerie (Galerie d'abord : le choix en cours survit aux mises à jour)
     this.fins = new Map();     // slug -> { id: "garder" | "supprimer" } (fin de montage, Galerie d'abord)
     this.ajoutsPlan = new Map(); // plan -> AjoutGalerie (ajout depuis la page d'un tournage, Galerie d'abord)
+    this.faitReplie = new Map(); // plan -> bloc « Fait » replié (vidéo par vidéo ; affichage seulement, rien d'écrit)
     // La Galerie (lot 15) : sa vue, et ce qui reste ouvert d'un affichage à l'autre (sélecteurs, envois d'une slide).
     this.galerie = new VueGalerie(this);
     this.parametres = new PageParametres(this);
@@ -1441,7 +1443,9 @@ export class Vue {
     const nouveau = this.bloc("Nouveau plan de tournage", el("div", {},
       enPrepa ? this.etape("Je fais ton plan de tournage. Il arrive dans la liste dessous dans quelques minutes.", null, { cours: true }) : null,
       tournables.length ? el("div", { class: "choix-liste" }, ...lignes) : el("p", { class: "vide-doux" }, "Rien à tourner pour l'instant : un reel arrive ici dès que son brief est écrit."),
-      tournables.length ? el("div", { class: "bloc-pied" }, faire, el("span", { class: "note" }, "Toutes tes vidéos face caméra d'abord, puis les plans en plus regroupés par lieu et par matériel.")) : null),
+      tournables.length ? el("div", { class: "bloc-pied" }, faire, el("span", { class: "note" }, s.config?.tournage_par_video
+        ? "Vidéo par vidéo : sa face caméra, puis ses plans en plus. Tourne dans l'ordre que tu veux, ce que tu coches remonte en haut."
+        : "Toutes tes vidéos face caméra d'abord, puis les plans en plus regroupés par lieu et par matériel.")) : null),
       { aide: "coche ce que tu veux filmer ensemble" });
     const plans = s.tournages;
     const liste = plans.length ? el("div", { class: "accueil-liste" }, ...plans.map((t) => el("button", { class: "accueil-ligne", type: "button", onclick: () => s.selectionner({ genre: "transverse", quoi: "tournage", id: t.id }) },
@@ -1700,7 +1704,13 @@ export class Vue {
     // Lot 13 : une carte par prise, pleine largeur, à la hauteur de son contenu ; rien que le titre de
     // l'idée, ce qu'il faut dire ou filmer, et la case. Le titre de section (Face caméra, B-roll, Photo)
     // remplace celui de chaque carte.
-    const cartePrise = (b) => {
+    // Vidéo par vidéo (réglage « tournage_par_video ») : le titre de la vidéo est au-dessus des cartes, la carte dit
+    // ce qu'elle est (face caméra, b-roll, photo) et à quelles autres vidéos elle sert ; hors de sa vidéo (bloc du
+    // bas), elle redit le titre de sa vidéo.
+    const parVideo = Boolean(s.config?.tournage_par_video);
+    const ideeDe = (b, titres, horsVideo) => !parVideo ? (titres.join(" · ") || b.titre)
+      : [horsVideo ? b.video_titre : null, b.titre, b.aussi?.length ? `sert aussi pour ${b.aussi.map((x) => `« ${x} »`).join(", ")}` : null].filter(Boolean).join(" · ");
+    const cartePrise = (b, horsVideo = false) => {
       const sautee = sautees.has(b.n);
       const faite = coches.has(b.n);
       const titres = [...new Set((b.contenus || []).map((c) => c.titre))];
@@ -1739,7 +1749,7 @@ export class Vue {
       });
       return el("article", { class: `prise prise-${b.type}${faite ? " faite" : ""}${sautee || b.deja ? " eteinte" : ""}`, "data-n": String(b.n) },
         el("label", { class: "prise-tete" }, caseC || el("span", { class: "prise-sans-case", "aria-hidden": "true" }),
-          el("span", { class: "prise-idee" }, titres.join(" · ") || b.titre),
+          el("span", { class: "prise-idee" }, ideeDe(b, titres, horsVideo)),
           sauter ? el("span", { class: "prise-outils" }, sauter) : null),
         b.galerie ? el("p", { class: "prise-etat" }, "Pris dans ta Galerie : rien à tourner.")
           : b.deja ? el("p", { class: "prise-etat" }, "Déjà filmé : rien à refaire.") : sautee ? this.priseSautee(b, id, suivi, toutes, libre, redessiner)
@@ -1751,7 +1761,8 @@ export class Vue {
     const sections = [["face", "Face caméra"], ["ecran", "Face caméra en écran partagé"], ["voix", "Ta voix"], ["b-roll", "B-roll"], ["photo", "Photo"]]
       .map(([type, nom]) => [nom, toutes.filter((b) => (b.type === "face" && b.voix ? "voix" : b.type === "face" && b.ecran_partage ? "ecran" : b.type) === type)])
       .filter(([, liste]) => liste.length)
-      .map(([nom, liste]) => el("section", { class: "prises-section" }, el("h2", { class: "prises-titre" }, nom), el("div", { class: "prises" }, ...liste.map(cartePrise))));
+      .map(([nom, liste]) => el("section", { class: "prises-section" }, el("h2", { class: "prises-titre" }, nom), el("div", { class: "prises" }, ...liste.map((b) => cartePrise(b)))));
+    if (parVideo && toutes.length) sections.splice(0, sections.length, ...this.planParVideo(id, t, suivi, libre, cartePrise, redessiner));
 
     // La dernière étape : tout envoyer, puis le studio vérifie (seulement quand Romain la coche).
     const envoi = el("input", { type: "checkbox", checked: suivi.envoi || fini || null, disabled: !libre || null, "aria-label": "Tout est envoyé sur ton Mac" });
@@ -1799,6 +1810,54 @@ export class Vue {
       ...(sections.length ? [...sections, el("div", { class: "prises prises-fin" }, derniere)]
         : [t.texte ? el("div", { class: "prose" , html: markdown(sansTitre(t.texte)) }) : el("p", { class: "vide-doux" }, "Le plan n'est pas encore écrit.")]),
       sections.length ? pied : null);
+  }
+
+  // Le plan vidéo par vidéo (studio de Yoan, 04/12/2026) : en haut, ce qui est fait (une ligne par prise, repliable) ;
+  // puis chaque vidéo avec ce qui reste à faire (sa face caméra, puis ses plans, puis ses photos) ; en bas, ce que tu ne
+  // fais pas. Cocher, décocher, sauter ou reprendre une prise la déplace : sa place se recalcule depuis le suivi écrit
+  // par le serveur (plan-ordre.js), rien n'est gardé dans le navigateur.
+  planParVideo(id, t, suivi, libre, cartePrise, redessiner) {
+    const r = rangerParVideo(t.bulles || [], t.contenus || [], suivi);
+    const blocs = [];
+    if (r.fait.length) {
+      const ligne = (b) => {
+        const caseC = el("input", { type: "checkbox", checked: true, disabled: !libre || null,
+          "aria-label": `${b.video_titre}, ${b.titre} : fait (décoche pour la remettre à faire)` });
+        caseC.addEventListener("change", async () => {
+          caseC.disabled = true;
+          try { redessiner(await this.api.cocherPlan(id, b.n, caseC.checked)); } catch (e) { annoncer(e.message, "erreur"); this.afficher(); }
+        });
+        const quoi = b.type === "b-roll" ? (b.mouvements || []).map((m) => m.texte).filter(Boolean).join(", ")
+          : b.type === "photo" ? (b.photo || "") : "";
+        return el("label", { class: "plan-fait-ligne", "data-n": String(b.n) }, caseC,
+          el("span", { class: "plan-fait-video" }, b.video_titre),
+          el("span", { class: "plan-fait-quoi" }, quoi ? `${b.titre} : ${quoi}` : b.titre));
+      };
+      const replie = this.faitReplie.get(id) === true;
+      const bloc = el("details", { class: "plan-fait", open: replie ? null : "" },
+        el("summary", { class: "plan-fait-tete" }, el("span", { class: "plan-fait-coche", html: icone("coche") }),
+          el("strong", {}, `Fait : ${pluriel(r.fait.length, "prise", "prises")}`),
+          el("span", { class: "plan-fait-aide" }, replie ? "Afficher" : "Replier")),
+        el("div", { class: "plan-fait-liste" }, ...r.fait.map(ligne)));
+      bloc.addEventListener("toggle", () => {
+        this.faitReplie.set(id, !bloc.open);
+        const aide = bloc.querySelector(".plan-fait-aide");
+        if (aide) aide.textContent = bloc.open ? "Replier" : "Afficher";
+      });
+      blocs.push(bloc);
+    }
+    for (const v of r.videos) {
+      blocs.push(el("section", { class: "prises-section plan-video", "data-video": v.slug },
+        el("h2", { class: "prises-titre plan-video-titre" }, v.titre),
+        el("div", { class: "prises" }, ...v.prises.map((b) => cartePrise(b)))));
+    }
+    if (!r.videos.length && r.fait.length) blocs.push(el("p", { class: "plan-tout-fait" }, "Tout est fait : il te reste la fin du tournage, en bas de la page."));
+    if (r.sautees.length) {
+      blocs.push(el("section", { class: "prises-section plan-saute" },
+        el("h2", { class: "prises-titre" }, r.sautees.length > 1 ? "Tu ne les fais pas" : "Tu ne la fais pas"),
+        el("div", { class: "prises" }, ...r.sautees.map((b) => cartePrise(b, true)))));
+    }
+    return blocs;
   }
 
   // ---------- Ressources gratuites (studio de Yoan) ----------
