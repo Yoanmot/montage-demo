@@ -41,6 +41,7 @@
   "declinaisons": true,
   "tournage_par_video": true,
   "poster_calendrier": true,
+  "plateformes_bientot": ["linkedin"],
   "veille_comptes": {"fichier": "veille/comptes.json"},
   "arrivees": null,
   "galerie_types": [

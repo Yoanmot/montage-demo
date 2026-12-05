@@ -41,6 +41,7 @@
   "declinaisons": false,
   "tournage_par_video": false,
   "poster_calendrier": false,
+  "plateformes_bientot": [],
   "veille_comptes": null,
   "arrivees": null,
   "galerie_types": null,

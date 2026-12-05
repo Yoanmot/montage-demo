@@ -47,7 +47,7 @@ import {
 import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices } from "../rangement/lib/galerie.mjs";
 import { ArriveesGalerie } from "./arrivees.mjs";
 import { JobDeclinaisons, declinaisonsActives, marquerVues } from "./declinaisons.mjs";
-import { posterCalendrierActif, lireFiltres, ecrireFiltres } from "./poster.mjs";
+import { posterCalendrierActif, plateformesBientot, lireFiltres, ecrireFiltres } from "./poster.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -1081,6 +1081,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // La page « Poster » en calendrier (studio de Yoan, 04/12) : grille des semaines, tiroir des prêts, panneau
           // « Poster des contenus ». Faux (Romain) : l'ancienne page « Poster » reste.
           poster_calendrier: posterCalendrierActif(config),
+          // Les plateformes « bientôt » (05/12, Romain : LinkedIn) : grisées là où l'on choisit où part un contenu.
+          plateformes_bientot: plateformesBientot(config),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },

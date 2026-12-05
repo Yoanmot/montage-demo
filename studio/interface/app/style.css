@@ -37,7 +37,11 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 }
 .bouton:hover:not(:disabled) { border-color: var(--encre-3); }
 .bouton:active:not(:disabled) { transform: translateY(1px); }
-.bouton:disabled { opacity: .5; }
+/* Désactivé (05/12/2026) : un aplat gris sans relief au lieu d'un bouton à moitié transparent, texte lisible (au moins
+   4,5:1 dans les deux thèmes, clair et sombre) ; le discret reste du texte, sans fond. */
+.bouton:disabled, :root[data-theme-client] .bouton:disabled { opacity: 1; background: var(--fond-3); border-color: var(--fond-3); color: var(--encre-2); box-shadow: none; transform: none; }
+.bouton:disabled .ico { opacity: .75; }
+.bouton-discret:disabled, :root[data-theme-client] .bouton-discret:disabled { background: transparent; border-color: transparent; color: var(--encre-3); }
 .bouton-plein { background: var(--encre); border-color: var(--encre); color: var(--inverse); }
 .bouton-plein:hover:not(:disabled) { background: color-mix(in srgb, var(--encre) 85%, var(--fond)); border-color: transparent; }
 .bouton-accent { background: var(--orange); border-color: var(--orange); color: var(--sur-orange); font-weight: 750; }
@@ -429,6 +433,20 @@ input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; mar
 .rp-case:has(input:checked) { color: var(--encre); font-weight: 650; }
 .rp-case-grisee, .rp-case-grisee:hover { color: var(--encre-3, var(--encre-2)); opacity: .6; cursor: not-allowed; }
 .rp-raison { flex-basis: 100%; font-size: 13px; margin: 0; }
+/* Les plateformes « bientôt » (05/12/2026, bientot.js) : une étiquette, pas une commande (ni cadre ni case, rien qui
+   ressemble à une bascule à cliquer) : le nom en encre-3 et la capsule « bientôt » en encre-2 sur fond-3, lisibles (au
+   moins 4,5:1) ; la phrase au survol ou au focus. */
+.bientot { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 3px; border-radius: var(--rayon-petit);
+  color: var(--encre-3); font-size: 13.5px; font-weight: 500; line-height: 1.2; cursor: default; white-space: nowrap; }
+.bientot-petite { height: 32px; font-size: 13px; }
+.bientot-mot { padding: 2px 7px; border-radius: 99px; background: var(--fond-3); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--encre-2); }
+.bientot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bientot-bulle { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; width: max-content; max-width: min(280px, 70vw); padding: 9px 11px; border-radius: var(--rayon-petit);
+  background: var(--encre); color: var(--inverse); font-size: 12.5px; font-weight: 500; line-height: 1.45; letter-spacing: 0; text-transform: none; white-space: normal; text-align: left;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .22); visibility: hidden; opacity: 0; transition: opacity .12s ease-out, visibility .12s; }
+.bientot:hover .bientot-bulle, .bientot:focus-visible .bientot-bulle { visibility: visible; opacity: 1; }
+.bientot.bientot-tu .bientot-bulle { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .bientot-bulle { transition: none; } }
 .rp-bloc { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--rayon-petit); border: 1px solid var(--trait); }
 .rp-bloc[hidden] { display: none; }
 .rp-bloc-titre { margin: 0; font-size: 12.5px; font-weight: 750; letter-spacing: .02em; text-transform: uppercase; color: var(--encre-2); }

@@ -135,7 +135,9 @@
   border: 1px solid var(--ig-bord); background: var(--ig-fond), var(--fond-2); font-size: 12.5px; line-height: 1.28; color: var(--encre); min-width: 0; text-align: left; width: 100%; }
 .pc-ev.p-youtube { border-color: var(--yt-bord); background: var(--yt-fond), var(--fond-2); }
 .pc-ev:hover { border-color: var(--trait-fort); }
-.pc-ev-titre { font-weight: 650; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pc-ev-titre { font-weight: 650; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: normal; }
+/* Un seul mot plus large que la case (ajusterTitres, poster.js) : il se coupe, en dernier recours. */
+.pc-ev-titre.pc-titre-coupe { overflow-wrap: anywhere; }
 .pc-ev-ligne { grid-column: 1 / -1; display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--encre-2); min-width: 0; flex-wrap: wrap; }
 .pc-ev-ligne .ico { width: 13px; height: 13px; flex: none; display: block; }
 .pc-ev-ligne .pc-mono { font-size: 11px; color: var(--encre); }
@@ -152,6 +154,7 @@
 .pc-ev-declinaison .pc-f { opacity: .7; }
 .pc-ev-declinaison .pc-ev-titre { color: var(--encre-2); }
 .pc-ev-nouveau { box-shadow: 0 0 0 1.5px var(--encre); cursor: grab; }
+.pc-ev:has(> .pc-ev-mark) { padding-top: 12px; }
 .pc-ev-mark { position: absolute; top: -8px; right: 6px; height: 16px; padding: 0 5px; border-radius: 2px; background: var(--encre); color: var(--inverse); font-size: 10.5px; font-weight: 700; line-height: 16px; }
 .pc-ev[aria-disabled="true"] { cursor: default; }
 
@@ -206,6 +209,9 @@
 .pc-fond .pc-ev:not(.pc-ev-nouveau) { opacity: .55; }
 .pc-fond .pc-ev-nouveau .pc-ev-mark { position: static; justify-self: start; margin: -1px 0 2px; }
 .pc-fond .pc-ev-titre { -webkit-line-clamp: 4; }
+.pc-fond .pc-ev:has(> .pc-ev-mark) { padding-top: 5px; }
+/* Grille de fond (cases étroites) : sans les petits dessins, « 4 010 vues » ne se coupe plus après l'œil. */
+.pc-fond .pc-ev-ligne .ico, .pc-fond .pc-ev-ligne > span:has(> .ico) { display: none; }
 .pc-panneau { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--fond); border-left: 1px solid var(--trait-fort); box-shadow: -24px 0 40px -24px rgb(0 0 0 / .45); }
 .pc-panneau-tete { padding: 16px 22px 12px; border-bottom: 1px solid var(--trait); }
 .pc-panneau-ligne { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -242,6 +248,8 @@
 .pc-champs dt { font-size: 12.5px; color: var(--encre-3); font-weight: 600; }
 .pc-champs dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
 .pc-champs .champ { height: 32px; font-size: 13px; padding: 0 9px; }
+/* Une liste déroulante garde la place de sa flèche (sinon la fin du texte passait dessous : « dim.) »). */
+.pc-champs select.champ, .pc-dep-champs select.champ { padding-right: 30px; background-position: right 8px center; text-overflow: ellipsis; }
 .pc-jours { max-width: 100%; }
 .pc-bascule { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 1px dashed var(--trait-fort); border-radius: var(--rayon-petit); background: transparent; color: var(--encre-3); font-size: 13px; font-weight: 500; }
 .pc-bascule .pc-coche { display: none; }

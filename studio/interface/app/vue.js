@@ -359,7 +359,8 @@ export class Vue {
     const ch = d.chiffres;
     const virg = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
     const morceaux = [];
-    if (ch?.vues != null) morceaux.push(`${nombreFr(ch.vues)} vues${ch.x_vues != null ? `, ${virg(ch.x_vues)} fois ta normale` : ""}`);
+    // Espace insécable ordinaire entre les milliers : l'espace fine de Manrope (thème de Romain) fait 1 px, « 9 420 » se lisait « 9420 ».
+    if (ch?.vues != null) morceaux.push(`${nombreFr(ch.vues).replace(/\u202f/g, "\u00a0")} vues${ch.x_vues != null ? `, ${virg(ch.x_vues)} fois ta normale` : ""}`);
     if (ch?.partages != null) morceaux.push(pluriel(ch.partages, "partage", "partages"));
     if (ch?.enregistrements != null) morceaux.push(pluriel(ch.enregistrements, "enregistrement", "enregistrements"));
     if (ch?.commentaires != null) morceaux.push(pluriel(ch.commentaires, "commentaire", "commentaires"));
@@ -1798,7 +1799,7 @@ export class Vue {
       try { redessiner(await this.api.validerTournage(id)); annoncer("Je range ce qui est arrivé depuis."); } catch (e) { annoncer(e.message, "erreur"); encore.disabled = false; }
     });
     const pied = gda
-      ? (fini ? null : el("div", { class: "bloc-pied plan-pied" }, valider, el("span", { class: "note" }, "Quand tu as fini de filmer. Rien ne bouge : tes fichiers restent dans ta Galerie.")))
+      ? (fini ? null : el("div", { class: "bloc-pied plan-pied" }, valider, el("span", { class: "note" }, "Quand tu as fini de filmer. Rien ne bouge\u00a0: tes fichiers restent dans ta Galerie.")))
       : fini
       ? (rangement?.en_cours ? null : el("div", {}, suivi.a_finir ? lignesReception : null, el("div", { class: "bloc-pied" }, encore, el("span", { class: "note" }, arrive
         ? "Le bouton s'active quand l'envoi est fini."

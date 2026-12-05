@@ -17,6 +17,7 @@
 // Classes préfixées « pc- » : aucune n'est partagée avec le reste de l'interface.
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { recapDans } from "./programmer.js";
+import { pastillesBientot } from "./bientot.js";
 import { svgFormat, formatsActifs, infoFormat } from "./formats.js";
 import {
   semaines, textePeriode, nomSemaine, elementsCalendrier, normaliserFiltres, filtresParDefaut, ecartsAuDefaut,
@@ -28,8 +29,31 @@ const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const NOMS_JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const fNombre = new Intl.NumberFormat("fr-FR");
-const nombre = (n) => fNombre.format(n).replace(/[  ]/g, " ");
+// Espace insécable ordinaire entre les milliers : visible dans chaque police, et « 16 110 » ne se coupe jamais en fin de ligne.
+const nombre = (n) => fNombre.format(n).replace(/[\u00a0\u202f]/g, "\u00a0");
 const nomFormatCourt = (f) => (f === "carrousel" ? "Carrousel" : f === "youtube" ? "YouTube" : "Reel");
+
+// Un titre qui ne tient pas dans sa case : autant de mots entiers que possible, puis « … ». Un seul mot plus large que la
+// case (rare) se coupe en dernier recours. Le texte entier reste dans le nom du bouton et au survol.
+export function ajusterTitres(zone) {
+  if (!zone?.isConnected) return;
+  for (const t of zone.querySelectorAll(".pc-ev-titre[data-titre]")) {
+    // « 10 000 » ne se coupe pas entre ses chiffres.
+    const plein = t.dataset.titre.replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");
+    t.textContent = plein; t.classList.remove("pc-titre-coupe"); t.removeAttribute("title");
+    if (!t.offsetParent) continue;
+    const deborde = () => t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1;
+    if (!deborde()) continue;
+    const mots = plein.split(/ +/);
+    let ok = false;
+    for (let k = mots.length - 1; k >= 1 && !ok; k--) {
+      t.textContent = `${mots.slice(0, k).join(" ").replace(/[\s,;:.!?«»-]+$/u, "")}…`;
+      ok = !deborde();
+    }
+    if (!ok) { t.textContent = plein; t.classList.add("pc-titre-coupe"); }
+    t.title = plein;
+  }
+}
 
 export class PagePoster {
   constructor(vue) {
@@ -146,7 +170,7 @@ export class PagePoster {
         r.addEventListener("change", () => { dernier = `periode:${p.id}`; changer({ ...f, periode: p.id }); });
         return el("label", { class: "pc-seg" }, r, el("span", {}, p.nom));
       })));
-    const cases = (titre, groupe, liste) => el("fieldset", { class: "pc-filtres-groupe" }, el("legend", {}, titre),
+    const cases = (titre, groupe, liste, apres = []) => el("fieldset", { class: "pc-filtres-groupe" }, el("legend", {}, titre),
       el("div", { class: "pc-cases" }, ...liste.map((x) => {
         const k = `${groupe}:${x.id}`;
         const c = el("input", { type: "checkbox", checked: f.sans[groupe].includes(x.id) ? null : true, "data-cle": k });
@@ -157,7 +181,7 @@ export class PagePoster {
           changer({ ...f, sans: { ...f.sans, [groupe]: [...sans] } });
         });
         return el("label", { class: "pc-fcase" }, c, x.marque || null, el("span", {}, x.nom));
-      })));
+      }), ...apres));
     const formats = formatsActifs().map((x) => ({ id: x.id, nom: x.nom, marque: el("span", { class: `pc-f p-${x.plateforme}`, "aria-hidden": "true", html: svgFormat(x.id, 11) }) }));
     const statuts = STATUTS.map((x) => ({ ...x, marque: el("span", { class: `pc-ech pc-ech-${x.id}`, "aria-hidden": "true" }) }));
     const plateformes = PLATEFORMES.filter((p) => p.id !== "youtube" || formats.some((x) => x.id === "youtube"));
@@ -166,7 +190,7 @@ export class PagePoster {
     const ok = el("button", { class: "bouton bouton-petit", type: "button" }, "Fermer");
     ok.addEventListener("click", fermer);
     const boite = el("div", { class: "pop pc-filtres-pop", id: "pc-filtres", role: "dialog", "aria-label": "Filtres du calendrier" },
-      periode, cases("Statut", "statuts", statuts), cases("Format", "formats", formats), cases("Où", "plateformes", plateformes),
+      periode, cases("Statut", "statuts", statuts), cases("Format", "formats", formats), cases("Où", "plateformes", plateformes, pastillesBientot(this.config())),
       el("p", { class: "pc-filtres-note doux" }, "Ce que tu choisis ici est gardé : tu retrouves le calendrier comme ça la prochaine fois."),
       el("div", { class: "pc-filtres-pied" }, depart, ok));
     boite.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermer(); } });
@@ -270,6 +294,25 @@ export class PagePoster {
           ...sem.jours.map((j) => this.caseJour(j, jours.get(j) || [], { auj, habituels, heures, moisRef: p.periode === "mois" ? semaines(auj, "mois", this.decalage).semaines[1]?.jours[0]?.slice(0, 7) : null })));
       }));
     this.zoneGrille.replaceChildren(grille);
+    this.suivreTitres();
+  }
+
+  // Les titres des cases se coupent au mot, avec « … » (05/12/2026 : « protéine s », « rentren… » se lisaient coupés en plein
+  // mot dans les cases étroites). Recalculé quand la grille change de largeur (fenêtre, chat, panneau) ; titre entier au survol.
+  suivreTitres() {
+    const zone = this.zoneGrille;
+    if (this._titresZone !== zone) {
+      this._titresObs?.disconnect();
+      this._titresZone = zone;
+      let largeur = 0;
+      this._titresObs = typeof ResizeObserver === "function" ? new ResizeObserver(([x]) => {
+        const l = Math.round(x.contentRect.width);
+        if (l && l !== largeur) { largeur = l; ajusterTitres(zone); }
+      }) : null;
+      this._titresObs?.observe(zone);
+    }
+    requestAnimationFrame(() => ajusterTitres(zone));
+    document.fonts?.ready?.then(() => requestAnimationFrame(() => ajusterTitres(zone)));
   }
 
   // Pendant le réglage : la grille seule, sans la colonne des semaines, les contenus « nouveau » à leur place.
@@ -287,6 +330,7 @@ export class PagePoster {
         el("div", { class: "pc-ligne pc-ligne-tete", role: "row" }, ...JOURS.map((j) => el("div", { class: "pc-jour-nom", role: "columnheader" }, j))),
         ...p.semaines.map((sem) => el("div", { class: "pc-ligne", role: "row" },
           ...sem.jours.map((j) => this.caseJour(j, jours.get(j) || [], { auj, fond: true }))))));
+    this.suivreTitres();
   }
 
   caseJour(jour, liste, { auj, habituels = [], heures = {}, fond = false, moisRef = null }) {
@@ -391,7 +435,7 @@ export class PagePoster {
     } else if (e.genre === "parti") {
       // La place qu'il quitte, pendant la proposition (rien n'a encore bougé).
       return el("div", { class: `pc-ev pc-ev-parti p-${plateforme}`, role: "note", "aria-label": `${e.titre}, programmé à ${e.heure || ""} : partirait d'ici` },
-        el("span", { class: "pc-ev-titre" }, e.titre), el("span", { class: "pc-ev-ligne" }, el("span", { class: "pc-mono" }, e.heure || ""), el("span", {}, "part d'ici")));
+        el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), el("span", { class: "pc-ev-ligne" }, el("span", { class: "pc-mono" }, e.heure || ""), el("span", {}, "part d'ici")));
     } else if (e.genre === "programme") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""),
         pls.length ? el("span", { class: "pc-ev-plat" }, ...pls.map((x) => el("i", {}, x))) : null);
@@ -405,7 +449,7 @@ export class PagePoster {
     }
     const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`, dataset: e.slug ? { slug: e.slug } : {} },
       e.genre === "nouveau" ? el("span", { class: "pc-ev-mark" }, "nouveau") : e.deplace ? el("span", { class: "pc-ev-mark" }, "va ici") : null,
-      fond ? null : marque, el("span", { class: "pc-ev-titre" }, e.titre), ligne,
+      fond ? null : marque, el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), ligne,
       e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null);
     if (e.genre === "nouveau") {
       // Dans le panneau : un clic déplie son réglage ; on peut aussi le glisser sur un autre jour.

@@ -24,6 +24,7 @@
 import { el, icone, annoncer, quandLisible, pluriel } from "./outils.js";
 import { motAbsent } from "./mot-absent.js";
 import { apercuPost } from "./carrousel-vue.js";
+import { pastillesBientot } from "./bientot.js";
 import { MODES_JOURS, appliquerLot, heureHabituelle, resumeLot, quandCourt } from "./calendrier.js";
 
 const VERDICTS = {
@@ -121,6 +122,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
     lienEnClair: Boolean(studio.config?.lien_en_clair),
     // Les réponses publiques sous le commentaire, retouchables ici (studio de Yoan, 02/12/2026).
     reponsesModifiables: Boolean(studio.config?.reponses_modifiables),
+    // Les plateformes « bientôt » du client (05/12/2026, Romain : LinkedIn) : montrées grisées, jamais choisies ni envoyées.
+    config: studio.config || {},
     panneau, setQuand: new Map(), setPlat: new Map(), majTete: new Map(), lotQuands: new Map(), choixRessource };
   if (panneau) {
     // La page peut poser un quand de l'extérieur (un « nouveau » glissé sur un autre jour de la grille).
@@ -324,6 +327,7 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
     el("legend", { class: "visuel-cache" }, `Où part « ${e.titre} »`),
     el("label", { class: "rp-case", for: caseIg.id }, caseIg, el("span", {}, "Instagram")),
     el("label", { class: `rp-case${tk.possible ? "" : " rp-case-grisee"}`, for: caseTk.id }, caseTk, el("span", {}, "TikTok")),
+    ...pastillesBientot(ctx.config),
     tk.possible ? null : el("p", { class: "rp-raison doux", id: `rp-tk-raison-${e.slug}` }, tk.raison));
 
   const legende = e.legende_modifiable ? champLegende(e, ctx, majMot) : el("p", { class: "recap-legende" }, e.legende || "Pas de légende.");
@@ -466,7 +470,7 @@ function blocLot(els, ctx, p) {
   return el("section", { class: "pc-lot", "aria-label": `Réglages pour les ${n}` },
     el("div", { class: "pc-lot-tete" }, el("h3", {}, `Pour les ${n}`), el("span", { class: "doux" }, "ce que tu changes ici change pour tous")),
     el("dl", { class: "pc-champs" },
-      el("dt", {}, "Où ils partent"), el("dd", { class: "pc-bascules" }, ...boutons.map(([, b]) => b)),
+      el("dt", {}, "Où ils partent"), el("dd", { class: "pc-bascules" }, ...boutons.map(([, b]) => b), ...pastillesBientot(ctx.config, { petite: true })),
       el("dt", {}, "Quels jours"), el("dd", {}, mode),
       el("dt", {}, "Heure"), el("dd", { class: "pc-heures" }, ...champsHeures)));
 }

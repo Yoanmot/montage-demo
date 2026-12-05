@@ -8,6 +8,13 @@ import { normaliserFiltres, filtresParDefaut } from "../interface/app/calendrier
 import { formatsDuClient } from "../interface/app/formats.js";
 
 export const posterCalendrierActif = (config) => config?.client?.poster_calendrier === true;
+
+// Les plateformes « bientôt » (05/12/2026, demande de Romain) : montrées grisées là où l'on choisit où part un contenu,
+// jamais choisissables ni envoyées. Réglage `plateformes_bientot` du fichier du client (Romain : LinkedIn ; Yoan et le
+// témoin : aucune). Seules les plateformes connues ici passent.
+const BIENTOT = { linkedin: "LinkedIn" };
+export const plateformesBientot = (config) => (Array.isArray(config?.client?.plateformes_bientot) ? config.client.plateformes_bientot : [])
+  .filter((id, i, l) => Object.hasOwn(BIENTOT, id) && l.indexOf(id) === i).map((id) => ({ id, nom: BIENTOT[id] }));
 const fichier = (config) => path.join(config.home, "poster-filtres.json");
 const formats = (config) => formatsDuClient(config?.client?.formats) || ["reel", "carrousel"];
 

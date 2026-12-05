@@ -74,6 +74,12 @@ export class Chat {
     if (typeof ResizeObserver === "function") new ResizeObserver(recoller).observe(this.fil);
 
     this.champ.addEventListener("input", () => this.ajuster());
+    // Quand la largeur du champ change (fenêtre, colonne du chat), sa hauteur suit, texte d'exemple compris (05/12/2026 :
+    // « Par exemple : fais-moi 10 idées » passait sur trois lignes dans une colonne étroite et la dernière était coupée).
+    if (typeof ResizeObserver === "function") {
+      let largeur = 0;
+      new ResizeObserver(([x]) => { const l = Math.round(x.contentRect.width); if (l && l !== largeur) { largeur = l; this.ajuster(); } }).observe(this.champ);
+    }
     this.champ.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); this.envoyer(); }
     });

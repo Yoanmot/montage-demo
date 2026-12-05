@@ -352,7 +352,7 @@
 :root[data-theme-client] .chat-joindre { width: 42px; height: 42px; border: 1px solid var(--trait-fort); border-radius: var(--rayon-petit); }
 :root[data-theme-client] .chat-joindre .ico { width: 17px; height: 17px; }
 :root[data-theme-client] .chat-envoyer, :root[data-theme-client] .chat-stop { height: 42px; border-radius: var(--rayon); font-weight: 700; }
-:root[data-theme-client] .chat-envoyer:disabled { opacity: 1; background: var(--fond-3); border-color: var(--fond-3); color: var(--encre-3); }
+:root[data-theme-client] .chat-envoyer:disabled { opacity: 1; background: var(--fond-3); border-color: var(--fond-3); color: var(--encre-2); }
 :root[data-theme-client] .chat-aide { font-size: 11.5px; }
 
 @media (max-width: 1360px) {
