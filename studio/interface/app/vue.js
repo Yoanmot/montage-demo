@@ -365,10 +365,15 @@ export class Vue {
     if (ch?.enregistrements != null) morceaux.push(pluriel(ch.enregistrements, "enregistrement", "enregistrements"));
     if (ch?.commentaires != null) morceaux.push(pluriel(ch.commentaires, "commentaire", "commentaires"));
     const original = this.studio.cartes.get(d.de);
-    const titre = original ? el("a", { href: "#", class: "decl-lien" }, `« ${original.titre} »`) : `« ${d.titre_de || "un de tes contenus"} »`;
+    // Sans dossier d'origine dans le studio (post publié ailleurs, 05/12) : le titre mène au post sur Instagram.
+    const nomOriginal = `« ${d.titre_de || "un de tes contenus"} »`;
+    const titre = original ? el("a", { href: "#", class: "decl-lien" }, `« ${original.titre} »`)
+      : d.lien_de ? el("a", { href: d.lien_de, target: "_blank", rel: "noopener", class: "decl-lien" }, nomOriginal) : nomOriginal;
     if (original) titre.addEventListener("click", (e) => { e.preventDefault(); this.studio.selectionner({ genre: "dossier", cle: d.de }); });
+    const suite = original && d.lien_de ? [" ", el("a", { href: d.lien_de, target: "_blank", rel: "noopener" }, "(voir le post)")]
+      : !original && d.lien_de ? el("span", { class: "decl-ou" }, " (ton post sur Instagram)") : null;
     return el("div", { class: "decl-origine" },
-      el("p", {}, el("strong", {}, "Tirée de : "), titre, d.lien_de ? [" ", el("a", { href: d.lien_de, target: "_blank", rel: "noopener" }, "(voir le post)")] : null),
+      el("p", {}, el("strong", {}, "Tirée de : "), titre, suite),
       morceaux.length ? el("p", { class: "decl-chiffres" }, morceaux.join(" · ")) : null,
       d.garde ? el("p", {}, el("strong", {}, "Ce qu'elle garde : "), d.garde) : null,
       d.poster_vers ? el("p", {}, el("strong", {}, "À poster vers le "), jourCourt(d.poster_vers)) : null);

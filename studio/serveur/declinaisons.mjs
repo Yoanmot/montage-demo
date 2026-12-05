@@ -33,10 +33,14 @@ export function semaineDue(config, maintenant = new Date()) {
   return lundi;
 }
 
-// La fiche d'un original retenu (ses chiffres face à la normale), la plus récente, ou null.
+// La fiche d'un original retenu (ses chiffres face à la normale), la plus récente, ou null. Un post publié hors du studio
+// (05/12/2026) n'a pas de slug : il est désigné par sa référence (« ref », ig-<code>). Les fiches viennent des semaines et
+// du passage de rattrapage (« rattrapages », un historique plus ancien examiné une fois).
 export function ficheRetenue(etat, slug) {
-  for (const lundi of Object.keys(etat?.semaines || {}).sort().reverse()) {
-    const f = (etat.semaines[lundi].examines || []).find((x) => x?.slug === slug && x.retenu);
+  const passages = [...Object.entries(etat?.semaines || {}), ...Object.entries(etat?.rattrapages || {})]
+    .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
+  for (const [, passage] of passages) {
+    const f = (passage?.examines || []).find((x) => x && (x.slug === slug || x.ref === slug) && x.retenu);
     if (f) return f;
   }
   return null;
@@ -69,6 +73,8 @@ export function infosDeclinaison(config, p, { etat = lireJson(fichierEtat(config
     de,
     titre_de: (de && titreDe(de)) || f?.sujet || de,
     lien_de: f?.lien || null,
+    // Publié hors du studio : pas de dossier d'origine ici, « Tirée de » mène au post Instagram.
+    hors_studio: Boolean(f?.hors_studio),
     chiffres: f ? {
       vues: nombre(f.vues), x_vues: nombre(f.x_vues), partages: nombre(f.partages), enregistrements: nombre(f.enregistrements),
       commentaires: nombre(f.commentaires), normale_vues: nombre(f.normale?.vues),
@@ -81,7 +87,13 @@ export function infosDeclinaison(config, p, { etat = lireJson(fichierEtat(config
 
 // Le premier message de la session du head of content (action « declinaisons »).
 export function messageDeclinaisons(config, a, titreDe = (s) => s) {
-  const liste = (a.slugs || []).map((s) => `- ${s} (« ${titreDe(s)} »)`).join("\n");
+  const etat = lireJson(fichierEtat(config), null);
+  const liste = (a.slugs || []).map((s) => {
+    const f = ficheRetenue(etat, s);
+    // Publié hors du studio (05/12/2026) : pas de dossier, son nom est le début de sa légende.
+    if (f?.hors_studio) return `- ${s} (« ${f.sujet || s} », publié hors du studio : pas de script d'origine, le dossier le reconstitue depuis Instagram)`;
+    return `- ${s} (« ${titreDe(s)} »)`;
+  }).join("\n");
   const [an, mo, jo] = String(a.semaine).split("-");
   return [
     `Les déclinaisons de la semaine du ${jo}/${mo}/${an}. Ces contenus publiés il y a 7 à 14 jours ont marché, au-dessus de la normale du compte :`,

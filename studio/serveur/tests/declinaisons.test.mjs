@@ -118,6 +118,43 @@ test("interface : pastille des nouvelles, vues au déroulé du dossier ; titres 
   for (const f of [arbre, vue, lire("app/programmes.js"), lire("app/style.css")]) assert.doesNotMatch(f, new RegExp(String.fromCharCode(0x2014)));
 });
 
+test("post publié hors du studio (05/12) : fiche par sa référence, semaines et rattrapage ; message et carte sans dossier d'origine", () => {
+  const m = monde();
+  nettoyages.push(async () => m.nettoyer());
+  const c = { ...m.config, client: chargerClient({ id: "yoan" }) };
+  const HORS = { id: "z9", slug: null, ref: "ig-dgfftacorux", hors_studio: true, code: "DgFfTaCORuX", type: "reel", le: "2026-11-23T18:00:00Z",
+    sujet: "Enfaite non ça fait 4 jours", lien: "https://www.instagram.com/reel/DgFfTaCORuX/", vues: 10769, partages: 92, enregistrements: 4,
+    commentaires: 42, normale: { n: 10, vues: 3800, partages_enregistrements: 10 }, x_vues: 2.83, retenu: true, pourquoi: "au-dessus" };
+  const VIEUX = { ...HORS, id: "z8", ref: "ig-desbpfhjp12", code: "DeSBpFhjp12", type: "carrousel", sujet: "Quand tes journées", lien: "https://www.instagram.com/p/DeSBpFhjp12/", vues: 26878 };
+  const etat = { version: 1, semaines: { "2026-12-07": { examines: [HORS], retenus: ["ig-dgfftacorux"] } },
+    rattrapages: { "2026-12-05": { examines: [VIEUX, { ...HORS, id: "z7", ref: "ig-autre", retenu: false }], retenus: ["ig-desbpfhjp12"] } }, examines: {} };
+  assert.equal(D.ficheRetenue(etat, "ig-dgfftacorux").id, "z9");
+  assert.equal(D.ficheRetenue(etat, "ig-desbpfhjp12").id, "z8", "une fiche du rattrapage se lit comme une semaine");
+  assert.equal(D.ficheRetenue(etat, "ig-autre"), null, "examiné mais pas retenu");
+  m.json("depot/declinaisons/etat.json", etat);
+  const p = DECL("2026-12-05-1200-01", { declinaison_de: "ig-desbpfhjp12", source: { type: "declinaison", ref: "ig-desbpfhjp12" } });
+  const infos = D.infosDeclinaison(c, p, { titreDe: () => null });
+  assert.equal(infos.titre_de, "Quand tes journées");
+  assert.equal(infos.lien_de, "https://www.instagram.com/p/DeSBpFhjp12/");
+  assert.equal(infos.hors_studio, true);
+  assert.equal(infos.chiffres.vues, 26878);
+  const msg = messageAction({ type: "declinaisons", semaine: "2026-12-07", slugs: ["ig-dgfftacorux"] }, c);
+  assert.match(msg, /ig-dgfftacorux \(« Enfaite non ça fait 4 jours », publié hors du studio : pas de script d'origine/);
+  // La carte : sans dossier d'origine, le titre mène au post Instagram.
+  const vue = fs.readFileSync(new URL("../../interface/app/vue.js", import.meta.url), "utf8");
+  assert.match(vue, /d\.lien_de \? el\("a", \{ href: d\.lien_de, target: "_blank", rel: "noopener", class: "decl-lien" \}, nomOriginal\)/);
+  assert.match(vue, /" \(ton post sur Instagram\)"/);
+});
+
+test("Poster : dans la grille de fond (cases étroites), un titre tient sur 5 lignes avant « … »", () => {
+  const css = fs.readFileSync(new URL("../../interface/app/poster.css", import.meta.url), "utf8");
+  assert.match(css, /\.pc-fond \.pc-ev-titre \{ -webkit-line-clamp: 5; \}/);
+  for (const t of ["yoan", "romain"]) {
+    const th = fs.readFileSync(new URL(`../../interface/themes/${t}.css`, import.meta.url), "utf8");
+    assert.doesNotMatch(th, /pc-fond[^{]*pc-ev-titre[^{]*\{[^}]*line-clamp/, `le thème ${t} ne repose pas d'autre limite`);
+  }
+});
+
 // ---------------------------------------------------------------- serveur
 
 const FAUX_OUTIL = `#!/usr/bin/env python3
@@ -197,6 +234,7 @@ test("serveur de Yoan : la semaine due lance le choix, puis la session du head o
   assert.deepEqual(carte.declinaison, {
     de: "ca-fait-des-mois", titre_de: "Ça fait des mois que je ne tape plus", lien_de: "https://www.instagram.com/reel/DgdGKsQMSm8/",
     chiffres: { vues: 1136, x_vues: 1.72, partages: 3, enregistrements: 3, commentaires: 10, normale_vues: 662 },
+    hors_studio: false,
     garde: "Le hook personnel qui contredit une habitude : c'est lui qui a fait les vues.", poster_vers: "2027-01-02", nouvelle: true,
   });
   const cote = (await api("GET", "/api/etat")).json.cartes.find((c) => c.proposition_id === "2026-12-14-0815-02");
