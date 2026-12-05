@@ -1,7 +1,7 @@
 // Le fichier attendu de chaque action (contrat, section 9) : une action est « fini » quand ce
 // fichier existe (écrit pendant l'action), jamais parce que le modèle le dit.
 import path from "node:path";
-import { lireJson, lister, stat, lireDate } from "./outils.mjs";
+import { lireJson, lister, stat, lireDate, dossierMontage } from "./outils.mjs";
 import { estMonte } from "./stades.mjs";
 import { lireDepot, instantane } from "./lecture.mjs";
 import { descriptionFaitePar } from "./galerie.mjs";
@@ -43,7 +43,7 @@ export function attenduPresent(action, config) {
       });
     }
     case "montage": {
-      const face = path.join(config.media, action.slug, "face");
+      const face = dossierMontage(config.media, action.slug);
       return lister(face).some((e) => !e.isDirectory() && estMonte(e.name) && ecritDepuis(path.join(face, e.name), debut));
     }
     case "mise_en_page": {

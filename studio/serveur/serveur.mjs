@@ -9,7 +9,7 @@ import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { CODE } from "./config.mjs";
 import {
-  SLUG_RE, existe, dedans, lireJson, ecrireJson, etendre, isoZurich, lireTexte,
+  SLUG_RE, existe, dedans, lireJson, ecrireJson, etendre, isoZurich, lireTexte, dossierMontage,
 } from "./outils.mjs";
 import {
   construireCartes, detail, aRanger, cleCarte, indexSansChemins, videoFace, listeTournages, lireTournage, dateBrief,
@@ -1282,7 +1282,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       // partent au chat du monteur ; la note s'écrit d'abord dans notes-apercu.json du dossier de montage (l'état vient
       // des fichiers). Aucune édition directe du montage.
       if (m === "POST" && p[2] === "apercu" && p.length === 4 && ["notes", "fabriquer", "garder"].includes(p[3])) {
-        const faceDir = path.join(config.media, slug, "face");
+        // Le dossier du montage : face/, ou b-roll/ quand le montage est parti d'un plan rangé là (filet, 2026-12-05).
+        const faceDir = dossierMontage(config.media, slug);
         const a = apercuDe(faceDir);
         if (!a) throw new ErreurStudio("PAS_D_APERCU", "Il n'y a pas encore d'aperçu pour ce montage.", 409);
         const dossier = path.join(faceDir, a.dossier);

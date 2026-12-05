@@ -41,7 +41,7 @@ import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes, plansEffectifs, relierStock, ecrireChoixPlan,
   infosEntree, lienVersId, reservationsStock, brollsPartages, sonsActifs, estSon, sousDossier, resumeSon, chercherSons,
-  galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices } from './lib/galerie.mjs';
+  galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices, sousDossierPour } from './lib/galerie.mjs';
 import { typeParDescription } from './lib/type-description.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
@@ -155,8 +155,10 @@ function ajouter() {
       say(fiche.doublon ? `DOUBLON ${fiche.id} ${fiche.type} déjà dans la Galerie` : `AJOUTE ${fiche.id} ${fiche.type}`);
       if (o.slug) {
         if (slide()) for (const autre of photosDeLaSlide(o.slug, slide())) if (autre !== fiche.id) galerie.delier(config.media, o.slug, autre, { slide: slide(), media });
-        galerie.lier(config.media, o.slug, fiche.id, { slide: slide(), source: 'toi', media });
-        say(`POSE ${fiche.id} -> ${o.slug}/${sousDossier(fiche.type)}`);
+        // Le type choisi à l'envoi (--type) décide du dossier ; sinon la vidéo principale d'un reel sans face caméra.
+        const sous = TYPES_VIDEO.includes(o.type) ? sousDossier(fiche.type) : sousDossierPour(config, o.slug, fiche, { slide: slide() });
+        const pose = galerie.lier(config.media, o.slug, fiche.id, { slide: slide(), source: 'toi', media, sous });
+        say(`POSE ${fiche.id} -> ${o.slug}/${path.basename(path.dirname(pose))}`);
       }
     } finally { media.fermer(); }
     say(`OK id=${fiche.id} type=${fiche.type}${fiche.doublon ? ' doublon=1' : ''}`);
@@ -190,11 +192,12 @@ function poser() {
     media.galerie = galerie;
     media.ouvrir('galerie', null);
     let chemin;
+    const sous = sousDossierPour(config, slug, f, { slide: slide() });
     try {
       if (slide()) for (const autre of photosDeLaSlide(slug, slide())) if (autre !== id) galerie.delier(config.media, slug, autre, { slide: slide(), media });
-      chemin = galerie.lier(config.media, slug, id, { slide: slide(), source: 'toi', media });
+      chemin = galerie.lier(config.media, slug, id, { slide: slide(), source: 'toi', media, sous });
     } finally { media.fermer(); }
-    say(`POSE ${id} -> ${slug}/${sousDossier(f.type)}`);
+    say(`POSE ${id} -> ${slug}/${path.basename(path.dirname(chemin))}`);
     // Un son : le chemin du lien, à écrire tel quel dans le plan de montage (« fichier »).
     if (f.type === 'son') say(`CHEMIN ${chemin}`);
     say(`OK id=${id}`);
@@ -424,10 +427,12 @@ function choisir() {
     media.galerie = galerie;
     media.ouvrir('galerie', null);
     try {
+      // Un à un, dans l'ordre du choix : la première vidéo d'un reel sans face caméra devient sa vidéo principale (face/),
+      // les suivantes sont des plans en plus (sousDossierPour regarde face/ après chaque lien).
       for (const x of [...new Set(ids)]) {
         const f = galerie.fiche(x);
-        galerie.lier(config.media, slug, x, { source: 'toi', media });
-        say(`POSE ${x} -> ${slug}/${sousDossier(f.type)}`);
+        const pose = galerie.lier(config.media, slug, x, { source: 'toi', media, sous: sousDossierPour(config, slug, f) });
+        say(`POSE ${x} -> ${slug}/${path.basename(path.dirname(pose))}`);
       }
     } finally { media.fermer(); }
     say(`OK slug=${slug} n=${ids.length}`);

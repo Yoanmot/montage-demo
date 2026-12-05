@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { CODE } from "./config.mjs";
-import { lireJson, existe, isoZurich, lister } from "./outils.mjs";
+import { lireJson, existe, isoZurich, lister, dossierMontage } from "./outils.mjs";
 import { estMonte } from "./stades.mjs";
 import { retoucheEnAttente } from "./lecture.mjs";
 import { executer, lireVerdict } from "./commandes.mjs";
@@ -466,7 +466,7 @@ export function galerieDuPlan(config, id, reception = []) {
 // posté, dit avec son titre). `fait` : le bilan du dernier tri (STUDIO_HOME/fin-montage/<slug>.json).
 export function finDeMontage(config, slug, { actif = false, actions = [], cartes = [] } = {}) {
   if (!galerieDAbord(config)) return null;
-  const faceDir = path.join(config.media, slug, "face");
+  const faceDir = dossierMontage(config.media, slug);
   // Des corrections attendent (aperçu plus récent que la vidéo) : les fichiers servent encore, rien à trier.
   const monte = lister(faceDir).some((e) => !e.isDirectory() && estMonte(e.name)) && !retoucheEnAttente(faceDir);
   const montage = actif || actions.some((a) => a.slug === slug && a.type === "montage" && ["en_cours", "en_file"].includes(a.statut));

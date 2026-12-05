@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { estMonte } from "./stades.mjs";
+import { dossierMontage } from "./outils.mjs";
 import { executer } from "./commandes.mjs";
 import { slidesDe } from "../publication/carrousels.mjs";
 
@@ -15,7 +16,7 @@ import { slidesDe } from "../publication/carrousels.mjs";
 const PROVENANCE = "62706c6973743030a1015653747564696f080a0000000000000101000000000000000200000000000000000000000000000011";
 
 export function videoMontee(config, slug) {
-  const dir = path.join(config.media, slug, "face");
+  const dir = dossierMontage(config.media, slug);
   let noms = [];
   try { noms = fs.readdirSync(dir).filter(estMonte); } catch { return null; }
   const avec = noms.map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t);

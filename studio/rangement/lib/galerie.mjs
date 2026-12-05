@@ -6,6 +6,7 @@
 // Toutes les écritures passent par ce module, sous le verrou de la Galerie (GALERIE/.galerie.lock), pris par un
 // processus vivant ; jamais d'état dans la mémoire d'un modèle. Le serveur et les scripts lisent l'index.
 import { typeParDescription } from './type-description.mjs';
+import { genreDe } from './reconnaitre.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -36,6 +37,32 @@ export function nomDeSon(nomFichier) {
 export const sousDossier = (type) => (type === 'photo' ? 'photos' : type === 'son' ? 'sons' : type === 'face' ? 'face'
   : type === 'ecran' ? 'ecran' : 'b-roll');
 const SOUS_DOSSIERS = ['b-roll', 'photos', 'sons', 'face', 'ecran'];
+
+// Le dossier où va le lien d'un fichier de la Galerie posé dans un contenu (2026-12-05). D'ordinaire celui de son type.
+// Un reel sans face caméra n'a pas de « face caméra » : sa vidéo principale (face/, « Ta vidéo du reel » ou « Ta voix »)
+// est une vidéo que la Galerie range en b-roll (un plan filmé sans parler, ou une voix sans visage). Tant que le contenu
+// n'a pas de vidéo principale dans face/, la première de ces vidéos qu'on y pose devient la sienne (face/), sans changer
+// le type de la fiche : le plan reste un b-roll partout ailleurs, seule son utilisation dans ce contenu est « face ».
+// Une vidéo de plus, la principale posée, est un plan en plus. plans-texte : tout b-roll ; plans-voix : une voix
+// seulement (parole sans visage), un plan muet reste un plan en plus.
+export function sousDossierPour(config, slug, f, { slide = null } = {}) {
+  const sous = sousDossier(f?.type);
+  if (sous !== 'b-roll' || slide || !config?.depot || !config?.media || !SLUG.test(String(slug || ''))) return sous;
+  const dossier = path.join(config.depot, 'contenus', slug);
+  let md = null;
+  try { md = fs.readFileSync(path.join(dossier, 'script.md'), 'utf8'); } catch { /* pas de brief */ }
+  const genre = genreDe(lireJson(path.join(dossier, 'etat.json'), null), md);
+  if (genre !== 'plans-texte' && !(genre === 'plans-voix' && f.type_raison === 'parole_sans_visage')) return sous;
+  return aUneVideoPrincipale(config.media, slug) ? sous : 'face';
+}
+
+// Une vidéo d'origine dans face/ (pas une vidéo fabriquée par le montage, pas un dossier de montage).
+export function aUneVideoPrincipale(mediaRacine, slug) {
+  let noms = [];
+  try { noms = fs.readdirSync(path.join(mediaRacine, slug, 'face'), { withFileTypes: true }); } catch { return false; }
+  return noms.some((e) => !e.isDirectory() && !e.name.startsWith('.') && typeFichier(e.name) === 'video'
+    && !/-monte(-\d+)?\.mp4$/i.test(e.name) && !/-coupe/i.test(e.name));
+}
 
 // ---------------------------------------------------------------- la Galerie d'abord (studio de Yoan, 30/11/2026)
 
@@ -410,17 +437,24 @@ export class Galerie {
       if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
       if (!TYPES_VIDEO.includes(f.type) || !TYPES_VIDEO.includes(type)) throw Object.assign(new Error('pas une vidéo'), { code: 'TYPE' });
       const avant = f.type;
-      if (avant !== type && mediaRacine) {
+      // Chaque lien part du dossier de son utilisation (une vidéo principale d'un reel sans face caméra est dans face/
+      // alors que sa fiche est un b-roll) : changer le type, même pour le même, remet tous les liens au dossier du type.
+      const aDeplacer = (f.utilisations || []).some((u) => !u.slide && (u.type || avant) !== type);
+      if ((avant !== type || aDeplacer) && mediaRacine) {
         for (const slug of [...new Set((f.utilisations || []).map((u) => u.slug))]) {
-          const de = path.join(mediaRacine, slug, sousDossier(avant));
-          let noms = [];
-          try { noms = fs.readdirSync(de); } catch { continue; }
-          for (const n of noms) {
-            if (lienVersId(n)?.id !== id || lienVersId(n)?.slide) continue;
-            const vers = path.join(mediaRacine, slug, sousDossier(type), n);
-            fs.mkdirSync(path.dirname(vers), { recursive: true });
-            if (!fs.existsSync(vers)) fs.renameSync(path.join(de, n), vers); else fs.rmSync(path.join(de, n), { force: true });
-            media?.noter({ op: 'lien_galerie_type', de: path.join(de, n), vers, id });
+          const sources = [...new Set((f.utilisations || []).filter((u) => u.slug === slug && !u.slide).map((u) => sousDossier(u.type || avant)))];
+          for (const sous of sources.length ? sources : [sousDossier(avant)]) {
+            if (sous === sousDossier(type)) continue;
+            const de = path.join(mediaRacine, slug, sous);
+            let noms = [];
+            try { noms = fs.readdirSync(de); } catch { continue; }
+            for (const n of noms) {
+              if (lienVersId(n)?.id !== id || lienVersId(n)?.slide) continue;
+              const vers = path.join(mediaRacine, slug, sousDossier(type), n);
+              fs.mkdirSync(path.dirname(vers), { recursive: true });
+              if (!fs.existsSync(vers)) fs.renameSync(path.join(de, n), vers); else fs.rmSync(path.join(de, n), { force: true });
+              media?.noter({ op: 'lien_galerie_type', de: path.join(de, n), vers, id });
+            }
           }
         }
         f.utilisations = (f.utilisations || []).map((u) => ({ ...u, type }));
@@ -485,12 +519,16 @@ export class Galerie {
 
   // Pose le lien d'un fichier dans un contenu : <media>/<slug>/b-roll/<id>.<ext> ou photos/[slide-NN-]<id>.<ext>.
   // Lien physique (même disque), sinon copie. Note l'utilisation dans la fiche. Renvoie le chemin posé.
-  lier(mediaRacine, slug, id, { slide = null, source = 'tournage', media = null } = {}) {
+  // sous : le dossier choisi pour cette utilisation (sousDossierPour : « face » pour la vidéo principale d'un reel sans
+  // face caméra) ; l'utilisation note alors son type (« face »), la fiche garde le sien.
+  lier(mediaRacine, slug, id, { slide = null, source = 'tournage', media = null, sous: sousVoulu = null } = {}) {
     if (!SLUG.test(slug)) throw Object.assign(new Error('contenu inconnu'), { code: 'CONTENU' });
     return this.sousVerrou(() => {
       const f = this.fiche(id);
       if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
-      const sous = sousDossier(f.type);
+      // Déjà posé dans ce contenu : son lien reste où il est (jamais un deuxième lien dans un autre dossier).
+      const deja = (f.utilisations || []).find((x) => x.slug === slug && (x.slide || null) === (slide ? Number(slide) : null));
+      const sous = deja ? sousDossier(deja.type || f.type) : sousVoulu && SOUS_DOSSIERS.includes(sousVoulu) && !slide ? sousVoulu : sousDossier(f.type);
       const dossier = path.join(mediaRacine, slug, sous);
       fs.mkdirSync(dossier, { recursive: true });
       const ext = path.extname(f.fichier);
@@ -501,8 +539,7 @@ export class Galerie {
         catch (e) { if (e.code !== 'EXDEV') throw e; fs.copyFileSync(this.chemin(f), dest); }
         media?.noter({ op: 'lien_galerie', chemin: dest, id });
       }
-      const u = { slug, type: f.type, le: isoZurich(), source, ...(slide ? { slide: Number(slide) } : {}) };
-      const deja = (f.utilisations || []).some((x) => x.slug === slug && (x.slide || null) === (slide ? Number(slide) : null));
+      const u = { slug, type: sous === 'face' && f.type !== 'face' ? 'face' : f.type, le: isoZurich(), source, ...(slide ? { slide: Number(slide) } : {}) };
       if (!deja) {
         f.utilisations = [...(f.utilisations || []), u];
         this.ecrireFiche(f);
@@ -517,7 +554,9 @@ export class Galerie {
     return this.sousVerrou(() => {
       const f = this.fiche(id);
       let retire = 0;
-      for (const s of f ? [sousDossier(f.type)] : SOUS_DOSSIERS) {
+      // Le dossier du type, et celui de chaque utilisation dans ce contenu (une vidéo principale posée dans face/).
+      const dossiers = f ? [...new Set([sousDossier(f.type), ...(f.utilisations || []).filter((x) => x.slug === slug && x.type).map((x) => sousDossier(x.type))])] : SOUS_DOSSIERS;
+      for (const s of dossiers) {
         const dossier = path.join(mediaRacine, slug, s);
         let noms = [];
         try { noms = fs.readdirSync(dossier); } catch { continue; }
@@ -533,8 +572,9 @@ export class Galerie {
       }
       if (f && !garderUtilisation) {
         const avant = (f.utilisations || []).length;
+        const partie = (f.utilisations || []).find((x) => x.slug === slug && (slide == null || (x.slide || null) === Number(slide)));
         f.utilisations = (f.utilisations || []).filter((x) => !(x.slug === slug && (slide == null || (x.slide || null) === Number(slide))));
-        if (f.utilisations.length !== avant) { this.ecrireFiche(f); media?.noter({ op: 'galerie_utilisation_retrait', id, slug, slide }); }
+        if (f.utilisations.length !== avant) { this.ecrireFiche(f); media?.noter({ op: 'galerie_utilisation_retrait', id, slug, slide, type: partie?.type || null }); }
       }
       return retire;
     });

@@ -5,7 +5,7 @@ import path from "node:path";
 import fs from "node:fs";
 import {
   lireJson, lireTexte, empreinteFichier, existe, stat, lister, isoZurich, lundiDe,
-  SLUG_RE, EXT_IMAGE, EXT_VIDEO, lireDate, jourZurich, isoZurich as iso,
+  SLUG_RE, EXT_IMAGE, EXT_VIDEO, lireDate, jourZurich, isoZurich as iso, sousDossierMontage,
 } from "./outils.mjs";
 import { stade, libelle, estMonte, estOriginale, sortieAConfirmer } from "./stades.mjs";
 import { contact } from "./client.mjs";
@@ -265,6 +265,10 @@ export function instantane(config, slug, depotLu) {
   const idee = lireTexte(path.join(dossier, "idee.md"), null);
   const faceDir = path.join(config.media, slug, "face");
   const face = lister(faceDir);
+  // Le montage vit dans face/ ; filet : à côté d'un plan dans b-roll/ s'il n'a laissé aucune trace dans face/ (2026-12-05).
+  const sousM = sousDossierMontage(config.media, slug);
+  const montageDir = path.join(config.media, slug, sousM);
+  const montage = sousM === "face" ? face : lister(montageDir);
   const fichiers = {
     dossier: existe(dossier),
     script: empreinteFichier(path.join(dossier, "script.md")),
@@ -273,11 +277,11 @@ export function instantane(config, slug, depotLu) {
     rendu: empreinteFichier(path.join(d, "rendus", "carrousels", `${slug}.md`)),
     registre_rendu: depotLu.rendus[slug] || null,
     publication: depotLu.pub[slug] || null,
-    face: face.map((e) => e.name),
+    face: [...face.map((e) => e.name), ...(sousM === "face" ? [] : montage.filter((e) => !e.isDirectory() && estMonte(e.name)).map((e) => e.name))],
     // L'aperçu du montage (lot 8) : le montage attend la validation. La planche (<rush>-montage/planche/) est l'outil
     // interne du monteur pour regarder ses moments clés : elle ne fait pas avancer le contenu et ne se montre jamais (19/11).
-    planche: face.some((e) => e.isDirectory() && e.name.endsWith("-montage") && existe(path.join(faceDir, e.name, "apercu", "apercu.json"))),
-    retouche: retoucheEnAttente(faceDir, face),
+    planche: montage.some((e) => e.isDirectory() && e.name.endsWith("-montage") && existe(path.join(montageDir, e.name, "apercu", "apercu.json"))),
+    retouche: retoucheEnAttente(montageDir, montage),
     // Un contenu dont toutes les prises du plan ont été sautées, fin validée, n'est plus dans ce plan (2026-12-03).
     tournage: depotLu.tournages.some((t) => dansLePlan(config, t, slug)),
   };
@@ -536,19 +540,23 @@ export function detail(config, slug, etatLocal) {
   const base = path.join(config.media, slug);
   const faceDir = path.join(base, "face");
   const face = lister(faceDir);
+  // Le dossier du montage : face/, ou b-roll/ quand le montage est parti d'un plan rangé là (filet, 2026-12-05).
+  const sousM = sousDossierMontage(config.media, slug);
+  const montageDir = path.join(base, sousM);
+  const montage = sousM === "face" ? face : lister(montageDir);
   const medias = { rushs: [] };
-  const montes = face.filter((e) => !e.isDirectory() && estMonte(e.name)).map((e) => e.name);
-  const montee = plusRecent(faceDir, montes);
-  if (montee) medias.video_montee = urlMedia(slug, "face", montee);
+  const montes = montage.filter((e) => !e.isDirectory() && estMonte(e.name)).map((e) => e.name);
+  const montee = plusRecent(montageDir, montes);
+  if (montee) medias.video_montee = urlMedia(slug, sousM, montee);
   // L'aperçu (lot 8) remplace la planche : le plus récent des dossiers de montage qui en a un.
-  const apercu = apercuDe(faceDir, face);
+  const apercu = apercuDe(montageDir, montage);
   if (apercu) {
     medias.apercu = {
-      retouche: retoucheEnAttente(faceDir, face),
+      retouche: retoucheEnAttente(montageDir, montage),
       // ?v= : un aperçu refait (après une retouche) change d'adresse, le lecteur le recharge à la même image.
-      url: urlMedia(slug, "face", apercu.dossier, "apercu", "apercu.json") + "?v=" + Math.round(apercu.fait),
-      base: urlMedia(slug, "face", apercu.dossier) + "/",
-      notes: notesApercu(path.join(faceDir, apercu.dossier)).map((n) => ({
+      url: urlMedia(slug, sousM, apercu.dossier, "apercu", "apercu.json") + "?v=" + Math.round(apercu.fait),
+      base: urlMedia(slug, sousM, apercu.dossier) + "/",
+      notes: notesApercu(path.join(montageDir, apercu.dossier)).map((n) => ({
         n: n.n, image: n.image, texte: n.texte, traits: n.traits || [], le: n.le,
         prise: Boolean(Date.parse(n.le) < apercu.fait - 1000),
       })),
@@ -644,17 +652,17 @@ export function videosFace(config, slug) {
 }
 
 export function videoMontee(config, slug) {
-  const faceDir = path.join(config.media, slug, "face");
+  const faceDir = path.join(config.media, slug, sousDossierMontage(config.media, slug));
   const noms = lister(faceDir).filter((e) => !e.isDirectory() && estMonte(e.name)).map((e) => e.name);
   const n = plusRecent(faceDir, noms);
   return n ? path.join(faceDir, n) : null;
 }
 
 // Les clips de MEDIA/<slug>/b-roll/ : les liens (ou fichiers) vidéo seulement. La brique b-roll du
-// monteur écrit ses vignettes dans un dossier b-roll-vignettes/ au même endroit : ce n'est pas un clip.
+// monteur écrit ses vignettes dans un dossier b-roll-vignettes/ au même endroit : ce n'est pas un clip. Une vidéo
+// fabriquée par un montage parti d'un plan rangé là (-monte.mp4, -coupe : filet du 2026-12-05) n'en est pas un non plus.
 function clipsBroll(dossier) {
-  return lister(dossier).filter((e) => !e.name.startsWith(".") && !e.isDirectory()
-    && EXT_VIDEO.has(path.extname(e.name).toLowerCase()));
+  return lister(dossier).filter((e) => !e.isDirectory() && estOriginale(e.name));
 }
 
 // L'enregistrement d'écran du format écran partagé (studio de Yoan, 23/11) : MEDIA/<slug>/ecran/, rangé par
@@ -930,8 +938,9 @@ export function montageDe(config, slug, lu, tournage) {
       titre: sujetPrise(prise) || sujetPrise(clip) || "Ton plan filmé en plus",
       detail: [morceaux.join(" · "), vu && prise ? `Ce que je vois : ${vu}.` : ""].filter(Boolean).join(" "),
     };
-    // En face caméra : seulement un clip qui ne sert qu'à ce contenu (sinon on le dit, le bouton reste grisé).
-    if (clip) {
+    // En face caméra : seulement un clip qui ne sert qu'à ce contenu (sinon on le dit, le bouton reste grisé), et pas un
+    // plan dont le montage est parti (son dossier de montage est à côté de lui : le déplacer l'en séparerait).
+    if (clip && !existe(path.join(base, "b-roll", `${e.name.replace(/\.[^.]+$/, "")}-montage`))) {
       const autres = (clip.contenus || []).filter((s) => s !== slug).length;
       r.changer = autres ? { vers: "face", impossible: "Ce plan sert aussi à un autre contenu." } : { vers: "face" };
     }

@@ -47,6 +47,7 @@ import { contact, clientActif, VARIABLES_ECRITURE, variablesEcriture } from '../
 import { motAbsent } from '../interface/app/mot-absent.js';
 import { enRouteEntree } from './plateformes.mjs';
 import { ressourceDuContenu } from '../serveur/liaisons.mjs';
+import { dossierMontage } from '../serveur/outils.mjs';
 export { motAbsent };
 
 export const RECAP_MINUTES = 30;
@@ -418,7 +419,8 @@ function titreDe(slug, depot) {
 
 // La vidéo montée la plus récente : MEDIA/<slug>/face/*-monte*.mp4 (la dernière retouche gagne).
 export function videoMontee(slug, config) {
-  const dossier = path.join(chemins(config).media, slug, 'face');
+  // face/, ou b-roll/ quand le montage est parti d'un plan rangé là (même règle que la lecture, 2026-12-05).
+  const dossier = dossierMontage(chemins(config).media, slug);
   let noms;
   try { noms = fs.readdirSync(dossier); } catch { return null; }
   const vus = noms.filter((n) => MONTE.test(n)).map((n) => {
