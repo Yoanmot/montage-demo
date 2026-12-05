@@ -57,12 +57,12 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.equal(y.reels_essai, true);
   // Vidéos YouTube (04/12) : chez Yoan seulement.
   assert.deepEqual([r.formats, y.formats], [["reel", "carrousel"], ["reel", "carrousel", "youtube"]]);
-  // Déclinaisons de ce qui marche (04/12) : chez Yoan seulement (Romain les recevra après l'essai chez Yoan).
-  assert.deepEqual([r.declinaisons, y.declinaisons], [false, true]);
-  // Plan de tournage vidéo par vidéo (04/12) : chez Yoan seulement (Romain garde ses sections par type).
-  assert.deepEqual([r.tournage_par_video, y.tournage_par_video], [false, true]);
-  // La page « Poster » en calendrier (04/12) : Yoan seulement ; Romain garde l'ancienne tant que Yoan ne la lui donne pas.
-  assert.deepEqual([r.poster_calendrier, y.poster_calendrier], [false, true]);
+  // Déclinaisons de ce qui marche (04/12) : chez Yoan, puis chez Romain (livré le 05/12).
+  assert.deepEqual([r.declinaisons, y.declinaisons], [true, true]);
+  // Plan de tournage vidéo par vidéo (04/12) : chez Yoan, puis chez Romain (livré le 05/12).
+  assert.deepEqual([r.tournage_par_video, y.tournage_par_video], [true, true]);
+  // La page « Poster » en calendrier (04/12) : chez Yoan, puis chez Romain (livrée le 05/12).
+  assert.deepEqual([r.poster_calendrier, y.poster_calendrier], [true, true]);
   // Écran partagé (23/11) : chez Yoan seulement.
   assert.deepEqual([r.ecran_partage, y.ecran_partage], [false, true]);
   // « Programmé » à part et planning des 7 jours (30/11) : chez Yoan seulement.

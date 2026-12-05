@@ -106,7 +106,7 @@ async function etat(client) {
   } finally { await srv.arreter(); }
 }
 
-test("réglage par client : coupé chez le témoin (sections par type, comme Romain), allumé chez Yoan", async () => {
+test("réglage par client : coupé chez le témoin (sections par type), allumé chez Yoan et Romain (05/12/2026)", async () => {
   assert.equal((await etat("temoin")).config.tournage_par_video, false);
   assert.equal((await etat("yoan")).config.tournage_par_video, true);
 });

@@ -41,9 +41,9 @@ const DECL = (id, extra = {}) => ({
 
 // ---------------------------------------------------------------- réglage et unités
 
-test("réglage par client : vrai chez Yoan, faux chez Romain, son studio d'essai et le témoin", () => {
-  assert.equal(chargerClient({ id: "yoan" }).declinaisons, true);
-  for (const id of ["romain", "romain-test", "temoin"]) assert.equal(chargerClient({ id }).declinaisons, false, id);
+test("réglage par client : vrai chez Yoan, Romain (livré le 05/12/2026) et son studio d'essai, faux chez le témoin", () => {
+  for (const id of ["yoan", "romain", "romain-test"]) assert.equal(chargerClient({ id }).declinaisons, true, id);
+  assert.equal(chargerClient({ id: "temoin" }).declinaisons, false);
 });
 
 test("semaine due : lundi à partir de 7 h, ou au premier passage après ; jamais deux fois (fichier du dépôt)", () => {

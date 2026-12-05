@@ -39,9 +39,10 @@
   "galerie_sons": true,
   "actions_directes": true,
   "galerie_d_abord": true,
-  "declinaisons": false,
-  "tournage_par_video": false,
-  "poster_calendrier": false,
+  "declinaisons": true,
+  "tournage_par_video": true,
+  "poster_calendrier": true,
+  "veille_comptes": {"fichier": "veille/comptes.json"},
   "arrivees": null,
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },

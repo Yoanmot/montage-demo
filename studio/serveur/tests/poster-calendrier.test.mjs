@@ -47,9 +47,9 @@ async function studio(m, client) {
   return { s, api: (chemin, o) => requete(s.config.port, cookie, chemin, o) };
 }
 
-test("réglage par client : vrai chez Yoan, faux chez Romain, son studio d'essai et le témoin", () => {
-  assert.equal(chargerClient({ id: "yoan" }).poster_calendrier, true);
-  for (const id of ["romain", "romain-test", "temoin"]) assert.equal(chargerClient({ id }).poster_calendrier, false, id);
+test("réglage par client : vrai chez Yoan, Romain (livré le 05/12/2026) et son studio d'essai, faux chez le témoin", () => {
+  for (const id of ["yoan", "romain", "romain-test"]) assert.equal(chargerClient({ id }).poster_calendrier, true, id);
+  assert.equal(chargerClient({ id: "temoin" }).poster_calendrier, false);
 });
 
 test("semaines : 4 par défaut (la précédente, la courante, les deux suivantes), du lundi au dimanche", () => {
