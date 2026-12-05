@@ -10,6 +10,10 @@
 // - « Poster des contenus » ouvre le panneau de droite : le choix des contenus, puis le récapitulatif de toujours
 //   (programmer.js, mêmes contrôles, même route, même clic) rangé en « pour les N » et en contenus dépliables.
 //   Rien ne part sans le clic sur « Programmer ».
+// - Un post déjà programmé se glisse sur un autre jour (ou « Déplacer » sur sa carte, au clavier) : le studio montre où il
+//   irait et propose (même heure par défaut, modifiable ; jour déjà pris : inverser les deux ou les garder le même jour) ;
+//   seul le clic de confirmation change la programmation, par le chemin de « Changer la programmation » (05/12/2026,
+//   réglage `changer_programmation`).
 // Classes préfixées « pc- » : aucune n'est partagée avec le reste de l'interface.
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { recapDans } from "./programmer.js";
@@ -17,7 +21,7 @@ import { svgFormat, formatsActifs, infoFormat } from "./formats.js";
 import {
   semaines, textePeriode, nomSemaine, elementsCalendrier, normaliserFiltres, filtresParDefaut, ecartsAuDefaut,
   PERIODES, STATUTS, PLATEFORMES, estPret, estProgrammable, RAISON_YOUTUBE, quandDepose, appliquerLot, avertissementJour,
-  heureHabituelle, jourDe, lireQuand, lundiDe,
+  heureHabituelle, jourDe, lireQuand, lundiDe, estDeplacable, propositionDeplacement, apercuDeplacement, quandCourt, PHRASE_TROP_TOT,
 } from "./calendrier.js";
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -35,6 +39,7 @@ export class PagePoster {
     this.panneau = null;           // { etape: "choix" | "regler", liste: [slug], quands: Map, mode, coches: Set }
     this.fenetreFiltres = false;
     this.glisse = null;            // slug du contenu glissé
+    this.deplacement = null;       // { slug, jour, heure, choix, envoi, resultat } : un programmé qu'on déplace, avant le clic
   }
 
   // ---------------------------------------------------------------- données
@@ -55,8 +60,10 @@ export class PagePoster {
   config() { return this.studio.config || {}; }
 
   // ---------------------------------------------------------------- page
-  rendre() {
+  rendre({ meme = true } = {}) {
     const s = this.studio;
+    // Revenu sur la page depuis ailleurs : une proposition de déplacement pas confirmée est oubliée (rien n'a changé).
+    if (!meme) this.deplacement = null;
     // Arrivé depuis « Vidéo montée » ou « Images » (bouton « Ouvrir Poster ») : ce contenu s'ouvre dans le panneau.
     if (s.sel.vers) {
       const k = s.sel.vers; delete s.sel.vers;
@@ -64,7 +71,8 @@ export class PagePoster {
       if (c && estProgrammable(c)) this.ouvrir([k]);
     }
     const ouvert = Boolean(this.panneau);
-    this.vue.edition = ouvert ? "poster" : null;
+    // Pendant une proposition de déplacement, la page ne se redessine pas sous les doigts de Yoan.
+    this.vue.edition = ouvert ? "poster" : this.deplacement && !this.deplacement.resultat ? "deplacer" : null;
     const article = el("article", { class: `vue pc-vue${ouvert ? " pc-avec-panneau" : ""}` });
     if (ouvert) {
       this.zoneGrille = el("div", { class: "pc-fond" });
@@ -72,8 +80,10 @@ export class PagePoster {
       article.append(el("div", { class: "pc-scene" }, this.zoneGrille, this.dessinerPanneau()));
     } else {
       this.zoneGrille = el("div", { class: "pc-grille-zone" });
+      this.zoneDeplacer = el("div", { class: "pc-dep-zone" });
       this.dessinerGrille();
-      article.append(this.tete(), this.tiroir(), this.barrePeriode(), this.zoneGrille);
+      this.dessinerDeplacer();
+      article.append(this.tete(), this.tiroir(), this.barrePeriode(), this.zoneDeplacer, this.zoneGrille);
     }
     return article;
   }
@@ -233,7 +243,8 @@ export class PagePoster {
   // ---------------------------------------------------------------- la grille
   donnees(p) {
     const nouveaux = this.panneau?.etape === "regler" ? this.panneau.quands : new Map();
-    return elementsCalendrier({ cartes: this.cartes(), stats: this.studio.stats, nouveaux, filtres: this.lesFiltres(), debut: p.debut, fin: p.fin });
+    const deplaces = !this.panneau && this.deplacement && !this.deplacement.resultat ? apercuDeplacement(this.proposition()) : new Map();
+    return elementsCalendrier({ cartes: this.cartes(), stats: this.studio.stats, nouveaux, deplaces, filtres: this.lesFiltres(), debut: p.debut, fin: p.fin });
   }
 
   dessinerGrille() {
@@ -290,25 +301,45 @@ export class PagePoster {
     ...liste.map((e) => this.evenement(e, fond)));
     // Un jour habituel encore libre, à venir : l'heure habituelle s'y lit (on peut y lâcher un contenu).
     const nomJ = NOMS_JOURS[new Date(`${jour}T12:00:00Z`).getUTCDay()];
-    if (!fond && !passe && habituels.includes(nomJ) && !liste.some((e) => ["programme", "nouveau"].includes(e.genre))) {
+    if (!fond && !passe && habituels.includes(nomJ) && !liste.some((e) => ["programme", "nouveau", "parti"].includes(e.genre))) {
       n.append(el("span", { class: "pc-creneau", "aria-hidden": "true" }, el("span", { html: icone("plus") }), "habituel, ", el("span", { class: "pc-mono" }, heureHabituelle("reel", heures))));
     }
-    if (!passe) this.cible(n, jour);
+    this.cible(n, jour, passe);
     return n;
   }
 
   // Un jour qui accepte un contenu lâché : à l'heure habituelle de son format. Dans le panneau, un « nouveau » déplacé
-  // change son jour (son heure reste).
-  cible(n, jour) {
+  // change son jour (son heure reste). Un programmé lâché ici : proposé à ce jour, à sa propre heure ; un jour passé ou
+  // trop proche le refuse, avec la phrase du serveur.
+  cible(n, jour, passe = false) {
+    const etiquette = (texte, non = false) => {
+      n.querySelector(".pc-lache")?.remove();
+      n.append(el("span", { class: `pc-lache${non ? " pc-lache-non" : ""}`, "aria-hidden": "true" }, ...texte));
+    };
     n.addEventListener("dragover", (e) => {
       if (!this.glisse) return;
+      const c = this.studio.cartes.get(this.glisse);
+      if (c?.stade === "programme") {
+        const p = this.panneau ? null : propositionDeplacement({ carte: c, jour, cartes: this.cartes() });
+        if (!p) return;
+        const non = Boolean(p.refus) || p.inchange;
+        if (!n.classList.contains("pc-vise")) {
+          n.classList.add("pc-vise");
+          if (non) etiquette([p.inchange ? "Il est déjà ce jour-là." : p.refus], true);
+          else etiquette([`Déplacer ici : ${NOMS_JOURS[new Date(`${jour}T12:00:00Z`).getUTCDay()]} ${Number(jour.slice(8, 10))} à `, el("span", { class: "pc-mono" }, p.a.slice(11)),
+            p.occupes.length ? `. « ${p.occupes[0].titre} » y est déjà : tu choisiras.` : ""]);
+        }
+        if (non) { e.dataTransfer.dropEffect = "none"; return; }
+        e.preventDefault(); e.dataTransfer.dropEffect = "move";
+        return;
+      }
+      if (passe) return;
       e.preventDefault(); e.dataTransfer.dropEffect = "copy";
       if (!n.classList.contains("pc-vise")) {
         n.classList.add("pc-vise");
-        const c = this.studio.cartes.get(this.glisse);
         const q = c && quandDepose(c, jour, { heures: this.config().heures_par_defaut, auj: this.auj() });
         n.querySelector(".pc-lache")?.remove();
-        if (q && !this.panneau) n.append(el("span", { class: "pc-lache", "aria-hidden": "true" }, `Lâche ici : ${NOMS_JOURS[new Date(`${jour}T12:00:00Z`).getUTCDay()]} ${Number(jour.slice(8, 10))} à `, el("span", { class: "pc-mono" }, q.slice(11))));
+        if (q && !this.panneau) etiquette([`Lâche ici : ${NOMS_JOURS[new Date(`${jour}T12:00:00Z`).getUTCDay()]} ${Number(jour.slice(8, 10))} à `, el("span", { class: "pc-mono" }, q.slice(11))]);
       }
     });
     n.addEventListener("dragleave", (e) => { if (!n.contains(e.relatedTarget)) { n.classList.remove("pc-vise"); n.querySelector(".pc-lache")?.remove(); } });
@@ -321,11 +352,20 @@ export class PagePoster {
     });
   }
 
+  // Fin d'un glisser (lâché ou abandonné) : plus aucune case visée.
+  finGlisser() {
+    this.glisse = null;
+    this.zoneGrille?.classList.remove("pc-en-glisse");
+    this.zoneGrille?.querySelectorAll(".pc-vise").forEach((x) => x.classList.remove("pc-vise"));
+    this.zoneGrille?.querySelectorAll(".pc-lache").forEach((x) => x.remove());
+  }
+
   // Lâcher sur un jour : hors panneau, le panneau s'ouvre avec ce contenu à ce jour ; dans le panneau, le contenu
   // (déjà dedans) change de jour, comme si tu l'avais changé dans son champ.
   deposer(slug, jour) {
     const c = this.studio.cartes.get(slug);
     if (!c) return;
+    if (c.stade === "programme") { if (!this.panneau) this.proposerDeplacement(slug, jour); return; }
     if (this.panneau?.etape === "regler" && this.panneau.liste.includes(slug)) {
       const avant = this.panneau.quands.get(slug);
       const h = lireQuand(avant)?.heure || heureHabituelle(c.format, this.config().heures_par_defaut);
@@ -348,10 +388,14 @@ export class PagePoster {
       ligne = el("span", { class: "pc-ev-ligne" }, e.vues != null ? el("span", { html: icone("oeil") }) : null,
         e.vues != null ? [el("span", { class: "pc-ev-vues" }, nombre(e.vues)), el("span", {}, "vues")] : el("span", {}, "publié"));
       etiquette = `publié${e.vues != null ? `, ${nombre(e.vues)} vues` : ""}`;
+    } else if (e.genre === "parti") {
+      // La place qu'il quitte, pendant la proposition (rien n'a encore bougé).
+      return el("div", { class: `pc-ev pc-ev-parti p-${plateforme}`, role: "note", "aria-label": `${e.titre}, programmé à ${e.heure || ""} : partirait d'ici` },
+        el("span", { class: "pc-ev-titre" }, e.titre), el("span", { class: "pc-ev-ligne" }, el("span", { class: "pc-mono" }, e.heure || ""), el("span", {}, "part d'ici")));
     } else if (e.genre === "programme") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""),
         pls.length ? el("span", { class: "pc-ev-plat" }, ...pls.map((x) => el("i", {}, x))) : null);
-      etiquette = `programmé à ${e.heure || ""}${e.plateformes?.length ? `, ${e.plateformes.map((p) => PLATEFORMES.find((x) => x.id === p)?.nom).join(" et ")}` : ""}${e.souci ? `, ${e.souci}` : ""}`;
+      etiquette = `programmé à ${e.heure || ""}${e.plateformes?.length ? `, ${e.plateformes.map((p) => PLATEFORMES.find((x) => x.id === p)?.nom).join(" et ")}` : ""}${e.souci ? `, ${e.souci}` : ""}${e.deplace ? ", irait ici si tu confirmes" : ""}`;
     } else if (e.genre === "declinaison") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", {}, `à poster vers le ${Number(e.jour.slice(8, 10))}`));
       etiquette = `déclinaison prévue, à poster vers le ${Number(e.jour.slice(8, 10))}`;
@@ -359,8 +403,8 @@ export class PagePoster {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { class: "pc-mono" }, e.heure || ""));
       etiquette = `nouveau, à ${e.heure || ""}, pas encore programmé`;
     }
-    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}`, type: "button", "aria-label": `${e.titre}, ${etiquette}` },
-      e.genre === "nouveau" ? el("span", { class: "pc-ev-mark" }, "nouveau") : null,
+    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`, dataset: e.slug ? { slug: e.slug } : {} },
+      e.genre === "nouveau" ? el("span", { class: "pc-ev-mark" }, "nouveau") : e.deplace ? el("span", { class: "pc-ev-mark" }, "va ici") : null,
       fond ? null : marque, el("span", { class: "pc-ev-titre" }, e.titre), ligne,
       e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null);
     if (e.genre === "nouveau") {
@@ -378,6 +422,22 @@ export class PagePoster {
         if (this.panneau) return;
         this.studio.selectionner({ genre: "dossier", cle: e.slug || `p:${e.proposition_id}` });
       });
+      // Un programmé qu'on peut encore déplacer : glissable sur un autre jour, et « Déplacer » pour le clavier.
+      const c = e.genre === "programme" && !fond ? this.studio.cartes.get(e.slug) : null;
+      if (c && this.peutDeplacer() && estDeplacable(c)) {
+        b.draggable = true;
+        b.addEventListener("dragstart", (ev) => {
+          this.glisse = e.slug;
+          ev.dataTransfer.effectAllowed = "move";
+          ev.dataTransfer.setData("text/plain", e.slug);
+          b.classList.add("pc-tire");
+          this.zoneGrille?.classList.add("pc-en-glisse");
+        });
+        b.addEventListener("dragend", () => { b.classList.remove("pc-tire"); this.finGlisser(); });
+        const dep = el("button", { class: "pc-ev-deplacer", type: "button", "aria-label": `Déplacer « ${e.titre} » sur un autre jour`, dataset: { slug: e.slug } }, "Déplacer");
+        dep.addEventListener("click", (ev) => { ev.stopPropagation(); this.proposerDeplacement(e.slug, null, { clavier: true }); });
+        return el("div", { class: "pc-ev-groupe" }, b, dep);
+      }
     } else if (e.lien) {
       b.addEventListener("click", () => this.api.ouvrirLien(e.lien).then(() => annoncer("C'est ouvert dans ton navigateur."), (err) => annoncer(err.message, "erreur")));
     } else {
@@ -386,9 +446,122 @@ export class PagePoster {
     return b;
   }
 
+  // ---------------------------------------------------------------- déplacer un programmé (05/12/2026)
+  peutDeplacer() { return Boolean(this.config().changer_programmation) && !this.panneau; }
+
+  // La proposition en cours, recalculée à chaque fois (l'heure qu'il est et la programmation peuvent changer).
+  proposition() {
+    const d = this.deplacement;
+    const c = d && this.studio.cartes.get(d.slug);
+    if (!c) return null;
+    return propositionDeplacement({ carte: c, jour: d.jour, heure: d.heure, choix: d.choix, cartes: this.cartes() });
+  }
+
+  // Ouvre la proposition : jour lâché (ou, au clavier, son jour actuel à changer dans le champ), son heure par défaut.
+  proposerDeplacement(slug, jour, { clavier = false } = {}) {
+    const c = this.studio.cartes.get(slug);
+    if (!c || !this.peutDeplacer()) return;
+    const q = lireQuand(c.publication_quand);
+    this.deplacement = { slug, jour: jour || q?.jour || null, heure: q?.heure || null, choix: null, clavier };
+    this.fenetreFiltres = false;
+    this.vue.afficher();
+    setTimeout(() => {
+      const z = document.querySelector(".pc-dep");
+      z?.scrollIntoView({ block: "nearest" });
+      (clavier ? z?.querySelector("input[type=date]") : z?.querySelector("h2"))?.focus();
+    }, 40);
+  }
+
+  annulerDeplacement() {
+    const slug = this.deplacement?.slug;
+    const clavier = this.deplacement?.clavier;
+    this.deplacement = null;
+    this.vue.afficher();
+    setTimeout(() => document.querySelector(clavier ? `.pc-ev-deplacer[data-slug="${CSS.escape(slug || "")}"]` : `.pc-ev[data-slug="${CSS.escape(slug || "")}"]`)?.focus(), 40);
+  }
+
+  dessinerDeplacer() {
+    const z = this.zoneDeplacer;
+    const d = this.deplacement;
+    if (!z) return;
+    if (!d || this.panneau) { z.replaceChildren(); return; }
+    const c = this.studio.cartes.get(d.slug);
+    if (d.resultat) {
+      const fermer = el("button", { class: "bouton bouton-petit", type: "button" }, "Fermer");
+      fermer.addEventListener("click", () => { this.deplacement = null; this.vue.afficher(); });
+      const boite = el("section", { class: `pc-dep pc-dep-fini${d.resultat.ok ? "" : " pc-dep-rate"}`, "aria-label": "Déplacement" },
+        el("p", { class: "pc-dep-message", role: "status" }, d.resultat.message), el("div", { class: "pc-dep-pied" }, fermer));
+      boite.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.deplacement = null; this.vue.afficher(); } });
+      z.replaceChildren(boite);
+      return;
+    }
+    if (!c) { this.deplacement = null; z.replaceChildren(); return; }
+    const titre = el("h2", { tabindex: "-1", id: "pc-dep-titre" }, `Déplacer « ${c.titre} »`);
+    const jourC = el("input", { type: "date", class: "champ champ-date", value: d.jour || "", min: this.auj(), "aria-label": "Nouveau jour" });
+    const heureC = el("input", { type: "time", class: "champ champ-heure", value: d.heure || "18:30", step: "300", "aria-label": "Heure" });
+    const dyn = el("div", { class: "pc-dep-dyn" });
+    const ok = el("button", { class: "bouton bouton-plein bouton-petit pc-dep-ok", type: "button" });
+    const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler");
+    non.addEventListener("click", () => this.annulerDeplacement());
+    const majBoite = () => {
+      const p = this.proposition();
+      if (!p) return;
+      const focus = document.activeElement?.matches?.(".pc-dep input[type=radio]") ? document.activeElement.value : null;
+      const morceaux = [];
+      if (p.occupes.length && !p.refus && !p.inchange) {
+        const nom = p.occupes.length > 1 ? `${p.occupes.map((o) => `« ${o.titre} »`).join(" et ")} y sont déjà programmés` : `« ${p.occupes[0].titre} » y est déjà programmé à ${lireQuand(p.occupes[0].quand)?.heure}`;
+        const radio = (valeur, texte, off = null) => {
+          const r = el("input", { type: "radio", name: "pc-dep-choix", value: valeur, checked: d.choix === valeur ? true : null, disabled: off ? true : null });
+          r.addEventListener("change", () => { d.choix = valeur; majBoite(); this.majGrille(); });
+          return el("label", { class: `pc-dep-option${off ? " pc-dep-option-off" : ""}` }, r, el("span", {}, texte, off ? el("small", {}, off) : null));
+        };
+        morceaux.push(el("fieldset", { class: "pc-dep-choix" }, el("legend", {}, `Ce jour-là, ${nom}. Que veux-tu faire ?`),
+          ...p.occupes.map((o) => radio(o.slug, `Inverser avec « ${o.titre} » : il prend l'ancienne place, ${quandCourt(p.de)}.`, o.inversable ? null : ` ${PHRASE_PART_BIENTOT}`)),
+          radio("meme_jour", p.occupes.length > 1 ? "Les garder tous ce jour-là." : "Garder les deux ce jour-là.")));
+      }
+      if (p.avertissement) morceaux.push(el("p", { class: "pc-avertir" }, p.avertissement));
+      if (p.memeHeure.length) morceaux.push(el("p", { class: "pc-avertir" }, `À la même heure que ${p.memeHeure.map((t) => `« ${t} »`).join(" et ")} : ils partiraient ensemble. Tu peux changer l'heure.`));
+      if (p.refus) morceaux.push(el("p", { class: "pc-dep-refus", role: "alert" }, p.refus));
+      else if (p.inchange) morceaux.push(el("p", { class: "pc-dep-note" }, "C'est sa date actuelle : choisis un autre jour ou une autre heure."));
+      else if (p.choixManquant) morceaux.push(el("p", { class: "pc-dep-note" }, "Choisis d'abord ce que tu fais de l'autre post."));
+      else morceaux.push(el("ul", { class: "pc-dep-resume" }, ...p.phrases.map((x) => el("li", {}, x))));
+      if (d.erreur) morceaux.push(el("p", { class: "pc-dep-refus", role: "alert" }, d.erreur));
+      dyn.replaceChildren(...morceaux);
+      const inverse = p.changements.length > 1;
+      ok.textContent = d.envoi ? (inverse ? "J'inverse…" : "Je déplace…") : inverse ? "Confirmer l'inversion" : "Confirmer le déplacement";
+      ok.disabled = !p.changements.length || Boolean(d.envoi);
+      if (focus) dyn.querySelector(`input[type=radio][value="${CSS.escape(focus)}"]`)?.focus();
+    };
+    jourC.addEventListener("change", () => { d.jour = jourC.value || null; d.choix = null; d.erreur = null; majBoite(); this.majGrille(); });
+    heureC.addEventListener("change", () => { d.heure = heureC.value || null; d.erreur = null; majBoite(); this.majGrille(); });
+    ok.addEventListener("click", async () => {
+      const p = this.proposition();
+      if (!p?.changements.length || d.envoi) return;
+      d.envoi = true; d.erreur = null; majBoite();
+      try {
+        const r = await this.api.changerProgrammation(p.changements);
+        // Le résultat reste dans l'encadré (lu par les lecteurs d'écran) jusqu'à « Fermer » : pas d'annonce en double.
+        this.deplacement = { slug: d.slug, resultat: { message: r.message, ok: r.complet !== false } };
+        this.vue.afficher();
+        setTimeout(() => document.querySelector(".pc-dep-fini button")?.focus(), 40);
+      } catch (e) {
+        d.envoi = false; d.erreur = e.message; majBoite();
+      }
+    });
+    const boite = el("section", { class: "pc-dep", "aria-labelledby": "pc-dep-titre" },
+      el("div", { class: "pc-dep-tete" }, titre,
+        el("p", { class: "pc-dep-sous" }, `Programmé ${quandCourt(c.publication_quand)}. La grille montre où il irait : rien ne change avant ton clic.`)),
+      el("div", { class: "pc-dep-champs" }, el("label", {}, el("span", {}, "Nouveau jour"), jourC), el("label", {}, el("span", {}, "Heure"), heureC)),
+      dyn, el("div", { class: "pc-dep-pied" }, ok, non));
+    boite.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.annulerDeplacement(); } });
+    z.replaceChildren(boite);
+    majBoite();
+  }
+
   // ---------------------------------------------------------------- le panneau « Poster des contenus »
   // liste : les contenus déjà choisis (vide : on commence par les choisir) ; deposes : Map slug -> quand (lâchés).
   ouvrir(liste, deposes = new Map()) {
+    this.deplacement = null;
     const programmables = new Set(this.prets().filter(estProgrammable).map((c) => c.slug));
     const ok = liste.filter((s) => programmables.has(s));
     if (this.panneau?.etape === "regler") {

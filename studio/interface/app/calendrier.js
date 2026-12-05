@@ -133,7 +133,9 @@ const plateformeFormat = (format) => (format === "youtube" ? "youtube" : "instag
 
 // Les éléments de la grille, par jour. `nouveaux` : Map slug -> quand ("AAAA-MM-JJ HH:MM") des contenus en réglage.
 // Rend { jours: Map jour -> [element], parSemaine: Map lundi -> { vues, programmes, declinaisons, publies } }.
-export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new Map(), filtres = filtresParDefaut(), debut, fin }) {
+// `deplaces` : Map slug -> quand des programmés en cours de déplacement (proposition pas encore confirmée) : chacun est
+// montré à sa nouvelle place (`deplace`), et une trace (`genre: "parti"`) reste à l'ancienne, hors des totaux.
+export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new Map(), deplaces = new Map(), filtres = filtresParDefaut(), debut, fin }) {
   const sans = filtres.sans;
   const vuesDe = new Map();
   for (const p of stats?.publications || []) if (p.slug && typeof p.vues === "number") vuesDe.set(p.slug, Math.max(vuesDe.get(p.slug) || 0, p.vues));
@@ -150,8 +152,11 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
       const q = lireQuand(c.publication_quand);
       if (!q) continue;
       const pl = Array.isArray(c.publication_plateformes) && c.publication_plateformes.length ? c.publication_plateformes : [plateformeFormat(c.format)];
-      elements.push({ genre: c.stade === "publie" ? "publie" : "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure,
-        plateformes: pl, vues: c.stade === "publie" ? (vuesDe.has(c.slug) ? vuesDe.get(c.slug) : null) : null, souci: c.stade === "programme" && !/^programmé( |$)/.test(c.libelle || "") ? c.libelle : null });
+      const vers = c.stade === "programme" && deplaces.has(c.slug) ? lireQuand(deplaces.get(c.slug)) : null;
+      if (vers) elements.push({ genre: "parti", cle: `${c.slug}:de`, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure, plateformes: pl });
+      elements.push({ genre: c.stade === "publie" ? "publie" : "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: (vers || q).jour, heure: (vers || q).heure,
+        plateformes: pl, vues: c.stade === "publie" ? (vuesDe.has(c.slug) ? vuesDe.get(c.slug) : null) : null, souci: c.stade === "programme" && !/^programmé( |$)/.test(c.libelle || "") ? c.libelle : null,
+        ...(vers ? { deplace: true, de: c.publication_quand } : {}) });
     } else if (c.stade === "proposee" && c.declinaison?.poster_vers) {
       elements.push({ genre: "declinaison", cle: `p:${c.proposition_id}`, proposition_id: c.proposition_id, titre: c.titre, format: c.format,
         jour: c.declinaison.poster_vers, heure: null, plateformes: [plateformeFormat(c.format)] });
@@ -165,18 +170,19 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
     elements.push({ genre: "publie", cle: `stats:${p.le}:${p.titre || ""}`, slug: null, titre: p.titre || (p.type === "carrousel" ? "Carrousel" : "Reel"),
       format: p.type === "carrousel" ? "carrousel" : "reel", jour: q.jour, heure: q.heure, plateformes: ["instagram"], vues: typeof p.vues === "number" ? p.vues : null, lien: p.lien || null });
   }
-  const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre);
+  const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre === "parti" ? "programme" : e.genre);
   const visibles = elements.filter((e) => (!debut || e.jour >= debut) && (!fin || e.jour <= fin)
     && (e.genre === "nouveau" || !sans.statuts.includes(statutDe(e)))
     && (e.genre === "nouveau" || !sans.formats.includes(e.format))
     && (e.genre === "nouveau" || e.plateformes.some((p) => !sans.plateformes.includes(p))));
-  const ordre = { publie: 0, programme: 1, nouveau: 2, declinaison: 3 };
+  const ordre = { publie: 0, programme: 1, parti: 1.5, nouveau: 2, declinaison: 3 };
   visibles.sort((a, b) => String(a.heure || "99").localeCompare(String(b.heure || "99")) || ordre[a.genre] - ordre[b.genre] || String(a.titre).localeCompare(String(b.titre), "fr"));
   const jours = new Map();
   const parSemaine = new Map();
   for (const e of visibles) {
     if (!jours.has(e.jour)) jours.set(e.jour, []);
     jours.get(e.jour).push(e);
+    if (e.genre === "parti") continue;
     const l = lundiDe(e.jour);
     const s = parSemaine.get(l) || { vues: null, publies: 0, programmes: 0, declinaisons: 0, nouveaux: 0 };
     if (e.genre === "publie") { s.publies += 1; if (typeof e.vues === "number") s.vues = (s.vues || 0) + e.vues; }
@@ -272,4 +278,75 @@ export function quandCourt(q) {
   if (!x) return "pas encore de date";
   const [, m, d] = x.jour.split("-").map(Number);
   return `${JOURS_COURTS[jourSemaine(x.jour)]} ${d === 1 ? "1er" : d} ${MOIS[m - 1]}${x.heure ? `, ${x.heure}` : ""}`;
+}
+
+// ---------------------------------------------------------------- déplacer un post déjà programmé (05/12/2026)
+// Un programmé se glisse sur un autre jour (ou « Déplacer » au clavier) : le studio propose, Yoan confirme d'un clic, et
+// ce clic passe par le chemin de « Changer la programmation » (route publication/changer, mêmes contrôles du serveur,
+// même outil, même simulation). Réglage : la page en calendrier ET `changer_programmation`.
+
+// Le serveur refuse une date à moins d'un quart d'heure (publication/changements.mjs, preparer) : même seuil, même phrase.
+export const DELAI_CHANGER_MS = 15 * 60e3;
+export const PHRASE_TROP_TOT = "Choisis une heure dans au moins un quart d'heure.";
+export const PHRASE_PART_BIENTOT = "Il part dans un instant, trop tard pour le changer.";
+
+function partiesZurich(t) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: FUSEAU, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+}
+// « AAAA-MM-JJ HH:MM » (heure de Zurich) -> instant en ms ; null si illisible ou sans heure.
+export function instantZurich(q) {
+  const x = lireQuand(q);
+  if (!x?.heure) return null;
+  const [a, m, d] = x.jour.split("-").map(Number);
+  const [h, mi] = x.heure.split(":").map(Number);
+  const naif = Date.UTC(a, m - 1, d, h, mi);
+  let t = naif;
+  for (let i = 0; i < 2; i++) t += naif - partiesZurich(t); // deux passes suffisent autour des changements d'heure
+  return Number.isFinite(t) ? t : null;
+}
+
+// Un programmé qu'on peut encore déplacer : il ne part pas dans le prochain quart d'heure.
+export function estDeplacable(c, maintenant = Date.now()) {
+  if (!c?.slug || c.stade !== "programme") return false;
+  const t = instantZurich(c.publication_quand);
+  return t != null && t >= Number(maintenant) + DELAI_CHANGER_MS;
+}
+
+// La proposition affichée avant le clic. carte : le programmé déplacé ; jour, heure : où il irait (heure absente : la
+// sienne) ; choix : quand le jour a déjà un programmé, « meme_jour » ou le slug de celui avec qui inverser (null : pas
+// encore choisi, rien ne part). Rend { de, a, refus, inchange, occupes, avertissement, memeHeure, changements, phrases }.
+// `changements` est exactement ce que le clic envoie (vide tant que la proposition ne peut pas partir).
+export function propositionDeplacement({ carte, jour, heure = null, choix = null, cartes = [], maintenant = Date.now() }) {
+  const de = carte?.publication_quand || null;
+  const h = /^\d{2}:\d{2}$/.test(heure || "") ? heure : (lireQuand(de)?.heure || "18:30");
+  const jourOk = /^\d{4}-\d{2}-\d{2}$/.test(jour || "");
+  const a = jourOk ? `${jour} ${h}` : null;
+  const occupes = jourOk ? cartes.filter((x) => x.slug && x.slug !== carte.slug && x.stade === "programme" && lireQuand(x.publication_quand)?.jour === jour)
+    .map((x) => ({ slug: x.slug, titre: x.titre, quand: x.publication_quand, inversable: estDeplacable(x, maintenant) }))
+    .sort((x, y) => String(x.quand).localeCompare(String(y.quand))) : [];
+  let refus = null;
+  if (!estDeplacable(carte, maintenant)) refus = PHRASE_PART_BIENTOT;
+  else if (!a || instantZurich(a) == null) refus = "Choisis le nouveau jour.";
+  else if (instantZurich(a) < Number(maintenant) + DELAI_CHANGER_MS) refus = PHRASE_TROP_TOT;
+  const inchange = !refus && a === de;
+  const autre = choix && choix !== "meme_jour" ? occupes.find((o) => o.slug === choix && o.inversable) || null : null;
+  const choixValide = !occupes.length || choix === "meme_jour" || Boolean(autre);
+  const changements = refus || inchange || !choixValide ? []
+    : autre ? [{ slug: carte.slug, action: "deplacer", a }, { slug: autre.slug, action: "deplacer", a: de }]
+      : [{ slug: carte.slug, action: "deplacer", a }];
+  const memeHeure = choix === "meme_jour" ? occupes.filter((o) => lireQuand(o.quand)?.heure === h).map((o) => o.titre) : [];
+  const phrases = changements.map((c) => {
+    const t = c.slug === carte.slug ? carte.titre : autre?.titre;
+    const avant = c.slug === carte.slug ? de : autre?.quand;
+    return `« ${t} » passe ${avant ? `de ${quandCourt(avant)} à` : "au"} ${quandCourt(c.a)}.`;
+  });
+  return { de, a, refus, inchange, occupes, avertissement: jourOk ? avertissementJour(jour, cartes) : null, memeHeure, changements, phrases,
+    choixManquant: !refus && !inchange && !choixValide };
+}
+
+// Pendant la proposition, la grille montre où chacun va : slug -> nouveau quand.
+export function apercuDeplacement(p) {
+  return new Map((p?.changements || []).map((c) => [c.slug, c.a]));
 }

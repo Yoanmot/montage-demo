@@ -112,7 +112,7 @@ export class Vue {
         return undefined;
       }
       // La page en calendrier (studio de Yoan, 04/12/2026, réglage `poster_calendrier`) ; sinon l'ancienne page.
-      if (sel.quoi === "publier") return this.poser(this.studio.config.poster_calendrier ? this.poster.rendre() : this.vuePublier());
+      if (sel.quoi === "publier") return this.poser(this.studio.config.poster_calendrier ? this.poster.rendre({ meme }) : this.vuePublier());
       // Paramètres (04/12/2026) : seulement pour un client qui a une liste de comptes réglable.
       if (sel.quoi === "parametres" && this.studio.config.parametres) {
         if (!meme) this.poser(el("article", { class: "vue param-vue" }, ...this.entete("Paramètres"), attente("J'ouvre ta liste de comptes")));
