@@ -416,6 +416,9 @@ describe('outils', () => {
     assert.match(phrase('ARRET', 'QUAND_PASSE : ...'), /déjà passée/);
     assert.match(phrase('BLOQUE', 'déjà programmé le 2026-11-18 18:30 (zernio_post 1) : --encore pour republier'), /déjà programmé \(le 18 novembre à 18 h 30\)/);
     assert.match(phrase('BLOQUE', 'quelque chose de nouveau'), /préviens Yoan/);
+    const md = phrase('BLOQUE', "mot différent : ta vidéo dit DICTER, ta ressource attend DICTEE. Ceux qui commenteraient DICTER ne recevraient rien. Pour régler : demande à ton head of content d'ajouter DICTER aux mots de la règle de ce post, ou de passer le mot de la ressource à DICTER pour ce contenu.");
+    assert.match(md, /^Ta vidéo dit DICTER, mais ta ressource gratuite attend DICTEE/);
+    assert.doesNotMatch(md, /préviens/);
   });
 
   test('lierSlides : idempotent, corrige un lien faux, ne touche pas un vrai dossier', () => {

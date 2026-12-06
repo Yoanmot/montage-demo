@@ -306,6 +306,8 @@ const BLOQUES = [
   [/^un carrousel TikTok a 35 images au plus \((\d+)/, (m) => `Un carrousel TikTok a 35 images au plus (il en a ${m[1]}).`],
   [/^images trop lourdes pour TikTok/, () => "Des images du carrousel sont trop lourdes pour TikTok (20 Mo au plus chacune) : refais la mise en page."],
   [/^déjà (programmé|publié) sur TikTok le (.+?) \(zernio_post/, (m) => `Ce contenu est déjà ${m[1]} sur TikTok (${dateCourte(m[2])}). Pour le décaler : « Changer la date » dans son dossier.`],
+  // Mot dit dans la vidéo différent du mot de la ressource (zernio.py message_mot_different, 06/12/2026).
+  [/^mot différent : (.+?) dit (\S+), ta ressource attend (\S+)\./, (m) => `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)} dit ${m[2]}, mais ta ressource gratuite attend ${m[3]} : ceux qui écriraient ${m[2]} ne recevraient rien. Demande à ton head of content d'ajouter ${m[2]} aux mots de ta ressource pour ce post, puis reviens ici.`],
   [/^ressource \S+ : le mot en commentaire passe par Instagram/, () => "La ressource gratuite passe par Instagram : coche Instagram, ou choisis « Aucune ressource »."],
   [/^slug invalide/, () => `Ce contenu a un nom que je ne reconnais pas : préviens ${contact()}.`],
   [/^légende : .*introuvable|^légende : pas de section|^légende : aucun texte de carrousel/,
