@@ -35,6 +35,7 @@
   "message_lien_en_clair": false,
   "reponses_modifiables": false,
   "reutiliser_brolls": false,
+  "regle_3_videos": true,
   "galerie_sons": false,
   "actions_directes": false,
   "galerie_d_abord": false,

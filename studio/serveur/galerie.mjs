@@ -15,7 +15,7 @@ import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { contact, clientActif } from "./client.mjs";
 import {
   Galerie, dossierGalerie, ID_GALERIE, ecart, postes, lienVersId, plansEffectifs, photosDesSlides, validerDescription, consigneDescription,
-  bloquantsSuppression, reservationsStock, brollsPartages, sonsActifs, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices,
+  bloquantsSuppression, reservationsStock, brollsPartages, regle3Videos, ECART_MIN, sonsActifs, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices,
 } from "../rangement/lib/galerie.mjs";
 import { titreProvisoire } from "../rangement/lib/analyse.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
@@ -112,6 +112,7 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
   const sorties = pour ? postes(config.depot) : null;
   const reservations = reservationsStock(config.depot);
   const partage = brollsPartages(config);
+  const regle = regle3Videos(config);
   const titres = new Map(cartes.filter((c) => c.slug).map((c) => [c.slug, c.titre || c.slug]));
   // Pour un contenu (sélecteur du brief, du montage, d'une slide) : ce qui peut y resservir, et sinon pourquoi.
   // Chez un client qui partage ses b-rolls (réglage « reutiliser_brolls », studio de Yoan) : le sélecteur sert à son
@@ -121,7 +122,7 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
     if (!pour) return r;
     // Galerie d'abord : le choix du client pour sa vidéo ; ce qui y est déjà est dit (il ne se choisit pas deux fois).
     if (gda) r.dans_ce_contenu = (f.utilisations || []).some((u) => u.slug === pour);
-    const e = ecart(f, config.depot, { pour, sorties, reservations, partage });
+    const e = ecart(f, config.depot, { pour, sorties, reservations, partage, regle });
     if ((partage && f.type === "b-roll") || (gda && f.type !== "son")) {
       const aussi = r.contenus.filter((s) => s !== pour).map((s) => ({ slug: s, titre: titres.get(s) || s }));
       return { ...r, reutilisable: true, raison: null, attendre: 0, aussi_dans: aussi };
@@ -146,6 +147,7 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
   }
   return {
     ...(pour && partage ? { brolls_partages: true } : {}),
+    ...(pour && !regle ? { sans_regle_3_videos: true } : {}),
     ...(gda ? { galerie_d_abord: true, ...extra } : {}),
     fichiers,
     total: fichiers.length,
@@ -207,7 +209,7 @@ export function ficheGalerie(config, id, { actions = [], cartes = [] } = {}) {
     origine: { genre: f.origine?.genre || "ajout", ligne: f.origine?.ligne || null, tournage, jour: f.origine?.jour || null },
     utilisations,
     supprimable: bloquants.length ? { ok: false, slug: bloquants[0], titre: b?.titre || bloquants[0], format: b?.format || null } : { ok: true },
-    ecart: ecart(f, config.depot, { sorties, reservations }),
+    ecart: ecart(f, config.depot, { sorties, reservations, regle: regle3Videos(config) }),
   };
 }
 
@@ -258,16 +260,59 @@ export function galerieSansChemins(config) {
   if (!existe(g.racine)) return null;
   const sorties = postes(config.depot);
   const reservations = reservationsStock(config.depot);
+  const regle = regle3Videos(config);
   return {
     version: 1,
-    regle: { ecart_min_videos: 3 },
+    // null : pas de règle des 3 vidéos chez ce client (studio de Yoan, 06/12/2026), le head of content n'écarte rien.
+    regle: regle ? { ecart_min_videos: ECART_MIN } : null,
     // Les sons servent au montage seulement : pas dans la copie du head of content (ses plans et ses photos).
     // Ni ses faces caméra ni ses écrans (Galerie d'abord) : ce ne sont pas des plans à proposer.
     fichiers: g.index().fichiers.filter((f) => f.type === "b-roll" || f.type === "photo").map((f) => {
       const { fichier, vignettes, nom_origine, ...reste } = f;
-      return { ...reste, ...(avecExercices(config) ? { categorie: typeVu(f, config) } : {}), ecart: ecart(f, config.depot, { sorties, reservations }) };
+      return { ...reste, ...(avecExercices(config) ? { categorie: typeVu(f, config) } : {}), ecart: ecart(f, config.depot, { sorties, reservations, regle }) };
     }),
   };
+}
+
+// ---------------------------------------------------------------- un plan ajouté pendant le montage
+
+// « Ajouter un plan de ta Galerie » depuis le chat du monteur (06/12/2026) : les fichiers posés dans le contenu
+// (poses : [{ id, dossier }], lus dans la sortie de l'outil) et la note facultative du client (où le mettre).
+// bulle : ce que le client voit dans le chat, à sa place (sans nom de fichier ni chemin) ; envoi : ce que reçoit le
+// monteur, de quoi l'utiliser sans chercher (chemin posé, durée, description, moments utilisables, sa note).
+const secondes = (n) => `${String(Math.round(Number(n) * 10) / 10).replace(".", ",")} s`;
+export function messagePlansAjoutes(config, slug, poses, note = null) {
+  const g = galerieDe(config);
+  const prenom = (config.client || clientActif()).prenom;
+  const fiches = poses.map((x) => ({ ...x, f: g.fiche(x.id) })).filter((x) => x.f);
+  const titre = (f) => titreFichier(f) || (f.type === "photo" ? "photo sans titre" : "plan sans titre");
+  const note1 = String(note || "").replace(/\s+/g, " ").trim();
+  const photos = fiches.filter((x) => x.f.type === "photo").length;
+  const quoi = fiches.length === 1 ? (photos ? "la photo" : "le plan") : photos === fiches.length ? `${fiches.length} photos` : `${fiches.length} plans`;
+  const noms = fiches.map((x) => `« ${titre(x.f)} »`).join(", ");
+  const bulle = fiches.length === 1
+    ? `J'ai ajouté ${quoi} ${noms} de ma Galerie${note1 ? ` : ${note1}` : "."}`
+    : `J'ai ajouté ${quoi} de ma Galerie (${noms})${note1 ? ` : ${note1}` : "."}`;
+  const lignes = fiches.map(({ id, dossier, f }) => {
+    const d = f.description || {};
+    const ext = path.extname(f.fichier || "");
+    const chemin = path.join(config.media, slug, dossier, `${id}${ext}`);
+    const genre = f.type === "photo" ? "photo" : `vidéo${Number(f.duree_s) > 0 ? ` de ${secondes(f.duree_s)}` : ""}${f.orientation ? `, ${f.orientation}` : ""}`;
+    const passages = (d.passages || []).filter((x) => x && Number.isFinite(Number(x.debut)) && Number.isFinite(Number(x.fin)))
+      .map((x) => `${secondes(x.debut)} à ${secondes(x.fin)}${x.note ? ` (${x.note})` : ""}`);
+    return `- ${chemin} (${genre}) : « ${titre(f)} ».`
+      + (d.ce_qu_on_voit ? ` Ce qu'on voit : ${d.ce_qu_on_voit}` : "")
+      + (d.action ? ` Action : ${d.action}` : "")
+      + (passages.length ? ` Moments utilisables : ${passages.join(" ; ")}.` : "");
+  });
+  const un = fiches.length === 1;
+  const envoi = [
+    `${prenom} vient d'ajouter depuis sa Galerie ${un ? (photos ? "une photo" : "un plan") : `${fiches.length} fichiers`} pour cette vidéo. Il ${un ? "l'a" : "les a"} choisi${un ? "" : "s"} lui-même : tu ${un ? "l'" : "les "}utilises, tu ne ${un ? "l'" : "les "}écartes pas (consignes : « Un plan qu'il ajoute depuis sa Galerie pendant le montage »).`,
+    ...lignes,
+    note1 ? `Où le mettre, d'après lui : « ${note1} ».` : `Il n'a pas dit où : pose-${un ? "le" : "les"} sur la phrase qu'${un ? "il illustre" : "ils illustrent"} le mieux, et dis-lui où.`,
+    `${un ? "Le fichier est déjà" : "Les fichiers sont déjà"} dans le dossier du contenu et noté${un ? "" : "s"} dans sa fiche : ne ${un ? "le" : "les"} repose pas avec galerie.mjs. Si tu es au milieu d'une étape, finis-la, puis intègre-${un ? "le" : "les"} (dans le plan s'il n'est pas encore validé, sinon comme une retouche, jusqu'à l'aperçu).`,
+  ].join("\n");
+  return { bulle, envoi, n: fiches.length };
 }
 
 // ---------------------------------------------------------------- l'outil (écritures)

@@ -117,6 +117,8 @@ export function creerApiServeur() {
     // Galerie d'abord (studio de Yoan) : le type d'une vidéo, le choix des fichiers d'une vidéo, la fin de montage.
     typeGalerie: (id, type) => appel("POST", `/api/galerie/${enc(id)}/type`, { type }),
     choisirGalerie: (slug, ids) => appel("POST", `/api/cartes/${enc(slug)}/galerie/choisir`, { ids }),
+    // Pendant le montage, depuis le chat du monteur (06/12) : les plans cochés et où les mettre (facultatif).
+    ajouterAuMontage: (slug, ids, note = "") => appel("POST", `/api/cartes/${enc(slug)}/galerie/au-montage`, { ids, ...(note ? { note } : {}) }),
     finMontage: (slug, choix) => appel("POST", `/api/cartes/${enc(slug)}/fin-montage`, { choix }),
     versGalerie: (fichier) => appel("POST", "/api/galerie/a-ranger", { fichier }),
     poserGalerie: (slug, id, slide = null) => appel("POST", `/api/cartes/${enc(slug)}/galerie/poser`, { id, ...(slide ? { slide } : {}) }),

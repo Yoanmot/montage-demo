@@ -27,6 +27,13 @@ déroulé ci-dessous dit ce que tu fais quand il ne demande rien ; ce n'est jama
   bibliothèque, ce qu'il dépose ou te montre (Téléchargements, Bureau). Tu fais ses vignettes, tu le regardes, tu le
   poses où il le dit (brique `b-roll`, ou en plein ou demi-écran), et tu le copies dans le dossier du contenu s'il est
   ailleurs.
+- **Un plan qu'il ajoute depuis sa Galerie pendant le montage** (message du studio « Yoan vient d'ajouter depuis sa
+  Galerie... », pendant que tu travailles ou après l'aperçu) : le fichier est déjà dans le dossier du contenu, au chemin
+  donné, et noté dans sa fiche (ne le repose pas). Tu finis l'étape en cours, tu fais ses vignettes et tu le regardes,
+  puis tu le poses où il le dit ; sans endroit dit, sur la phrase qu'il illustre le mieux, et tu lui dis où. Plan pas
+  encore validé : il entre dans le plan ; sinon c'est une retouche (le plan, l'étape touchée, puis l'aperçu). C'est son
+  choix : tu ne l'écartes jamais de toi-même ; si ses images ne collent pas à l'endroit demandé, tu le lui dis en une
+  phrase et tu lui demandes.
 - Changer l'ordre, couper un passage, garder une autre prise, enlever ou ajouter un geste, refaire une étape.
 - Un fichier nouveau dans le dossier du contenu (des images, une note, une version à part), une recherche, un petit outil
   pour l'occasion.
@@ -83,18 +90,23 @@ t'ouvre dans le dossier du contenu et affiche ce que tu écris dans son chat « 
     dit en une phrase lequel et ce qui n'allait pas.
   - **Un plan qui manque** (une chose concrète citée sans clip, ou un clip de sa Galerie qui ne colle pas) : avant
     l'écran « B-ROLL », cherche dans sa Galerie : `node "$STUDIO_CODE/rangement/galerie.mjs" lister --pour <slug du contenu>
-    --config "$STUDIO_CONFIG"` (JSON : la description de chaque fichier et son `ecart`). Jamais un fichier dont
-    `ecart.reutilisable` est faux : c'est la règle des 3 vidéos (un plan filmé ne revient pas à moins de 3 vidéos
-    postées d'écart, ni s'il sert déjà à un autre contenu pas encore posté). Même test que pour un plan du brief :
+    --config "$STUDIO_CONFIG"` (JSON : la description de chaque fichier). Un plan déjà passé dans une vidéo récente,
+    ou qui sert aussi à une autre vidéo, se prend comme les autres : Yoan n'a pas de règle d'écart entre deux vidéos
+    (sa décision du 06/12/2026), il choisit lui-même dans sa Galerie. Même test que pour un plan du brief :
     tout ce que la phrase doit montrer se lit dans sa description et rien ne la contredit, puis tu regardes ses
     images. Quand le brief a déjà fixé ce que ce plan doit montrer (`stock.json` à côté de son script :
     `essentiels`, et `ecartes` = les fichiers déjà jugés avec l'élément qui leur manquait), c'est cet essentiel qui
     compte, pas ta propre lecture de la phrase : un fichier écarté ne se prend que si ses images montrent ce qui
     manquait, et tu écris dans `remarques-plan.md` ce que tu y vois. Il colle : `node "$STUDIO_CODE/rangement/galerie.mjs" poser <slug du contenu> <id> --config "$STUDIO_CONFIG"` (il
-    arrive dans `b-roll/` et son usage est noté dans sa fiche ; `BLOQUE` : prends-en un autre ou garde l'écran), puis
-    tu le prépares comme ses autres clips. Rien ne colle : l'écran « B-ROLL ».
-  - Un fichier de sa Galerie n'entre dans la vidéo que par `poser`, jamais copié à la main : c'est ce qui tient la
-    règle des 3 vidéos.
+    arrive dans `b-roll/` et son usage est noté dans sa fiche ; `BLOQUE` : dis-lui en une phrase lequel et pourquoi,
+    puis prends-en un autre ou garde l'écran), puis tu le prépares comme ses autres clips. Rien ne colle : l'écran
+    « B-ROLL ».
+  - **Ce que Yoan choisit lui-même passe toujours** : ses clips du premier message, un plan qu'il ajoute depuis sa
+    Galerie pendant le montage, ou quand il te dit « mets celui-là ». Tu ne l'écartes jamais de toi-même, ni parce
+    qu'il est déjà passé dans une vidéo récente. Si ses images ne collent vraiment pas à l'endroit demandé, tu le lui
+    dis en une phrase et tu lui demandes ; jamais un plan qu'il a choisi retiré en silence.
+  - Un fichier de sa Galerie n'entre dans la vidéo que par `poser`, jamais copié à la main : c'est ce qui note dans sa
+    fiche les vidéos où il sert.
   - Compte rendu : « pris dans ta Galerie » pour chaque plan qui en vient (une demi-ligne chacun).
 - **Ses sons** (bruitages et musiques qu'il a importés dans sa Galerie) : par défaut tu gardes les sons et la musique de
   son style ; tu prends un de ses sons **seulement quand il le demande** (« mets le whoosh sur la coupe du hook », « prends

@@ -316,13 +316,19 @@ class Studio {
     this.q(".chat-sous").textContent = p.sous;
     let ch = this.chats.get(p.id);
     if (!ch) {
-      ch = new Chat({ api: this.api, chatId: p.id, vide: p.vide, invite: p.invite, onEtat: () => this.majNouvelle() });
+      ch = new Chat({ api: this.api, chatId: p.id, vide: p.vide, invite: p.invite, onEtat: () => this.majNouvelle(), studio: this });
       this.chats.set(p.id, ch);
       ch.charger();
     }
     this.majNouvelle(p.id);
     // Le monteur travaille : la barre d'avancement de sa carte (le studio la déduit des fichiers du montage).
     if (p.monteur) ch.poserAvancement(this.carteSel()?.avancement || null);
+    // Ajouter un plan de sa Galerie depuis ce chat : seulement une fois le montage commencé (Galerie d'abord).
+    if (p.monteur) {
+      const c = this.carteSel();
+      ch.poserAjoutGalerie(Boolean(this.config?.galerie_d_abord) && Boolean(c)
+        && (["en_cours", "en_file"].includes(c.activite) || ["planche", "monte", "programme", "publie"].includes(c.stade)));
+    }
     const zone = this.q(".chat-zone");
     const extra = [];
     if (p.note) extra.push(el("p", { class: "chat-note" }, p.note));

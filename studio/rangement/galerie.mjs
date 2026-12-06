@@ -3,7 +3,7 @@
 // du client) et par les agents (head of content, monteur, carrousel) pour lire le stock. Toute écriture qui touche le
 // dossier média prend le verrou du rangement, puis celui de la Galerie ; rien n'est écrit de mémoire.
 //
-//   node galerie.mjs lister [--pour <slug>] [--config C]                  -> JSON : les fichiers, leur description, la règle des 3 vidéos
+//   node galerie.mjs lister [--pour <slug>] [--config C]                  -> JSON : les fichiers, leur description, la règle des 3 vidéos (null : pas de règle chez ce client)
 //   node galerie.mjs montrer <id> [--config C]                            -> JSON : une fiche
 //   node galerie.mjs ajouter <chemin> (--envoi | --a-ranger) [--slug S [--slide N]] [--config C]
 //                                                                          -> AJOUTE <id> <photo|b-roll> [puis POSE ...]
@@ -40,7 +40,7 @@ import { typeParLeNom } from './lib/analyse.mjs';
 import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes, plansEffectifs, relierStock, ecrireChoixPlan,
-  infosEntree, lienVersId, reservationsStock, brollsPartages, sonsActifs, estSon, sousDossier, resumeSon, chercherSons,
+  infosEntree, lienVersId, reservationsStock, brollsPartages, regle3Videos, ECART_MIN, sonsActifs, estSon, sousDossier, resumeSon, chercherSons,
   galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices, sousDossierPour } from './lib/galerie.mjs';
 import { typeParDescription } from './lib/type-description.mjs';
 
@@ -80,6 +80,8 @@ function exigerSlide() {
 // propositions et le monteur. Chez Romain (réglage absent ou faux) : bloqué comme avant.
 const choixLibre = () => o.par === 'toi' && brollsPartages(config);
 const partage = brollsPartages(config);
+// Sans la règle des 3 vidéos (studio de Yoan, 06/12/2026) : aucun plan n'est bloqué ni écarté par elle.
+const regle = regle3Videos(config);
 const contenuExiste = (slug) => SLUG.test(slug) && fs.existsSync(path.join(config.depot, 'contenus', slug));
 
 function lister() {
@@ -89,9 +91,9 @@ function lister() {
   // Ni les faces caméra ni les écrans (Galerie d'abord) : ce ne sont pas des plans à reprendre dans une autre vidéo.
   const fichiers = galerie.index().fichiers.filter((f) => f.type !== 'face' && f.type !== 'ecran').map((f) => {
     const { fichier, vignettes: v, ...reste } = f;
-    return { ...reste, ecart: ecart(f, config.depot, { pour, sorties, reservations, partage }) };
+    return { ...reste, ecart: ecart(f, config.depot, { pour, sorties, reservations, partage, regle }) };
   });
-  say(JSON.stringify({ version: 1, regle: { ecart_min_videos: 3 }, fichiers }, null, 2));
+  say(JSON.stringify({ version: 1, regle: regle ? { ecart_min_videos: ECART_MIN } : null, fichiers }, null, 2));
   return 0;
 }
 
@@ -183,7 +185,7 @@ function poser() {
   // La règle des 3 vidéos (b-roll) : jamais reposé à moins de 3 vidéos postées d'écart, ni s'il sert à un autre
   // contenu pas encore posté.
   if (f.type === 'b-roll' && !choixLibre()) {
-    const e = ecart(f, config.depot, { pour: slug, partage });
+    const e = ecart(f, config.depot, { pour: slug, partage, regle });
     if (!e.reutilisable) return bloque(e.raison === 'reserve' ? 'RESERVE' : 'RECENT', e.raison === 'reserve'
       ? 'ce plan sert déjà à un autre contenu pas encore posté' : `ce plan est passé dans une vidéo trop récente : attends encore ${e.attendre} vidéo${e.attendre > 1 ? 's' : ''}`);
   }
@@ -279,7 +281,7 @@ function plan() {
     const f = ID_GALERIE.test(String(id || '')) ? galerie.fiche(id) : null;
     if (!f) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
     if (f.type !== p.type) return bloque('TYPE', p.type === 'photo' ? 'ce plan demande une photo' : 'ce plan demande une vidéo');
-    const e = ecart(f, config.depot, { pour: slug, partage });
+    const e = ecart(f, config.depot, { pour: slug, partage, regle });
     if (!e.reutilisable && !choixLibre()) return bloque(e.raison === 'reserve' ? 'RESERVE' : 'RECENT', e.raison === 'reserve'
       ? 'ce plan sert déjà à un autre contenu pas encore posté' : `ce plan est passé dans une vidéo trop récente : attends encore ${e.attendre} vidéo${e.attendre > 1 ? 's' : ''}`);
     const debut = o.debut != null ? Number(o.debut) : null, fin = o.fin != null ? Number(o.fin) : null;

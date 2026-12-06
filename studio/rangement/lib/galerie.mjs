@@ -16,6 +16,11 @@ export const ID_GALERIE = /^\d{8}-\d{6}-[a-z0-9]{4}$/;
 // Le nom d'un lien dans un contenu : <id>.<ext>, ou slide-NN-<id>.<ext> pour la photo d'une slide de carrousel.
 const NOM_LIEN = /^(?:slide-(\d{2})-)?(\d{8}-\d{6}-[a-z0-9]{4})\.[A-Za-z0-9]{2,5}$/;
 export const brollsPartages = (config) => config?.reutiliserBrolls === true || config?.client?.reutiliser_brolls === true;
+// La règle des 3 vidéos (réglage « regle_3_videos » du fichier du client, vraie si absent) : un b-roll ne revient pas à
+// moins de 3 vidéos postées d'écart, ni s'il sert déjà à un autre contenu pas encore posté. Fausse chez Yoan (06/12/2026 :
+// « je peux mettre un b-roll deux vidéos d'affilée, c'est moi qui choisis ») : aucun plan n'est plus écarté par elle,
+// ni par le studio, ni par le monteur, ni par le head of content. Vraie chez Romain : comme avant.
+export const regle3Videos = (config) => !(config?.regle3Videos === false || config?.client?.regle_3_videos === false);
 // Les sons (studio de Yoan, 30/11/2026, réglage « galerie_sons » du fichier du client) : bruitages et musiques importés
 // pour le montage. Pas de vignette ni de description par une session : un nom tiré du nom du fichier, un genre proposé
 // d'après la durée, retouchables. Faux chez Romain : un fichier audio est refusé comme avant.
@@ -754,7 +759,9 @@ function avant(a, b) {
 // limite ; la règle vaut pour les b-rolls.
 // partage (réglage du client « reutiliser_brolls », studio de Yoan) : le premier contenu qui l'a pris le garde, lien
 // compris. Un contenu qui l'avait déjà n'est plus gêné par un second qui le prend après lui : sa proposition reste.
-export function ecart(f, depot, { pour = null, maintenant = Date.now(), sorties = null, reservations = null, partage = false } = {}) {
+// regle (réglage du client « regle_3_videos », voir regle3Videos) : fausse, tout fichier peut resservir ; le reste
+// (dernière vidéo postée, contenus qui s'en servent) est seulement dit.
+export function ecart(f, depot, { pour = null, maintenant = Date.now(), sorties = null, reservations = null, partage = false, regle = true } = {}) {
   const liste = sorties || postes(depot, { maintenant });
   const videos = liste.filter((p) => p.format === 'reel');
   const slugs = [...new Set((f.utilisations || []).map((u) => u.slug))];
@@ -774,7 +781,7 @@ export function ecart(f, depot, { pour = null, maintenant = Date.now(), sorties 
   const parStock = prises.filter((x) => libre(x.slug) && (!mien || avant(x, mien))).map((x) => x.slug);
   const reserve = [...new Set([...reserveLiens, ...parStock])];
   let reutilisable = true, raison = null;
-  if (f.type === 'b-roll') {
+  if (f.type === 'b-roll' && regle) {
     if (reserve.length) { reutilisable = false; raison = 'reserve'; }
     else if (derniere && derniere.il_y_a < ECART_MIN && derniere.slug !== pour) { reutilisable = false; raison = 'recent'; }
   }
@@ -922,7 +929,7 @@ export function plansEffectifs(config, slug, { galerie = new Galerie(dossierGale
     const f = pris ? galerie.fiche(pris.id) : null;
     if (!pris) return { ...base, etat: 'a_tourner', note: p.manque || null };
     if (!f) return { ...base, etat: 'a_tourner', note: "Le fichier prévu n'est plus dans ta Galerie : celui-là, il faut le faire." };
-    const e = ecart(f, config.depot, { pour: slug, sorties, reservations: resa, partage: brollsPartages(config) });
+    const e = ecart(f, config.depot, { pour: slug, sorties, reservations: resa, partage: brollsPartages(config), regle: regle3Videos(config) });
     // Le choix du client ne prend qu'un fichier du bon genre (un choix d'avant pour un plan changé depuis).
     if (f.type !== base.type) return { ...base, etat: 'a_tourner', note: p.manque || null };
     if (!e.reutilisable && pris.par === 'proposition') {

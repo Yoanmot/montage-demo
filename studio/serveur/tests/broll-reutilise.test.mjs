@@ -15,8 +15,9 @@ import { spawnSync } from "node:child_process";
 import { demarrer } from "../studio.mjs";
 import { monde, attendreQue } from "./aide.mjs";
 import { outil } from "../../rangement/lib/commun.mjs";
-import { Galerie, ecart } from "../../rangement/lib/galerie.mjs";
+import { Galerie, ecart, regle3Videos } from "../../rangement/lib/galerie.mjs";
 import { CODE } from "../config.mjs";
+import { galerieSansChemins } from "../galerie.mjs";
 
 const SKIP = process.platform !== "darwin" && "macOS seulement";
 const A = "ce-coach-bloque-en-2010", B = "ca-fait-des-mois";
@@ -116,19 +117,54 @@ test("Yoan : « Prends plutôt celui-là » dans le brief de la deuxième vidéo
   assert.deepEqual(g.fiche(id).utilisations.map((u) => u.slug).sort(), [A, B].sort());
 });
 
-test("Yoan : passé dans la dernière vidéo postée, il reste sélectionnable ; le monteur, lui, garde la règle", { skip: SKIP }, async () => {
-  const { m, api, id } = await studio("yoan");
+// La règle des 3 vidéos (réglage « regle_3_videos ») : supprimée chez Yoan le 06/12/2026 (son monteur refusait un plan
+// passé dans un post récent) ; chez Romain, le monteur et les propositions la gardent.
+async function passeDansLaDerniere(client) {
+  const { m, s, api, id } = await studio(client);
   m.json("depot/publications/registre.json", { version: 1, publications: { [A]: { statut: "publié", publie_le: new Date(Date.now() - 3600e3).toISOString() } } });
-  const f = (await api("GET", `/api/galerie?pour=${B}`)).json.fichiers.find((x) => x.id === id);
-  assert.deepEqual([f.reutilisable, f.aussi_dans.map((c) => c.slug)], [true, [A]]);
-  // Le monteur cherche lui-même (lister, poser sans « --par toi ») : préférence pour un plan neuf, comme avant.
   const outilGal = (args) => spawnSync(process.execPath, [path.join(CODE, "rangement", "galerie.mjs"), ...args, "--config", m.config.fichier],
-    { encoding: "utf8", env: { ...process.env, STUDIO_CLIENT: "yoan" } });
+    { encoding: "utf8", env: { ...process.env, STUDIO_CLIENT: client } });
+  return { m, api, id, outilGal, copie: () => galerieSansChemins(s.config) };
+}
+
+test("Yoan : passé dans la dernière vidéo postée, il reste sélectionnable, et le monteur peut le prendre aussi (pas de règle des 3 vidéos)", { skip: SKIP }, async () => {
+  const { m, api, id, outilGal, copie: copieHoc } = await passeDansLaDerniere("yoan");
+  const v = (await api("GET", `/api/galerie?pour=${B}`)).json;
+  const f = v.fichiers.find((x) => x.id === id);
+  assert.deepEqual([f.reutilisable, f.aussi_dans.map((c) => c.slug), v.sans_regle_3_videos], [true, [A], true]);
+  // Le monteur cherche lui-même (lister, poser sans « --par toi ») : rien n'est écarté ni bloqué.
   const liste = JSON.parse(outilGal(["lister", "--pour", B]).stdout);
+  assert.equal(liste.regle, null);
+  assert.deepEqual([liste.fichiers[0].ecart.reutilisable, liste.fichiers[0].ecart.raison, liste.fichiers[0].ecart.derniere.slug], [true, null, A]);
+  const p = outilGal(["poser", B, id]);
+  assert.equal(p.status, 0, p.stdout);
+  assert.match(p.stdout, /^POSE /m);
+  // La fiche dit où il est passé, sans refus ; la copie du head of content n'a pas de règle.
+  const fiche = (await api("GET", `/api/galerie/${id}`)).json;
+  assert.deepEqual([fiche.ecart.reutilisable, fiche.ecart.raison], [true, null]);
+  const copie = copieHoc();
+  assert.equal(copie.regle, null);
+  assert.equal(copie.fichiers.find((x) => x.id === id).ecart.reutilisable, true);
+  // Une proposition de brief sur ce plan reste une proposition (elle n'est plus remise « à tourner »).
+  m.json(`depot/contenus/${B}/stock.json`, { version: 1, plans: [{ n: 1, type: "b-roll", texte: "Vidéo, 7 s : tu dictes", stock: { id, debut: 0, fin: 2, pourquoi: "même geste" } }] });
+  assert.equal((await api("GET", `/api/cartes/${B}`)).json.stock[0].etat, "stock");
+});
+
+test("Romain : passé dans la dernière vidéo postée, son choix passe ; le monteur et les propositions gardent la règle", { skip: SKIP }, async () => {
+  const { m, api, id, outilGal, copie: copieHoc } = await passeDansLaDerniere("romain");
+  const v = (await api("GET", `/api/galerie?pour=${B}`)).json;
+  assert.equal(v.sans_regle_3_videos, undefined);
+  assert.equal(v.fichiers.find((x) => x.id === id).reutilisable, true);
+  const liste = JSON.parse(outilGal(["lister", "--pour", B]).stdout);
+  assert.deepEqual(liste.regle, { ecart_min_videos: 3 });
   assert.deepEqual([liste.fichiers[0].ecart.reutilisable, liste.fichiers[0].ecart.raison], [false, "recent"]);
   const p = outilGal(["poser", B, id]);
   assert.equal(p.status, 2);
   assert.match(p.stdout, /^BLOQUE RECENT/m);
+  const copie = copieHoc();
+  assert.deepEqual(copie.regle, { ecart_min_videos: 3 });
+  m.json(`depot/contenus/${B}/stock.json`, { version: 1, plans: [{ n: 1, type: "b-roll", texte: "Vidéo, 7 s : tu dictes", stock: { id, debut: 0, fin: 2, pourquoi: "même geste" } }] });
+  assert.equal((await api("GET", `/api/cartes/${B}`)).json.stock[0].etat, "a_tourner");
   // Son choix à lui passe.
   const r = await api("POST", `/api/cartes/${B}/galerie/poser`, { json: { id } });
   assert.equal(r.statut, 200, JSON.stringify(r.json));
@@ -152,6 +188,24 @@ test("Romain : grisé et refusé comme avant (réservé par une vidéo pas post�
   assert.deepEqual([r.statut, r.json.erreur], [409, "RECENT"]);
   assert.ok(!fs.existsSync(path.join(m.media, B, "b-roll")) || !fs.readdirSync(path.join(m.media, B, "b-roll")).length);
   assert.deepEqual(g.fiche(id).utilisations.map((u) => u.slug), [A]);
+});
+
+test("règle des 3 vidéos coupée (regle: false) : un plan réservé ou trop récent reste utilisable, l'information reste", () => {
+  const depot = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || "/tmp"), "broll-"));
+  nettoyages.push(() => fs.rmSync(depot, { recursive: true, force: true }));
+  for (const s of ["a", "b"]) fs.mkdirSync(path.join(depot, "contenus", s), { recursive: true });
+  fs.mkdirSync(path.join(depot, "publications"), { recursive: true });
+  fs.writeFileSync(path.join(depot, "publications", "registre.json"), JSON.stringify({ publications: { a: { statut: "publié", publie_le: "2026-12-01T10:00:00+01:00" } } }));
+  const f = { id: "20261130-153654-si3r", type: "b-roll", utilisations: [{ slug: "a", source: "toi" }, { slug: "b", source: "toi" }] };
+  const vide = new Map();
+  fs.mkdirSync(path.join(depot, "contenus", "c"));
+  const avec = ecart(f, depot, { pour: "c", reservations: vide });
+  const sans = ecart(f, depot, { pour: "c", reservations: vide, regle: false });
+  assert.deepEqual([avec.reutilisable, avec.raison], [false, "reserve"]);
+  assert.deepEqual([sans.reutilisable, sans.raison, sans.attendre, sans.derniere.slug, sans.reserve], [true, null, 0, "a", ["b"]]);
+  assert.equal(regle3Videos({ client: { regle_3_videos: false } }), false);
+  assert.equal(regle3Videos({ regle3Videos: false }), false);
+  assert.equal(regle3Videos({ client: {} }), true, "absent : la règle, comme avant");
 });
 
 test("règle : avec le partage, le premier contenu qui l'a pris le garde ; sans, rien ne change", () => {

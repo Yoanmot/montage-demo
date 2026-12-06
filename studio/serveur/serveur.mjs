@@ -41,7 +41,7 @@ import { fichierAutre } from "./autres.mjs";
 import { nomJoint, genreJoint, refusJoint, dossierJoints, placerJoint, ligneJoints, JOINTS_PAR_MESSAGE } from "./joints.mjs";
 import { telechargerVideo, telechargerSlides } from "./telecharger.mjs";
 import {
-  vueGalerie, ficheGalerie, galerieSansChemins, outilGalerie, aDecrire, retoucherDescription, galerieDe, cheminVignette, ID_GALERIE,
+  vueGalerie, ficheGalerie, galerieSansChemins, outilGalerie, messagePlansAjoutes, aDecrire, retoucherDescription, galerieDe, cheminVignette, ID_GALERIE,
   phraseFormat, reglerSon, finDeMontage, galerieDuPlan,
 } from "./galerie.mjs";
 import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices } from "../rangement/lib/galerie.mjs";
@@ -224,6 +224,11 @@ function segmentsSurs(liste) {
 export const ENVOI_MAX = 20 * 1024 ** 3;          // 20 Go
 const ENVOI_MARGE = 512 * 1024 ** 2;              // place à laisser libre sur le disque
 const RANGEMENT_OCCUPE = "Un rangement est en cours : réessaie dans un instant.";
+// Ajouter des plans de la Galerie pendant le montage : au plus 10 d'un coup ; un rangement en cours est attendu
+// 30 s au plus (15 essais toutes les 2 s) avant de dire de réessayer.
+const PLANS_AU_MONTAGE = 10;
+const ESSAIS_VERROU = 15;
+const DELAI_VERROU_MS = 2000;
 
 // Nom propre : sans dossier, sans caractère de contrôle ni « : », sans point au début, 100 caractères au plus.
 export function nomEnvoi(brut) {
@@ -744,13 +749,17 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
 
   // Les vidéos rangées d'un contenu ne bougent plus quand le montage tourne ou a commencé. stadeExact : seulement au
   // stade « rushs reçus » (retirer, changer le type) ; sinon tout stade avant l'aperçu (ajouter une vidéo).
-  function exigerMontageLibre(slug, { stadeExact = false } = {}) {
+  // Le montage de ce contenu a-t-il commencé (monteur au travail, montage en file, ou aperçu et après) ?
+  function montageCommence(slug, { stadeExact = false } = {}) {
     const inst = instantane(config, slug, lireDepot(config.depot));
     const st = stadeDe(inst.contenu, inst.fichiers, etatLocal()).stade;
     const montage = pont.actif(`${slug}:monteur`)
       || file.liste().some((a) => a.slug === slug && a.type === "montage" && ["en_cours", "en_file"].includes(a.statut));
     const tard = stadeExact ? st !== "rushs_recus" : ["planche", "monte", "programme", "publie"].includes(st);
-    if (tard || montage) {
+    return tard || montage;
+  }
+  function exigerMontageLibre(slug, opts = {}) {
+    if (montageCommence(slug, opts)) {
       throw new ErreurStudio("TROP_TARD", "Le montage a déjà commencé avec ces vidéos : dis dans le chat du montage ce qui ne va pas.", 409);
     }
   }
@@ -1340,6 +1349,41 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const r = await outilGalerie(config, ["choisir", slug, ...ids]);
         const poses = [...r.sortie.matchAll(/^POSE \S+ -> \S+\/(\S+)$/gm)].map((x) => x[1]);
         journal("galerie_choisir", { slug, n: ids.length, dossiers: poses });
+        apresGalerie({ slug });
+        rafraichir();
+        return envoyerJson(res, 200, { poses: poses.length });
+      }
+      // Ajouter un plan de la Galerie pendant le montage (06/12/2026), depuis le chat du monteur : le client coche un ou
+      // plusieurs plans (b-rolls, photos) et dit s'il veut où les mettre. Les fichiers sont posés dans le contenu par le
+      // même chemin que « Choisir dans la Galerie » (lien, utilisation notée dans la fiche), puis un message part au
+      // monteur avec le chemin posé, la description et la note : il attend son tour comme un message tapé (le pont
+      // l'écrit à la suite pendant un tour). Seulement une fois le montage commencé (avant : l'onglet Montage).
+      if (m === "POST" && p[2] === "galerie" && p[3] === "au-montage" && p.length === 4) {
+        if (!gda) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce contenu.", 404);
+        const ids = Array.isArray(corps.ids) ? [...new Set(corps.ids.map(String))] : [];
+        if (!ids.length || ids.length > PLANS_AU_MONTAGE || ids.some((x) => !ID_GALERIE.test(x))) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
+        const note = texteCourt(corps.note, 1000);
+        const g = galerieDe(config);
+        for (const x of ids) {
+          const f = g.fiche(x);
+          if (!f) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
+          if (!["b-roll", "photo"].includes(f.type)) throw new ErreurStudio("TYPE", "Ici, tu ajoutes des plans et des photos. Pour le reste, dis-le à ton monteur dans le chat.", 400);
+        }
+        const chatId = `${slug}:monteur`;
+        if (!existe(path.join(config.media, slug))) throw new ErreurStudio("PAS_DE_VIDEO", "Il n'y a pas encore de vidéo pour ce contenu.", 409);
+        if (!montageCommence(slug)) throw new ErreurStudio("PAS_COMMENCE", "Ton montage n'a pas encore commencé : choisis tes fichiers dans l'onglet Montage.", 409);
+        // Un rangement tient le dossier des vidéos quelques secondes : on attend qu'il le rende au lieu de refuser.
+        let r = null;
+        for (let essai = 0; !r; essai++) {
+          try { r = await outilGalerie(config, ["choisir", slug, ...ids]); }
+          catch (e) { if (e.code !== "OCCUPE" || essai >= ESSAIS_VERROU) throw e; await new Promise((ok) => setTimeout(ok, DELAI_VERROU_MS)); }
+        }
+        const poses = [...r.sortie.matchAll(/^POSE (\S+) -> \S+\/(\S+)$/gm)].map((x) => ({ id: x[1], dossier: x[2] }));
+        const msg = messagePlansAjoutes(config, slug, poses, note);
+        if (!pont.actif(chatId)) await avantAction();
+        file.repriseParRomain(chatId);
+        pont.envoyer(chatId, { texte: msg.bulle, envoi: messagePourModele(chatId, typeDeChat(chatId), msg.envoi), romain: true, besoin: { slug } });
+        journal("galerie_au_montage", { slug, n: poses.length, note: Boolean(note), dossiers: poses.map((x) => x.dossier) });
         apresGalerie({ slug });
         rafraichir();
         return envoyerJson(res, 200, { poses: poses.length });
