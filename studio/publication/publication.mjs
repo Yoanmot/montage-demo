@@ -579,11 +579,17 @@ function argsEssai(el, plats) {
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // La légende annonce-t-elle un mot à commenter ? Ce que dit zernio.py (« semble demander un mot »), ou
-// un mot d'une ressource en ligne écrit tel quel dans la légende.
-function annonceUnMot(legende, attention, pretes) {
+// un mot d'une ressource en ligne présenté comme un mot à commenter : écrit en capitales, entre guillemets,
+// ou juste après « commente ». Le même mot employé comme un mot ordinaire (« un monteur, j'avais pas les
+// moyens », ressource MONTEUR) n'annonce rien : il bloquait la publication à tort (Yoan, 06/12/2026).
+export function annonceUnMot(legende, attention, pretes) {
   if (attention.some((a) => /^la légende semble demander un mot en commentaire/.test(a))) return true;
-  const t = sansAccents(legende).toUpperCase();
-  return (pretes || []).some((r) => r.mot && new RegExp(`(^|[^A-Z0-9])${r.mot}([^A-Z0-9]|$)`).test(t));
+  const brut = sansAccents(legende);
+  const t = brut.toUpperCase();
+  return (pretes || []).some((r) => r.mot && (
+    new RegExp(`(^|[^A-Za-z0-9])${r.mot}([^A-Za-z0-9]|$)`).test(brut)
+    || new RegExp(`COMMENT[A-Z]*[^\\n]{0,40}(^|[^A-Z0-9])${r.mot}([^A-Z0-9]|$)`).test(t)
+    || new RegExp(`«\\s*${r.mot}\\s*»`).test(t)));
 }
 
 export const PHRASE_MOT_SANS_RESSOURCE = 'Ta légende demande de commenter un mot : choisis la ressource que recevront ceux qui commentent. Sans elle, personne ne recevrait rien.';
