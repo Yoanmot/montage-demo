@@ -147,7 +147,7 @@ def preparer(w):
                 dore = mot_cta(texte, [round(m["t"], 3) in mots_cta for m in mg])
                 if dore:
                     cr = MC.get("crochets", True) and not sur_broll; cta_ici = cta_ici or cr
-            specs.append([texte, dore, {"crochets": cr, **({"accent": g["accent"]} if g.get("accent") else {})}])
+            specs.append([texte, dore, {"crochets": cr, **{c: g[c] for c in ("accent", "top", "titre", "emoji") if g.get(c) is not None}}])
         mots = [dict(w=m["w"], t=r(m["t"]), fin=r(m["fin"])) for m in gardes]
         coup = [r(d0) for d0, _, _ in excl if w0 < d0 < w1 + 1]
         ident = f"st{i:02d}"

@@ -117,3 +117,13 @@ Même format de plan. Ce qui change : pas de `hook`, `cta`, `demi_ecran`, `mot_d
   doit être cachée.
 - Un plan filmé en plus posé par la brique `b-roll` cache les coupes qu'il couvre : écris `b-roll.json` avant
   `valider` (sinon ces coupes sont refusées). Un `b-roll.json` pas encore posable est signalé (`AVERTISSEMENT`).
+
+## Gestes ajoutés le 2026-12-06 (détail : skill `animations-yoan`, « Les gestes ajoutés le 2026-12-06 »)
+| Élément ou clé | Champs |
+|---|---|
+| `hook` | `lignes` : 2 ou 3 chaînes (3 : la dernière derrière sa tête) ; `secondaire` au texte natif d'Instagram par défaut, écrit comme une phrase (`"Utiliser l'IA dans ton contenu\|sans faire de la merde"`, 3 lignes de 34 caractères au plus, jamais en capitales) |
+| `sous_titres_hauteur` | `de`, `a` (ancres du passage), `top` : `"buste"` ou px (haut de la ligne) |
+| `sur_mesure` | `efface_sous_titres`?: `true` (les sous-titres s'arrêtent net pendant l'animation) |
+| `telephone` | `video` (plan de la Galerie, chemin relatif au dossier de montage), `de`, `a`, `vitesse`? (3, de 1 à 8), `debut`? (s), `support`? `camera` (caméra floutée, cache les coupes) ou `plein`, `flou`? |
+| `sous_titres` | `titres`?: `[{"a": "sauce#1", "mots"?: 1, "emoji"?: "🥫"}]` (mot en police de titre + emoji, en fin de son groupe) ; un groupe écrit : `["à notre sauce", "sauce", {"titre": true, "emoji": "🥫"}]` |
+| `coupes` (en tête du plan) | `"franches"` : les coupes se voient, aucun geste exigé dessus (montage simple) |

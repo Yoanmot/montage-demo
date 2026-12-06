@@ -18,12 +18,16 @@ AV_ZOOM = STYLE["camera"]["attaqueAvance"]
 TOL = 1.5 / IPS                       # tolérance d'image (1,5 image)
 DESCENTE_DEMI = STYLE["demiEcran"]["courbes"][STYLE["demiEcran"]["courbe"]]["duree"]
 TYPES = {"hook", "sous_titres", "zoom", "suivi", "mot_derriere", "plein_ecran", "demi_ecran", "broll", "cta", "faisceau",
-         "motion", "sur_mesure", "son"}
+         "motion", "sur_mesure", "son", "sous_titres_hauteur", "telephone"}
+# Sous-titres posés à une autre hauteur sur un passage (2026-12-06) : « buste » = sur sa poitrine (sous le menton), ou un
+# nombre de px (haut de la ligne, image 1080 x 1920).
+HAUTEURS_SOUS_TITRES = {"buste": 1260}
 PONCT = "«»\"“”.,;:!?…()[]"
 
 
 ECRAN_PARTAGE = False   # écran partagé (ecran-partage.json dans le dossier de montage) : les coupes restent visibles
 YOUTUBE = False    # vidéo YouTube (format.json) : coupes franches permises, densité de gestes plus basse
+COUPES_FRANCHES = False   # plan « coupes »: « franches » (montage simple, 2026-12-06) : les coupes se voient, sans geste
 COMMANDE = False   # --commande : un sur_mesure sans calque est commandé au constructeur (passe 2 du planificateur)
 COUPES = ("cachees", "franches")   # « coupes » du plan : cachées (défaut, chaque coupe a son geste) ou franches (voulues)
 
@@ -131,6 +135,15 @@ def verifier_dore(texte, dore, opt, mots):
     l'expression (présentation du CTA sans ses lignes), deux lignes au plus, chaque ligne dans la largeur sûre."""
     acc = opt.get("accent")
     if acc not in (None, "fort"): raise Faute(f"sous_titres « {texte} » : accent « fort » seulement")
+    if opt.get("titre"):   # mot en police de titre + emoji (2026-12-06) : le doré, en fin de groupe, passe en Anton doré
+        if acc: raise Faute(f"sous_titres « {texte} » : titre ou accent fort, pas les deux")
+        if dore is None: raise Faute(f"sous_titres « {texte} » : titre = le mot (ou l'expression) doré du groupe, à donner")
+        if mots[-len(dore.split()):] != dore.split():
+            raise Faute(f"sous_titres « {texte} » : le titre « {dore} » termine le groupe (les mots d'avant restent en petit au-dessus)")
+        e = opt.get("emoji")
+        if e is not None and (not isinstance(e, str) or not e.strip() or len(e) > 12 or any(c.isalnum() for c in e)):
+            raise Faute(f"sous_titres « {texte} » : emoji « {e} » : un emoji seul (🤔, ❌, 🥫)")
+        if len(dore) > 18: raise Faute(f"sous_titres « {texte} » : titre « {dore} » trop long ({len(dore)} car., 18 au plus)")
     if dore is None:
         if acc: raise Faute(f"sous_titres « {texte} » : accent fort sans expression dorée")
         return
@@ -183,6 +196,9 @@ def resoudre(tl):
     A = Ancres(wc["words"], edl, scores)
     if tl.get("contrat") != "timeline/1": fautes.append("contrat : « timeline/1 » attendu")
     if tl.get("densite") not in ("sobre", "dense"): fautes.append("densite : « sobre » ou « dense »")
+    global COUPES_FRANCHES
+    if tl.get("coupes", "cachees") not in ("cachees", "franches"): fautes.append("coupes : « franches » (elles se voient) ou « cachees » (défaut)")
+    COUPES_FRANCHES = tl.get("coupes") == "franches"
     amb = tl.get("ambiance")
     if isinstance(amb, dict):   # une musique à lui (sa Galerie, 2026-11-30) : {"fichier": chemin, "debut": s facultatif}
         f = (Path(tl["_fichier"]).parent / str(amb.get("fichier", ""))).resolve() if amb.get("fichier") else None
@@ -211,6 +227,7 @@ def resoudre(tl):
                joints=A.joints, segments=edl["segments"], fps=edl.get("fps", IPS), elements=R, coupes=coupes,
                plans_filmes=brolls)
     if not fautes: regles(res, A, fautes, avert)
+    if not fautes: hauteurs_sous_titres(res)
     avert += A.avert
     return res, fautes, sorted(set(avert), key=avert.index)
 
@@ -274,7 +291,9 @@ def plans_filmes_brique(prep):
 def resoudre_element(e, A, tl):
     T = e["type"]; r = dict(type=T)
     if T == "hook":
-        if not isinstance(e.get("lignes"), list) or len(e["lignes"]) != 2: raise Faute("hook : deux lignes")
+        # deux lignes, ou trois (2026-12-06 : le titre entier reste à l'écran, la dernière ligne derrière sa tête)
+        if not isinstance(e.get("lignes"), list) or len(e["lignes"]) not in (2, 3) or not all(isinstance(l, str) and l.strip() for l in e["lignes"]):
+            raise Faute("hook : deux ou trois lignes")
         mots = [w for l in e["lignes"] for w in l.split()]
         if e.get("dore") not in mots: raise Faute(f"hook : le mot doré « {e.get('dore')} » n'est pas dans le titre")
         if e.get("sortie", "dezoom_eclair") not in ("dezoom_eclair", "coupe"): raise Faute("hook : sortie dezoom_eclair ou coupe")
@@ -327,10 +346,15 @@ def resoudre_element(e, A, tl):
         sec = e.get("secondaire")
         if sec is not None:
             SC = STYLE["hook"]["secondaire"]
+            natif = SC.get("forme", "neon") == "instagram"   # 2026-12-06 : texte natif d'Instagram par défaut, écrit comme une phrase
+            if natif: SC = SC["instagram"]
             lg = [l.strip() for l in sec.split("|")] if isinstance(sec, str) else []
             if not lg or not all(lg): raise Faute("hook : secondaire = une chaîne, « | » pour aller à la ligne")
             if len(lg) > SC["lignesMax"]: raise Faute(f"hook : secondaire en {SC['lignesMax']} lignes au plus")
-            if sec != sec.upper(): raise Faute("hook : secondaire en MAJUSCULES")
+            if not natif and sec != sec.upper(): raise Faute("hook : secondaire en MAJUSCULES (forme néon)")
+            if natif and sec == sec.upper() and any(c.isalpha() for c in sec):
+                raise Faute("hook : secondaire au texte natif d'Instagram = écrit comme une phrase (« Utiliser l'IA dans ton contenu"
+                            "|sans faire de la merde »), jamais en MAJUSCULES")
             for l in lg:
                 if len(l) > SC["caracteresMax"]: raise Faute(f"hook : ligne « {l} » du secondaire trop longue ({len(l)} car., {SC['caracteresMax']} au plus)")
             r["secondaire"] = lg
@@ -348,7 +372,8 @@ def resoudre_element(e, A, tl):
                 if norm(w) != v["n"]:
                     raise Faute(f"sous_titres « {texte} » : « {w} » affiché, la voix dit « {v['text']} » à {v['start']:.2f} s")
                 k += 1
-            groupes.append(dict(texte=texte, dore=dore, crochets=opt.get("crochets", True), **({"accent": opt["accent"]} if opt.get("accent") else {})))
+            groupes.append(dict(texte=texte, dore=dore, crochets=opt.get("crochets", True), **({"accent": opt["accent"]} if opt.get("accent") else {}),
+                                **({"titre": True, "emoji": opt.get("emoji")} if opt.get("titre") else {})))
         r.update(groupes=groupes, mots=[dict(w=v["text"], t=v["start"], fin=v["end"]) for v in voix],
                  de=round(voix[0]["start"] - STYLE["sousTitres"]["debutAvantMot"], 4),
                  a=round(min(A.duree, voix[-1]["end"] + STYLE["sousTitres"]["finApresMot"]), 4))
@@ -446,7 +471,21 @@ def resoudre_element(e, A, tl):
         if not (cal / "index.html").exists():
             if not COMMANDE: raise Faute(f"sur_mesure : {cal}/index.html introuvable")
             A.avert.append(f"sur_mesure {e.get('calque')} : calque pas encore écrit (commandé au constructeur)")
-        r.update(calque=str(cal), plein=bool(e.get("plein")), perforer=bool(e.get("perforer")), tics=[A.t(x) for x in e.get("tics", [])])
+        r.update(calque=str(cal), plein=bool(e.get("plein")), perforer=bool(e.get("perforer")), tics=[A.t(x) for x in e.get("tics", [])],
+                 efface_sous_titres=bool(e.get("efface_sous_titres")))
+    elif T == "sous_titres_hauteur":
+        if "de" not in e or "a" not in e: raise Faute("sous_titres_hauteur : « de » et « a » (ancres du passage) obligatoires")
+        r["de"], r["a"] = A.t(e["de"]), A.t(e["a"])
+        if not r["de"] < r["a"]: raise Faute("sous_titres_hauteur : passage vide")
+        h = e.get("top", e.get("hauteur"))
+        if isinstance(h, str):
+            if h not in HAUTEURS_SOUS_TITRES: raise Faute(f"sous_titres_hauteur : « {h} » inconnu ({', '.join(HAUTEURS_SOUS_TITRES)} ou un nombre de px)")
+            h = HAUTEURS_SOUS_TITRES[h]
+        if not isinstance(h, (int, float)) or not 0 <= h <= STYLE["format"]["hauteur"] - 2 * STYLE["sousTitres"]["taille"]:
+            raise Faute("sous_titres_hauteur : « top » = « buste » ou un nombre de px (haut de la ligne) dans l'image")
+        r["top"] = int(round(h))
+    elif T == "telephone":
+        r.update(telephone(e, A, tl))
     elif T == "son":
         eff = [k for k in STYLE["son"].get("effets", {}) if not k.startswith("_")]
         if "fichier" in e:   # son propre au reel (média tiers, 3e passage de Yoan) : fichier relatif à la timeline + niveau sous la voix
@@ -460,11 +499,42 @@ def resoudre_element(e, A, tl):
     return r
 
 
+def telephone(e, A, tl):
+    """Plan filmé dans un téléphone (2026-12-06) : une vidéo de sa Galerie (chemin relatif au plan, ou absolu) jouée dans le
+    mockup d'iPhone du style, accélérée (vitesse), depuis « debut » (s dans la vidéo), sur la caméra floutée (« camera »,
+    défaut ; « flou »: false la laisse nette) ou sur le fond plein écran entre deux faisceaux (« plein »)."""
+    import subprocess
+    from style import FFPROBE
+    de, a = fenetre(e, A)
+    v = e.get("video")
+    if not isinstance(v, str) or not v: raise Faute("telephone : « video » (le plan de sa Galerie, chemin) obligatoire")
+    f = Path(v) if Path(v).is_absolute() else (Path(tl["_fichier"]).parent / v).resolve()
+    if not f.is_file(): raise Faute(f"telephone : vidéo {f} introuvable")
+    TEL = STYLE["telephone"]
+    vit = e.get("vitesse", TEL["vitesse"])
+    if not isinstance(vit, (int, float)) or not 1 <= vit <= TEL["vitesseMax"]: raise Faute(f"telephone : « vitesse » de 1 à {TEL['vitesseMax']} (accélération)")
+    debut = e.get("debut", 0)
+    if not isinstance(debut, (int, float)) or debut < 0: raise Faute("telephone : « debut » en secondes dans la vidéo, 0 ou plus")
+    sup = e.get("support", "camera")
+    if sup not in ("camera", "plein"): raise Faute("telephone : support camera (sur sa caméra floutée) ou plein (fond plein écran)")
+    try:
+        duree = float(subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
+                                     capture_output=True, text=True, check=True).stdout.strip())
+    except Exception as x:
+        raise Faute(f"telephone : vidéo {f.name} illisible ({x})")
+    besoin = debut + (a - de) * vit
+    if besoin > duree + 0.05:
+        raise Faute(f"telephone : il faut {besoin:.1f} s de vidéo (de {debut:g} s, {a - de:.2f} s à {vit:g} fois), elle dure {duree:.1f} s : "
+                    "baisse la vitesse ou le début, ou raccourcis le passage")
+    return dict(de=de, a=a, video=str(f), vitesse=float(vit), debut=float(debut), support=sup,
+                flou=bool(e.get("flou", True)) if sup == "camera" else False, plein=sup == "plein")
+
+
 def faisceaux(res):
     """Tous les instants de faisceau (image pleine) déduits des éléments, sans doublon (à une image près)."""
     T = []
     for r in res["elements"]:
-        if r["type"] in ("plein_ecran",) or (r["type"] == "motion" and r["support"] == "plein") or (r["type"] == "sur_mesure" and r["plein"]):
+        if r["type"] in ("plein_ecran",) or (r["type"] == "motion" and r["support"] == "plein") or (r["type"] in ("sur_mesure", "telephone") and r["plein"]):
             T += [r["de"], r["a"]]
         elif r["type"] == "demi_ecran" and r.get("bascule", {}).get("type") == "faisceau": T.append(r["bascule"]["t"])
         elif r["type"] == "faisceau": T.append(r["de"])
@@ -480,7 +550,7 @@ def faisceaux(res):
 
 
 def est_plein(r):
-    return r["type"] == "plein_ecran" or (r["type"] == "motion" and r.get("support") == "plein") or (r["type"] == "sur_mesure" and r.get("plein"))
+    return r["type"] == "plein_ecran" or (r["type"] == "motion" and r.get("support") == "plein") or (r["type"] in ("sur_mesure", "telephone") and r.get("plein"))
 
 
 def chaines_pleins(E):
@@ -498,7 +568,24 @@ def exclusions_sous_titres(res):
         if r["type"] == "hook": ex.append((0.0, r["a"], "titre du hook"))
         elif r["type"] == "plein_ecran": ex.append((r["de"], r["a"], "plein écran à mots"))
         elif r["type"] == "cta": ex.append((r["de"], r["a"], "CTA"))
+        # une animation sur mesure qui porte elle-même ce qui est dit (phrase stylisée, sous-titres refaits dans l'animation) :
+        # les sous-titres s'arrêtent net à son entrée et reprennent après elle (2026-12-06)
+        elif r["type"] == "sur_mesure" and r.get("efface_sous_titres"): ex.append((r["de"], r["a"], "animation sur mesure qui efface les sous-titres"))
     return ex
+
+
+def hauteurs_sous_titres(res):
+    """Pose « top » sur chaque groupe de sous-titres qui commence dans un passage sous_titres_hauteur (l'accent fort garde
+    sa hauteur). Les briques des sous-titres le passent à la page (commun.mjs groupes/sousTitres)."""
+    H = [r for r in res["elements"] if r["type"] == "sous_titres_hauteur"]
+    if not H: return
+    for r in res["elements"]:
+        if r["type"] != "sous_titres": continue
+        k = 0
+        for g in r["groupes"]:
+            n = sum(len(l.split()) for l in g["texte"].split("|")); t = r["mots"][k]["t"]; k += n
+            h = next((x for x in H if x["de"] - TOL <= t < x["a"]), None)
+            if h and not g.get("accent"): g["top"] = h["top"]
 
 
 def densite(res):
@@ -519,6 +606,7 @@ def densite(res):
         elif T in ("cta", "mot_derriere"): ev.append((r["de"], T))
         elif T == "motion": ev.append((r["de"], f"motion {r['gabarit']}"))
         elif T == "sur_mesure": ev.append((r["de"], "sur mesure"))
+        elif T == "telephone": ev += [(r["de"], "téléphone"), (r["a"], "fin du téléphone")]
     ev.sort()
     out = []
     for t, l in ev:
@@ -536,6 +624,7 @@ def regles(res, A, fautes, avert):
         or any(r["type"] == "faisceau" and abs(r["de"] - j) <= TOL for r in E)
         or any(r["type"] in ("plein_ecran", "broll") and r["de"] - TOL <= j <= r["a"] + TOL for r in E)
         or any(r["type"] in ("motion", "sur_mesure") and r.get("support", "plein" if r.get("plein") else "") == "plein" and r["de"] - TOL <= j <= r["a"] + TOL for r in E)
+        or any(r["type"] == "telephone" and (r["plein"] or r["flou"]) and r["de"] - TOL <= j <= r["a"] + TOL for r in E)
         or any(r["type"] == "demi_ecran" and (
             (r["de"] - TOL <= j <= r["de"] + DESCENTE_DEMI and j < r["a"])
             or (r["sortie"] == "coupe" and abs(r["a"] - j) <= TOL)
@@ -545,9 +634,8 @@ def regles(res, A, fautes, avert):
     for k, j in enumerate(res["joints"]):
         # Écran partagé (monteur de Yoan) : la coupe se voit sur les deux moitiés à la fois, comme dans un tutoriel
         # d'écran ; elle n'a pas à être cachée (un faisceau reste possible).
-        # Coupes franches voulues (« coupes »: « franches » dans le plan, 2026-12-06) : aucune n'a à être cachée.
-        if not caches(j) and not ECRAN_PARTAGE and not YOUTUBE and res.get("coupes") != "franches": fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
-    caches_cam = [(r["de"], r["a"], r["_nom"]) for r in E if r["type"] in ("plein_ecran", "broll") or (r["type"] == "motion" and r["support"] == "plein")]
+        if not caches(j) and not ECRAN_PARTAGE and not YOUTUBE and not COUPES_FRANCHES: fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
+    caches_cam = [(r["de"], r["a"], r["_nom"]) for r in E if r["type"] in ("plein_ecran", "broll", "telephone") or (r["type"] == "motion" and r["support"] == "plein")]
     for r in E:
         if r["type"] != "zoom": continue
         ts = [r["a"]] + ([r["sortie"]["a"]] if r.get("sortie") else [])
@@ -566,7 +654,7 @@ def regles(res, A, fautes, avert):
             for d0, d1, n in exclusions_sous_titres(res):
                 if d0 - TOL < m["t"] - AV_TEXTE < d1:
                     fautes.append(f"{r['_nom']} : sous-titre « {m['w']} » à {m['t']:.2f} s pendant le {n} ({d0:.2f} -> {d1:.2f} s)")
-    anim = [(r["de"], r["a"]) for r in E if r["type"] in ("motion", "sur_mesure", "demi_ecran", "cta", "plein_ecran")]
+    anim = [(r["de"], r["a"]) for r in E if r["type"] in ("motion", "sur_mesure", "demi_ecran", "cta", "plein_ecran", "telephone")]
     for r in E:   # l'accent fort (présentation du CTA) a son petit son à l'arrivée des « + » (3e passage, 2026-10-23)
         if r["type"] == "sous_titres":
             k = 0
@@ -602,7 +690,7 @@ def regles(res, A, fautes, avert):
     res["densite_mesuree"] = dict(evenements=len(ev), par_10_s=round(par10, 2), liste=[[round(t, 3), l] for t, l in ev])
     lo, hi = (1.5, 3.5) if res["densite"] == "sobre" else (5.0, 8.0)
     if YOUTUBE: lo, hi = 0.0, 3.5   # YouTube : peu de gestes, coupes franches ; seulement un plafond
-    elif res.get("coupes") == "franches": lo = 0.0   # montage simple voulu : aucun plancher de gestes
+    if COUPES_FRANCHES: lo = 0.0     # montage simple : juste les coupes, aucun geste n'est attendu
     if not lo <= par10 <= hi:
         avert.append(f"densité {par10:.1f} gestes / 10 s ({len(ev)} en {D:.1f} s), régime {res['densite']} attendu {lo} à {hi}")
 

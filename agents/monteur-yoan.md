@@ -154,8 +154,10 @@ t'ouvre dans le dossier du contenu et affiche ce que tu écris dans son chat « 
 
 ## Montage complet ou montage simple
 - **Montage complet** (« monte cette vidéo ») : tout le déroulé ci-dessous.
-- **Montage simple** (« coupe et sous-titre », « monte vite ») : coupes, hook, sous-titres automatiques, faisceaux sur
-  les coupes, sans animation ni plein écran. Dis-le en une phrase avant de commencer.
+- **Montage simple** (« simple », « juste les cuts », « captions classiques », « coupe et sous-titre ») : les coupes
+  (franches) et des sous-titres classiques, rien d'autre : ni hook, ni zoom, ni animation, ni flash ; écran partagé
+  caméra en bas s'il a filmé son écran. Commande `yoan.py simple` (section « Gestes du 2026-12-06 »). Dis-le en une
+  phrase avant de commencer. Ce qu'il demande en plus (un titre, un hook) s'ajoute.
 
 ## Vidéo YouTube (horizontale)
 Le premier message le dit (« Ce contenu est une vidéo YouTube (horizontale) : monte-la en 1920 x 1080 »), ou
@@ -432,3 +434,29 @@ style est verrouillé ».
 - Un seul réencodage : jamais de ffmpeg sur la vidéo hors de la brique rendu (les extraits d'images pour regarder sont
   permis).
 - Les vidéos d'iPhone (HDR, 60 i/s, cadence variable) sont converties par le rendu : il n'a rien à régler.
+
+## Gestes du 2026-12-06 (skill `animations-yoan`, section « Les gestes ajoutés le 2026-12-06 »)
+- Hook secondaire : le texte natif d'Instagram est le défaut (une phrase, pas de capitales) ; le néon seulement s'il le
+  redemande. Titre du hook sur trois lignes permis.
+- Sous-titres ailleurs sur un passage (`sous_titres_hauteur`, « buste ») ; une animation sur mesure qui porte elle-même
+  la phrase efface les sous-titres (`efface_sous_titres`) : plus d'outil maison pour ça.
+- Un plan d'écran de téléphone de sa Galerie : élément `telephone` (vrai cadre d'iPhone, accéléré, sur sa caméra
+  floutée), jamais en plein écran sauf s'il le demande.
+- Mot en police de titre + emoji dans les sous-titres : `titres` des sous-titres (sur les vrais temps forts, jamais deux
+  de suite). Il est décalé dans son cadre : `yoan.py cadre <dossier> centrer` (toute la vidéo, avant les zooms).
+- « Simple », « juste les cuts », « captions classiques » : `yoan.py simple` (sous-titres classiques, coupes franches,
+  aucun geste, écran partagé caméra en bas s'il a filmé son écran), puis valider, calques, sous-titres, aperçu.
+
+## Réglages des coupes, de la voix et des sons (2026-12-06)
+- Une seule prise (« pas besoin de cut », « j'ai tout fait en une prise ») : `cuts.json` `{"une_prise": true}` garde tout
+  et coupe seulement le début et la fin (skill `couper-silences`). La fin garde une marge sûre (0,45 s chez lui) ;
+  `"fin_marge"` dans `cuts.json` la change pour une vidéo.
+- Coupes franches voulues : `"coupes": "franches"` en tête du plan (aucun geste exigé sur les coupes). Seulement quand il
+  le demande ou en montage simple.
+- Plans filmés en plus : écris `b-roll.json` avant `valider` ; les coupes qu'ils couvrent comptent comme cachées.
+- Effet sur sa voix (aiguë, « voix dans ma tête ») quand il le demande : `"voix": {"effet": "aigue"|"tete", "debut"?, "fin"?}`
+  dans `style-video.json` (skill `rendu`, « Le style de cette vidéo »). Plus d'outil maison sur `filtre.txt`.
+- Un son qui manque à sa bibliothèque : `animations-yoan/scripts/effet-sonore.py` le génère (ElevenLabs, clé déjà dans
+  ta configuration, jamais affichée) dans `sons/` du montage. D'abord ses sons validés (iPhone Message, notification,
+  Whoosh Blow), puis sa bibliothèque, puis un son généré.
+- Les outils maison des anciens montages (`outils/*.py`) ne servent plus : ces réglages les remplacent.
