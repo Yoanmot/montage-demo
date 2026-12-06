@@ -321,6 +321,8 @@ class Studio {
       ch.charger();
     }
     this.majNouvelle(p.id);
+    // Le monteur travaille : la barre d'avancement de sa carte (le studio la déduit des fichiers du montage).
+    if (p.monteur) ch.poserAvancement(this.carteSel()?.avancement || null);
     const zone = this.q(".chat-zone");
     const extra = [];
     if (p.note) extra.push(el("p", { class: "chat-note" }, p.note));

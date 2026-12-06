@@ -267,7 +267,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   let aRangerJson = "[]";
   let tournagesJson = null;
 
-  const etatLocal = () => ({ actions: file.liste(), actives: pont.actives(), maintenant: new Date() });
+  // montages : les tours du monteur en cours (avancement du montage sur la carte et dans son chat, 06/12/2026).
+  const etatLocal = () => ({ actions: file.liste(), actives: pont.actives(), montages: pont.toursMonteur(), maintenant: new Date() });
 
   // ------------------------------------------------------------ actions directes (30/11/2026)
   // Réglage « actions_directes » du client (Yoan oui, Romain non pour l'instant). Un clic mécanique (garder, supprimer
@@ -1324,7 +1325,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         }
         if (!pont.actif(chat)) await avantAction();
         file.repriseParRomain(chat);
-        pont.envoyer(chat, { texte, envoi: messagePourModele(chat, typeDeChat(chat), envoi), romain: true, besoin: { slug } });
+        pont.envoyer(chat, { texte, envoi: messagePourModele(chat, typeDeChat(chat), envoi), romain: true, besoin: { slug }, fabrication: p[3] === "fabriquer" });
         rafraichir();
         return envoyerJson(res, 200, {});
       }

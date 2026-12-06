@@ -25,6 +25,10 @@ Les calques (suites de PNG RGBA sans perte), les masques et la bande son sont de
 <dossier>/rendu-cache/ (réutilisés tant que leur source ne change pas, le reste est retiré après un rendu réussi) ;
 l'image caméra n'est encodée qu'une fois.
 
+Avancement (06/12/2026, lu par le studio pour sa barre de progression) : <dossier>/rendu-avancement.json, réécrit à
+chaque étape (phase, calques à rendre et déjà rendus en images, détourages, fichier de progression de l'encodage
+écrit par ffmpeg -progress dans rendu-cache/encodage.txt). Rien d'autre ne le lit ; il ne change pas le rendu.
+
 Usage : python3 rendu.py <dossier>-montage <couches>     ex. : coupes,zooms,b-roll,animations,sous-titres,sons
 Codes de sortie : 0 ok · 2 couche ou fichier manquant · 3 fichier d'une brique illisible · 4 calque impossible à rendre
                   5 rendu raté · 6 mix saturé · 7 outil manquant ou trop ancien
@@ -104,7 +108,31 @@ def dire(m=""):
 
 def echec(code, m):
     print(m, flush=True)
+    avance(phase="echec")
     sys.exit(code)
+
+
+# L'avancement du rendu en cours (rendu-avancement.json du dossier de montage), posé par main() seulement : l'aperçu et la
+# planche, qui prennent leurs outils ici, n'en écrivent pas.
+AVANCEMENT = {"fichier": None, "etat": {}}
+
+
+def avance(**champs):
+    f = AVANCEMENT["fichier"]
+    if not f:
+        return
+    e = AVANCEMENT["etat"]
+    if "phase" in champs and champs["phase"] != e.get("phase"):
+        e.setdefault("temps", {})[champs["phase"]] = round(time.time(), 1)   # début de chaque phase (s epoch) : vitesse réelle
+    for k, v in champs.items():
+        e[k] = {**e.get(k, {}), **v} if isinstance(v, dict) else v
+    e["maj"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    try:
+        tmp = f.with_name(f.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(e, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(f)
+    except OSError:
+        pass   # l'avancement n'est qu'un affichage : il n'arrête jamais un rendu
 
 
 def lit_json(p, code_err, nom):
@@ -348,7 +376,7 @@ def rend_calque(c, cache, ff):
     """Rend le projet HyperFrames du calque en suite de PNG RGBA (-w 1), une fois par contenu du dossier.
     PNG plutôt que mov ProRes 4444 : sans perte (ce que le navigateur a dessiné, à l'octet), 3 à 11 fois plus léger
     sur les calques du monteur, aussi rapide à rendre et à relire (mesures du 2026-11-11 dans SKILL.md)."""
-    out = cache / "calques" / f"{c['id']}-{empreinte_dossier(c['dossier'])}"
+    out = c.get("cache_png") or cache / "calques" / f"{c['id']}-{empreinte_dossier(c['dossier'])}"
     if (out / "frame_000001.png").exists():
         return out, False
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -401,7 +429,7 @@ def nettoie_cache(cache, ids_connus, gardes):
             if p.suffix == ".mov" or p.name.endswith((".tmp", ".log", "-graphe.txt")) or i not in ids_connus \
                     or any(id_cache(g) == i and g.parent == d for g in gardes):
                 retire(p)
-    for p in (cache / "audio.wav", cache / "rendu-erreur.log"):
+    for p in (cache / "audio.wav", cache / "rendu-erreur.log", cache / "encodage.txt"):
         if p.exists():
             retire(p)
     return round(libere / 1e6)
@@ -961,6 +989,8 @@ def main():
     if not re.search(rf"fps={FPS}\b", (w / "filtre.txt").read_text(encoding="utf-8-sig").split(";")[0]):
         echec(2, "COUCHE_MANQUANTE coupes : filtre.txt n'est pas à 30 images/s ; relance la compilation des coupes (couper-silences compiler).")
     t_debut = time.time()
+    AVANCEMENT["fichier"] = w / "rendu-avancement.json"
+    avance(version=1, pid=os.getpid(), debut=time.strftime("%Y-%m-%dT%H:%M:%S%z"), phase="preparation")
     regler_definition(w)
     ff = trouve_ffmpeg()
     node = trouve_node()
@@ -997,10 +1027,19 @@ def main():
         musique = sj.get("musique") or None
 
     dire(f"Fabrication de la vidéo ({OW}x{OH}, {total} images, {total / FPS:.1f} s), couches : {', '.join(c for c in COUCHES if c in demande)}")
-    # 1. calques HyperFrames
-    t0 = time.time(); nouveaux = 0
+    # 1. calques HyperFrames (l'avancement compte les images des calques à rendre, ceux déjà en cache ne coûtent rien)
+    for c in calques:
+        c["cache_png"] = cache / "calques" / f"{c['id']}-{empreinte_dossier(c['dossier'])}"
+    a_rendre = [c for c in calques if not (c["cache_png"] / "frame_000001.png").exists()]
+    derriere = [c for c in calques if c["couche"] == "derriere"]
+    avance(images=total, phase="calques", calques={"nombre": len(a_rendre), "faits": 0, "a_rendre": sum(c["images"] for c in a_rendre), "rendues": 0},
+           detourage={"nombre": len(derriere), "faits": 0})
+    t0 = time.time(); nouveaux = 0; rendues = 0
     for c in calques:
         c["png"], neuf = rend_calque(c, cache, ff); nouveaux += neuf
+        if neuf:
+            rendues += c["images"]
+            avance(calques={"faits": nouveaux, "rendues": rendues})
         n = images_de(ff, c["png"])
         if n < c["images"]:
             dire(f"  attention : calque {c['id']} rendu sur {n} images pour {c['images']} demandées (data-duration du calque ?).")
@@ -1008,13 +1047,15 @@ def main():
         dire(f"  calques : {len(calques)} ({nouveaux} rendus, {len(calques) - nouveaux} déjà prêts) en {time.time() - t0:.0f} s")
     # 2. masques de Romain pour les calques derrière lui
     t0 = time.time(); geo = [c for c in calques if c["decalage"]]
-    for c in calques:
-        if c["couche"] == "derriere":
-            c["masque"] = calcule_masques(c, ff, w, info, OW, OH, zooms, geo, cache)
+    avance(phase="detourage")
+    for k, c in enumerate(derriere, 1):
+        c["masque"] = calcule_masques(c, ff, w, info, OW, OH, zooms, geo, cache)
+        avance(detourage={"faits": k})
     if any(c["couche"] == "derriere" for c in calques):
         dire(f"  détourage : {sum(c['couche'] == 'derriere' for c in calques)} calque(s) derrière lui en {time.time() - t0:.0f} s")
     # 3. bande son
     t0 = time.time()
+    avance(phase="son", sons=len(sons or []))
     audio, mesures = bande_son(ff, w, info, total, sons or [], C, biblio, cache, musique)
     dire(f"  son : voix {mesures['voix_lufs_mono']} LUFS, {len(mesures['sons'])} son(s), crête {mesures['crete_mix_dbfs']} dBFS en {time.time() - t0:.0f} s")
 
@@ -1089,7 +1130,11 @@ def main():
         plafond_mo = float("inf")
     kbps = int(min(float(C["RENDU"]["fullMaxMbps"]) * 1000,
                    (plafond_mo * 8e3 * 0.94) / (total / FPS) - 192))
-    cmd = [ff, "-nostdin", "-v", "error", "-y", *entrees, "-/filter_complex", graphe.name, "-map", "[vout]", "-map", f"{ia}:a",
+    progression = cache / "encodage.txt"
+    progression.unlink(missing_ok=True)
+    avance(phase="encodage", encodage=str(progression.relative_to(w)))
+    cmd = [ff, "-nostdin", "-v", "error", "-progress", str(progression), "-stats_period", "2",
+           "-y", *entrees, "-/filter_complex", graphe.name, "-map", "[vout]", "-map", f"{ia}:a",
            "-frames:v", str(total), "-r", str(FPS),
            "-c:v", "libx264", "-preset", "slow", "-crf", str(C["RENDU"]["crf"]), "-maxrate", f"{kbps}k", "-bufsize", f"{kbps}k",
            "-profile:v", "high",
@@ -1107,6 +1152,7 @@ def main():
         (cache / "rendu-erreur.log").write_text(r.stderr)
         echec(5, f"RENDU_RATÉ (ffmpeg code {r.returncode}) : {r.stderr.strip()[-500:]}")
     # Contrôle obligatoire avant PRÊT : un graphe interrompu peut finir sans erreur sur une vidéo tronquée.
+    avance(phase="controle")
     ffprobe = str(Path(ff).with_name("ffprobe"))
     def sonde(*args):
         return subprocess.run([ffprobe, "-v", "error", *args, "-of", "csv=p=0", str(tmp)], capture_output=True, text=True).stdout.strip()
@@ -1137,6 +1183,7 @@ def main():
                    cache_mo=poids, cache_libere_mo=libere,
                    **({"etalonnage_video": C["ETALONNAGE"]} if C.get("ETALONNAGE_STYLE") else {}))
     (w / "rendu.json").write_text(json.dumps(rapport, ensure_ascii=False, indent=1), encoding="utf-8")
+    avance(phase="fini")
     dire(f"PRÊT {out} ({poids_mo:.1f} Mo, rendu en {time.time() - t_debut:.0f} s, dont encodage {t_enc:.0f} s)")
 
 

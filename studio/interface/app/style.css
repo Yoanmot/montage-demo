@@ -615,6 +615,23 @@ input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; mar
 /* Ce qui n'est pas une panne (limite de l'abonnement, Claude surchargé, pas d'internet) ne s'écrit pas en rouge. */
 .msg-etat-erreur.msg-motif-limite, .msg-etat-erreur.msg-motif-surcharge, .msg-etat-erreur.msg-motif-reseau { color: var(--ambre); }
 .chat-ecrit { display: flex; align-items: center; gap: 8px; padding: 4px 20px 8px; font-size: 12.5px; color: var(--encre-2); }
+/* L'avancement du montage dans le chat du monteur (06/12/2026), à la place des lignes d'activité. */
+.chat-avancement { display: grid; gap: 6px; padding: 6px 20px 10px; font-size: 12.5px; color: var(--encre-2); }
+.av-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.av-etape { font-weight: 600; color: var(--encre); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.av-pct { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--encre); flex: none; }
+.av-piste { position: relative; height: 6px; border-radius: 3px; overflow: hidden; background: var(--barre-vide, color-mix(in srgb, var(--encre) 14%, transparent)); }
+.av-piste i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: var(--encre); transition: width .6s ease; }
+/* Étape connue sans chiffre : un trait qui glisse, sans remplissage (jamais un faux pourcentage). */
+.chat-avancement.inconnu .av-piste i { width: 28%; animation: av-glisse 1.6s ease-in-out infinite; }
+@keyframes av-glisse { from { left: -28%; } to { left: 100%; } }
+/* La barre sur la carte du contenu, à la place des étapes, pendant le montage. */
+.barre-montage { position: relative; display: block; height: 4px; margin-top: 4px; max-width: 168px; border-radius: 2px; overflow: hidden; background: var(--barre-vide, color-mix(in srgb, var(--encre) 16%, transparent)); }
+.barre-montage i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--encre); transition: width .6s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .av-piste i, .barre-montage i { transition: none; }
+  .chat-avancement.inconnu .av-piste i { animation: none; left: 0; width: 100%; opacity: .35; }
+}
 .points { display: inline-flex; gap: 3px; }
 .points i { width: 5px; height: 5px; border-radius: 50%; background: var(--encre-3); animation: point 1.2s infinite; }
 .points i:nth-child(2) { animation-delay: .15s; }

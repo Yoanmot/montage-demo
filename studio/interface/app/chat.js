@@ -29,6 +29,9 @@ const LIGNES_ETAT = {
 export class Chat {
   constructor({ api, chatId, vide, invite, onEtat }) {
     this.api = api; this.chatId = chatId; this.onEtat = onEtat;
+    // Le chat du monteur (06/12/2026) : pas de lignes d'activité, une barre d'avancement du montage pendant qu'il travaille.
+    this.monteur = /:monteur$/.test(chatId);
+    this.avancement = null;
     this.messages = new Map(); // n -> { message, noeud }
     this.etat = null;
     this.racine = el("section", { class: "chat", "aria-label": "Discussion" });
@@ -36,6 +39,9 @@ export class Chat {
     this.videNoeud = el("div", { class: "chat-vide" }, vide || "Écris ce que tu veux, comme à quelqu'un de ton équipe.");
     this.fil.append(this.videNoeud);
     this.ecrit = el("div", { class: "chat-ecrit", hidden: true }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("span", { texte: "en train de travailler" }));
+    this.barre = el("div", { class: "chat-avancement", hidden: true, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100" },
+      el("div", { class: "av-tete" }, el("span", { class: "av-etape" }), el("span", { class: "av-pct" })),
+      el("div", { class: "av-piste", "aria-hidden": "true" }, el("i")));
     this.bandeau = el("div", { class: "chat-a-toi", hidden: true, role: "status" }, el("strong", { texte: "À toi de répondre." }), el("span", { texte: " Écris ou dicte ta réponse juste en dessous." }));
     this.champ = el("textarea", { class: "chat-champ", rows: "1", placeholder: invite || "Écris ou dicte ici", "aria-label": "Ton message" });
     this.bouton = el("button", { class: "bouton bouton-plein chat-envoyer", type: "button", html: `${icone("envoyer")}<span>Envoyer</span>` });
@@ -53,7 +59,7 @@ export class Chat {
     this.nouveaux = el("button", { class: "chat-nouveaux", type: "button", hidden: true, html: `<span>Nouveaux messages</span>${icone("bas")}` });
     this.nouveaux.addEventListener("click", () => { this._collé = true; this.basDeFil(true, true); });
     const cadre = el("div", { class: "chat-cadre" }, this.fil, this.nouveaux);
-    this.racine.append(cadre, this.ecrit, zone);
+    this.racine.append(cadre, this.ecrit, this.barre, zone);
 
     // Défilement comme une messagerie : collé en bas tant qu'on y est (on y est au départ), libre dès
     // qu'on remonte. Seul un défilement fait par la personne change ce choix ; tout ce qui fait grandir
@@ -226,6 +232,13 @@ export class Chat {
 
   recevoir(m, partiel, silencieux) {
     if (m.type === "etat") { this.poserEtat(m.etat); if (!LIGNES_ETAT[m.etat]) return; }
+    // Chat du monteur : une ligne d'activité ne s'affiche pas (la barre dit où il en est). Un texte intermédiaire déjà
+    // montré pendant qu'il s'écrivait, devenu ligne d'activité sous le même numéro, s'en va.
+    if (this.monteur && m.type === "activite") {
+      const avant = this.messages.get(m.n);
+      if (avant && m.n) { avant.noeud.remove(); this.messages.delete(m.n); this.videNoeud.hidden = this.messages.size > 0; }
+      return;
+    }
     const exist = this.messages.get(m.n);
     const noeud = this.dessiner(m, partiel);
     if (exist) exist.noeud.replaceWith(noeud); else this.fil.append(noeud);
@@ -249,10 +262,37 @@ export class Chat {
     return n;
   }
 
+  // L'avancement du montage (carte du contenu, déduit des fichiers par le studio) : { libelle, detail, pourcentage }.
+  // Sans pourcentage, seulement le nom de l'étape : jamais de chiffre inventé.
+  poserAvancement(a) {
+    this.avancement = this.monteur && a ? a : null;
+    const b = this.barre, x = this.avancement;
+    if (x) {
+      const nom = x.detail ? `${x.libelle}, ${x.detail}` : x.libelle;
+      const connu = Number.isFinite(x.pourcentage);
+      b.querySelector(".av-etape").textContent = nom;
+      b.querySelector(".av-pct").textContent = connu ? `${x.pourcentage} %` : "";
+      b.querySelector(".av-piste i").style.width = connu ? `${x.pourcentage}%` : "";
+      b.classList.toggle("inconnu", !connu);
+      if (connu) b.setAttribute("aria-valuenow", String(x.pourcentage)); else b.removeAttribute("aria-valuenow");
+      b.setAttribute("aria-valuetext", connu ? `${nom} : ${x.pourcentage} %` : nom);
+      b.setAttribute("aria-label", "Avancement du montage");
+    }
+    this.majTravail();
+  }
+
+  // Pendant qu'il travaille : la barre du montage si on sait où il en est, sinon « en train de travailler ».
+  majTravail() {
+    const enCours = this.etat === "en_cours";
+    const barre = enCours && Boolean(this.avancement);
+    this.barre.hidden = !barre;
+    this.ecrit.hidden = !enCours || barre;
+  }
+
   poserEtat(etat) {
     this.etat = etat || null;
     const enCours = this.etat === "en_cours";
-    this.ecrit.hidden = !enCours;
+    this.majTravail();
     this.bandeau.hidden = this.etat !== "a_toi";
     this.racine.classList.toggle("attend", this.etat === "a_toi");
     this.stop.hidden = !enCours; this.bouton.hidden = enCours;

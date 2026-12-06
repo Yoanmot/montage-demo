@@ -239,6 +239,7 @@
 :root[data-theme-client] .ligne .progression { flex: 1 1 60px; min-width: 60px; max-width: none; margin: 0 0 0 6px; gap: 2px; }
 :root[data-theme-client] .ligne .progression i { height: 3px; border-radius: 1px; background: var(--barre-vide); }
 :root[data-theme-client] .ligne .progression i.fait { background: var(--encre); }
+:root[data-theme-client] .ligne .barre-montage { flex: 1 1 60px; min-width: 60px; max-width: none; height: 3px; margin: 0 0 0 6px; border-radius: 1px; background: var(--barre-vide); }
 
 /* Les fichiers d'un dossier ouvert : sous la carte, alignés sur son titre. */
 :root[data-theme-client] .fichiers { margin: 2px 0 4px; padding-left: 41px; }

@@ -1,6 +1,7 @@
 // Lecture du dépôt du head of content (DEPOT) et du dossier média (MEDIA) : instantanés pour le
 // calcul des stades, objets Carte et CarteDetail (contrat, section 10), fichiers à ranger.
 // Lecture seule : ce module n'écrit rien.
+import { avancementMontage } from "./avancement.mjs";
 import path from "node:path";
 import fs from "node:fs";
 import {
@@ -335,6 +336,8 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     libelle: libelle(r.stade, contenu.format, fichiers.publication),
     activite: r.activite,
     a_toi: r.a_toi,
+    // Le monteur travaille : où en est le montage (barre de la carte et du chat du monteur), déduit de ses fichiers.
+    ...(etatLocal?.montages?.[slug] ? { avancement: avancementMontage(config.media, slug, etatLocal.montages[slug]) } : {}),
     ...(r.activite === "erreur" ? { erreur_message: r.erreur_message || `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.` } : {}),
     jour_prevu: etat?.jour_prevu || null,
     semaine: null,

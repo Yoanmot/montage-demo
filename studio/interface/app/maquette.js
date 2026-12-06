@@ -104,8 +104,11 @@ function fabriquer() {
     { slug: "pompes-sur-les-genoux", titre: "Pompes sur les genoux : pas une honte", format: "reel", stade: "valide", jour_prevu: j(prochain, 6) },
     { slug: "assiette-en-4-cases", titre: "Ton assiette idéale en 4 cases", format: "carrousel", stade: "valide", jour_prevu: j(lundi, 5) },
     { slug: "gainage-qui-sert", titre: "Le gainage qui sert vraiment", format: "reel", stade: "tournage_prevu", jour_prevu: j(lundi, 3), tournage_id: `${j(auj, -1)}-1400` },
-    { slug: "respirer-pendant-l-effort", titre: "Bien respirer pendant l'effort", format: "reel", stade: "rushs_recus", jour_prevu: j(lundi, 6) },
-    { slug: "marcher-apres-le-repas", titre: "Marcher 10 minutes après le repas", format: "reel", stade: "rushs_recus", jour_prevu: j(lundi, 7) },
+    // Deux montages en cours (06/12/2026) : l'avancement au milieu du premier montage, et pendant la fabrication.
+    { slug: "respirer-pendant-l-effort", titre: "Bien respirer pendant l'effort", format: "reel", stade: "rushs_recus", jour_prevu: j(lundi, 6),
+      activite: "en_cours", avancement: { etape: "animations", libelle: "Animations", detail: "4 sur 9", pourcentage: 47 } },
+    { slug: "marcher-apres-le-repas", titre: "Marcher 10 minutes après le repas", format: "reel", stade: "planche", jour_prevu: j(lundi, 7),
+      activite: "en_cours", avancement: { etape: "fabrication", libelle: "Fabrication de la vidéo", detail: null, pourcentage: 71 } },
     { slug: "proteines-au-petit-dej", titre: "Des protéines au petit-déj, sans te compliquer", format: "reel", stade: "planche", a_toi: true, jour_prevu: j(lundi, 3) },
     { slug: "mobilite-des-hanches", titre: "Mobilité des hanches en 3 minutes", format: "reel", stade: "monte", jour_prevu: j(lundi, 1) },
     { slug: "combien-de-seances", titre: "Combien de séances par semaine ?", format: "carrousel", stade: "mis_en_page", jour_prevu: j(lundi, 3) },
@@ -181,6 +184,20 @@ function fabriquer() {
       { n: 3, le: maintenant(), role: "studio", type: "texte", texte: "Ton brief est écrit, relis-le dans « Brief ». Une question avant que tu le valides : à la fin, tu montres le squat avec l'élastique autour des genoux, ou sans matériel ?" },
       { n: 4, le: maintenant(), role: "studio", type: "etat", etat: "a_toi" },
     ] },
+    "respirer-pendant-l-effort:monteur": { etat: "en_cours", messages: [
+      { n: 1, le: maintenant(), role: "romain", type: "texte", texte: "Monte cette vidéo, garde la prise où je souffle fort au début." },
+      { n: 2, le: maintenant(), role: "studio", type: "etat", etat: "en_cours" },
+      { n: 3, le: maintenant(), role: "studio", type: "activite", texte: "je coupe les blancs et les reprises" },
+      { n: 4, le: maintenant(), role: "studio", type: "texte", texte: "Je garde ta prise du début, celle où tu souffles fort : c'est elle qui ouvre la vidéo." },
+      { n: 5, le: maintenant(), role: "studio", type: "activite", texte: "je pose les sous-titres" },
+    ] },
+    "marcher-apres-le-repas:monteur": { etat: "en_cours", messages: [
+      { n: 1, le: maintenant(), role: "studio", type: "texte", texte: "Ton aperçu est prêt dans Montage. Regarde-le et écris tes notes dessus." },
+      { n: 2, le: maintenant(), role: "studio", type: "etat", etat: "a_toi" },
+      { n: 3, le: maintenant(), role: "romain", type: "texte", texte: "C'est bon, fabrique la vidéo." },
+      { n: 4, le: maintenant(), role: "studio", type: "etat", etat: "en_cours" },
+      { n: 5, le: maintenant(), role: "studio", type: "activite", texte: "je fabrique la vidéo, quelques minutes" },
+    ] },
     "proteines-au-petit-dej:monteur": { etat: "a_toi", messages: [
       { n: 1, le: maintenant(), role: "studio", type: "activite", texte: "je regarde ta vidéo face caméra" },
       { n: 2, le: maintenant(), role: "studio", type: "activite", texte: "je coupe les silences" },
@@ -255,7 +272,12 @@ export function creerApiMaquette() {
     if (c) majCarte(c, { activite: "en_cours", a_toi: false });
     const monteur = id.endsWith(":monteur");
     const activites = monteur ? ["je regarde les moments clés", "je raccourcis le moment 4"] : (slug ? ["je relis ton brief", "je mets ton texte à jour"] : ["je regarde ce qui a marché cette semaine"]);
-    for (const a of activites) { await attendre(700); if (enCours[id] !== jeton) return; pousser(id, { n: n++, le: maintenant(), role: "studio", type: "activite", texte: a }); }
+    const etapes = [["Préparation", 4], ["Sous-titres", 38], ["Vérification des moments clés", 61], ["Aperçu", 86]];
+    for (const [k, a] of activites.entries()) {
+      await attendre(700); if (enCours[id] !== jeton) return;
+      pousser(id, { n: n++, le: maintenant(), role: "studio", type: "activite", texte: a });
+      if (monteur && c) majCarte(c, { avancement: { etape: "x", libelle: etapes[k][0], detail: null, pourcentage: etapes[k][1] } });
+    }
     const reponse = monteur
       ? "C'est noté. Je finis la vidéo, elle arrive dans « Vidéo montée » dans quelques minutes."
       : slug ? "C'est fait, relis ton « Brief » : si ça te va, valide."
@@ -268,7 +290,7 @@ export function creerApiMaquette() {
       pousser(id, { n: nTexte, le: maintenant(), role: "studio", type: "texte", texte: mots.slice(0, i).join(" ") }, i < mots.length);
     }
     pousser(id, { n: n++, le: maintenant(), role: "studio", type: "etat", etat: "a_toi" });
-    if (c) majCarte(c, { activite: null, a_toi: true });
+    if (c) majCarte(c, { activite: null, a_toi: true, avancement: undefined });
   }
 
   function lancerFile() {
