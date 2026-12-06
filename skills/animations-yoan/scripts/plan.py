@@ -281,8 +281,8 @@ def resoudre(w, commande=False):
     try:
         if any(e.get("type") == "sous_titres" and e.get("auto") for e in tl.get("elements", [])):
             sans = dict(tl, elements=[e for e in tl.get("elements", []) if e.get("type") != "sous_titres"])
-            res0, f0, _ = VT.resoudre(sans)
-            if f0: return None, f0, [], tl
+            res0, f0, a0 = VT.resoudre(sans)
+            if f0: return None, f0, a0, tl
             tl = developper_sous_titres(tl, A, res0)
     except VT.Faute as x:
         return None, [str(x)], [], tl

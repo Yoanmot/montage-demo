@@ -25,6 +25,7 @@ PONCT = "«»\"“”.,;:!?…()[]"
 ECRAN_PARTAGE = False   # écran partagé (ecran-partage.json dans le dossier de montage) : les coupes restent visibles
 YOUTUBE = False    # vidéo YouTube (format.json) : coupes franches permises, densité de gestes plus basse
 COMMANDE = False   # --commande : un sur_mesure sans calque est commandé au constructeur (passe 2 du planificateur)
+COUPES = ("cachees", "franches")   # « coupes » du plan : cachées (défaut, chaque coupe a son geste) ou franches (voulues)
 
 
 class Faute(Exception):
@@ -193,6 +194,10 @@ def resoudre(tl):
     elif amb is not None and amb not in STYLE["son"]["musique"]["ambiances"]:
         fautes.append(f"ambiance inconnue : {amb} ({', '.join(STYLE['son']['musique']['ambiances'])}, une musique à lui "
                       "{\"fichier\": ...} ou null)")
+    coupes = tl.get("coupes", "cachees")
+    if coupes not in COUPES: fautes.append(f"coupes : « cachees » (défaut) ou « franches », reçu {coupes!r}")
+    brolls, ab = plans_filmes_brique(prep)
+    avert += ab
     R = []
     for i, e in enumerate(tl.get("elements", [])):
         nom = f"élément {i} ({e.get('type', '?')})"
@@ -203,7 +208,8 @@ def resoudre(tl):
         except Faute as x:
             fautes.append(f"{nom} : {x}")
     res = dict(rush=tl["_rush"], preparation=tl["_prep"], densite=tl.get("densite"), ambiance=amb, duree=A.duree,
-               joints=A.joints, segments=edl["segments"], fps=edl.get("fps", IPS), elements=R)
+               joints=A.joints, segments=edl["segments"], fps=edl.get("fps", IPS), elements=R, coupes=coupes,
+               plans_filmes=brolls)
     if not fautes: regles(res, A, fautes, avert)
     avert += A.avert
     return res, fautes, sorted(set(avert), key=avert.index)
@@ -245,6 +251,24 @@ def contenu(c, A):
             for v in p: imbriques(v)
     imbriques(c.get("params", {}))
     return dict(gabarit=c["gabarit"], params=params(c.get("params", {}), A))
+
+
+def plans_filmes_brique(prep):
+    """Les plans filmés en plus posés par la brique b-roll (<prep>/b-roll.json, calage de b-roll.py, même calcul que la
+    couche du rendu) : [(début, fin)] en secondes de la vidéo coupée, plus les avertissements. Ils couvrent l'image :
+    une coupe sous l'un d'eux est cachée (2026-12-05 : le contrôle ne les voyait pas). b-roll.json pas encore posable :
+    avertissement, ses plans ne comptent pas."""
+    if not (Path(prep) / "b-roll.json").exists(): return [], []
+    import importlib.util
+    f = ICI.parents[2] / "b-roll" / "scripts" / "b-roll.py"
+    if not f.exists(): return [], [f"b-roll.json présent mais brique b-roll introuvable ({f}) : ses plans filmés ne cachent aucune coupe"]
+    spec = importlib.util.spec_from_file_location("brique_b_roll", f)
+    B = importlib.util.module_from_spec(spec); spec.loader.exec_module(B)
+    try:
+        poses = B.poses_de(prep)
+    except B.BrollFaux as x:
+        return [], [f"b-roll.json pas encore posable ({x.message}) : ses plans filmés ne cachent aucune coupe"]
+    return [(p["i0"] / B.FPS, (p["i0"] + p["N"]) / B.FPS) for p in poses], []
 
 
 def resoudre_element(e, A, tl):
@@ -516,11 +540,13 @@ def regles(res, A, fautes, avert):
             (r["de"] - TOL <= j <= r["de"] + DESCENTE_DEMI and j < r["a"])
             or (r["sortie"] == "coupe" and abs(r["a"] - j) <= TOL)
             or (r.get("bascule") and r["bascule"]["t"] + (STYLE["demiEcran"]["bascule"]["duree"] if r["bascule"]["type"] == "pousse" else 0) <= j <= r["a"] + TOL)) for r in E)
-        or any(r["type"] == "cta" and r["support"] == "fond" and r["quand"]["faisceau"] - TOL <= j <= r["a"] for r in E))
+        or any(r["type"] == "cta" and r["support"] == "fond" and r["quand"]["faisceau"] - TOL <= j <= r["a"] for r in E)
+        or any(b0 - TOL <= j <= b1 + TOL for b0, b1 in res.get("plans_filmes", [])))
     for k, j in enumerate(res["joints"]):
         # Écran partagé (monteur de Yoan) : la coupe se voit sur les deux moitiés à la fois, comme dans un tutoriel
         # d'écran ; elle n'a pas à être cachée (un faisceau reste possible).
-        if not caches(j) and not ECRAN_PARTAGE and not YOUTUBE: fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
+        # Coupes franches voulues (« coupes »: « franches » dans le plan, 2026-12-06) : aucune n'a à être cachée.
+        if not caches(j) and not ECRAN_PARTAGE and not YOUTUBE and res.get("coupes") != "franches": fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
     caches_cam = [(r["de"], r["a"], r["_nom"]) for r in E if r["type"] in ("plein_ecran", "broll") or (r["type"] == "motion" and r["support"] == "plein")]
     for r in E:
         if r["type"] != "zoom": continue
@@ -576,6 +602,7 @@ def regles(res, A, fautes, avert):
     res["densite_mesuree"] = dict(evenements=len(ev), par_10_s=round(par10, 2), liste=[[round(t, 3), l] for t, l in ev])
     lo, hi = (1.5, 3.5) if res["densite"] == "sobre" else (5.0, 8.0)
     if YOUTUBE: lo, hi = 0.0, 3.5   # YouTube : peu de gestes, coupes franches ; seulement un plafond
+    elif res.get("coupes") == "franches": lo = 0.0   # montage simple voulu : aucun plancher de gestes
     if not lo <= par10 <= hi:
         avert.append(f"densité {par10:.1f} gestes / 10 s ({len(ev)} en {D:.1f} s), régime {res['densite']} attendu {lo} à {hi}")
 
