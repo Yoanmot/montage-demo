@@ -7,6 +7,8 @@
 //   node couper.mjs transcrire <vidéo>             envoie le son, récupère le transcript calé (dossier <nom>-montage)
 //   node couper.mjs suivre <dossier>               reprend l'attente d'une transcription pas finie
 //   node couper.mjs compiler <dossier> [rythme]    compile cuts.json (rythme : normal | serre | tres-serre), affiche le discours final
+//                                                  cuts.json { "une_prise": true } : une seule prise gardée entière, seulement
+//                                                  le début et la fin coupés (blancs gardés), sans le serveur
 //   node couper.mjs sans-parole <vidéo>            vidéo sans voix : toute la vidéo gardée, sans coupe ni transcription
 //   node couper.mjs assembler <sortie> <rush1> <rush2> [...] [--reencoder]   (sortie : <slug>-coupe-assemble.mov)
 //                                                  plusieurs rushs face caméra (un vlog en plusieurs prises) mis bout à
@@ -26,7 +28,9 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const API = 'https://195-15-255-230.sslip.io/v1';
+// Tests seulement : un faux serveur local (COUPER_API_TEST, http://127.0.0.1 ou localhost), jamais une autre adresse.
+const API = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(process.env.COUPER_API_TEST || '')
+  ? process.env.COUPER_API_TEST.replace(/\/$/, '') : 'https://195-15-255-230.sslip.io/v1';
 const FPS = 30;   // base de temps de tout le monteur (CONTRAT)
 // Intervalle entre deux questions au serveur pendant une transcription : 4 s, ou COUPER_SONDAGE_MS (le rangement du
 // studio demande 1 s : il attend la réponse pour ranger), jamais moins de 500 ms.
@@ -188,6 +192,116 @@ function nettoieSortie(sortie, cuts, w) {
   return out;
 }
 
+// ------------------------------------------------------------------------------------------------ fin de la vidéo
+// Marge de fin sûre (2026-12-06, « Chaque matin... ») : la coupe automatique du serveur s'arrête juste après le dernier
+// mot gardé (0,15 s), ce qui mangeait la fin du dernier mot ou du CTA ; le monteur rallongeait de 0,3 s à la main.
+// La marge (secondes après la fin du dernier mot gardé) : « fin_marge » de cuts.json, sinon le réglage du client
+// (« couper_fin_marge_s » de studio/clients/<client>.json), sinon 0 : rien ne change (Romain).
+// La fin gardée ne dépasse jamais la vidéo ni l'attaque du mot suivant (un mot coupé par cuts.json reste coupé).
+const MARGE_DEBUT = 0.15;          // une prise : avant le premier mot gardé
+const MARGE_FIN_UNE_PRISE = 0.45;  // une prise : après le dernier mot gardé (sauf « fin_marge » de cuts.json)
+const SR = 48000;
+function idClient() {
+  if (process.env.STUDIO_CLIENT) return process.env.STUDIO_CLIENT;
+  const c = json(fs.existsSync(path.join(HOME_DIR, 'client.json')) ? lire(path.join(HOME_DIR, 'client.json')) : '');
+  return c?.id || '';
+}
+function reglageClient(cle) {
+  const id = idClient();
+  if (!/^[a-z0-9-]+$/.test(id)) return undefined;
+  const f = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../studio/clients', `${id}.json`);
+  return fs.existsSync(f) ? json(lire(f))?.[cle] : undefined;
+}
+function margeFin(cuts, defaut = 0) {
+  const v = cuts.fin_marge ?? reglageClient('couper_fin_marge_s') ?? defaut;
+  if (typeof v !== 'number' || !(v >= 0 && v <= 2)) fail(8, `COUPES_REFUSÉES : « fin_marge » = ${JSON.stringify(v)} : des secondes, de 0 à 2.`);
+  return v;
+}
+const motsSource = (w) => { const j = JSON.parse(lire(path.join(w, 'words.json'))); return Array.isArray(j) ? j : j.words; };
+// La vidéo d'origine : celle à côté du dossier (même nom sans « -montage »), sinon celle d'info.json.
+function videoDe(w, info) {
+  const nom = path.basename(w).replace(/-montage$/, ''), dir = path.dirname(w);
+  const voisine = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => path.parse(f).name === nom && !f.endsWith('-montage')) : null;
+  return voisine ? path.join(dir, voisine) : info.video;
+}
+function imagesVideo(w, info) {
+  const v = videoDe(w, info);
+  if (!v || !fs.existsSync(v)) return Infinity;
+  const d = Number(execFileSync(tool('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', v], { encoding: 'utf8' }).trim());
+  return d > 0 ? Math.floor(d * FPS + 1e-6) : Infinity;
+}
+// Dernière image source gardée (exclue) pour finir « marge » s après le mot n, bornée par la vidéo et le mot suivant.
+function finSure(mots, n, marge, maxF) {
+  let fin = mots[n].end + marge;
+  const suivant = mots.slice(n + 1).find((m) => String(m.text).trim());
+  if (suivant) fin = Math.min(fin, suivant.start - 0.02);
+  return Math.min(maxF, Math.ceil(fin * FPS - 1e-6));
+}
+
+// Rallonge le dernier morceau compilé par le serveur jusqu'à la marge de fin (edl.json et filtre.txt de sa réponse).
+// Rend les secondes ajoutées (0 : déjà assez de marge, ou rien à faire).
+function poserMargeFin(j, w, info, marge) {
+  const segs = j.edl?.segments || [], s = segs.at(-1);
+  if (!marge || !s || !s.words?.length) return 0;
+  const mots = motsSource(w), n = Math.trunc(s.words.at(-1));
+  if (!mots[n]) return 0;
+  const neuf = finSure(mots, n, marge, imagesVideo(w, info));
+  const ajout = neuf - s.srcOutF;
+  if (ajout <= 0) return 0;
+  const k = s.i ?? segs.length - 1;
+  let f = j.filtre, vu = 0;
+  const etq = segs.length === 1 ? '' : `\\[vi${k}\\]`, etqa = segs.length === 1 ? '' : `\\[ai${k}\\]`;
+  f = f.replace(new RegExp(`(${etq}[^;]*?trim=start_frame=\\d+:end_frame=)(\\d+)`), (_, a) => { vu++; return `${a}${neuf}`; });
+  f = f.replace(new RegExp(`(${etqa}[^;]*?atrim=start_sample=(\\d+):end_sample=)(\\d+)([^;]*?afade=t=out:st=)([\\d.]+)`),
+    (_, a, debut, __, b) => { vu++; return `${a}${neuf * SR / FPS}${b}${((neuf * SR / FPS - Number(debut)) / SR - 0.012).toFixed(6)}`; });
+  if (vu !== 2) { say('MARGE_FIN_NON_POSÉE : sortie des coupes inattendue, fin laissée telle quelle.'); return 0; }
+  j.filtre = f;
+  s.srcOutF = neuf; s.srcOut = +(neuf / FPS).toFixed(6);
+  s.outOutF += ajout; s.outOut = +(s.outOutF / FPS).toFixed(6);
+  const st = j.edl.stats || (j.edl.stats = {});
+  st.out_frames = s.outOutF; st.out_duration_s = +(s.outOutF / FPS).toFixed(3);
+  return ajout / FPS;
+}
+
+// Une seule prise (2026-12-06, « Tes meilleures idées de contenu ») : toute la parole gardée d'un bloc, blancs compris,
+// seulement le début (avant le premier mot gardé) et la fin (après le dernier) coupés. cuts.json :
+// { "une_prise": true, "debut": n?, "fin": m? } (numéros de mots de draft.md ; défaut : premier et dernier mot dit).
+// Mêmes fichiers que compiler, sans appel au serveur.
+function cmdUnePrise(w, info, cuts) {
+  if ((cuts.cuts || []).length) fail(8, 'COUPES_REFUSÉES : « une_prise » garde tout entre le début et la fin : pas de « cuts » en plus.');
+  const mots = motsSource(w);
+  const dits = mots.map((m, i) => (String(m.text).trim() ? i : -1)).filter((i) => i >= 0);
+  if (!dits.length) fail(8, 'COUPES_REFUSÉES : aucun mot dit : vidéo sans parole (sans-parole).');
+  const a = cuts.debut ?? dits[0], b = cuts.fin ?? dits.at(-1);
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b >= mots.length || b < a) {
+    fail(8, `COUPES_REFUSÉES : « debut » et « fin » = numéros de mots (0 à ${mots.length - 1}), debut avant fin.`);
+  }
+  const avant = mots.slice(0, a).reverse().find((m) => String(m.text).trim());
+  const debutS = Math.max(0, mots[a].start - MARGE_DEBUT, avant ? avant.end + 0.02 : 0);
+  const F0 = Math.floor(debutS * FPS + 1e-6);
+  const F1 = finSure(mots, b, margeFin(cuts, MARGE_FIN_UNE_PRISE), imagesVideo(w, info));
+  const N = F1 - F0;
+  if (N < FPS * 0.3) fail(8, 'COUPES_REFUSÉES : un passage gardé doit faire au moins 0,3 s.');
+  const d = (N / FPS).toFixed(6);
+  ecrire(path.join(w, 'filtre.txt'), `[0:v]fps=${FPS}:round=near,trim=start_frame=${F0}:end_frame=${F1},setpts=PTS-STARTPTS[v];\n`
+    + `[0:a]aresample=${SR},atrim=start_sample=${F0 * SR / FPS}:end_sample=${F1 * SR / FPS},asetpts=PTS-STARTPTS,`
+    + `afade=t=in:st=0:d=0.012,afade=t=out:st=${(N / FPS - 0.012).toFixed(6)}:d=0.012[a]`);
+  const seg = { i: 0, srcInF: F0, srcOutF: F1, outInF: 0, outOutF: N, srcIn: +(F0 / FPS).toFixed(6), srcOut: +(F1 / FPS).toFixed(6),
+    outIn: 0, outOut: +d, words: [a, b], contiguous_prev: false };
+  ecrire(path.join(w, 'edl.json'), JSON.stringify({ fps: FPS, segments: [seg], joints_out_s: [], une_prise: true, stats: { segments: 1,
+    kept_words: b - a + 1, total_words: mots.length, out_frames: N, out_duration_s: +(N / FPS).toFixed(3), warnings: [] } }, null, 2));
+  const t0 = F0 / FPS, r3 = (x) => +x.toFixed(3);
+  const garde = mots.slice(a, b + 1).map((m) => ({ text: m.text, start: r3(m.start - t0), end: r3(m.end - t0), logprob: m.logprob ?? 0 }));
+  const texte = garde.map((m) => m.text).filter((x) => String(x).trim()).join(' ');
+  ecrire(path.join(w, 'words.cut.json'), JSON.stringify({ language: null, text: texte, words: garde }));
+  if (info.fps !== FPS) { info.fps_source = info.fps_source ?? info.fps; info.fps = FPS; ecrire(path.join(w, 'info.json'), JSON.stringify(info, null, 2)); }
+  const sortie = `${texte}\n\nUNE PRISE : mots ${a} à ${b} gardés d'un bloc, blancs compris ; seulement le début et la fin coupés.`;
+  ecrire(path.join(w, 'discours.txt'), sortie);
+  say(sortie);
+  say('');
+  say(`COMPILÉ : 1 morceau, ${(N / FPS).toFixed(3)} s gardées (une prise). Rends la main au monteur : "${w}"`);
+}
+
 async function cmdCompiler(w, rythme = 'serre') {
   if (!w || !fs.existsSync(path.join(w, 'info.json'))) fail(2, `DOSSIER_INTROUVABLE : ${w}`);
   w = path.resolve(w);
@@ -195,6 +309,8 @@ async function cmdCompiler(w, rythme = 'serre') {
   const cutsP = path.join(w, 'cuts.json');
   if (!fs.existsSync(cutsP)) fail(2, `cuts.json manquant dans ${w}`);
   const cuts = JSON.parse(lire(cutsP));
+  if (cuts.une_prise) return cmdUnePrise(w, info, cuts);
+  const marge = margeFin(cuts);
   // fps : toujours 30 (une ancienne info.json à 60 i/s se recompile à 30, base du monteur)
   const corps = { cuts: cuts.cuts || [], holds: (cuts.holds || []).filter(Boolean), fps: FPS, rythme };
   if (cuts.force) corps.force = true;
@@ -203,6 +319,7 @@ async function cmdCompiler(w, rythme = 'serre') {
   if (r.status === 422) { say(j?.sortie ?? ''); fail(8, 'COUPES_REFUSÉES : corrige cuts.json (un passage gardé doit faire au moins 0,3 s) et relance.'); }
   if (r.status !== 200) fail(5, `ERREUR : ${err(r)}`);
   if (info.fps !== FPS) { info.fps_source = info.fps_source ?? info.fps; info.fps = FPS; ecrire(path.join(w, 'info.json'), JSON.stringify(info, null, 2)); }
+  const ajout = poserMargeFin(j, w, info, marge);
   ecrire(path.join(w, 'edl.json'), JSON.stringify(j.edl, null, 2));
   ecrire(path.join(w, 'words.cut.json'), JSON.stringify(j.words_cut));
   ecrire(path.join(w, 'filtre.txt'), j.filtre);
@@ -210,6 +327,7 @@ async function cmdCompiler(w, rythme = 'serre') {
   ecrire(path.join(w, 'discours.txt'), sortie);
   say(sortie);
   say('');
+  if (ajout > 0) say(`Fin : ${ajout.toFixed(2).replace('.', ',')} s gardées en plus après le dernier mot (marge de fin ${marge.toString().replace('.', ',')} s).`);
   say(`COMPILÉ : ${j.edl.stats.segments} morceaux, ${j.edl.stats.out_duration_s} s gardées (rythme ${rythme}). Relis chaque jointure « // », puis rends la main au monteur : "${w}"`);
 }
 
