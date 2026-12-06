@@ -16,6 +16,7 @@ import { contact, clientActif } from "./client.mjs";
 import {
   Galerie, dossierGalerie, ID_GALERIE, ecart, postes, lienVersId, plansEffectifs, photosDesSlides, validerDescription, consigneDescription,
   bloquantsSuppression, reservationsStock, brollsPartages, regle3Videos, ECART_MIN, sonsActifs, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices,
+  seDecrit, champsRecherche,
 } from "../rangement/lib/galerie.mjs";
 import { titreProvisoire } from "../rangement/lib/analyse.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
@@ -44,19 +45,20 @@ function descriptions(actions = []) {
   return r;
 }
 
-// Ce que la recherche lit : la description entière, les mots-clés, le type.
+// Ce que la recherche lit : la description entière, les mots-clés, le type ; et ce qu'on y entend, le titre tiré de la
+// transcription, le nom du fichier (06/12/2026 : un plan se cherche aussi par une phrase qu'on y entend).
 function texteRecherche(f) {
   if (f.type === "son") return [f.son?.nom, f.son?.genre, String(f.nom_origine || "").replace(/\.[A-Za-z0-9]{2,5}$/, "").replace(/[_\-.]+/g, " "), "son"].filter(Boolean).join(" ");
-  const d = f.description || {};
-  return [d.titre, d.ce_qu_on_voit, d.action, d.lieu, d.cadrage, ...(d.mots_cles || []), f.type === "photo" ? "photo" : "b-roll video",
-    f.origine?.ligne, f.origine?.vu].filter(Boolean).join(" ");
+  const c = champsRecherche(f);
+  return [c.titre, c.description, c.entendu, c.plan, c.fichier.replace(/[_\-.]+/g, " "), f.type === "photo" ? "" : "video"].filter(Boolean).join(" ");
 }
 
 // Le titre d'un fichier : le nom d'un son ; la description d'un b-roll ou d'une photo ; la première phrase d'une face
 // caméra (Galerie d'abord) ; sinon rien (l'interface dit « Description en cours »).
 function titreFichier(f) {
   if (f.type === "son") return f.son?.nom || null;
-  if (f.description?.titre && (f.type === "b-roll" || f.type === "photo")) return f.description.titre;
+  // Un écran : ce qu'on y voit dit mieux ce que c'est que sa première phrase entendue.
+  if (f.description?.titre && (f.type === "b-roll" || f.type === "photo" || f.type === "ecran")) return f.description.titre;
   return f.titre_auto || f.description?.titre || null;
 }
 
@@ -82,8 +84,9 @@ function resume(f, enFile, reservations = null, paires = null, config = null) {
   const slugs = [...new Set([...(f.utilisations || []).map((u) => u.slug), ...((reservations?.get(f.id)) || []).map((r) => r.slug)])];
   // Un son n'a pas de description écrite par une session : son nom et son genre (bruitage ou musique) en tiennent lieu.
   const son = f.type === "son";
-  // Une face caméra ou un écran (Galerie d'abord) non plus : son titre vient de ce qu'il dit.
-  const sansDescription = son || f.type === "face" || f.type === "ecran";
+  // Un type que ce client ne fait pas décrire (face caméra ou écran chez Romain, face caméra déjà dans une vidéo chez
+  // Yoan) non plus : son titre vient de ce qu'il dit. Une description déjà écrite se montre toujours.
+  const sansDescription = son || (!f.description && !f.description_erreur && !seDecrit(f, config));
   return {
     id: f.id, type: f.type, ...(config && avecExercices(config) ? { type_vu: typeVu(f, config) } : {}), titre: titreFichier(f),
     ...(paires ? enPlus(f, paires) : {}),
@@ -453,10 +456,12 @@ export function retoucherDescription(config, id, description) {
 
 // Les fichiers qui attendent leur description (ni décrits, ni en échec) : la file les prend un par un.
 export function aDecrire(config) {
-  // Galerie d'abord : seulement un b-roll ou une photo dont l'analyse est finie (avant, son type n'est pas sûr) ; une
-  // face caméra ou un écran ne se décrit pas (son titre vient de ce qu'il dit).
-  return galerieDe(config).index().fichiers.filter((f) => (f.type === "b-roll" || f.type === "photo") && !f.description && !f.description_erreur
-    && (!f.analyse || f.analyse.etat === "faite" || f.analyse.etat === "erreur")).map((f) => f.id);
+  // Les types que ce client fait décrire (« galerie_decrire » : b-roll et photo par défaut ; chez Yoan aussi l'écran et
+  // la face caméra pas encore utilisée), seulement une fois l'analyse finie (avant, son type n'est pas sûr), et un
+  // fichier encore là (une fiche sans fichier ne se décrit jamais).
+  const g = galerieDe(config);
+  return g.index().fichiers.filter((f) => seDecrit(f, config) && !f.description && !f.description_erreur
+    && (!f.analyse || f.analyse.etat === "faite" || f.analyse.etat === "erreur") && existe(g.chemin(f))).map((f) => f.id);
 }
 
 // L'action de description est finie quand la fiche porte une description écrite par elle (ou que le fichier est parti).

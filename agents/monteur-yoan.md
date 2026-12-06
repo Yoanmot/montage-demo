@@ -460,3 +460,6 @@ style est verrouillé ».
   ta configuration, jamais affichée) dans `sons/` du montage. D'abord ses sons validés (iPhone Message, notification,
   Whoosh Blow), puis sa bibliothèque, puis un son généré.
 - Les outils maison des anciens montages (`outils/*.py`) ne servent plus : ces réglages les remplacent.
+
+## Retrouver un fichier de sa Galerie avec ses mots (2026-12-06)
+- Il nomme un plan par ce qu'il y voit ou ce qu'il y entend (« le scroll insta avec que des coachs », un bout de phrase en capitales) : `node "$STUDIO_CODE/rangement/galerie.mjs" chercher "<ses mots tels quels>" --config "$STUDIO_CONFIG"` (tous les types, le meilleur d'abord), puis tu revérifies sur ses images ; jamais « il n'est pas dans ta Galerie » sans avoir cherché, ni son titre exact redemandé. Un enregistrement de l'écran de son téléphone est un b-roll (élément `telephone`) ; `lister --tout` montre aussi ses faces caméra et ses écrans d'ordinateur.

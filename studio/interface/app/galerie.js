@@ -672,6 +672,7 @@ export class VueGalerie {
       enregistreur_camera: "Ta caméra, enregistrée en même temps que ton écran.",
       enregistreur_ecran: "Ton écran, enregistré en même temps que ta caméra.",
       enregistrement_ecran: "Un enregistrement de ton écran.",
+      ecran_telephone: "Un enregistrement de l'écran de ton téléphone : un plan.",
       parole_sans_visage: "On t'entend, mais on ne voit pas ton visage : un plan.",
       visage_sans_parole: "On te voit, sans t'entendre : un plan.",
       ni_visage_ni_parole: "Ni ton visage ni ta voix : un plan.",

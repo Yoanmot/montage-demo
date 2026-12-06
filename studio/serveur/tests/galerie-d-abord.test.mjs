@@ -213,7 +213,13 @@ test("Yoan : caméra et écran de l'enregistreur forment une paire ; la sortie p
   const v = (await api("GET", "/api/galerie")).json;
   const vc = v.fichiers.find((x) => x.id === camF.id), ve = v.fichiers.find((x) => x.id === ecranF.id);
   assert.equal(vc.paire.id, ecranF.id);
-  assert.equal(ve.titre, `Écran de « ${camF.titre_auto} »`);
+  // 06/12/2026 : l'écran se décrit aussi chez Yoan (« galerie_decrire ») ; tant qu'il ne l'est pas, il porte le titre de sa
+  // caméra, puis ce qu'on y voit. La face caméra, elle, ne se décrit pas (son titre vient de ce qu'il dit).
+  assert.ok([`Écran de « ${camF.titre_auto} »`, g.fiche(ecranF.id).description?.titre].includes(ve.titre), ve.titre);
+  await attendreQue(() => g.fiche(ecranF.id)?.description, { delaiMs: 20000 });
+  const ve2 = (await api("GET", "/api/galerie")).json.fichiers.find((x) => x.id === ecranF.id);
+  assert.deepEqual([ve2.titre, ve2.description], [g.fiche(ecranF.id).description.titre, "faite"]);
+  assert.equal(g.fiche(camF.id).description, null);
   assert.equal(v.tournages[0].cle, "plan:2026-11-30-1417");
 });
 

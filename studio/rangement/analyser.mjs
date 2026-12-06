@@ -12,10 +12,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { lireConfig, isoZurich, sha256 } from './lib/commun.mjs';
+import { lireConfig, isoZurich, sha256, sonder } from './lib/commun.mjs';
 import { Galerie, dossierGalerie } from './lib/galerie.mjs';
 import { imagePhoto, transcrire } from './lib/sens.mjs';
-import { imagesDuMilieu, visages, typeParLeNom, typeDeVideo, premierePhrase, compterMots } from './lib/analyse.mjs';
+import { imagesDuMilieu, visages, typeParLeNom, typeDeVideo, premierePhrase, compterMots, formatEcranDeTelephone } from './lib/analyse.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const argv = process.argv.slice(2);
@@ -43,7 +43,11 @@ async function analyser() {
     } else {
       const images = await imagesDuMilieu(chemin, f0.duree_s, travail);
       if (images[0]) { fs.copyFileSync(images[0].jpg, `${vignette}.tmp`); fs.renameSync(`${vignette}.tmp`, vignette); }
-      const parNom = typeParLeNom(f0.nom_origine, 'video');
+      let parNom = typeParLeNom(f0.nom_origine, 'video');
+      // Un écran de téléphone renommé se reconnaît à son image (pas d'appareil photo, forme de l'écran) : pas de regard,
+      // les visages qu'on y voit sont ceux des autres (06/12/2026).
+      const infos = parNom.sur ? null : sonder(chemin);
+      if (!parNom.sur && formatEcranDeTelephone(infos)) parNom = { type: 'b-roll', raison: 'ecran_telephone', sur: true };
       const vis = parNom.sur ? null : await visages(chemin, images.map((x) => x.jpg));
       g.completer(id, (f) => {
         f.vignettes = images[0] ? [path.relative(g.racine, vignette)] : [];
@@ -55,13 +59,15 @@ async function analyser() {
       // Le début transcrit : pour le titre d'une face caméra, et pour savoir s'il parle quand on voit son visage (ou
       // quand Vision n'a pas pu regarder). Un plan sans visage ni un écran de l'enregistreur ne s'écoute pas.
       const muette = !config.ecouteAjout && f0.origine?.genre === 'ajout' && !f0.origine?.tournage && f0.type_par !== 'toi';
-      const ecouter = parNom.type === 'face' || (!parNom.sur && !muette && (vis?.vu || vis?.erreur));
+      // Un écran de téléphone s'écoute aussi : ce qu'on y entend sert à le retrouver avec les mots du client.
+      const ecouter = parNom.type === 'face' || (parNom.raison === 'ecran_telephone' && !muette)
+        || (!parNom.sur && !muette && (vis?.vu || vis?.erreur));
       let texte = '', mots = 0, ecoute = null;
       if (ecouter) {
         const r = await transcrire(chemin, config, { duree: f0.duree_s, ecouteS: ECOUTE_S });
         if (r.ok) { texte = r.texte; mots = compterMots(texte); ecoute = 'faite'; } else ecoute = 'impossible';
       }
-      let t = typeDeVideo({ nom: f0.nom_origine, visage: vis, mots });
+      let t = parNom.sur ? parNom : typeDeVideo({ nom: f0.nom_origine, visage: vis, mots, infos });
       if (vis?.erreur && !parNom.sur) t = { type: mots >= 5 ? 'face' : 'b-roll', raison: 'sans_vision', sur: false };
       // Son visage, mais pas pu l'écouter (transcription indisponible) : face caméra plutôt qu'un plan, à vérifier.
       else if (ecoute === 'impossible' && vis?.vu && !parNom.sur) t = { type: 'face', raison: 'visage_sans_ecoute', sur: false };
