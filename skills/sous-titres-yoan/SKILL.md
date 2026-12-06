@@ -3,7 +3,8 @@ name: sous-titres-yoan
 description: >-
   Brique du monteur de Yoan (@ia.yoan). Pose ses sous-titres : Inter extra bold en minuscules en haut de l'image (sur
   la jointure en écran partagé), la ligne entière qui arrive d'un coup sur sa voix, 4 mots au plus, groupe qui part
-  net ; sur demande seulement, mot ou expression dorée, crochets, accent fort, capitales. Jamais pendant le titre du
+  net, nombres en chiffres, mot à commenter doré avec ses crochets, emoji dit à l'oral en emoji ; sur demande
+  seulement, autre mot ou expression dorée, crochets, accent fort, capitales. Jamais pendant le titre du
   hook, un plein écran à mots ou le CTA. Utiliser après les animations du monteur de Yoan, et à chaque changement du
   plan ou des animations.
 ---
@@ -24,12 +25,27 @@ Quelques secondes. Lit le plan (`plan-montage.json`, éléments `sous_titres`) e
 Ses mots : « une police classique, Inter extra bold, en minuscule, c'est très bien » (redemandé sur ses trois vidéos
 d'avant ; c'est maintenant le défaut, plus besoin de `style-video.json` pour ça).
 - Inter 800, 70 px, en minuscules (`casse`), blanc cassé, ombre nette et portée ; en haut, bloc de 880 px centré
-  (`top` 242) ; en écran partagé, sur la jointure (réglage du format, `ecran-partage.json`). Jamais sur le visage.
+  (`top` 330 depuis le 2026-12-06 : à 242, « presque à toucher les trucs d'Instagram », il les a fait descendre sur 5
+  vidéos et a gardé 330 trois fois) ; en écran partagé, sur la jointure (réglage du format, `ecran-partage.json`).
+  Jamais sur le visage.
 - Une ligne par groupe, 4 mots au plus (`motsMax`), coupée où la voix respire ; deux lignes seulement si la ligne ne
   tient pas dans 860 px (`ligneMax`, `deuxLignes` à null).
 - La ligne entière arrive d'un coup sur son premier mot, sans flou, en 0,06 s (`entree.mode` « groupe ») ; le groupe
-  disparaît net avant le suivant.
-- Pas de mot doré, pas de crochets, pas d'accent fort : le plan n'en pose pas, sauf demande de Yoan.
+  disparaît net avant le suivant. Jamais deux phrases sur la même ligne : le groupe se ferme sur un point, un point
+  d'interrogation ou d'exclamation.
+- **Les nombres dits en chiffres** (`chiffres`, vrai) : « quatre étapes » -> « 4 étapes », « vingt-cinq » -> « 25 »,
+  « quinze euros » -> « 15 € », mot pour mot (`scripts/affichage.py`). Jamais « un » / « une » (articles), ni « neuf »
+  seul (« un truc neuf »), ni « cent » de « pour cent ». Un nombre que la transcription a déjà en chiffres reste tel quel.
+- **Le mot à commenter en doré avec ses crochets** (`motCta`, « stylise-le comme d'habitude en doré avec les
+  crochets », 30/11) : le mot qui suit « commente » (« commente le mot GUIDE », « commente « mon site » » : les deux
+  mots), ou le `mot` du CTA du plan dit à 3 mots au plus de « commentaire ». Ailleurs, le même mot dit comme un mot
+  ordinaire reste ordinaire. Ses crochets s'affichent même quand ceux du style sont coupés ; pas de crochets sur un plan
+  filmé en plus. Pendant le CTA à l'écran, il n'y a pas de sous-titres : ça ne joue que quand le mot est dit hors du CTA.
+- **Un emoji dit à l'oral s'affiche en emoji**, jamais en mot (« emoji fusée » = 🚀) : le plan le demande par `emojis`
+  (format du plan) ; le premier mot devient l'emoji, les suivants disparaissent avec leur place dans la voix.
+- Pas d'autre mot doré, pas d'autres crochets, pas d'accent fort : le plan n'en pose pas, sauf demande de Yoan.
+- Le mot en police de titre avec un emoji (« à notre SAUCE », « c'est fini ❌ ») n'est pas fait ici : c'est une
+  animation sur mesure posée par le plan à la place du groupe (skill du plan, règles section 3).
 
 Ce qui reste possible quand il le demande :
 - Mot doré : un par groupe au plus, en doré avec son halo, même taille (plan : `dores`). Expression dorée : tous ses
@@ -69,10 +85,12 @@ Ce qui se règle sous `sousTitres` :
   défaut, Inter 800), `satoshi`, `anton`, `inter`, `jetbrains`, `plex`. Jamais une police téléchargée sans son accord.
 - **Couleurs** : `couleur` (le texte, `#F2EEE6`), `couleurDore` (le mot doré, ses crochets et son halo, `#F2B544`).
 - **Casse** `casse` : `minuscules` (le défaut), `capitales`, `texte` (comme la transcription, avec ses majuscules).
-- **Taille et place** : `taille` (px, 70), `top` (px du haut du bloc, 242), `largeur` (880), `interligne` (1,12).
+- **Taille et place** : `taille` (px, 70), `top` (px du haut du bloc, 330), `largeur` (880), `interligne` (1,12).
 - **Découpe** : `motsMax` (mots par groupe, 4), `ligneMax` (px d'une ligne, 860 ; le bloc fait 880), `deuxLignes`
   (null : une ligne tant qu'elle tient ; un nombre : deux lignes au-delà de ce nombre de caractères).
 - **Crochets** `crochets.afficher` (faux ; vrai quand il les demande).
+- **Chiffres** `chiffres` (vrai ; faux pour garder les nombres en lettres). **Mot à commenter** `motCta.dore` (vrai)
+  et `motCta.crochets` (vrai).
 Garde-fous qui ne bougent pas : sous-titres jamais sur son visage (regarde les moments touchés), rien hors cadre.
 
 ## Les groupes

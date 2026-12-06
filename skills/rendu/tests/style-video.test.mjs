@@ -71,7 +71,7 @@ test('sous-titres de Yoan : le défaut du 2026-11-30 (Inter 800 en minuscules, l
   assert.equal(sousTitresYoan(dossier({ pourquoi: 'rien pour les sous-titres', etalonnage: 'eq=contrast=1.02' })), html,
     'un réglage d\'étalonnage seul ne touche pas aux sous-titres');
   assert.match(html, /@font-face\{font-family:'Inter';src:url\('Inter\.ttf'\);font-weight:800;/);
-  assert.match(html, /\.grp\{[^}]*top:242px;[^}]*font-family:'Inter';font-weight:800;font-size:70px;[^}]*text-transform:lowercase;\s*text-shadow:0 2px 3px rgba\(0,0,0,0\.55\), 0 2px 14px rgba\(0,0,0,0\.6\);\}/);
+  assert.match(html, /\.grp\{[^}]*top:330px;[^}]*font-family:'Inter';font-weight:800;font-size:70px;[^}]*text-transform:lowercase;\s*text-shadow:0 2px 3px rgba\(0,0,0,0\.55\), 0 2px 14px rgba\(0,0,0,0\.6\);\}/);
   const gs = groupesPage(html);
   assert.ok(gs.length >= 6, `${gs.length} groupes`);
   assert.ok(gs.every((g) => g.length === 1 && g[0].length <= 4), `une ligne de 4 mots au plus : ${JSON.stringify(gs)}`);

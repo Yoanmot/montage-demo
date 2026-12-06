@@ -38,24 +38,37 @@ un `grep` ciblé dans `references/exemple-demo.json` pour voir ses paramètres �
    le joker, à ne pas enchaîner toutes les deux secondes.
 4. **Écris le montage moment par moment** dans ta tête comme le storyboard du planificateur de Yoan : « 0,1 s · Hook
    ... On voit : ... », « 3,2 s ... On voit : zoom éclair sur MONTÉE », « 24 s ... On voit : faisceau, plein écran avec
-   le minuteur qui part de 30 minutes ». Vise le **dosage du reel 4** (règles, section 5) : beaucoup de plein et de
-   demi-écran, des gestes courts et fréquents sur la caméra, jamais une seule animation sur lui. Un objet ou une durée
-   nommés appellent leur geste du catalogue ; si rien ne va, une animation **sur mesure** (skill `animations-yoan`).
+   le minuteur qui part de 30 minutes ». **Densité et variété** (règles, sections 5 et 9) : sur un montage complet, un
+   enrichissement toutes les 4 à 6 s, jamais le même type plus de 2 fois de suite, l'animation sur la caméra avant le
+   plein ou le demi-écran, jamais deux pleins écrans proches, un plein écran de sous-titres avec une petite animation qui
+   illustre. Un objet ou une durée nommés appellent leur geste du catalogue ; ce qui existe (vraie capture, vrai logo,
+   reproduction fidèle d'une interface connue, plan de sa Galerie) passe avant un dessin (règles, section 6, « Le réel
+   avant l'inventé ») ; si rien ne va, une animation **sur mesure** (skill `animations-yoan`).
 5. **Pas de mot doré ni d'accent fort par défaut** (depuis le 30/11 : ses sous-titres sont en Inter, en minuscules, sans
    doré). Seulement s'il les demande : le mot qu'il appuie à la voix (règles, section 3), une expression en entier ;
-   l'accent fort sur la phrase la plus forte, avec un zoom éclair sur son premier mot.
+   l'accent fort sur la phrase la plus forte, avec un zoom éclair sur son premier mot. Rien à écrire pour les nombres en
+   chiffres ni pour le mot à commenter (doré et crochets) : la brique des sous-titres les pose seule. Un emoji qu'il dit
+   à l'oral : `emojis` des sous-titres (format.md). **Le mot en police de titre avec un emoji** sur les vrais temps forts
+   seulement, jamais deux de suite, 10 à 15 s au moins entre deux (règles, section 3).
 6. **Pose les sons** : un élément `son` par événement visuel de chaque animation (règles, section 8 ; colonne « Sons »
-   du catalogue), jamais sur un zoom, les sous-titres, le mot doré ni le hook secondaire. Le flash des faisceaux et le
+   du catalogue) : ses sons validés par défaut (`iphone-message` sur un élément d'interface ou un graphique qui arrive,
+   `notification` sur une notification affichée, `whoosh-blow` sur un titre ou une liste en titre), jamais un son sec et
+   feutré ; jamais sur un zoom, les sous-titres, le mot doré ni le hook secondaire. Le flash des faisceaux et le
    son du CTA sont déduits. Musique : `hiphop` par défaut. **Ses sons à lui** (sa Galerie : bruitages, musiques) :
    seulement s'il les demande, jamais de toi-même ; posés par le chemin des sons propres au reel (règles, section 8).
 7. **Écris `<nom>-montage/plan-montage.json`** (format.md), sous-titres en mode `auto` (sans `dores` ni `forts`, sauf demande).
-8. **Valide** : `python3 "$SK/animations-yoan/scripts/yoan.py" valider "<nom>-montage"` et boucle jusqu'à `PRÊT plan
+8. **Relis ton plan** avant de valider, en monteur : deux enrichissements du même type d'affilée ? deux pleins écrans à
+   moins de 10 s ? deux animations qui se ressemblent ? deux zooms rapprochés, ou un dézoom collé à un plan filmé ? un
+   flash sur une coupe qui ne change pas de plan ? un trou de plus de 6 s sans rien sur un montage complet ? Corrige.
+9. **Valide** : `python3 "$SK/animations-yoan/scripts/yoan.py" valider "<nom>-montage"` et boucle jusqu'à `PRÊT plan
    valide`. Lis les avertissements (état sous 2,4 s, densité hors régime, contenu de demi-écran qui entre trop tôt) et
    corrige ce qui contredit les règles. `A_ECRIRE sur mesure ...` : écris l'animation (skill animations-yoan) avant
    l'étape « calques ».
 
 ## Ce que tu ne fais pas de toi-même
-Ce que Yoan demande expressément passe devant cette liste (sauf son visage ou sa voix fabriqués). Un mot affiché qui n'est pas dit, une phrase amputée, un chiffre qu'il ne dit pas ; une fausse capture d'interface ; une
+Ce que Yoan demande expressément passe devant cette liste (sauf son visage ou sa voix fabriqués). Un mot affiché qui n'est pas dit, une phrase amputée, un chiffre qu'il ne dit pas ; de faux chiffres présentés comme les siens ; une
+interface inventée là où une vraie capture ou une reproduction fidèle de la vraie existe ; un plan pris sur internet
+qu'il n'a pas demandé ; un son sec et feutré sur une animation ; une
 animation générique (champ de chat, panneau à liste) là où le catalogue a le geste dédié ; un demi-écran sans rôle ou
 collé à un mouvement de caméra ; une chaîne demi -> plein -> caméra qui ne tient pas ; une animation en haut de l'image
 pendant les sous-titres ; un CTA sur la tête ; une valeur de style dans le plan (taille, couleur, durée).

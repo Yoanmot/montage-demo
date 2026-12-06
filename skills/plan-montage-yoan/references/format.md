@@ -41,7 +41,7 @@ Dans les `params` d'un gabarit, un instant s'écrit `{"@": "ancre"}`.
 | `sur_mesure` | `calque`: `"calques/<id>"` (écrit avant, skill animations-yoan), `de`, `a`, `plein`? (faisceaux aux deux bouts), `perforer`? (derrière la tête) |
 | `faisceau` | `a` (une coupe à cacher, ou une transition) |
 | `cta` | `support`: `camera` \| `fond`, `mot` (le mot-clé dit, en MAJUSCULES), `consigne` (« COMMENTE »), `bas` (« ET JE T'AIDE EN DM »), `quand`: `{"consigne": ancre, "mot": ancre, "bas": ancre, "faisceau"?: ancre (fond)}`, `jusqua` (`@fin`) |
-| `son` | `son`: `whoosh` \| `clic` \| `pop` \| `glisse` \| `shimmer` \| `curseur` \| `tic` \| `cta` \| `cta_lignes`, `a` ; ou `fichier` (son propre au reel : chemin relatif au dossier de montage, ou chemin complet d'un son de sa Galerie, ligne `CHEMIN` de `poser`) + `sousVoix` (dB sous la voix, 20 pour un bruitage) ; un `fichier` peut aller hors d'une animation |
+| `son` | `son`: `iphone-message` \| `notification` \| `whoosh-blow` \| `glisse` \| `shimmer` (par défaut, règles section 8) ; `whoosh` \| `clic` \| `pop` \| `curseur` (seulement s'il les demande) ; `tic` \| `cta` \| `cta_lignes`, `a` ; ou `fichier` (son propre au reel : chemin relatif au dossier de montage, ou chemin complet d'un son de sa Galerie, ligne `CHEMIN` de `poser`) + `sousVoix` (dB sous la voix, 20 pour un bruitage) ; un `fichier` peut aller hors d'une animation |
 
 Déduits seuls (ne pas les écrire) : un faisceau et son flash à chaque bout d'un plein écran, d'un `motion` plein, d'un
 `sur_mesure` plein, d'une bascule faisceau et d'un CTA sur fond ; le son du CTA et de ses lignes ; les sous-titres coupés
@@ -66,12 +66,18 @@ mot doré ou un accent fort, on les ajoute :
 - `forts` (sur demande) : l'accent fort : l'expression seule en grand (2 lignes de 840 px à 104 px au plus : 3 ou 4
   mots courts) ; pose un zoom éclair sur son PREMIER mot.
 - `depuis` / `jusqua` (facultatifs) : limiter à un passage.
+- `emojis` (facultatif) : un emoji qu'il dit à l'oral s'affiche en emoji, pas en mot :
+  `"emojis": [{"a": "emoji#1", "emoji": "🚀", "mots": 2}]` (« emoji fusée » : le premier mot devient 🚀, le suivant
+  disparaît). `mots` vaut 1 par défaut. Jamais dans un groupe qui a un doré ou un accent fort.
+- Posés seuls par la brique, sans rien écrire : les nombres dits en chiffres (« quatre étapes » -> « 4 étapes »,
+  « quinze euros » -> « 15 € ») et le mot à commenter (celui qui suit « commente », ou le `mot` du CTA dit près de
+  « commentaire ») en doré avec ses crochets.
 Explicite (`groupes`) seulement pour une coupure de ligne précise : chaque mot affiché consomme le mot suivant de la
 voix, dans l'ordre, sans en sauter.
 
 ## Positions dans les params (zone sûre et repères, en px de 1080 x 1920)
 x 91 à 990 à partir de y 237 ; à droite sous y 997 pas au-delà de x 899 ; en bas à gauche sous y 1479 pas avant x 366 ;
-rien sous y 1650. Sous-titres : y 256 à ~470. Tête au repos : cheveux vers y 620, menton vers y 1130 ; poitrine
+rien sous y 1650. Sous-titres : y 330 à ~410 sur une ligne, ~490 sur deux (depuis le 2026-12-06). Tête au repos : cheveux vers y 620, menton vers y 1130 ; poitrine
 y 1190 à 1480. Plein écran : contenu de y 560 à ~1500. **Demi-écran** : le fond descend sur la moitié haute (jusqu'à
 y 1080) et pousse le visage vers le bas ; son contenu va de y 500 à ~1000 (jamais plus haut : les sous-titres sont en
 haut), et il entre après la descente (0,7 s après `de`).
@@ -90,7 +96,7 @@ haut), et il entre après la descente (0,7 s après `de`).
               "reperes": [{"x": 160, "texte": "V1"}, {"x": 500, "texte": "V3"}, {"x": 840, "texte": "V6"}],
               "pin": {"t": {"@": "correction#1+0.04"}, "arrets": [{"x": 160, "texte": "V1"}, {"t": {"@": "de#10+0.04"}, "x": 840, "texte": "V6", "d": 0.6}]},
               "ellipse": {"t": {"@": "précis#2+0.1"}}}},
-  {"type": "son", "son": "whoosh", "a": "force#1-0.06"}, {"type": "son", "son": "curseur", "a": "de#10+0.04"},
+  {"type": "son", "son": "whoosh-blow", "a": "force#1-0.06"}, {"type": "son", "son": "iphone-message", "a": "de#10+0.04"},
   {"type": "cta", "support": "camera", "mot": "CONTEXTE", "consigne": "COMMENTE", "bas": "ET JE T'AIDE EN DM",
    "quand": {"consigne": "commente#1", "mot": "contexte#3", "bas": "et#11-0.02"}, "jusqua": "@fin"},
   {"type": "sous_titres", "auto": true, "dores": ["manière#1", {"a": "une#3", "mots": 3}], "forts": [{"a": "hyper#1", "mots": 2}]}

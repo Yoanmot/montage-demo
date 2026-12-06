@@ -59,7 +59,8 @@ for w in (${JSON.stringify(w)},):
   const et2 = py('-c', `import sys; from pathlib import Path; sys.path.insert(0, ${JSON.stringify(SCRIPTS)})
 import rendu as R
 R.regler_definition(${JSON.stringify(w)}); print(R.constantes(R.trouve_node(), R.bibliotheque(), Path(${JSON.stringify(w)}))["ETALONNAGE"])`);
-  assert.match(et2.stdout, /y0=h\*0\.42/, 'reel : étalonnage du style inchangé');
+  const styleYoan = JSON.parse(fs.readFileSync(path.join(SK, 'animations', 'bibliotheque', 'styles', 'yoan', 'style.json'), 'utf8')).ETALONNAGE;
+  assert.equal(et2.stdout.trim(), styleYoan, 'reel : étalonnage du style inchangé');
   fs.writeFileSync(path.join(w, 'format.json'), JSON.stringify({ format: 'carre' }));
   const x = definitions(w);
   assert.equal(x.status, 3);

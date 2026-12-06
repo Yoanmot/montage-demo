@@ -1,8 +1,33 @@
 # Sons du style : sources
 
-Tous générés avec ElevenLabs (sound generation, `executeur/son/generer.py`), aucun échantillon tiers. Les fichiers bruts
+Générés avec ElevenLabs (sound generation, `executeur/son/generer.py`), sauf les trois sons iOS du 2026-12-06 (section
+« Sons validés par Yoan », en tête : ce sont eux qu'on pose par défaut). Les fichiers bruts
 gardés sont dans `sources/`. Niveaux : jamais un gain fixe, réglés à la pose par rapport à la voix mesurée (`style.json`,
 `son.effets`), lus sur un seul canal (`pan=mono|c0=c0`), contrôlés dans le final par leur émergence (`pilote/verifier.py`).
+
+## Sons validés par Yoan (2026-12-06) : les sons par défaut des animations
+
+Sur le montage « les coachs qui postent le plus avec l'IA », Yoan a refusé huit fois les sons de la famille ElevenLabs
+ci-dessous sur l'arrivée des graphiques et des titres : « trop des sons secs, feutrés », « trop digitaux », puis des
+« bubble » qui faisaient vraiment bulles. Il a donné le short YouTube https://www.youtube.com/shorts/vAmPEUigOGY
+(« Whoosh Blow » est le premier son de la vidéo, la notification le deuxième) et a validé ces trois sons, pris dans cette
+vidéo et isolés par le monteur, copiés tels quels depuis son montage (dossier `sons/` du montage du 06/12) :
+
+| Fichier | Quand | Niveau validé (dB RMS actif sous la voix) |
+|---|---|---|
+| `iphone-message.wav` | un élément d'interface ou un graphique qui arrive (ligne de liste, carte, tuile, graphique, logo) | 15 (« augmente un tout petit peu ») |
+| `notification.wav` | chaque notification affichée (bannière Instagram, message qui tombe) | 25 (« un peu moins fort », « diminue encore un tout petit peu ») |
+| `whoosh-blow.wav` | un titre ou une liste en titre qui entre, un panneau qui arrive | 11 (« un petit peu plus forts parce qu'on les entend pas trop ») |
+
+Fichiers : WAV 48 kHz stéréo 16 bits, 0,41 s, 0,41 s et 0,55 s. Posés depuis le début du fichier, comme dans le montage
+validé (attaque mesurée 71 ms, 6 ms et 150 ms après). Copies identiques dans
+`animations/bibliotheque/styles/yoan/sons/` (là où le rendu les prend), avec leur fiche.
+Usage personnel de Yoan, sons repérés par lui ; ne pas les redistribuer.
+
+La règle : éléments d'interface = sons iOS familiers, titres = whoosh, jamais un son sec et feutré « digital » sur une
+animation. `clic`, `pop`, `curseur` et `whoosh` (ElevenLabs) ne se posent plus de soi-même : seulement s'il les demande.
+
+## Sons du style d'origine
 
 | Fichier | Usage |
 |---|---|
