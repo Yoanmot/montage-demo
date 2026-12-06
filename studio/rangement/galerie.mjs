@@ -4,7 +4,12 @@
 // dossier média prend le verrou du rangement, puis celui de la Galerie ; rien n'est écrit de mémoire.
 //
 //   node galerie.mjs lister [--pour <slug>] [--config C]                  -> JSON : les fichiers, leur description, la règle des 3 vidéos (null : pas de règle chez ce client)
+//   node galerie.mjs lister ... --tout                                     -> les faces caméra et les écrans de l'ordinateur aussi
 //   node galerie.mjs montrer <id> [--config C]                            -> JSON : une fiche
+//   node galerie.mjs chercher "<ses mots>" [--config C]                   -> JSON : les fichiers qui répondent à ce qu'il voit
+//                                                                            ou entend dans le plan, le meilleur d'abord (tous types)
+//   node galerie.mjs rattraper [--appliquer] [--config C]                 -> ORPHELINE / RECLASSE / RELANCE / A_DECRIRE puis OK ... :
+//                                                                            remise à jour d'une Galerie d'avant le 06/12/2026 (simulation sans --appliquer)
 //   node galerie.mjs ajouter <chemin> (--envoi | --a-ranger) [--slug S [--slide N]] [--config C]
 //                                                                          -> AJOUTE <id> <photo|b-roll> [puis POSE ...]
 //   node galerie.mjs poser <slug> <id> [--slide N] [--config C]           -> POSE <id> -> <slug>/<b-roll|photos>
@@ -36,12 +41,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { lireConfig, lireJson, ecrireJson, prendreVerrou, SLUG, typeFichier, isoZurich, outil, sonder, sourceEnregistreur, venuDInternet, quarantaine, estICloud, estSansDonnees } from './lib/commun.mjs';
-import { typeParLeNom } from './lib/analyse.mjs';
+import { typeParLeNom, formatEcranDeTelephone } from './lib/analyse.mjs';
 import { vignettes, imagePhoto } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes, plansEffectifs, relierStock, ecrireChoixPlan,
   infosEntree, lienVersId, reservationsStock, brollsPartages, regle3Videos, ECART_MIN, sonsActifs, estSon, sousDossier, resumeSon, chercherSons,
-  galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices, sousDossierPour } from './lib/galerie.mjs';
+  galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices, sousDossierPour, chercherGalerie, seDecrit } from './lib/galerie.mjs';
 import { typeParDescription } from './lib/type-description.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
@@ -55,6 +60,8 @@ function args(argv) {
     else if (a === '--envoi') o.envoi = true;
     else if (a === '--a-ranger') o.aRanger = true;
     else if (a === '--sans-tournage') o.sansTournage = true;
+    else if (a === '--tout') o.tout = true;
+    else if (a === '--appliquer') o.appliquer = true;
     else o.pos.push(a);
   }
   return o;
@@ -88,8 +95,9 @@ function lister() {
   const sorties = postes(config.depot);
   const reservations = reservationsStock(config.depot);
   const pour = o.pour && SLUG.test(o.pour) ? o.pour : null;
-  // Ni les faces caméra ni les écrans (Galerie d'abord) : ce ne sont pas des plans à reprendre dans une autre vidéo.
-  const fichiers = galerie.index().fichiers.filter((f) => f.type !== 'face' && f.type !== 'ecran').map((f) => {
+  // Ni les faces caméra ni les écrans de l'ordinateur (Galerie d'abord) : ce ne sont pas des plans à reprendre dans une
+  // autre vidéo ; --tout les montre aussi (un fichier que le client nomme lui-même). Un écran de téléphone est un b-roll.
+  const fichiers = galerie.index().fichiers.filter((f) => o.tout || (f.type !== 'face' && f.type !== 'ecran')).map((f) => {
     const { fichier, vignettes: v, ...reste } = f;
     return { ...reste, ecart: ecart(f, config.depot, { pour, sorties, reservations, partage, regle }) };
   });
@@ -140,20 +148,19 @@ function ajouter() {
           return infos.type === 'photo' ? imagePhoto(fichier, path.join(galerie.vignettesD, `${id}.jpg`))
             : vignettes(fichier, infos.duree, path.join(galerie.vignettesD, id));
         },
-      });
-      // Galerie d'abord (studio de Yoan) : une vidéo ajoutée est regardée comme une arrivée (vignette nette, type, titre),
-      // sauf le type choisi par le client à l'envoi (--type : face, ecran, b-roll), qui reste le sien.
-      if (!fiche.doublon && galerieDAbord(config) && fiche.type !== 'son') {
-        const voulu = TYPES_VIDEO.includes(o.type) && fiche.type !== 'photo' ? o.type : null;
-        fiche = galerie.completer(fiche.id, (f) => {
+        // Galerie d'abord (studio de Yoan) : une vidéo ajoutée est regardée comme une arrivée (vignette nette, type, titre),
+        // sauf le type choisi par le client à l'envoi (--type : face, ecran, b-roll), qui reste le sien. Posé dans la
+        // fiche dès sa première écriture : jamais un b-roll provisoire que le serveur mettrait en description.
+        preparer: galerieDAbord(config) && infos.type !== 'son' ? (f) => {
+          const voulu = TYPES_VIDEO.includes(o.type) && f.type !== 'photo' ? o.type : null;
           f.analyse = { etat: 'a_faire', le: isoZurich() };
           f.origine = { ...(f.origine || {}), jour: jourDe(new Date(f.pris_le || Date.now())),
             // Ajouté depuis la page d'un tournage : rattaché à ce plan.
             ...(o.plan && /^[A-Za-z0-9-]{1,64}$/.test(o.plan) ? { tournage: o.plan } : {}) };
           if (voulu) { f.type = voulu; f.type_par = 'toi'; f.type_raison = 'choisi'; }
           else if (f.type !== 'photo') { const t = typeParLeNom(nom, 'video'); f.type = t.type; f.type_raison = t.raison; f.type_par = 'studio'; }
-        }) || fiche;
-      }
+        } : null,
+      });
       say(fiche.doublon ? `DOUBLON ${fiche.id} ${fiche.type} déjà dans la Galerie` : `AJOUTE ${fiche.id} ${fiche.type}`);
       if (o.slug) {
         if (slide()) for (const autre of photosDeLaSlide(o.slug, slide())) if (autre !== fiche.id) galerie.delier(config.media, o.slug, autre, { slide: slide(), media });
@@ -479,6 +486,89 @@ function trier() {
   });
 }
 
+// Chercher avec les mots du client (06/12/2026) : ce qu'il voit dans le plan ou ce qu'il y entend, sans le titre exact.
+// Tous les types (face caméra et écran compris, ils se nomment aussi) ; le meilleur d'abord.
+function chercher() {
+  const q = o.pos.slice(1).join(' ').trim();
+  if (!q) return bloque('USAGE', 'chercher "<ses mots>"');
+  const trouves = chercherGalerie(galerie.index().fichiers, q, { max: 8 });
+  say(JSON.stringify({ version: 1, cherche: q, fichiers: trouves.map(({ f, score, trouve }) => ({
+    id: f.id, type: f.type, score, trouve_dans: trouve, titre: f.description?.titre || f.titre_auto || f.son?.nom || null,
+    duree_s: f.duree_s ?? null, orientation: f.orientation || null, nom_origine: f.nom_origine || null,
+    ce_qu_on_voit: f.description?.ce_qu_on_voit || null, entendu: f.parole?.debut ? f.parole.debut.slice(0, 200) : null,
+    passages: f.description?.passages || [], contenus: [...new Set((f.utilisations || []).map((u) => u.slug))],
+    chemin: path.join(galerie.racine, f.fichier),
+  })) }, null, 2));
+  return 0;
+}
+
+// Le rattrapage d'une Galerie remplie avant le 06/12/2026 (à lancer une fois, après la mise à jour du studio) :
+//  1. une fiche dont le fichier n'existe plus (et qui ne sert à aucun contenu) est mise de côté dans .orphelines/ ;
+//  2. un enregistrement de l'écran du téléphone typé face caméra par le studio redevient un b-roll (le client n'a pas
+//     choisi son type) ; un contenu qui s'en sert garde son lien où il est (son utilisation note l'ancien dossier) ;
+//  3. un écran ou une face caméra en échec de description (consigne d'une photo) repart à décrire ;
+//  4. dit ce que le serveur va décrire (A_DECRIRE), sans rien lancer : il les met en file de lui-même.
+// Sans --appliquer : rien n'est écrit, les mêmes lignes sont dites (simulation).
+function rattraper() {
+  const ecrire = o.appliquer === true;
+  const fiches = galerie.fiches();
+  let orphelines = 0, reclasses = 0, erreurs = 0;
+  const deCote = [];
+  for (const f of fiches) {
+    if (!f.fichier || fs.existsSync(galerie.chemin(f))) continue;
+    if ((f.utilisations || []).length) { say(`ORPHELINE_UTILISEE ${f.id} ${f.nom_origine || ''} (laissée)`); continue; }
+    say(`ORPHELINE ${f.id} ${f.type} ${f.nom_origine || ''}`);
+    orphelines++; deCote.push(f.id);
+  }
+  const aReclasser = [];
+  for (const f of fiches) {
+    if (deCote.includes(f.id) || !TYPES_VIDEO.includes(f.type) || f.type === 'b-roll' || f.type_par === 'toi') continue;
+    if (!fs.existsSync(galerie.chemin(f))) continue;
+    const parNom = typeParLeNom(f.nom_origine, 'video');
+    const tel = parNom.raison === 'ecran_telephone' || (!parNom.sur && formatEcranDeTelephone(sonder(galerie.chemin(f))));
+    if (!tel) continue;
+    const liens = (f.utilisations || []).filter((u) => !u.slide).map((u) => `${u.slug}/${sousDossier(u.type || f.type)}`);
+    say(`RECLASSE ${f.id} ${f.type} -> b-roll ${f.nom_origine || ''}${liens.length ? ` (lien laissé dans ${liens.join(', ')})` : ''}`);
+    aReclasser.push(f.id); reclasses++;
+  }
+  const aRelancer = fiches.filter((f) => !deCote.includes(f.id) && f.description_erreur && !f.description
+    && (f.type === 'face' || f.type === 'ecran' || aReclasser.includes(f.id))).map((f) => f.id);
+  for (const id of aRelancer) { say(`RELANCE ${id}`); erreurs++; }
+  if (ecrire && (deCote.length || aReclasser.length || aRelancer.length)) {
+    galerie.sousVerrou(() => {
+      if (deCote.length) {
+        const d = path.join(galerie.racine, '.orphelines');
+        fs.mkdirSync(d, { recursive: true });
+        for (const id of deCote) {
+          const de = path.join(galerie.fichesD, `${id}.json`);
+          if (fs.existsSync(de)) fs.renameSync(de, path.join(d, `${id}.json`));
+        }
+      }
+      for (const id of aReclasser) {
+        const f = galerie.fiche(id);
+        if (!f || f.type_par === 'toi') continue;
+        const avant = f.type;
+        f.utilisations = (f.utilisations || []).map((u) => (u.slide ? u : { ...u, type: u.type || avant }));
+        f.type = 'b-roll'; f.type_raison = 'ecran_telephone'; f.type_par = 'studio'; f.type_le = isoZurich();
+        if (f.description_erreur) f.description_erreur = null;
+        galerie.ecrireFiche(f);
+      }
+      for (const id of aRelancer) {
+        const f = galerie.fiche(id);
+        if (f && f.description_erreur && !f.description) { f.description_erreur = null; galerie.ecrireFiche(f); }
+      }
+    });
+  }
+  // Ce que le serveur va décrire ensuite (mêmes règles que sa file : type décrit chez ce client, analyse finie).
+  const apres = ecrire ? galerie.fiches() : fiches.filter((f) => !deCote.includes(f.id)).map((f) => (aReclasser.includes(f.id)
+    ? { ...f, type: 'b-roll', type_raison: 'ecran_telephone' } : aRelancer.includes(f.id) ? { ...f, description_erreur: null } : f));
+  const aDecrire = apres.filter((f) => seDecrit(f, config) && !f.description && !f.description_erreur && fs.existsSync(galerie.chemin(f))
+    && (!f.analyse || ['faite', 'erreur'].includes(f.analyse.etat)));
+  for (const f of aDecrire) say(`A_DECRIRE ${f.id} ${f.type} ${f.nom_origine || ''}`);
+  say(`OK orphelines=${orphelines} reclasses=${reclasses} relances=${erreurs} a_decrire=${aDecrire.length}${ecrire ? '' : ' simulation=1'}`);
+  return 0;
+}
+
 let code;
 try {
   const cmd = o.pos[0];
@@ -498,8 +588,10 @@ try {
   else if (cmd === 'type') code = changerType();
   else if (cmd === 'choisir') code = choisir();
   else if (cmd === 'trier') code = trier();
+  else if (cmd === 'chercher') code = chercher();
+  else if (cmd === 'rattraper') code = rattraper();
   else if (cmd === 'reindexer') { galerie.sousVerrou(() => {}); say(`OK fichiers=${galerie.index().fichiers.length} le=${isoZurich()}`); code = 0; }
-  else code = bloque('USAGE', 'lister | montrer | ajouter | poser | retirer | supprimer | decrire | plan | plans | relier-stock | sons | son | reindexer');
+  else code = bloque('USAGE', 'lister | montrer | chercher | ajouter | poser | retirer | supprimer | decrire | plan | plans | relier-stock | sons | son | rattraper | reindexer');
 } catch (e) {
   process.stderr.write(`erreur : ${e.stack || e.message}\n`);
   if (e.code === 'OCCUPE') code = bloque('OCCUPE', 'la Galerie est occupée, réessaie dans un instant');

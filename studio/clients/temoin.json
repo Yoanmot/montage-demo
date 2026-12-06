@@ -60,5 +60,6 @@
     "modele_rangement": null,
     "modele_sous_agents": "opus"
   },
-  "galerie_analyse": null
+  "galerie_analyse": null,
+  "galerie_decrire": null
 }

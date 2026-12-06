@@ -89,10 +89,27 @@ export async function visages(video, images) {
   return { vu: avec >= Math.max(1, Math.ceil(parts.length * 0.4)), part: Math.round(Math.max(0, ...parts) * 1000) / 1000, images: parts.length, mesurees: avec };
 }
 
-// Le nom donné par un enregistreur d'écran : l'enregistreur du Mac (« 2026-11-29 15-02-41.mov »), la capture d'écran de
-// macOS (« Enregistrement de l'écran 2026-... », « Screen Recording ... ») ou de l'iPhone (« RPReplay_Final... »).
-const NOM_CAPTURE_ECRAN = /^(enregistrement de l['’]?écran|screen recording|rpreplay)/i;
+// Le nom donné par un enregistreur d'écran du Mac : l'enregistreur (« 2026-11-29 15-02-41.mov ») ou la capture d'écran
+// de macOS (« Enregistrement de l'écran 2026-... », « Screen Recording 2026-... » avec une espace). C'est son écran
+// d'ordinateur : le type « ecran » (l'écran partagé avec sa caméra).
+const NOM_CAPTURE_ECRAN = /^(enregistrement de l['’]?écran|screen recording )/i;
 export const estEnregistrementDEcran = (nom) => NOM_ENREGISTREUR.test(String(nom || '')) || NOM_CAPTURE_ECRAN.test(String(nom || '').normalize('NFC'));
+
+// L'enregistrement de l'écran de l'iPhone (06/12/2026) : « ScreenRecording_12-06-2026 11-02-11_1.MP4 » (iOS 17 et
+// après, sans espace), « RPReplay_Final1700000000.MP4 » (avant). On y voit et on y entend d'autres gens (un fil
+// Instagram qui défile) : Apple Vision trouve leurs visages, la transcription leurs voix. Ce n'est jamais une face
+// caméra : c'est un plan (b-roll) que le monteur pose dans un cadre de téléphone.
+const NOM_ECRAN_TELEPHONE = /^(screenrecording[_ -]|rpreplay)/i;
+export const estEcranDeTelephone = (nom) => NOM_ECRAN_TELEPHONE.test(String(nom || '').normalize('NFC'));
+// Le même, reconnu à l'image quand le fichier a été renommé : aucun appareil photo dans ses métadonnées (une vidéo de
+// l'iPhone porte « Apple iPhone ... ») et la forme de l'écran du téléphone (au moins deux fois plus haute que large,
+// 1180 x 2556 sur un iPhone récent), qu'aucune caméra ne filme (16:9 = 1,78).
+export const RAPPORT_ECRAN_TELEPHONE = 2;
+export function formatEcranDeTelephone(infos) {
+  const l = Number(infos?.largeur) || 0, h = Number(infos?.hauteur) || 0;
+  if (!l || !h || infos?.appareil) return false;
+  return Math.max(l, h) / Math.min(l, h) >= RAPPORT_ECRAN_TELEPHONE;
+}
 
 // Le type qu'on sait dès l'arrivée, par le nom du fichier : { type, raison, sur } (sur = pas besoin de regarder).
 export function typeParLeNom(nom, genre) {
@@ -100,6 +117,7 @@ export function typeParLeNom(nom, genre) {
   const src = sourceEnregistreur(nom);
   if (src) return src.source === 'cam' ? { type: 'face', raison: 'enregistreur_camera', sur: true } : { type: 'ecran', raison: 'enregistreur_ecran', sur: true };
   if (estEnregistrementDEcran(nom)) return { type: 'ecran', raison: 'enregistrement_ecran', sur: true };
+  if (estEcranDeTelephone(nom)) return { type: 'b-roll', raison: 'ecran_telephone', sur: true };
   return { type: 'b-roll', raison: 'provisoire', sur: false };
 }
 
@@ -107,10 +125,12 @@ export function typeParLeNom(nom, genre) {
 export const PAROLE_MIN_MOTS = 5;
 export const compterMots = (texte) => String(texte || '').split(/\s+/).filter((m) => /[\p{L}\p{N}]/u.test(m)).length;
 
-// Le type d'une vidéo après analyse : face caméra = son visage ET sa voix ; sinon un plan (b-roll).
-export function typeDeVideo({ nom, visage, mots }) {
+// Le type d'une vidéo après analyse : face caméra = son visage ET sa voix ; sinon un plan (b-roll). infos : ce que
+// sonder() a lu du fichier (taille de l'image, appareil) ; un écran de téléphone n'est jamais une face caméra.
+export function typeDeVideo({ nom, visage, mots, infos = null }) {
   const n = typeParLeNom(nom, 'video');
   if (n.sur) return n;
+  if (formatEcranDeTelephone(infos)) return { type: 'b-roll', raison: 'ecran_telephone', sur: true };
   if (visage?.vu && mots >= PAROLE_MIN_MOTS) return { type: 'face', raison: 'visage_et_parole', sur: true };
   if (visage?.vu) return { type: 'b-roll', raison: 'visage_sans_parole', sur: true };
   return { type: 'b-roll', raison: mots >= PAROLE_MIN_MOTS ? 'parole_sans_visage' : 'ni_visage_ni_parole', sur: true };

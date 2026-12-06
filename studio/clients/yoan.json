@@ -54,6 +54,7 @@
     { "id": "son", "nom": "Son" }
   ],
   "galerie_analyse": null,
+  "galerie_decrire": ["b-roll", "photo", "ecran"],
   "rangement": {
     "ecoute_s": 60,
     "couverture": true,

@@ -83,6 +83,18 @@ export const TYPES_VIDEO = ['face', 'ecran', 'b-roll'];
 const NOMS_TYPES = { face: 'Face caméra', ecran: 'Écran', 'b-roll': 'B-roll', exercice: 'Exercice', photo: 'Photo', son: 'Son' };
 // « Exercice » (studio de Romain, 01/12/2026) : une famille de b-rolls, montrée à part. Le fichier reste un b-roll partout
 // ailleurs (dossier du contenu, plans proposés, règle des 3 vidéos). Choix du client (categorie), sinon sa description.
+// Les types qu'une session décrit (réglage « galerie_decrire » du fichier du client, 06/12/2026) : b-roll et photo par
+// défaut (Romain : comme avant) ; Yoan y ajoute « ecran » (l'écran de son Mac). « face » est possible : une face caméra
+// ne se décrit alors que tant qu'elle ne sert à aucun contenu (sinon elle se retrouve par ce qu'il y dit).
+export const DECRITS_PAR_DEFAUT = ['b-roll', 'photo'];
+export function typesDecrits(config) {
+  const l = config?.decrireGalerie || config?.client?.galerie_decrire;
+  return Array.isArray(l) && l.length ? l.filter((t) => ['b-roll', 'photo', 'ecran', 'face'].includes(t)) : DECRITS_PAR_DEFAUT;
+}
+export function seDecrit(f, config) {
+  if (!f || !typesDecrits(config).includes(f.type)) return false;
+  return f.type !== 'face' || !(f.utilisations || []).length;
+}
 export const avecExercices = (config) => (config?.typesGalerie || config?.client?.galerie_types || []).some((t) => t?.id === 'exercice');
 export function typeVu(f, config) {
   if (f.type !== 'b-roll' || !avecExercices(config)) return f.type;
@@ -260,6 +272,8 @@ export function validerDescription(brut, { type, duree_s = null } = {}) {
       if (L && fin > L + 0.5) return { ok: false, pourquoi: 'passage après la fin du clip' };
       r.passages.push({ debut, fin: L ? Math.min(fin, Math.round(L * 10) / 10) : fin, ...(propre(p?.note, 200) ? { note: propre(p.note, 200) } : {}) });
     }
+    // Une face caméra ou un écran (enregistrements longs) sans passage donné : le clip entier est utilisable.
+    if (!r.passages.length && !passages.length && (type === 'face' || type === 'ecran') && L) r.passages.push({ debut: 0, fin: Math.round(L * 10) / 10 });
     if (!r.passages.length) return { ok: false, pourquoi: 'aucun passage utilisable' };
     r.passages.sort((a, b) => a.debut - b.debut);
   }
@@ -268,11 +282,18 @@ export function validerDescription(brut, { type, duree_s = null } = {}) {
 
 // Le message de la courte session qui décrit un fichier (texte seulement ; les images sont jointes par le serveur).
 export function consigneDescription(fiche, { prenom = 'la personne' } = {}) {
-  const video = fiche.type === 'b-roll';
+  // Toute vidéo (b-roll, écran, face caméra) se décrit comme un clip, avec ses passages ; seule une photo n'en a pas.
+  // Avant le 06/12/2026, un écran ou une face caméra recevait la consigne d'une photo : réponse refusée deux fois.
+  const video = fiche.type !== 'photo';
   const l = [
     `Tu décris ${video ? "un clip vidéo (des images prises à intervalles réguliers, l'instant de chacune est écrit juste avant)" : 'une photo'} de la Galerie de ${prenom}, un créateur de contenu qui filme son quotidien.`,
     "Cette description sert à retrouver ce fichier plus tard, quand un script demande un plan : sois concret et précis sur ce qu'on voit vraiment, n'invente rien.",
   ];
+  if (fiche.type === 'ecran') l.push(`C'est un enregistrement de l'écran de son ordinateur : dis ce qui est affiché (le site ou l'appli, ce qu'il fait défiler ou ouvre, les textes lisibles, les noms de comptes).`);
+  if (fiche.type === 'face') l.push(`${prenom} y parle face caméra : décris où il est, comment il est cadré et habillé, ce qu'on voit derrière lui.`);
+  if (fiche.type === 'b-roll' && fiche.type_raison === 'ecran_telephone') l.push("C'est un enregistrement de l'écran de son téléphone : dis ce qui est affiché (l'appli, ce qui défile, les textes lisibles, les noms de comptes, le genre de vidéos ou de personnes qu'on voit passer).");
+  const entendu = String(fiche.parole?.debut || '').replace(/\s+/g, ' ').trim();
+  if (video && entendu) l.push(`Ce qu'on entend au début (transcrit, pour t'aider à comprendre ; ne le recopie pas, décris ce qu'on voit) : « ${entendu.slice(0, 300)} ».`);
   if (fiche.origine?.genre === 'tournage' && fiche.origine.ligne) {
     l.push(`Il a été filmé pour cette ligne d'un plan de tournage : « ${fiche.origine.ligne} ». Décris ce que tu vois, même si ça ne correspond pas à cette ligne.`);
   }
@@ -343,7 +364,10 @@ export class Galerie {
 
   // Ajoute un fichier : il est DÉPLACÉ dans GALERIE/fichiers/ (déplacer: true) ou copié. Vignettes faites ici.
   // infos : { type, nom_origine, date, duree_s, orientation, origine }. Renvoie la fiche.
-  ajouter(source, infos, { copier = false, media = null, vignettes = null } = {}) {
+  // preparer(fiche) : la complète avant sa première écriture (type choisi, analyse à faire). Écrite en deux fois, le
+  // serveur lisait entre les deux un b-roll provisoire sans analyse et mettait sa description en file (06/12/2026 :
+  // 10 faces caméra et écrans décrits avec la consigne d'une photo, refusés).
+  ajouter(source, infos, { copier = false, media = null, vignettes = null, preparer = null } = {}) {
     return this.sousVerrou(() => {
       // Le même fichier envoyé deux fois (AirDrop refait, deux « Ajouter ») : il n'entre qu'une fois, la fiche qui
       // existe sert (même taille, même contenu octet par octet). Le doublon ne reste pas où il était (sauf copie).
@@ -385,6 +409,7 @@ export class Galerie {
         vignettes: vigs, description: null, description_erreur: null, utilisations: [],
         ...(infos.type === 'son' ? { son: { nom: nomDeSon(infos.nom_origine || source), genre: genreSonPropose(infos.duree_s), par: 'studio' } } : {}),
       };
+      if (preparer) preparer(f);
       this.ecrireFiche(f);
       media?.noter({ op: 'galerie_ajout', id, fichier: dest, vignettes: vigs.map((v) => path.join(this.racine, v)) });
       return f;
@@ -1114,4 +1139,90 @@ export function chercherSons(sons, q) {
     if (score > 0) r.push({ ...s, score: Math.round((score / cherches.length) * 100) / 100 });
   }
   return r.sort((a, b) => b.score - a.score || String(b.ajoute_le).localeCompare(String(a.ajoute_le)));
+}
+
+// ---------------------------------------------------------------- chercher avec les mots du client (06/12/2026)
+
+// Le client nomme un plan par ce qu'il y voit (« le scroll insta avec que des coachs ») ou par ce qu'on y entend (un
+// début de phrase transcrite, en capitales, avec ses fautes de frappe) : on le retrouve sans qu'il retape un titre exact.
+// Lu dans la description, le titre, ce qui a été transcrit, le nom du fichier, la ligne du plan de tournage ; sans
+// accents, sans casse, au pluriel comme au singulier, avec quelques synonymes du quotidien. Aucun modèle : pur calcul.
+const VIDES_RECHERCHE = new Set(('le la les l un une des de du d et en a au aux ce cet cette ces se sa son ses ma mon mes ta ton tes '
+  + 'il elle on je j tu t y est c ca qui que qu avec dans sur pour par pas ne n ou plan video videos fichier galerie celui celle '
+  + 'ceux truc moi toi lui leur leurs nous vous me m te s tout tous toute toutes').split(' '));
+const SYNONYMES = [
+  ['scroll', 'scrolle', 'scroller', 'scrolling', 'defile', 'defiler', 'defilement', 'fil', 'feed'],
+  ['insta', 'instagram', 'ig', 'reel', 'reels'],
+  ['coach', 'coachs', 'coaches', 'coaching'],
+  ['ecran', 'screen', 'capture', 'enregistrement', 'screenrecording'],
+  ['telephone', 'iphone', 'portable', 'smartphone', 'mobile', 'tel'],
+  ['ordi', 'ordinateur', 'mac', 'macbook', 'bureau'],
+  ['salle', 'gym', 'muscu', 'musculation'],
+  ['face', 'facecam', 'camera', 'selfie'],
+  ['retour', 'feedback', 'bilan'],
+  ['client', 'clients', 'eleve', 'eleves'],
+];
+const racineMot = (m) => (m.length > 3 ? m.replace(/(?:es|s|x)$/, '') : m);
+export const motsNormalises = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ')
+  .toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const SYN = new Map();
+for (const g of SYNONYMES) { const r = g.map(racineMot); for (const m of r) SYN.set(m, new Set([...(SYN.get(m) || []), ...r])); }
+
+// Le texte où chercher, champ par champ (le champ trouvé est dit dans la réponse).
+export function champsRecherche(f) {
+  const d = f.description || {};
+  const nom = String(f.nom_origine || '').replace(/\.[A-Za-z0-9]{2,5}$/, '');
+  const quoi = f.type === 'face' ? 'face camera' : f.type === 'ecran' ? 'ecran ordinateur enregistrement'
+    : f.type === 'photo' ? 'photo' : f.type === 'son' ? 'son' : `b-roll${f.type_raison === 'ecran_telephone' ? ' ecran telephone enregistrement' : ''}`;
+  return {
+    titre: [d.titre, f.titre_auto, f.son?.nom].filter(Boolean).join(' '),
+    description: [d.ce_qu_on_voit, d.action, d.lieu, d.cadrage, ...(d.mots_cles || [])].filter(Boolean).join(' '),
+    entendu: f.parole?.debut || '',
+    plan: [f.origine?.ligne, ...(f.origine?.phrases || []), f.origine?.vu].filter(Boolean).join(' '),
+    fichier: `${nom} ${quoi} ${f.son?.genre || ''}`,
+  };
+}
+
+// Les fichiers qui répondent à la recherche q, le meilleur d'abord : { f, score (0 à 2), trouve: [champs], mots: [mots
+// trouvés] }. score : la part des mots cherchés trouvés (1 = tous), plus jusqu'à 1 quand une suite de mots se lit telle
+// quelle (une phrase entendue). min : score minimal gardé.
+export function chercherGalerie(fichiers, q, { min = 0.5, max = 10 } = {}) {
+  const tous = motsNormalises(q);
+  const cherches = [...new Set(tous.filter((m) => !VIDES_RECHERCHE.has(m)).map(racineMot))];
+  if (!cherches.length && tous.length < 2) return [];
+  const r = [];
+  for (const f of fichiers) {
+    const champs = champsRecherche(f);
+    const parChamp = Object.entries(champs).map(([k, t]) => [k, motsNormalises(t)]);
+    const racines = new Map();
+    for (const [k, ms] of parChamp) for (const m of ms) { const x = racineMot(m); if (!racines.has(x)) racines.set(x, k); }
+    let points = 0;
+    const trouve = new Set(), mots = [];
+    for (const c of cherches) {
+      const memes = SYN.get(c) || new Set([c]);
+      let k = [...memes].map((m) => racines.get(m)).find(Boolean);
+      let p = k ? 1 : 0;
+      if (!k && c.length >= 3) {
+        for (const [x, champ] of racines) {
+          if ((x.startsWith(c) && x.length > c.length) || (c.length >= 5 && x.length >= 4 && c.startsWith(x))) { k = champ; p = 0.7; break; }
+        }
+      }
+      if (k) { points += p; trouve.add(k); mots.push(c); }
+    }
+    let score = cherches.length ? points / cherches.length : 0;
+    // Une suite de mots lue telle quelle (une phrase entendue ou un titre recopié) : les paires de mots qui se suivent.
+    if (tous.length >= 3) {
+      const paires = (ms) => new Set(ms.slice(1).map((m, i) => `${ms[i]} ${m}`));
+      const voulues = [...paires(tous)];
+      let meilleur = 0, ou = null;
+      for (const [k, ms] of parChamp) {
+        const ont = paires(ms);
+        const n = voulues.filter((x) => ont.has(x)).length / voulues.length;
+        if (n > meilleur) { meilleur = n; ou = k; }
+      }
+      if (meilleur >= 0.3) { score += meilleur; trouve.add(ou); }
+    }
+    if (score >= min) r.push({ f, score: Math.round(score * 100) / 100, trouve: [...trouve], mots });
+  }
+  return r.sort((a, b) => b.score - a.score || String(b.f.ajoute_le || '').localeCompare(String(a.f.ajoute_le || ''))).slice(0, max);
 }
