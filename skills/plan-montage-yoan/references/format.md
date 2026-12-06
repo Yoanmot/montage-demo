@@ -110,3 +110,10 @@ Même format de plan. Ce qui change : pas de `hook`, `cta`, `demi_ecran`, `mot_d
 `sobre`. Positions en px de 1920 x 1080 : sous-titres en bas (bloc de x 260 à 1660, bas à y 984), plein écran centré
 (lignes de 1400 px à 110 px : 18 caractères par ligne environ) ; une animation sur mesure prend toute la page 1920 x 1080.
 
+
+## Coupes franches et plans filmés en plus (lot B1, 2026-12-06)
+- `"coupes": "franches"` dans l'en-tête : ses coupes restent visibles, voulues (montage simple qu'il demande) ; aucun
+  geste n'est exigé dessus et la densité n'a plus de plancher. Seulement s'il le demande ; sans ce réglage, chaque coupe
+  doit être cachée.
+- Un plan filmé en plus posé par la brique `b-roll` cache les coupes qu'il couvre : écris `b-roll.json` avant
+  `valider` (sinon ces coupes sont refusées). Un `b-roll.json` pas encore posable est signalé (`AVERTISSEMENT`).

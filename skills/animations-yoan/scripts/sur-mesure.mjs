@@ -49,7 +49,19 @@ print(os.environ.get("STYLE_VIDEO", ""))`;
 export const M = await import(path.join(ICI, '..', 'moteur', 'executeur', 'calques', 'index.mjs'));
 // La montée du bas en peu d'images par seconde : le geste validé chez Romain, lu à sa source (bibliotheque/commun.mjs) :
 // 40 px, 0,4 s, 12 i/s, sortie cubique, de transparent à plein. monteeSaccade(sel, t) = le code GSAP pour un élément.
-const { monteeAccentJs } = await import(path.join(ICI, '..', '..', 'animations', 'bibliotheque', 'commun.mjs'));
+// STYLE_VIDEO désigne ici un style-video.json écrit pour le moteur de Yoan (clés de moteur/style/style.json :
+// sousTitres, polices...), que commun.mjs de Romain ne sait pas lire (il refuse ces clés : STYLE_VIDEO_CLE_INCONNUE,
+// 2026-12-05) : il est chargé sans, le temps de son import ; le style de la vidéo reste appliqué aux briques de Yoan.
+async function communRomain() {
+  const sv = process.env.STYLE_VIDEO;
+  delete process.env.STYLE_VIDEO;
+  try {
+    return await import(path.join(ICI, '..', '..', 'animations', 'bibliotheque', 'commun.mjs'));
+  } finally {
+    if (sv !== undefined) process.env.STYLE_VIDEO = sv;
+  }
+}
+const { monteeAccentJs } = await communRomain();
 export const monteeSaccade = monteeAccentJs;
 
 // Texte plein écran (ou bloc) qui monte du bas en saccade, mot par mot, sur la voix. lignes : [[[MOT, t, doré?], ...], ...],

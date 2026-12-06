@@ -107,6 +107,14 @@ coupes franches et refuse ce qui est dessiné pour le 9:16 : hook, CTA, demi-éc
 motion. Une animation sur mesure se dessine sur la page du montage : `scripts/sur-mesure.mjs` lit le format du
 dossier de montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur`).
 
+## Un son propre au reel, généré (ElevenLabs)
+Quand il veut un son que sa bibliothèque n'a pas, ou trouve ceux du style trop feutrés sur une animation :
+`python3 scripts/effet-sonore.py "<ce qu'on entend, en anglais>" <dossier> <nom> [--duree 1]` écrit
+`<dossier>/sons/<nom>.wav` (`PRÊT son=...`), puis pose-le dans le plan comme un son propre au reel (la ligne donnée par
+l'outil : `fichier`, `sousVoix`, `a`) et relance `yoan.py sons`. Une description précise et sèche (« a single dry card
+slap on a wooden table, no reverb ») ; la même description ne recoûte rien (`CACHE`). `CLE_MANQUANTE` : dis-lui en une
+phrase que la clé des sons n'est pas posée dans le studio, et prends un son de sa bibliothèque en attendant.
+
 ## Les erreurs
 - `PLAN_REFUSÉ` / `FAUTE ...` : le plan est faux, corrige-le (skill plan-montage-yoan).
 - `MESURE_IMPOSSIBLE` : personne n'est vu à l'image d'un mot derrière la tête ou du CTA : déplace le geste.
@@ -115,4 +123,5 @@ dossier de montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur
 
 ## Dépendances
 Python 3 (numpy, scipy, Pillow, pyobjc Vision), Node 20+, ffmpeg 7+, la bibliothèque du style `yoan` du skill
-`animations` (sons avec leur fiche d'attaque, Satoshi posée à l'installation, GSAP). Rien ne part sur un serveur.
+`animations` (sons avec leur fiche d'attaque, Satoshi posée à l'installation, GSAP). Rien ne part sur un serveur, sauf
+la description d'un son généré par `effet-sonore.py` (ElevenLabs).

@@ -206,6 +206,9 @@ def constantes(node, biblio, w=None):
     C = json.loads(r.stdout)
     if w is not None:
         etalonnage_video(C, w)
+        vx = voix_video(w)
+        if vx:   # effet sur sa voix (clé « voix » de style-video.json) : absent sans ce réglage, rien ne change
+            C["VOIX_EFFET"] = vx
         if FORMAT == "youtube":
             C["ETALONNAGE"] = vignette_centree(C["ETALONNAGE"])
         if ecran_partage(w):
@@ -243,9 +246,9 @@ def lit_style_video(w):
         echec(3, f"STYLE_VIDEO_ILLISIBLE : {p} ({e})")
     if not isinstance(d, dict):
         echec(3, f"STYLE_VIDEO_ILLISIBLE : {p} (un objet JSON attendu)")
-    inconnues = [k for k in d if k not in ("pourquoi", "etalonnage", "etalonnage_en_plus", "style") and not k.startswith("_")]
+    inconnues = [k for k in d if k not in ("pourquoi", "etalonnage", "etalonnage_en_plus", "style", "voix") and not k.startswith("_")]
     if inconnues:
-        echec(3, f"STYLE_VIDEO_CLE_INCONNUE {', '.join(inconnues)} dans {p} (clés : pourquoi, etalonnage, etalonnage_en_plus, style)")
+        echec(3, f"STYLE_VIDEO_CLE_INCONNUE {', '.join(inconnues)} dans {p} (clés : pourquoi, etalonnage, etalonnage_en_plus, style, voix)")
     return d
 
 
@@ -264,6 +267,81 @@ def etalonnage_video(C, w):
         essaie_etalonnage(C["ETALONNAGE"], Path(w) / STYLE_VIDEO)
         C["ETALONNAGE_STYLE"] = base
     return C
+
+
+# Effet sur sa voix (2026-12-06 : voix aiguë de « POV : ChatGPT... », « voix dans ma tête » de « C'est dommage... »,
+# faits jusque-là par des scripts maison qui retouchaient filtre.txt après chaque compilation). style-video.json :
+#   "voix": { "effet": "aigue" | "tete", "debut": s?, "fin": s? }   (ou une liste de ces passages ; « filtre » : une
+#   chaîne de filtres audio ffmpeg à la place d'un effet nommé). debut et fin en secondes de la vidéo coupée ; sans eux,
+# toute la vidéo. Appliqué dans voix_coupee, donc pareil dans l'aperçu, le rendu et l'écoute ; la durée ne change pas.
+EFFETS_VOIX = {
+    # voix d'hélium : +8 demi-tons environ, même durée, léger chevrotement (version validée par Yoan le 05/12). Le filtre
+    # vibrato de ffmpeg sort parfois des valeurs folles sur ses 5 premières ms (mémoire pas encore remplie : 1 fois sur
+    # 10, la sonie mesurée devenait fausse) : 20 ms de silence devant, retirées après lui.
+    "aigue": (f"asetrate={round(SR * 1.62)},aresample={SR},atempo={1 / 1.62:.5f},highpass=f=120,"
+              f"adelay=delays=20:all=1,vibrato=f=6.5:d=0.18,atrim=start_sample={SR // 50},asetpts=PTS-STARTPTS"),
+    # « voix dans ma tête » : plus proche et feutrée, double écho court et une queue (version du 01/12)
+    "tete": "highpass=f=120,lowpass=f=6000,aecho=0.9:0.85:60|120:0.22|0.11,aecho=0.9:0.8:320:0.12",
+}
+
+
+def voix_video(w):
+    """Les passages de la clé « voix » de style-video.json : [[debut, fin ou None, chaîne ffmpeg]], triés ; [] sans."""
+    d = lit_style_video(w)
+    v = (d or {}).get("voix")
+    if not v:
+        return []
+    source = Path(w) / STYLE_VIDEO
+    faux = lambda m: echec(3, f"STYLE_VIDEO_VOIX_FAUSSE : {source} : {m}")
+    out = []
+    for x in (v if isinstance(v, list) else [v]):
+        if not isinstance(x, dict):
+            faux("« voix » = {\"effet\": ..., \"debut\"?: s, \"fin\"?: s} ou une liste de passages")
+        inconnues = sorted(set(x) - {"effet", "filtre", "debut", "fin", "pourquoi"})
+        if inconnues:
+            faux(f"clés inconnues {', '.join(inconnues)} (effet ou filtre, debut, fin)")
+        if ("effet" in x) == ("filtre" in x):
+            faux(f"un « effet » ({', '.join(EFFETS_VOIX)}) ou un « filtre » (chaîne ffmpeg), un seul")
+        if "effet" in x and x["effet"] not in EFFETS_VOIX:
+            faux(f"effet « {x['effet']} » inconnu ({', '.join(EFFETS_VOIX)}, ou « filtre »)")
+        chaine = EFFETS_VOIX[x["effet"]] if "effet" in x else str(x["filtre"]).strip()
+        a, b = x.get("debut", 0), x.get("fin")
+        if not isinstance(a, (int, float)) or a < 0 or (b is not None and (not isinstance(b, (int, float)) or b <= a)):
+            faux("« debut » et « fin » en secondes de la vidéo coupée, debut avant fin")
+        out.append([float(a), None if b is None else float(b), chaine])
+    out.sort(key=lambda p: p[0])
+    for p, q in zip(out, out[1:]):
+        if p[1] is None or q[0] < p[1]:
+            faux("deux passages se chevauchent")
+    ff = trouve_ffmpeg()
+    for c in {c for _, _, c in out}:
+        r = subprocess.run([ff, "-v", "error", "-f", "lavfi", "-i", f"sine=f=220:r={SR}:d=0.5", "-af",
+                            f"aformat=channel_layouts=mono,{c}", "-f", "null", "-"], capture_output=True, text=True)
+        if r.returncode != 0:
+            faux(f"ffmpeg refuse l'effet « {c} » : {r.stderr.strip()[-300:]}")
+    return out
+
+
+def graphe_voix(passages, entree, sortie):
+    """Graphe ffmpeg : la voix [entree] (mono, SR) avec l'effet sur chaque passage, en [sortie]. Les morceaux sans effet
+    passent tels quels ; un effet qui change la vitesse (aigue) rend la même durée."""
+    coupes = []   # (debut, fin, chaine ou None) qui couvrent toute la voix
+    t = 0.0
+    for a, b, c in passages:
+        if a > t + 1e-6:
+            coupes.append((t, a, None))
+        coupes.append((a, b, c)); t = b if b is not None else float("inf")
+    if t != float("inf"):
+        coupes.append((t, None, None))
+    n = len(coupes)
+    if n == 1:
+        return f"[{entree}]{coupes[0][2]}[{sortie}]"
+    lignes = [f"[{entree}]asplit={n}" + "".join(f"[vx{k}]" for k in range(n))]
+    for k, (a, b, c) in enumerate(coupes):
+        bornes = f"start={a:.6f}" + (f":end={b:.6f}" if b is not None else "")
+        lignes.append(f"[vx{k}]atrim={bornes},asetpts=PTS-STARTPTS" + (f",{c}" if c else "") + f"[vy{k}]")
+    lignes.append("".join(f"[vy{k}]" for k in range(n)) + f"concat=n={n}:v=0:a=1[{sortie}]")
+    return ";\n".join(lignes)
 
 
 def essaie_etalonnage(chaine, source):
@@ -804,8 +882,14 @@ def voix_coupee(ff, w, info, total, C, cache):
     gp = Path(cache) / "voix-graphe.txt"
     video = video_de(w, info)
 
+    vx = C.get("VOIX_EFFET")
+
     def voix(chaine, sortie):
-        gp.write_text(filtre + ";\n[v]nullsink;\n[a]aresample=48000,aformat=channel_layouts=mono," + chaine + "[ao]")
+        if vx:   # effet sur sa voix avant la sonie (la normalisation mesure la voix telle qu'on l'entendra)
+            gp.write_text(filtre + ";\n[v]nullsink;\n[a]aresample=48000,aformat=channel_layouts=mono[vm];\n"
+                          + graphe_voix(vx, "vm", "ve") + ";\n[ve]" + chaine + "[ao]")
+        else:
+            gp.write_text(filtre + ";\n[v]nullsink;\n[a]aresample=48000,aformat=channel_layouts=mono," + chaine + "[ao]")
         return subprocess.run([ff, "-nostdin", "-hide_banner", "-nostats", "-i", str(video), "-/filter_complex", str(gp),
                                "-map", "[ao]", *sortie], capture_output=True, cwd=w)
 

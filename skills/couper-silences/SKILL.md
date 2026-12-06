@@ -64,6 +64,13 @@ Les coupes sont prêtes. Rends la main à l'agent monteur : la brique rendu fabr
 ### Réglages possibles (à proposer quand il a vu la vidéo)
 - **le rythme** : `compiler "<dossier>" normal` (plus aéré), `serre` (par défaut), `tres-serre` (plus nerveux) ;
 - **une prise précise** : « garde plutôt la 2e prise de telle phrase » se règle dans `cuts.json`, puis `compiler`.
+- **une seule prise, rien coupé dedans** (« coupe seulement le début et la fin ») : `cuts.json` =
+  `{"une_prise": true}` (facultatif : `"debut"` et `"fin"`, numéros du premier et du dernier mot gardés ; sinon le
+  premier et le dernier mot dit), puis `compiler` : tout est gardé d'un bloc, blancs compris, sans passer par le serveur.
+- **la fin coupée trop court** (le dernier mot ou le CTA mangé) : `"fin_marge": 0.45` dans `cuts.json` (secondes
+  gardées après le dernier mot, de 0 à 2 ; jamais au-delà de la vidéo ni sur un mot coupé), puis `compiler`. Le client
+  peut avoir sa marge par défaut (`couper_fin_marge_s` de son fichier client) ; `compiler` dit « Fin : ... s gardées en
+  plus » quand elle s'applique.
 Ensuite, le monteur refait la vidéo (brique rendu). Rien de tout ça ne renvoie la vidéo au serveur ni ne consomme de crédit.
 
 ### Plusieurs rushs pour une seule vidéo (vlog en plusieurs prises)

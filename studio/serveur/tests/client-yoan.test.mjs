@@ -41,7 +41,7 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).filter((k) => k !== "appareil").sort();
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
-  assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "declinaisons", "ecran_partage", "formats", "galerie_analyse", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
+  assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "couper_fin_marge_s", "declinaisons", "ecran_partage", "formats", "galerie_analyse", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
     "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "regle_3_videos", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.
   assert.deepEqual(r.veille_comptes, { fichier: "veille/comptes.json" });
@@ -73,6 +73,8 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual([r.reutiliser_brolls, y.reutiliser_brolls], [true, true]);
   // La règle des 3 vidéos (06/12) : supprimée chez Yoan (« c'est moi qui choisis depuis la Galerie ») ; Romain comme avant.
   assert.deepEqual([r.regle_3_videos, y.regle_3_videos], [true, false]);
+  // Marge de fin des coupes (06/12, couper-silences) : 0,45 s après le dernier mot chez Yoan ; Romain comme avant (0).
+  assert.deepEqual([r.couper_fin_marge_s, y.couper_fin_marge_s], [0, 0.45]);
   // Les sons dans la Galerie, pour le montage (30/11) : chez Yoan seulement.
   assert.deepEqual([r.galerie_sons, y.galerie_sons], [true, true]);
   // Actions directes (30/11) : un clic mécanique enregistré tout de suite, envoyé en fond ; chez Yoan seulement.
