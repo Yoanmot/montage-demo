@@ -40,7 +40,7 @@ Dans les `params` d'un gabarit, un instant s'écrit `{"@": "ancre"}`.
 | `motion` | `gabarit`, `support`: `plein` \| `camera`, `de`, `a`, `params` |
 | `sur_mesure` | `calque`: `"calques/<id>"` (écrit avant, skill animations-yoan), `de`, `a`, `plein`? (faisceaux aux deux bouts), `perforer`? (derrière la tête) |
 | `faisceau` | `a` (une coupe à cacher, ou une transition) |
-| `cta` | `support`: `camera` \| `fond`, `mot` (le mot-clé dit, en MAJUSCULES), `consigne` (« COMMENTE »), `bas` (« ET JE T'AIDE EN DM »), `quand`: `{"consigne": ancre, "mot": ancre, "bas": ancre, "faisceau"?: ancre (fond)}`, `jusqua` (`@fin`) |
+| `cta` | `support`: `camera` \| `fond`, `mot` (en MAJUSCULES : le `mot` de la ressource reliée s'il existe, posé seul par la validation, sinon le mot-clé dit), `consigne` (« COMMENTE »), `bas` (« ET JE T'AIDE EN DM »), `quand`: `{"consigne": ancre, "mot": ancre, "bas": ancre, "faisceau"?: ancre (fond)}`, `jusqua` (`@fin`) |
 | `son` | `son`: `iphone-message` \| `notification` \| `whoosh-blow` \| `glisse` \| `shimmer` (par défaut, règles section 8) ; `whoosh` \| `clic` \| `pop` \| `curseur` (seulement s'il les demande) ; `tic` \| `cta` \| `cta_lignes`, `a` ; ou `fichier` (son propre au reel : chemin relatif au dossier de montage, ou chemin complet d'un son de sa Galerie, ligne `CHEMIN` de `poser`) + `sousVoix` (dB sous la voix, 20 pour un bruitage) ; un `fichier` peut aller hors d'une animation |
 
 Déduits seuls (ne pas les écrire) : un faisceau et son flash à chaque bout d'un plein écran, d'un `motion` plein, d'un
