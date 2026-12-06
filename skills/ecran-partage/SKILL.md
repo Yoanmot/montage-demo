@@ -65,6 +65,17 @@ la caméra (sa dernière image reste figée : dis-le-lui si un passage gardé to
 `ecran_partage.py image "<nom>-montage" <instant en s de la vidéo de la caméra> <sortie.png>` : une image composée,
 sans coupes ni animations. La planche du rendu montre la vidéo composée avec tout le reste.
 
+## Caméra en bas, écran en haut
+Quand il le demande (« la cam en bas et le screen en haut », ou le montage simple : `yoan.py simple` le pose seul) :
+`preparer ... --camera bas` (au premier calage), ou sur un écran partagé déjà calé :
+```
+STUDIO_CLIENT=yoan /usr/bin/python3 "<dossier de ce skill>/scripts/ecran_partage.py" disposition "<nom>-montage" bas
+```
+(`haut` pour revenir ; la synchro et les cadres ne bougent pas). `ecran-partage.json` note `camera_position`. L'aperçu,
+la planche, le rendu final et la mesure de la tête composent l'écran en haut et la caméra en bas : plus aucun lanceur à
+écrire. Les sous-titres se posent en haut de sa caméra, au-dessus de sa tête (y 995, rendu validé de « Ce coach allait
+embaucher quelqu'un »), le hook secondaire sur la jointure. Après un changement : animations, sous-titres, aperçu.
+
 ## Retouches
 « Recadre-moi plus haut / plus serré » : le cadre de la caméra est dans `ecran-partage.json` (`camera` : x, y,
 largeur, hauteur en px de la vidéo de la caméra, rapport 9:8). Change-le à la main, puis refais les animations (la

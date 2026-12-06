@@ -14,6 +14,10 @@ la traduit en couches du moteur de Romain, que les briques partagées posent ens
                               mesure ; mesures de la tête par Apple Vision quand le geste en dépend
   yoan.py sons    <dossier>   sons.json : flash de chaque faisceau, CTA et ses lignes, effets du motion du plan, sons
                               propres au reel ; musique de l'ambiance du plan (piste préparée une fois, sous la voix)
+  yoan.py simple  <dossier> [--ecran <enregistrement>]
+                              montage simple (« juste les cuts, captions classiques ») : sous-titres classiques dans
+                              style-video.json, plan à coupes franches sans geste, écran partagé caméra en bas si un
+                              enregistrement d'écran est là
 
 Toutes les valeurs de style viennent de moteur/style/style.json (copie du style @ia.yoan) ; tous les dessins viennent
 des gestes et gabarits de moteur/ (copie du pipeline de Yoan). Le zoom, le détourage, l'aperçu et le rendu sont ceux du
@@ -442,8 +446,10 @@ class Calques:
                 SC = STYLE["hook"]["secondaire"]; v = SC["variante"]
                 dore = next(x for l in lignes for x in l if x[2])
                 t_sec = round(lignes[-1][-1][1] + SC["apresTitre"], 3) if v == "apres" else 0.0 if v == "presente" else SC["entree"]["t"]
+                natif = SC.get("forme", "neon") == "instagram"   # texte natif d'Instagram (défaut depuis le 2026-12-06)
                 self.calque("hook-secondaire", 0.0, e["a"], [dict(k="hookSecondaire", lignes=e["secondaire"], t=t_sec, fin=None, variante=v,
-                                                                  tAllume=dore[1])], "devant", 31, geste="hook secondaire")
+                                                                  tAllume=dore[1])], "devant", 31, ["inter"] if natif else ["satoshi"],
+                            geste="hook secondaire (texte natif d'Instagram)" if natif else "hook secondaire (néon)")
         # mot derrière la tête (mesures de la tête à son entrée)
         for i, e in enumerate(self.de_type("mot_derriere")):
             w0 = grille(max(0.0, e["de"] - 0.1)); k0 = img(e["de"])
@@ -475,6 +481,16 @@ class Calques:
             ident = src.name if src.parent.resolve() == (self.w / "calques").resolve() else f"sm{i}-{src.name}"
             f, _ = self.calque(ident, e["de"], e["a"], None, "derriere" if e["perforer"] else "devant", 45, geste="sur mesure")
             f["_sur_mesure"] = str(src)
+        # plan filmé dans un téléphone (vidéo de sa Galerie accélérée dans le mockup d'iPhone), sur la caméra floutée ou plein écran
+        for i, e in enumerate(self.de_type("telephone")):
+            plein = e["support"] == "plein"
+            w0 = grille(max(0.0, e["de"] - (0.25 if plein else 0.0))); w1 = min(D, e["a"] + (0.15 if plein else 0.0))
+            clip = preparer_clip(self.w, e, w1 - w0 if not plein else e["a"] - e["de"])
+            p = dict(k="telephone", clip=str(clip), support=e["support"])
+            if plein: p.update(T1=round(e["de"] - w0, 3), T2=round(e["a"] - w0, 3))
+            f, _ = self.calque(f"tel{i}", w0, w1, [p], "devant", 40 if plein else 45, grain=plein,
+                               geste=f"plan filmé dans un téléphone ({'plein écran' if plein else 'sur la caméra'})")
+            if e.get("flou"): f["plan"] = {"flou": dict(STYLE["telephone"]["flou"])}
         # sons demandés par le plan (événements visuels des animations, son propre au reel)
         for e in self.de_type("son"):
             cq = next((f for f in self.fiches if f["debut"] - 1 <= img(e["de"]) <= f["debut"] + f["images"] and f["id"][:2] != "fx"), None)
@@ -529,6 +545,28 @@ class Calques:
         return miens
 
 
+def preparer_clip(w, e, duree):
+    """La vidéo du téléphone, prête à jouer : de « debut » (s) dans le plan de sa Galerie, accélérée « vitesse » fois, coupée
+    à la durée du passage, sans son, 30 i/s, à la taille de l'écran du mockup (une fois, gardée par empreinte dans
+    animations-yoan/telephone/)."""
+    T = STYLE["telephone"]; pos = T["plein" if e["support"] == "plein" else "camera"]
+    k = pos["hauteur"] / T["mockupTaille"][1]
+    hauteur = int(round(T["ecran"][3] * k * 1.5 / 2) * 2)     # 1,5 fois l'écran affiché : net après la mise à l'échelle
+    src = Path(e["video"])
+    cle = hashlib.sha1(json.dumps([str(src), src.stat().st_size, int(src.stat().st_mtime), e["debut"], e["vitesse"], round(duree, 3), hauteur]).encode()).hexdigest()[:12]
+    d = w / "animations-yoan" / "telephone"; d.mkdir(parents=True, exist_ok=True)
+    out = d / f"clip-{cle}.mp4"
+    if out.exists(): return out
+    ff = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    v = e["vitesse"]
+    r = subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-ss", f"{e['debut']:.3f}", "-t", f"{duree * v + 0.2:.3f}", "-i", str(src), "-an",
+                        "-vf", f"setpts=(PTS-STARTPTS)/{v},fps={FPS},scale=-2:{hauteur}:flags=lanczos,format=yuv420p",
+                        "-t", f"{duree + 0.1:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-movflags", "+faststart", str(out)],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not out.exists(): echec(5, f"TÉLÉPHONE_RATÉ : {src.name} illisible ({r.stderr.strip()[-300:]})")
+    return out
+
+
 def suivre_ouverture(w, dc, dy):
     """Le titre derrière la tête suit le dézoom d'ouverture (ouverture.json de la brique zooms) image par image, autour
     du même point fixe, et se pose d'abord sur la tête mesurée à la première image (haut des cheveux au tiers de la
@@ -560,7 +598,7 @@ def cmd_calques(w):
     miens = C.ecrire()
     for c in miens:
         dire(f"   {c['id']:<16} {c['couche']:<8} ordre {c['ordre']:>3}  images {c['debut']}-{c['debut'] + c['images'] - 1}"
-             f"{' (visage poussé)' if c.get('plan') else ''}{', %d son(s)' % len(c['sons_suggeres']) if c['sons_suggeres'] else ''}")
+             f"{' (visage poussé)' if (c.get('plan') or {}).get('decalage_y') else ''}{' (caméra floutée)' if (c.get('plan') or {}).get('flou') else ''}{', %d son(s)' % len(c['sons_suggeres']) if c['sons_suggeres'] else ''}")
     dire(f"PRÊT calques.json : {len(miens)} calque(s) d'animation ; lance maintenant les sous-titres (sous-titres-yoan)")
 
 
@@ -645,6 +683,69 @@ def cmd_regarder(w, temps):
     dire(f"PRÊT {d / 'regard.png'} ({len(ims)} images) : regarde-la avec Read")
 
 
+# Montage simple (2026-12-06, retours de Yoan sur 5 vidéos : « simple », « juste les cuts », « captions classiques ») :
+# les sous-titres de « Ce coach allait embaucher quelqu'un » (minuscules, Inter 800, 4 mots, la ligne entière d'un coup,
+# crochets à l'encre), ni zoom ni animation, coupes franches, et l'écran partagé caméra en bas s'il a filmé son écran.
+SIMPLE_SOUS_TITRES = {
+    "police": "interSousTitres", "casse": "minuscules", "taille": 70, "motsMax": 4, "deuxLignes": None,
+    "entree": {"flou": 0, "duree": 0.06, "montee": 0, "echelle": 1, "mode": "groupe"},
+    "crochets": {"mode": "encre"},
+    "ombre": "0 2px 3px rgba(0,0,0,0.55), 0 2px 14px rgba(0,0,0,0.6)",
+}
+GARDES_SIMPLE = ("sous_titres", "sous_titres_hauteur")
+VIDEOS = (".mov", ".mp4", ".m4v")
+
+
+def cmd_simple(w, ecran=None):
+    """Pose le montage simple d'un coup (réglage unique) ; rien n'est fabriqué. Réglages posés :
+    - style-video.json : les sous-titres classiques (clé style.sousTitres, le reste gardé) ;
+    - plan-montage.json : « montage »: « simple » (repère), « coupes »: « franches » (yoan.py valider laisse les coupes se voir), sous-titres automatiques,
+      aucun geste (un plan existant est gardé à côté : plan-montage.avant-simple.json ; ses sous-titres restent) ;
+    - écran partagé caméra en bas : ecran-partage.json déjà là (disposition bas), ou l'enregistrement donné (--ecran) ou
+      le seul du dossier ecran/ du contenu (preparer --camera bas).
+    Les coupes elles-mêmes (« garder tout sauf le début et la fin ») se règlent dans couper-silences."""
+    sv_f = w / "style-video.json"
+    sv = lit(sv_f, {}) if sv_f.exists() else {}
+    st = sv.setdefault("style", {}).setdefault("sousTitres", {})
+    for k, v in SIMPLE_SOUS_TITRES.items():
+        st[k] = json.loads(json.dumps(v))
+    sv.setdefault("pourquoi", "montage simple demandé par Yoan : juste les coupes, sous-titres classiques")
+    ecrit(sv_f, sv)
+    pf = w / P.PLAN
+    base = {"contrat": "timeline/1", "montage": "simple", "densite": "sobre", "ambiance": None, "coupes": "franches", "elements": []}
+    retires = []
+    if pf.exists():
+        tl = lit(pf)
+        garde = [e for e in tl.get("elements", []) if e.get("type") in GARDES_SIMPLE]
+        retires = [e.get("type", "?") for e in tl.get("elements", []) if e.get("type") not in GARDES_SIMPLE]
+        if retires: shutil.copyfile(pf, w / "plan-montage.avant-simple.json")
+        base["elements"] = garde
+        base["ambiance"] = tl.get("ambiance") if isinstance(tl.get("ambiance"), dict) else None   # sa musique à lui reste
+    if not any(e.get("type") == "sous_titres" for e in base["elements"]):
+        base["elements"].append({"type": "sous_titres", "auto": True})
+    ecrit(pf, base)
+    # écran partagé caméra en bas
+    dispo = "caméra seule (pas d'enregistrement d'écran)"
+    if (w / "ecran-partage.json").exists() or ecran is None:
+        if not (w / "ecran-partage.json").exists():
+            dossier_ecran = w.resolve().parent.parent / "ecran"
+            vus = sorted(x for x in dossier_ecran.glob("*") if x.suffix.lower() in VIDEOS) if dossier_ecran.is_dir() else []
+            if len(vus) == 1: ecran = vus[0]
+            elif len(vus) > 1: dire(f"AVERTISSEMENT {len(vus)} enregistrements d'écran dans {dossier_ecran} : relance avec --ecran <celui de ce tournage>")
+    if (w / "ecran-partage.json").exists() or ecran is not None:
+        EP = module_ecran_partage()
+        try:
+            if (w / "ecran-partage.json").exists() and ecran is None: EP.disposition(w, "bas")
+            else: EP.preparer(w, ecran, None, "bas")
+        except EP.Refus as e:
+            echec(e.sortie, e.message)
+        dispo = "écran partagé, écran en haut et caméra en bas"
+    if retires: dire(f"   plan précédent gardé dans plan-montage.avant-simple.json ; retirés : {', '.join(retires)}")
+    dire("   coupes : dans couper-silences, garde tout sauf le début et la fin s'il le demande (une prise)")
+    dire(f"PRÊT montage simple : sous-titres classiques, coupes franches, aucun zoom ni animation, {dispo} ; "
+         "lance « valider », puis « calques », les sous-titres et l'aperçu (pas de zooms)")
+
+
 def regler_style(w):
     """Style de CETTE vidéo appliqué (style-video.json ; en YouTube, format.json et la clé « youtube » du style d'abord),
     puis la définition de l'image qui en découle (W, H : 1080 x 1920, ou 1920 x 1080 en YouTube)."""
@@ -661,6 +762,14 @@ def main():
         except P.PlanFaux as e:
             echec(3, str(e))
         return cmd_regarder(w, sys.argv[3:])
+    if len(sys.argv) >= 3 and sys.argv[1] == "simple":
+        w = P.dossier_de(sys.argv[2])
+        if not (w / "words.cut.json").exists(): echec(2, f"DOSSIER_INCONNU : {w} (couper-silences d'abord)")
+        a = sys.argv[3:]; ecran = None
+        if "--ecran" in a:
+            i = a.index("--ecran"); ecran = Path(a[i + 1]).expanduser() if i + 1 < len(a) else None
+            if ecran is None or not ecran.is_file(): echec(2, f"ECRAN_INTROUVABLE : {ecran}")
+        return cmd_simple(w, ecran)
     if len(sys.argv) < 3 or sys.argv[1] not in ("texte", "valider", "zooms", "calques", "sons"):
         echec(2, __doc__)
     w = P.dossier_de(sys.argv[2])

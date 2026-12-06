@@ -10,11 +10,13 @@
 //   { k: 'hookSecondaire', lignes, t, fin, variante, tAllume }
 //   { k: 'motDerriere', mot, t, hautCheveux, xCentre }     { k: 'broll', duree, instants }
 //   { k: 'cta', ...options de cta() }                      { k: 'gabarit', gab, plein?: { T1, T2 } }
+//   { k: 'telephone', clip, support: 'camera'|'plein', T1?, T2? }
 // gab = { gabarit: 'liste-cascade', params: {...} } ; un objet { gabarit, params } dans les params devient une part.
 import fs from 'node:fs';
 import { page, ecrireCalque, groupes, sousTitres, faisceaux, pleinEcranMots, demiEcran, champChat, hookTitre, etiquetteHook,
   motDerriere, broll, visuelDossier, cta, pleinEcran, champSaisie, reglePin, objetSignature, demiEcranGabarit, panneau, listeCascade,
-  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite } from '../calques/index.mjs';
+  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite,
+  telephone } from '../calques/index.mjs';
 import path from 'node:path';
 
 const GABARITS = {
@@ -57,6 +59,10 @@ function part(x, D) {
     case 'gabarit': {
       const g = gabarit(x.gab);
       return x.plein ? { ...pleinEcran('pf', x.plein.T1, x.plein.T2, g), fichiers: g.fichiers } : g;
+    }
+    case 'telephone': {   // plan filmé dans un téléphone, sur la caméra floutée ou sur le fond plein écran
+      const tp = telephone('t', { duree: D, clip: x.clip, support: x.support, T1: x.T1, T2: x.T2 });
+      return x.support === 'plein' ? { ...pleinEcran('pf', x.T1, x.T2, tp), fichiers: tp.fichiers } : tp;
     }
     default: throw new Error(`part inconnue : ${x.k}`);
   }

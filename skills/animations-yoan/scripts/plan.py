@@ -326,9 +326,18 @@ def contraintes_youtube(res):
 
 
 # ------------------------------------------------------------------------------------------------ écran partagé
+CAMERA_EN_BAS = False   # écran partagé avec la caméra en bas (ecran-partage.json, camera_position « bas »)
+
+
 def ecran_partage(w):
-    """Format écran partagé : sa caméra en haut, son écran en bas (brique ecran-partage, ecran-partage.json)."""
-    return (Path(w) / "ecran-partage.json").exists()
+    """Format écran partagé : sa caméra en haut et son écran en bas, ou l'inverse (brique ecran-partage, ecran-partage.json,
+    camera_position)."""
+    global CAMERA_EN_BAS
+    f = Path(w) / "ecran-partage.json"
+    if not f.exists(): return False
+    try: CAMERA_EN_BAS = json.loads(f.read_text(encoding="utf-8")).get("camera_position") == "bas"
+    except Exception: CAMERA_EN_BAS = False
+    return True
 
 
 def contraintes_ecran_partage(res):
@@ -341,7 +350,8 @@ def contraintes_ecran_partage(res):
         elif r["type"] == "demi_ecran":
             fautes.append(f"{r['_nom']} : pas de demi-écran en écran partagé (la moitié basse est déjà son écran) ; enlève-le")
         elif r["type"] == "motion" and r.get("support") == "camera":
-            avert.append(f"{r['_nom']} : en écran partagé, un geste sur la caméra se pose dans la moitié haute (y sous 900), "
+            moitie = "basse (y au-dessus de 1020)" if CAMERA_EN_BAS else "haute (y sous 900)"
+            avert.append(f"{r['_nom']} : en écran partagé, un geste sur la caméra se pose dans la moitié {moitie}, "
                          "jamais sur son écran")
     return fautes, avert
 

@@ -183,7 +183,8 @@ export function groupes(mots, specs, fin) {
       ms.push([w, m.t, kw.length > 1 ? dansExpr : w === k, opt.crochets ?? true, dansExpr ? j - e0 : undefined, dansExpr ? kw.length : undefined]);
       j++;
     }));
-    out.push({ start: +(ms[0][1] - STS.debutAvantMot).toFixed(3), mots: ms, finMot: mots[i - 1].fin, accent: opt.accent, expression: kw.length > 1 });
+    out.push({ start: +(ms[0][1] - STS.debutAvantMot).toFixed(3), mots: ms, finMot: mots[i - 1].fin, accent: opt.accent, expression: kw.length > 1,
+      ...(opt.top != null ? { top: opt.top } : {}) });
   });
   if (i !== mots.length) throw new Error(`${i} mots affichés sur ${mots.length} : ${mots.map((m) => m.w).join(' ')}`);
   out.forEach((g, gi) => { g.end = gi < out.length - 1 ? out[gi + 1].start : Math.min(fin, +(g.finMot + STS.finApresMot).toFixed(3)); });
@@ -247,7 +248,8 @@ export function sousTitres(gs, p = 's', o = {}) {
         + `\n#${id}cr{left:${L}px;right:${R}px;top:${top}px;bottom:${bottom}px;}`;
       exHtml = `<span class="stcr" id="${id}cr">` + ['tl', 'tr', 'bl', 'bd'].map((c) => `<span class="stcoin" id="${id}cr-${c}"><i class="${c} h"></i><i class="${c} v"></i></span>`).join('') + '</span>';
     }
-    html += `  <div class="grp" id="${id}">` + g.mots.map(([w0, , k, cr, xi, xn], wi) => {
+    // hauteur d'un passage (élément sous_titres_hauteur du plan, 2026-12-06) : le groupe se pose ailleurs, même dessin
+    html += `  <div class="grp" id="${id}"${g.top != null ? ` style="top:${g.top}px;bottom:auto"` : ''}>` + g.mots.map(([w0, , k, cr, xi, xn], wi) => {
       if (w0 === '|') return `<span class="saut" id="${id}m${wi}"></span>`;
       if (exHtml && xi !== undefined && cr !== false) {
         const sp = `<span class="m k" id="${id}m${wi}">${xi === xn - 1 ? w0.replace(/[.,;:!?]+$/, '') : w0}</span>`;

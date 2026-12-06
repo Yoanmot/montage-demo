@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encre, boiteCrochets } from '../../briques/encre/encre.mjs';
-import { STYLE, C, F, f3, rgbs, RGB_D, halo, POLICES } from './style.mjs';
-import { fondC, faisceauJs, faisceaux, FAISCEAU, resserreJs, groupes, sousTitres } from './commun.mjs';
+import { STYLE, C, F, f3, rgbs, RGB_D, halo, POLICES, fichierStyle } from './style.mjs';
+import { fondC, faisceauJs, faisceaux, FAISCEAU, resserreJs, groupes, sousTitres, esc } from './commun.mjs';
 
 export { groupes, sousTitres, faisceaux, faisceauJs, FAISCEAU, fondC };
 const W = F.largeur, H = F.hauteur, ips = F.ips;
@@ -186,7 +186,7 @@ export function champChat(p, o) {
 // ---------------------------------------------------------------------------------------------------------------
 // Hook (r2-04a, r7-03b) : titre Anton sur deux lignes (calque à perforer ensuite par le masque de la tête,
 // detourage/perforer) et étiquette à hauteur de poitrine (calque devant, non troué).
-// titre : lignes = [[[MOT, instant d'entrée, doré?], ...], [...]] (deux lignes, centrées).
+// titre : lignes = [[[MOT, instant d'entrée, doré?], ...], [...]] (deux ou trois lignes, centrées).
 // ---------------------------------------------------------------------------------------------------------------
 const HK = STYLE.hook;
 export function hookTitre(p, o) {
@@ -198,8 +198,12 @@ export function hookTitre(p, o) {
 .${p}w{display:inline-block;opacity:0;}
 .${p}k{color:${C.dore};text-shadow:${halo()};}`;
   let html = '', js = '';
+  // deux lignes (tops du style) ou trois (2026-12-06, « Les coachs qui postent le plus avec l'IA ») : les lignes s'alignent
+  // par le bas, la dernière reste derrière sa tête, la première monte d'un pas au-dessus
+  const pas = T.tops[1] - T.tops[0], n = o.lignes.length;
+  const tops = o.lignes.map((_, li) => +(T.tops[1] - (n - 1 - li) * pas).toFixed(2));
   o.lignes.forEach((ligne, li) => {
-    html += `  <div class="${p}l" style="top:${T.tops[li]}px">` + ligne.map(([w, , k], wi) => `<span class="${p}w${k ? ` ${p}k` : ''}" id="${p}h${li}${wi}">${w}</span>`).join(' ') + `</div>\n`;
+    html += `  <div class="${p}l" style="top:${tops[li]}px">` + ligne.map(([w, , k], wi) => `<span class="${p}w${k ? ` ${p}k` : ''}" id="${p}h${li}${wi}">${w}</span>`).join(' ') + `</div>\n`;
     ligne.forEach(([, t], wi) => { js += flouEntree(`#${p}h${li}${wi}`, t, { flou: E.flou, d: E.duree }); });
   });
   return { css, html, js };
@@ -256,8 +260,39 @@ export function hookOuverture(p, o) {
 // o = { lignes: ['LIGNE 1', 'LIGNE 2'?], t (entrée), fin?, variante: 'presente'|'flou'|'allume'|'apres' (défaut style.json),
 //       tAllume (variante allume : instant où le doré s'allume) }
 // ---------------------------------------------------------------------------------------------------------------
+// Texte natif d'Instagram (retours de Yoan du 2026-12-06, 7 vidéos ; rendu validé de ses montages « Tu as écrit commente
+// GUIDE » et « POV : ta vidéo s'est montée pendant ») : texte noir dans la police du système (SF Pro, Inter 600 en repli),
+// jamais mis en majuscules, chaque ligne dans son surlignage blanc à coins arrondis ; l'interligne est plus court que le
+// surlignage, les blocs se touchent et se fondent (aucun trou entre les lignes). Centré sur la largeur.
+// o = { lignes: ['ligne 1', 'ligne 2'...], centreY?, haut? (y du haut du bloc, à la place de centreY), x? (centre, défaut
+// milieu), ...réglages de hook.secondaire.instagram à remplacer }. Rend { css, html, js: '' , hauteur } : l'apparition se
+// pose à part sur #<p>ig (hookSecondaire, ou une animation sur mesure : M.texteInstagram).
+export function texteInstagram(p, o = {}) {
+  const I = { ...HK.secondaire.instagram, ...o };
+  const n = o.lignes.length, hBloc = n * I.interligne;
+  const top = o.haut ?? Math.round(I.centreY - hBloc / 2);
+  const x = (o.x ?? W / 2) - I.largeur / 2;
+  const [pt, px, pb] = I.padding;
+  const repli = I.repli && POLICES[I.repli] ? `,'${POLICES[I.repli].family}'` : '';
+  const css = `
+#${p}ig{position:absolute;left:${x}px;width:${I.largeur}px;top:${top}px;text-align:center;font-family:${I.famille}${repli},sans-serif;
+  -webkit-font-smoothing:antialiased;font-weight:${I.poids};font-size:${I.taille}px;line-height:${I.interligne}px;letter-spacing:${I.interlettrage}px;
+  color:${I.couleur};text-transform:none;z-index:${HK.secondaire.z};}
+#${p}ig span{background:${I.fond};padding:${pt}px ${px}px ${pb}px;border-radius:${I.rayon}px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}`;
+  const html = `  <div id="${p}ig" data-natif>${o.lignes.map((l) => `<span>${esc(l)}</span>`).join('<br>')}</div>\n`;
+  return { css, html, js: '', hauteur: hBloc, top };
+}
+
 export function hookSecondaire(p, o) {
   const s = HK.secondaire, v = o.variante ?? s.variante, t = o.t ?? s.entree.t;
+  if ((o.forme ?? s.forme) === 'instagram') {
+    const b = texteInstagram(p, { lignes: o.lignes });
+    const E = s.entree;
+    b.js = v === 'presente' ? `tl.set('#${p}ig', { opacity: 1 }, 0);\n`
+      : `tl.fromTo('#${p}ig', { opacity: 0, filter: 'blur(${E.flou}px)' }, { opacity: 1, filter: 'blur(0px)', duration: ${E.duree}, ease: '${E.courbe}', immediateRender: true }, ${f3(t)});\n`;
+    if (o.fin != null) b.js += `tl.set('#${p}ig', { opacity: 0 }, ${f3(o.fin - 0.001)});\n`;
+    return b;
+  }
   const glow = s.glow.map(([r, a]) => `0 0 ${r}px rgba(${RGB_D},${a})`).join(',') + `,inset 0 0 ${s.glowInterieur[0]}px rgba(${RGB_D},${s.glowInterieur[1]})`;
   const css = `
 #${p}sq{position:absolute;left:0;top:${s.centreY}px;width:${W}px;height:0;display:flex;justify-content:center;align-items:center;z-index:${s.z};}
@@ -463,4 +498,35 @@ export function cta(p, o) {
   const html = `  <div id="${p}fs">${f ? f.html : ''}${deco}<div class="${p}ct" id="${p}consigne">${o.consigne}</div><div class="${p}ct" id="${p}motw"><span id="${p}mot">${o.mot}</span></div>`
     + `<div class="${p}ct" id="${p}bas">${o.bas}</div></div>\n`;
   return { css, html, js, motTop, encre: B, instants: { mot: o.tMot, lignes }, flashs: fondU ? [o.T] : [] };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Plan filmé dans un téléphone (retours de Yoan du 2026-12-06 : « un plan d'écran de téléphone se met dans un mockup
+// réaliste, accéléré, pas en plein écran » ; rendu validé de « Les coachs qui postent le plus avec l'IA », sm-phone) :
+// le vrai cadre de l'iPhone 16 Pro (style.json, telephone.mockup), la vidéo jouée dans son écran (coins de l'écran
+// arrondis comme ceux du cadre, Dynamic Island du cadre par-dessus). Le téléphone monte du bas en tournant, dérive
+// doucement, puis repart vers le bas en accélérant. Sur la caméra (floutée par le plan du calque) ou sur le fond plein
+// écran entre deux faisceaux.
+// o = { duree, clip (chemin de la vidéo déjà accélérée et coupée à la durée), support: 'camera'|'plein', T1?, T2? (plein :
+// instants des faisceaux dans le calque) }
+// ---------------------------------------------------------------------------------------------------------------
+const TEL = STYLE.telephone;
+export function telephone(p, o) {
+  const pos = TEL[o.support === 'plein' ? 'plein' : 'camera'];
+  const [mw, mh] = TEL.mockupTaille, [ex, ey, ew, eh] = TEL.ecran;
+  const k = pos.hauteur / mh, fw = Math.round(mw * k), fh = pos.hauteur, x = Math.round((W - fw) / 2);
+  const sx = Math.round(ex * k), sy = Math.round(ey * k), sw = Math.round(ew * k), sh = Math.round(eh * k);
+  const t0 = o.support === 'plein' ? (o.T1 ?? 0) : 0, t1 = o.support === 'plein' ? (o.T2 ?? o.duree) : o.duree;
+  const d = t1 - t0, En = TEL.entree, So = TEL.sortie;
+  const css = `
+#${p}ph{position:absolute;left:${x}px;top:${pos.haut}px;width:${fw}px;height:${fh}px;transform-origin:50% 60%;filter:${TEL.ombre};opacity:0;z-index:20;}
+#${p}sc{position:absolute;left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px;border-radius:${Math.round(TEL.rayonEcran * k)}px;overflow:hidden;background:#000;}
+#${p}sc video{width:${sw}px;height:${sh}px;object-fit:cover;display:block;}
+#${p}fr{position:absolute;left:0;top:0;width:${fw}px;height:${fh}px;}`;
+  const html = `  <div id="${p}ph"><div id="${p}sc"><video id="${p}vd" src="clip.mp4" muted playsinline data-start="${f3(t0)}" data-duration="${f3(d)}"></video></div><img id="${p}fr" src="iphone.png"></div>\n`;
+  let js = `tl.fromTo('#${p}ph', { opacity: 0, y: ${En.y}, rotation: ${En.rotation} }, { opacity: 1, y: 0, rotation: 0, duration: ${En.duree}, ease: '${En.courbe}', immediateRender: true }, ${f3(t0)});\n`;
+  js += `tl.to('#${p}ph', { rotation: ${TEL.derive}, duration: ${f3(Math.max(0.1, d - En.duree - So.duree - 0.03))}, ease: 'sine.inOut' }, ${f3(t0 + En.duree)});\n`;
+  js += `tl.to('#${p}ph', { y: ${So.y}, rotation: ${So.rotation}, duration: ${So.duree}, ease: '${So.courbe}' }, ${f3(t1 - So.duree)});\n`;
+  js += `tl.set('#${p}ph', { opacity: 0 }, ${f3(t1)});\n`;
+  return { css, html, js, fichiers: [[o.clip, 'clip.mp4'], [fichierStyle(TEL.mockup), 'iphone.png']] };
 }

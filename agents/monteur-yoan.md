@@ -371,3 +371,13 @@ style est verrouillé ».
 - Un seul réencodage : jamais de ffmpeg sur la vidéo hors de la brique rendu (les extraits d'images pour regarder sont
   permis).
 - Les vidéos d'iPhone (HDR, 60 i/s, cadence variable) sont converties par le rendu : il n'a rien à régler.
+
+## Gestes du 2026-12-06 (skill `animations-yoan`, section « Les gestes ajoutés le 2026-12-06 »)
+- Hook secondaire : le texte natif d'Instagram est le défaut (une phrase, pas de capitales) ; le néon seulement s'il le
+  redemande. Titre du hook sur trois lignes permis.
+- Sous-titres ailleurs sur un passage (`sous_titres_hauteur`, « buste ») ; une animation sur mesure qui porte elle-même
+  la phrase efface les sous-titres (`efface_sous_titres`) : plus d'outil maison pour ça.
+- Un plan d'écran de téléphone de sa Galerie : élément `telephone` (vrai cadre d'iPhone, accéléré, sur sa caméra
+  floutée), jamais en plein écran sauf s'il le demande.
+- « Simple », « juste les cuts », « captions classiques » : `yoan.py simple` (sous-titres classiques, coupes franches,
+  aucun geste, écran partagé caméra en bas s'il a filmé son écran), puis valider, calques, sous-titres, aperçu.

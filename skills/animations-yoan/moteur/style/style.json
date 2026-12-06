@@ -294,6 +294,26 @@
   },
   "secondaire": {
    "_source": "retours de Yoan sur la démo (2026-10-23) : remplace l'étiquette « IA POUR COACHS » ; un second hook visuel dans un rectangle noir à coins arrondis, contour doré lumineux",
+   "forme": "instagram",
+   "_forme": "2026-12-06, retours de Yoan (7 vidéos) : « instagram » (défaut) = le texte natif d'Instagram, noir sur surlignage blanc arrondi ligne par ligne, sans trou entre les lignes, police du système (SF Pro), pas de majuscules forcées ; « neon » = l'ancien rectangle noir au contour doré lumineux (réglages ci-dessous, centreY à apresTitre)",
+   "instagram": {
+    "_source": "rendu validé par Yoan dans « Tu as écrit commente GUIDE » (05/12) et « POV : ta vidéo s'est montée pendant » (30/11), fait en sur mesure (sm-hook-ig)",
+    "famille": "-apple-system,'SF Pro Display',system-ui",
+    "repli": "inter",
+    "poids": 600,
+    "taille": 50,
+    "interligne": 70,
+    "interlettrage": -0.3,
+    "couleur": "#000000",
+    "fond": "#FFFFFF",
+    "padding": [6, 20, 8],
+    "rayon": 13,
+    "largeur": 900,
+    "centreY": 1400,
+    "lignesMax": 3,
+    "caracteresMax": 34,
+    "_note": "une ligne = un surlignage (box-decoration-break: clone) ; interligne 70 px et padding 6/8 : chaque bloc fait environ 74 px, ils se touchent et se fondent ; centreY 1400 = haut d'un bloc de deux lignes à y 1330 (sa poitrine), comme dans ses montages ; repli : Inter 600 si la police du système manque"
+   },
    "centreY": 1390,
    "largeurMax": 860,
    "lignesMax": 2,
@@ -349,6 +369,23 @@
    "apresTitre": 0.12,
    "_variante": "choix de Yoan du 2026-10-23 : le fondu depuis un flou (« flou ») est validé comme entrée, puis « présent dès la première image » demandé : variante presente"
   }
+ },
+ "telephone": {
+  "_source": "2026-12-06, retours de Yoan : un plan d'écran de téléphone (scroll Instagram de sa Galerie) se met dans un mockup d'iPhone réaliste, accéléré, sur sa caméra floutée ; rendu validé dans « Les coachs qui postent le plus avec l'IA » (sm-phone)",
+  "mockup": "mockups/iphone-16-pro.png",
+  "mockupTaille": [1406, 2822],
+  "ecran": [102, 101, 1206, 2620],
+  "rayonEcran": 170,
+  "camera": { "hauteur": 1180, "haut": 520 },
+  "plein": { "hauteur": 1380, "haut": 270 },
+  "ombre": "drop-shadow(0 40px 60px rgba(0,0,0,0.55))",
+  "flou": { "rayon": 38, "assombrir": 0.42 },
+  "entree": { "y": 900, "rotation": -6, "duree": 0.55, "courbe": "expo.out" },
+  "derive": 2,
+  "sortie": { "y": 1100, "rotation": 8, "duree": 0.22, "courbe": "power3.in" },
+  "vitesse": 3,
+  "vitesseMax": 8,
+  "_note": "hauteur et haut : taille et position du cadre (px), sur la caméra ou sur le fond plein écran ; le téléphone monte du bas en tournant (expo.out), dérive doucement de 2 degrés, puis repart vers le bas en accélérant ; vitesse : accélération du plan par défaut (3 fois), réglable de 1 à vitesseMax"
  },
  "motDerriere": {
   "police": "anton",

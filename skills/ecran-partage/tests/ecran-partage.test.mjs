@@ -268,3 +268,41 @@ print(E.chaine_cadre_ecran(E.lire(sys.argv[1])))`, w]);
   assert.equal(py([EP, 'preparer', w2, f('ecran 2026-11-23.mp4')]).status, 0);
   assert.equal(JSON.parse(fs.readFileSync(path.join(w2, 'ecran-partage.json'), 'utf8')).cadre_ecran.zone, null);
 });
+
+test('caméra en bas (2026-12-06) : écran en haut, caméra en bas dans le graphe du rendu et l\'image composée ; disposition réversible', () => {
+  const w = montage('bas');
+  const p = py([EP, 'preparer', w, f('ecran 2026-11-23.mp4'), '--camera', 'bas']);
+  assert.equal(p.status, 0, p.stdout + p.stderr);
+  assert.match(p.stdout, /PRÊT écran partagé \(caméra en bas\)/);
+  let d = JSON.parse(fs.readFileSync(path.join(w, 'ecran-partage.json'), 'utf8'));
+  assert.equal(d.camera_position, 'bas');
+  assert.equal(d.style.sousTitres.top, 995);   // au-dessus de sa tête, en haut de sa caméra (rendu validé)
+  const code = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(SK, 'rendu', 'scripts'))}); import rendu as R
+from pathlib import Path
+w = Path(sys.argv[1]); info = json.loads((w / "info.json").read_text()); v = R.video_de(w, info)
+g = R.filtre_coupes(w, v, R.trouve_ffmpeg(), w / "rendu-cache", None) + ";\\n[a]anullsink;\\n[v]select='eq(n\\\\,45)+eq(n\\\\,135)',format=rgb24[o]"
+(w / "g.txt").write_text(g); print(R.trouve_ffmpeg())`;
+  const r = py(['-c', code, w]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(fs.readFileSync(path.join(w, 'g.txt'), 'utf8'), /\[epe\]\[epc\]vstack/);
+  const sortie = execFileSync(r.stdout.trim(), ['-v', 'error', '-i', path.join(w, '..', 'camera.mp4'), '-/filter_complex', path.join(w, 'g.txt'),
+    '-map', '[o]', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  const T = 1080 * 1920 * 3;
+  const px = (k, y) => { const o = k * T + (y * 1080 + 540) * 3; return [...sortie.subarray(o, o + 3)]; };
+  const proche = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 40);
+  assert.ok(proche(px(0, 480), [0, 0, 230]) && proche(px(0, 1440), [255, 0, 0]), `${px(0, 480)} / ${px(0, 1440)}`);   // écran bleu en haut, caméra rouge en bas
+  assert.ok(proche(px(1, 480), [240, 220, 0]) && proche(px(1, 1440), [0, 200, 0]));                                  // et la coupe tombe sur les deux
+  // image composée (mesure de la tête) : la même disposition
+  const im = py([EP, 'image', w, '3', path.join(w, 'i.png')]);
+  assert.equal(im.status, 0, im.stdout + im.stderr);
+  const raw = execFileSync(r.stdout.trim(), ['-v', 'error', '-i', path.join(w, 'i.png'), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  const pi = (y) => [...raw.subarray((y * 1080 + 540) * 3, (y * 1080 + 540) * 3 + 3)];
+  assert.ok(proche(pi(1440), [255, 0, 0]) && proche(pi(480), [0, 0, 230]), `${pi(480)} / ${pi(1440)}`);
+  // retour caméra en haut, sans refaire la synchro
+  const h = py([EP, 'disposition', w, 'haut']);
+  assert.equal(h.status, 0, h.stdout + h.stderr);
+  d = JSON.parse(fs.readFileSync(path.join(w, 'ecran-partage.json'), 'utf8'));
+  assert.equal(d.camera_position, 'haut'); assert.equal(d.style.sousTitres.top, 882);
+  assert.ok(Math.abs(d.debut_ecran_s - DECALAGE) < 0.002);
+  assert.equal(py([EP, 'disposition', w, 'gauche']).status, 2);
+});

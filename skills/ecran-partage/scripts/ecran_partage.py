@@ -7,10 +7,14 @@ son, choisit le cadre de chaque moitié et écrit `<nom>-montage/ecran-partage.j
 l'image composée est faite par la brique rendu (aperçu, planche, rendu final) dans son propre passage, depuis les deux
 originaux, AVANT les coupes de couper-silences. Une coupe s'applique donc aux deux moitiés en même temps.
 
-  ecran_partage.py preparer <dossier>-montage <enregistrement d'écran> [--decalage S]
+  ecran_partage.py preparer <dossier>-montage <enregistrement d'écran> [--decalage S] [--camera haut|bas]
       synchro par le son (corrélation des deux pistes ; refus si elle n'est pas sûre), cadre de la caméra sur son
       visage (Apple Vision), cadre de l'écran (rempli ou ajusté sans déformation), écrit ecran-partage.json.
       --decalage S : décalage donné à la main (secondes de l'écran pour la première image de la caméra), sans mesure.
+      --camera bas : sa caméra en bas et son écran en haut (défaut : caméra en haut).
+  ecran_partage.py disposition <dossier>-montage haut|bas
+      change la place de la caméra d'un écran partagé déjà préparé (sans refaire la synchro) : aperçu, planche et rendu
+      final la suivent ; refais ensuite les animations et les sous-titres (la tête a changé de moitié).
   ecran_partage.py synchro <video camera> <enregistrement d'écran>
       la mesure seule (rien n'est écrit) : décalage, précision, accord des passages.
   ecran_partage.py image <dossier>-montage <instant source en s> <sortie.png>
@@ -52,8 +56,29 @@ ZONE_MIN = 0.12                 # la zone de la mindmap couvre au moins 12 % de 
 STYLE_FORMAT = {
     "sousTitres": {"top": 882,                   # bloc de 2 lignes de 70 px (interligne 1,12) centré sur y 960
                    "accentFort": {"top": 856}},  # 2 lignes de 104 px centrées sur la jointure
-    "hook": {"secondaire": {"centreY": 960}},    # le hook secondaire (d'habitude sur sa poitrine, y 1390)
+    "hook": {"secondaire": {"centreY": 960,      # le hook secondaire (d'habitude sur sa poitrine, y 1390) : néon
+                            "instagram": {"centreY": 960}}},   # et texte natif d'Instagram
 }
+# Caméra en bas, écran en haut (2026-12-06, « Ce coach allait embaucher quelqu'un », « Tes meilleures idées de
+# contenu ») : les sous-titres se posent en haut de sa caméra, au-dessus de sa tête, sans cacher son écran (y 995, rendu
+# validé par Yoan) ; le hook secondaire reste sur la jointure.
+STYLE_FORMAT_BAS = {
+    "sousTitres": {"top": 995, "accentFort": {"top": 990}},
+    "hook": {"secondaire": {"centreY": 960, "instagram": {"centreY": 960}}},
+}
+DISPOSITIONS = ("haut", "bas")
+
+
+def style_format(position):
+    return json.loads(json.dumps(STYLE_FORMAT_BAS if position == "bas" else STYLE_FORMAT))
+
+
+def position_camera(d):
+    """« haut » (défaut, et tout fichier écrit avant le 2026-12-06) ou « bas »."""
+    p = d.get("camera_position", "haut")
+    if p not in DISPOSITIONS:
+        raise Refus("ECRAN_PARTAGE_ILLISIBLE", f"ECRAN_PARTAGE_ILLISIBLE : camera_position « {p} » (haut ou bas)", 3)
+    return p
 
 
 def dire(m=""):
@@ -553,9 +578,10 @@ def substituer(filtre, w, sdr="", etalonnage=None):
     # garde l'image d'écran la plus proche de chaque instant de la caméra : celles jusqu'à une demi-image avant 0 restent
     cale = (f"{src},setpts=PTS-{K:.6f}/TB,select='gte(t,-{0.5 / FPS:.6f})'" if K >= 0
             else f"{src},tpad=start_duration={-K:.6f}:start_mode=clone")
+    pile = "[epe][epc]" if position_camera(d) == "bas" else "[epc][epe]"   # caméra en bas : l'écran passe au-dessus
     tete = (f"[0:v]{chaine_camera(d, sdr, etalonnage)},fps={FPS}:round=near[epc];\n"
             f"{cale},fps={FPS}:round=near,{chaine_cadre_ecran(d)},tpad=stop=-1:stop_mode=clone[epe];\n"
-            f"[epc][epe]vstack=inputs=2:shortest=1,setsar=1[ep];\n")
+            f"{pile}vstack=inputs=2:shortest=1,setsar=1[ep];\n")
     return tete + filtre.replace("[0:v]", "[ep]", 1)
 
 
@@ -568,7 +594,8 @@ def image(w, t, sortie, etalonnage=None):
     cam = voisine if voisine.is_file() else cam
     te = t + decalage_graphe(d)
     sdr = conversion_sdr(cam, w)
-    g = (f"[0:v]{chaine_camera(d, sdr, etalonnage)}[c];[1:v]{chaine_cadre_ecran(d)}[e];[c][e]vstack=inputs=2[o]")
+    pile = "[e][c]" if position_camera(d) == "bas" else "[c][e]"
+    g = (f"[0:v]{chaine_camera(d, sdr, etalonnage)}[c];[1:v]{chaine_cadre_ecran(d)}[e];{pile}vstack=inputs=2[o]")
     r = subprocess.run([ffmpeg(), "-nostdin", "-v", "error", "-y", "-ss", f"{max(0.0, t):.4f}", "-i", str(cam),
                         "-ss", f"{max(0.0, te):.4f}", "-i", d["ecran"], "-filter_complex", g, "-map", "[o]", "-frames:v", "1",
                         str(sortie)], capture_output=True, text=True)
@@ -578,8 +605,10 @@ def image(w, t, sortie, etalonnage=None):
 
 
 # ------------------------------------------------------------------------------------------------ commandes
-def preparer(w, ecran, decalage=None):
+def preparer(w, ecran, decalage=None, position="haut"):
     w = Path(w).expanduser().resolve()
+    if position not in DISPOSITIONS:
+        raise Refus("DISPOSITION_INCONNUE", f"DISPOSITION_INCONNUE : --camera {position} (haut ou bas)", 2)
     if not (w / "info.json").exists():
         raise Refus("DOSSIER_INCONNU", f"DOSSIER_INCONNU : {w} n'est pas un dossier de montage (couper-silences d'abord : "
                                        "transcrire la vidéo de la caméra).", 2)
@@ -623,8 +652,8 @@ def preparer(w, ecran, decalage=None):
     cadre = cadre_ecran(ecran, se)
     fin_ecran = se["duree"] - debut   # temps de la caméra où l'écran s'arrête
     d = dict(version=1, ecran=str(ecran), debut_ecran_s=round(debut, 4), camera_video0_s=sc["video0"], camera_debut_s=sc["debut"],
-             son="camera", camera=camera, cadre_camera=vu, cadre_ecran=cadre, jointure_y=HAUT, synchro=synchro,
-             style=STYLE_FORMAT,
+             son="camera", camera=camera, cadre_camera=vu, cadre_ecran=cadre, jointure_y=HAUT, camera_position=position,
+             synchro=synchro, style=style_format(position),
              _style="réglages du format pour les animations de Yoan (sous-titres sur la jointure) ; style-video.json passe devant",
              fait_le=datetime.now().astimezone().isoformat(timespec="seconds"))
     if note:
@@ -647,7 +676,27 @@ def preparer(w, ecran, decalage=None):
     z = cadre.get("zone")
     dire(f"   écran : {cadre['largeur']}x{cadre['hauteur']}" + (f", zone de la mindmap {z['largeur']}x{z['hauteur']} en ({z['x']}, {z['y']})" if z else "")
          + f", {cadre['mode']}" + (f" sur fond {cadre['fond']}" if cadre["mode"] == "ajuster" else ""))
-    dire(f"PRÊT écran partagé : l'écran commence {debut:+.3f} s par rapport à la caméra{prec} ; {w / FICHIER}")
+    dire(f"PRÊT écran partagé (caméra en {position}) : l'écran commence {debut:+.3f} s par rapport à la caméra{prec} ; {w / FICHIER}")
+    return d
+
+
+def disposition(w, position):
+    """Caméra en haut ou en bas sur un écran partagé déjà préparé : la composition et le style du format suivent ; la
+    synchro et les cadres restent."""
+    w = Path(w).expanduser().resolve()
+    if position not in DISPOSITIONS:
+        raise Refus("DISPOSITION_INCONNUE", f"DISPOSITION_INCONNUE : {position} (haut ou bas)", 2)
+    p = w / FICHIER
+    if not p.exists():
+        raise Refus("ECRAN_PARTAGE_ABSENT", f"ECRAN_PARTAGE_ABSENT : {w} n'est pas au format écran partagé (preparer d'abord).", 2)
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["camera_position"] = position
+    d["style"] = style_format(position)
+    tmp = w / (FICHIER + ".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp.rename(p)
+    dire(f"PRÊT écran partagé : caméra en {position}, écran en {'haut' if position == 'bas' else 'bas'} ; refais les animations, "
+         "les sous-titres et l'aperçu")
     return d
 
 
@@ -655,10 +704,14 @@ def main():
     a = sys.argv[1:]
     try:
         if len(a) >= 3 and a[0] == "preparer":
-            dec = None
+            dec, pos = None, "haut"
             if "--decalage" in a:
                 i = a.index("--decalage"); dec = float(a[i + 1]); a = a[:i] + a[i + 2:]
-            preparer(a[1], a[2], dec)
+            if "--camera" in a:
+                i = a.index("--camera"); pos = a[i + 1] if i + 1 < len(a) else ""; a = a[:i] + a[i + 2:]
+            preparer(a[1], a[2], dec, pos)
+        elif len(a) == 3 and a[0] == "disposition":
+            disposition(a[1], a[2])
         elif len(a) == 3 and a[0] == "synchro":
             m = mesurer(Path(a[1]), Path(a[2]))
             m.pop("camera"); m.pop("ecran")
