@@ -89,7 +89,7 @@ test('sous-titres : un passage posé sur le buste, et une animation sur mesure q
   const pages = fs.readdirSync(path.join(x.w, 'calques')).filter((d) => d.startsWith('st')).map((d) => page(x.w, d)).join('\n');
   const grp = [...pages.matchAll(/<div class="grp" id="[^"]+"([^>]*)>(.*?)<\/div>/g)].map((m) => [m[1], m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()]);
   const buste = grp.filter(([a]) => /top:1260px/.test(a)).map(([, t]) => t).join(' ');
-  assert.match(buste, /trois/); assert.match(buste, /matins/);
+  assert.match(buste, /3 exercices/);   // nombres dits affichés en chiffres (lot A) assert.match(buste, /matins/);
   assert.ok(!/salut|tiens|douze/.test(buste), buste);
   const tout = grp.map(([, t]) => t).join(' ');
   assert.ok(!/douze|semaines/.test(tout), `mots recouverts par l'animation encore sous-titrés : ${tout}`);
@@ -188,7 +188,7 @@ test('sous-titres : mot en police de titre + emoji, les mots d\'avant en petit, 
   const m = st.match(/<div id="(s\w+)"><span id="\1p">([^<]*)<\/span><div id="\1g"><span id="\1t">([^<]*)<\/span><span id="\1e">🤔<\/span><\/div><\/div>/);
   assert.ok(m, 'groupe titre absent');
   assert.equal(m[3], 'exercices');
-  assert.match(m[2], /trois/);
+  assert.match(m[2], /^3\b/);   // « trois » dit, affiché en chiffre (lot A)
   assert.match(st, /font-family:'Anton'/);
   assert.match(st, /text-transform:uppercase;\s*color:#F2B544/);
   const dirs = fs.readdirSync(path.join(x.w, 'calques')).filter((d) => d.startsWith('st'));
