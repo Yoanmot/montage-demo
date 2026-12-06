@@ -63,6 +63,8 @@
 .gal-apercu-cadre { position: relative; aspect-ratio: 9 / 16; border-radius: var(--rayon); overflow: hidden; background: #000; }
 .gal-apercu-cadre.photo { aspect-ratio: 4 / 5; }
 .gal-apercu-cadre img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Le lecteur prend le cadre (sans règle, il s'affichait à la taille réelle de la vidéo : un coin agrandi). La vidéo entière : un plan couché a des bandes noires. */
+.gal-apercu-cadre video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .gal-lire { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 56px; height: 56px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgb(0 0 0 / .6); color: #fff; }
 .gal-lire .ico { width: 22px; height: 22px; }
 .gal-frise { display: grid; gap: 5px; }
