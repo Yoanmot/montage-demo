@@ -95,6 +95,8 @@ def image_du_calque(w, c):
 def texte_dit(w, n):
     """Ce qu'il dit à l'image n : la phrase en cours (orthographe des sous-titres), 12 mots au plus autour du mot."""
     mots = R.lit_json(w / "words.cut.json", 3, "COUPES")["words"]
+    if not mots:   # vidéo sans parole (couper-silences sans-parole) : rien de dit (avant le 2026-12-01 : IndexError)
+        return ""
     corr = {}
     if (w / "sous-titres.json").exists():
         corr = {int(k): v for k, v in (R.lit_json(w / "sous-titres.json", 3, "SOUS-TITRES").get("corrections") or {}).items()}
