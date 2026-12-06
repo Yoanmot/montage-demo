@@ -190,13 +190,32 @@ export class Vue {
     return this.apercu.racine;
   }
 
+  // Relit la vue un peu plus tard, mais jamais sous une vidéo qu'il regarde (lecteur en lecture ou en plein écran) :
+  // relire remplace le lecteur, la lecture s'arrête et le plein écran se ferme. On relit dès qu'elle s'arrête, finit ou
+  // sort du plein écran ; si une autre page s'est ouverte entre-temps, rien.
+  relire(delai) {
+    clearTimeout(this._minuteur);
+    this._minuteur = setTimeout(() => {
+      const plein = document.fullscreenElement || document.webkitFullscreenElement || null;
+      const v = [...this.racine.querySelectorAll("video[controls]")].find((x) => (plein && (plein === x || plein.contains(x))) || x.webkitDisplayingFullscreen || (!x.paused && !x.ended));
+      if (!v) { this._attenteVideo?.(); return this.afficher(); }
+      if (this._attenteVideo) return;
+      const jeton = this.jeton;
+      const evts = ["fullscreenchange", "webkitfullscreenchange"];
+      const fin = () => { v.removeEventListener("pause", reprendre); v.removeEventListener("ended", reprendre); v.removeEventListener("webkitendfullscreen", reprendre); for (const e of evts) document.removeEventListener(e, reprendre); this._attenteVideo = null; };
+      const reprendre = () => { fin(); if (jeton === this.jeton) this.relire(delai); };
+      v.addEventListener("pause", reprendre); v.addEventListener("ended", reprendre); v.addEventListener("webkitendfullscreen", reprendre);
+      for (const e of evts) document.addEventListener(e, reprendre);
+      this._attenteVideo = fin;
+    }, delai);
+  }
+
   // Le serveur dit qu'un dossier a changé : on recharge le fichier ouvert, sauf pendant une retouche.
   carteChangee(c) {
     const s = this.studio;
     if (s.sel.genre !== "dossier" || s.sel.cle !== cle(c)) return;
     if (this.edition) { this.aRecharger = true; return; }
-    clearTimeout(this._minuteur);
-    this._minuteur = setTimeout(() => this.afficher(), 250);
+    this.relire(250);
   }
 
   transverseChangee() {
@@ -210,8 +229,7 @@ export class Vue {
     // La Galerie : pas de rechargement pendant une recherche ou un choix en cours (le texte tapé resterait, mais pas
     // le curseur) ; elle se relit au prochain changement.
     if ((s.sel.quoi === "galerie" || s.sel.quoi === "ranger") && this.racine.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;
-    clearTimeout(this._minuteur);
-    this._minuteur = setTimeout(() => this.afficher(), 250);
+    this.relire(250);
   }
 
   // La Galerie a changé (lot 15) : sa vue se relit ; un dossier ouvert qui s'en sert aussi (photos des slides, plans).
@@ -219,14 +237,12 @@ export class Vue {
     const s = this.studio;
     // Galerie d'abord : la page d'un tournage montre en direct ce qui arrive (pas pendant une confirmation de retrait).
     if (s.config?.galerie_d_abord && s.sel.genre === "transverse" && s.sel.quoi === "tournage" && s.sel.id && !this.edition) {
-      clearTimeout(this._minuteur);
-      this._minuteur = setTimeout(() => this.afficher(), 300);
+      this.relire(300);
       return undefined;
     }
     if (s.sel.genre === "transverse" && (s.sel.quoi === "galerie" || s.sel.quoi === "ranger")) return this.transverseChangee();
     if (s.sel.genre === "dossier" && !this.edition && (!d?.slug || d.slug === s.sel.cle) && ["brief", "montage"].includes(s.sel.fichier)) {
-      clearTimeout(this._minuteur);
-      this._minuteur = setTimeout(() => this.afficher(), 250);
+      this.relire(250);
     }
     return undefined;
   }
