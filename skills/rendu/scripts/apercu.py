@@ -107,7 +107,8 @@ def camera(w, info, video, ff, C, biblio, total, sons, A, musique=None):
     changent, l'image jamais (copiée telle quelle)."""
     image, cle_i, neuve = image_camera(w, info, video, ff, C, total, A)
     sj = json.dumps(sons, sort_keys=True, ensure_ascii=False) + (json.dumps(musique, sort_keys=True, ensure_ascii=False) if musique else "")
-    cle = R.empreinte(cle_i, (w / "filtre.txt").read_text(encoding="utf-8-sig"), sj, json.dumps(C["SONS"], sort_keys=True), "son-1")[:12]
+    vx = [json.dumps(C["VOIX_EFFET"])] if C.get("VOIX_EFFET") else []   # effet sur sa voix (style-video.json)
+    cle = R.empreinte(cle_i, (w / "filtre.txt").read_text(encoding="utf-8-sig"), sj, json.dumps(C["SONS"], sort_keys=True), *vx, "son-1")[:12]
     out = A / f"camera-{cle}.mp4"
     if out.exists():
         return out, {}, neuve, False
