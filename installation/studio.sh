@@ -739,7 +739,7 @@ EOF_GARDE
     ok "studio-serveur sauté (test) : lancé par le script de test"
   elif [ -n "$plist_change" ] || [ "$(studio_repond)" != "200" ] || studio_au_repos; then
     studio_charge && launchctl kickstart -k "$STUDIO_DOMAINE/$STUDIO_LABEL" >/dev/null 2>&1
-    rm -f "$STUDIO_REPERE_REDEMARRAGE"
+    studio_retirer_repere
     if studio_attendre 25; then installe "studio-serveur (re)démarré, il répond (port $(studio_port))"
     else echec "studio-serveur : ne répond pas après 25 s (journal $STUDIO_HOME/lancement.log : $(tail -1 "$STUDIO_HOME/lancement.log" 2>/dev/null | cut -c1-120))"; fi
   else
