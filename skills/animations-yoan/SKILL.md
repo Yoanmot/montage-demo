@@ -22,6 +22,11 @@ Si tu parles à Yoan : français, tutoiement, jamais de commande, de fichier ni 
 - `scripts/yoan.py` : `texte`, `regarder`, `valider`, `zooms`, `calques`, `sons`, `simple` (aide : `python3 scripts/yoan.py`).
 - `scripts/plan.py` : la résolution du plan (validateur du pipeline de Yoan + contraintes du moteur, sous-titres auto).
 - `scripts/sur-mesure.mjs` : écrire une animation sur mesure avec les briques du style.
+- `scripts/chercher.py` : trouver soi-même un visuel, une icône, un son ou une police avant de le demander à Yoan
+  (`local`, `icone`, `logo-web`, `son-web`, `police-web`, `youtube` ; aide en tête du fichier, ordre dans la consigne du
+  monteur, « Chercher avant de demander »). Les visuels qui reviennent (logo Claude horizontal, mascotte Clawd, logo
+  Wispr Flow, icône de l'appli Instagram, icônes de macOS) sont dans `moteur/briques/logos/` avec leurs mots
+  (`visuels.json`) et leur source (`SOURCES.md`).
 - `moteur/executeur/calques/` (gestes : `commun.mjs`, `gestes.mjs`), `moteur/briques/gabarits/<nom>/` (17 gabarits et
   leur README), `moteur/briques/encre/`, `moteur/briques/logos/`, `moteur/style/` (style.json, polices, grain, musiques),
   `moteur/executeur/valider_timeline.py` et `CONTRAT-TIMELINE.md` (le contrat d'origine du plan).
@@ -100,7 +105,8 @@ le torse ; pas de `will-change`, pas d'échelle sur une surface à texte (transl
 **Le réel avant l'inventé** (Yoan, 06/12 : « un bon monteur récupère des sons, des logos, des trucs, il crée très
 rarement de zéro ») : ce qui illustre se prend dans ce qui existe, dans cet ordre : ses plans de la Galerie et les
 fichiers du contenu ; de vraies captures (brique `capture-ecran`, recadrées, floutées là où c'est privé) ; les vrais
-logos (`moteur/briques/logos/`) et les mockups existants (`telephone` : le vrai cadre d'iPhone) ; des reproductions
+logos (`moteur/briques/logos/`, sinon `scripts/chercher.py logo-web`), les icônes de son Mac (`chercher.py icone
+dossier`, `icone Claude`) et les mockups existants (`telephone` : le vrai cadre d'iPhone) ; des reproductions
 fidèles d'interfaces connues (iOS, Instagram, Apple, ChatGPT : le texte natif d'Instagram `M.texteInstagram`, une
 notification iOS en thème sombre), qu'on reconnaît au premier coup d'œil ; en dernier, un dessin à toi aux couleurs et
 polices du style (doré #F2B544 avec halo, crème, fond granuleux ; Satoshi, Inter, JetBrains Mono, Anton). Jamais de faux
