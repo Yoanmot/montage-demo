@@ -36,6 +36,7 @@
   "reponses_modifiables": true,
   "reutiliser_brolls": true,
   "regle_3_videos": true,
+  "couper_fin_marge_s": 0,
   "galerie_sons": true,
   "actions_directes": true,
   "galerie_d_abord": true,

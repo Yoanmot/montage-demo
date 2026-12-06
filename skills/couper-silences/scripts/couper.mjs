@@ -212,8 +212,9 @@ function reglageClient(cle) {
   const f = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../studio/clients', `${id}.json`);
   return fs.existsSync(f) ? json(lire(f))?.[cle] : undefined;
 }
-function margeFin(cuts, defaut = 0) {
-  const v = cuts.fin_marge ?? reglageClient('couper_fin_marge_s') ?? defaut;
+function margeFin(cuts, defaut = null) {
+  // une prise (defaut donné) : sa propre marge, le réglage du client ne vaut que pour la coupe du serveur
+  const v = cuts.fin_marge ?? (defaut ?? reglageClient('couper_fin_marge_s') ?? 0);
   if (typeof v !== 'number' || !(v >= 0 && v <= 2)) fail(8, `COUPES_REFUSÉES : « fin_marge » = ${JSON.stringify(v)} : des secondes, de 0 à 2.`);
   return v;
 }
