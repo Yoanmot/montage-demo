@@ -36,7 +36,7 @@ test("normalisation de l'échange enregistré : texte partiel puis final, activi
   assert.equal(finals.length, 1, "un seul texte final (pas de doublon avec le message complet)");
   assert.equal(partiels[0].n, finals[0].n, "le partiel et le final ont le même numéro");
   assert.match(finals[0].texte, /Bonjour/);
-  assert.deepEqual(sortie.at(-1), { genre: "fin", erreur: null, limite: false });
+  assert.deepEqual(sortie.at(-1), { genre: "fin", erreur: null, limite: false, enFond: 0 });
 });
 
 test("phrases d'activité : jamais de chemin ni de nom d'outil", () => {

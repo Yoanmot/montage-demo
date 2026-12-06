@@ -489,7 +489,8 @@ export class Pont extends EventEmitter {
       } else if (!p.fini) {
         if (p.arret) this.finir(chatId, p, null, "arrete");
         else if (p.enAttente > 0) this.coupure(chatId, p);
-        else this.finir(chatId, p, null, null);
+        // Sorti sans reparler après son travail en arrière-plan : le tour finit ici, avec son état de fin.
+        else this.finir(chatId, p, null, p.attendFond ? undefined : null);
       }
       // Un message arrivé pendant que ce processus finissait part maintenant.
       if (this.differes.get(chatId) && !this.differes.get(chatId).minuterie) this.lancerDifferes(chatId);
@@ -574,6 +575,19 @@ export class Pont extends EventEmitter {
           if (PASSAGERES.has(el.motif) && !p.arret && p.opts.essais < this.delaisReessai.length) {
             // Erreur passagère : réessayée quand ce processus est sorti, rien n'est dit tout de suite.
             p.reessai = true;
+            continue;
+          }
+          // Un travail lancé en arrière-plan tourne encore (vu le 2026-12-06 : le rendu final basculé en fond au
+          // bout de 10 min, le monteur finit son tour « je la vérifie dès qu'elle est finie ») : le tour n'est pas
+          // fini. Le chat et la carte restent « en cours », l'action aussi ; la session reparle à la fin du travail
+          // et son résultat finit le tour, ou elle sort sans reparler et sa sortie le finit. Un tour discret garde
+          // son comportement (la suite après la fin).
+          if (el.enFond > 0 && !el.erreur && !p.discret && !p.arret) {
+            if (!p.attendFond) {
+              this.journal("attente_tache_de_fond", { chat_id: chatId, taches: el.enFond });
+              this.noter(chatId, { n: this.prochainN(chatId), le: isoZurich(), role: "studio", type: "activite", texte: "je termine ce que j'ai lancé, je reviens dès que c'est fini" });
+            }
+            p.attendFond = true;
             continue;
           }
           // La phrase dépend de qui a lancé le tour : un travail de la file repart tout seul, un message se redemande.
