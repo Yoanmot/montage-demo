@@ -123,6 +123,39 @@ def mots_cta(mots_voix, mot_plan=None):
     return out
 
 
+def mot_relie_affiche(texte, marques, mot):
+    """Le mot à commenter écrit tel que la ressource reliée l'attend (06/12/2026 : « commente DICTER » est parti à l'image
+    alors que la règle attendait DICTEE). marques : un booléen par mot affiché (le mot à commenter, trouvé par mots_cta).
+    La suite de mots marqués qui se suivent (« mon site », même coupée sur deux lignes) devient le seul mot `mot`,
+    ponctuation autour gardée ; les
+    mots en trop partent avec leur place dans la voix. Rend (texte, garder, doré) ; rien de marqué, ou déjà le bon mot
+    (à la casse près, réglée par le style) : (texte, tout gardé, None)."""
+    toks = []
+    for li, l in enumerate(texte.split("|")):
+        for x in l.split():
+            toks.append([x, li])
+    garder = [True] * len(toks)
+    idx = [i for i in range(len(toks)) if i < len(marques) and marques[i]]
+    if not idx or not mot:
+        return texte, garder, None
+    suite = [idx[0]]
+    for i in idx[1:]:
+        if i == suite[-1] + 1: suite.append(i)
+        else: break
+    a, _, _ = _decoupe(toks[suite[0]][0])
+    _, _, z = _decoupe(toks[suite[-1]][0])
+    dit = "".join(_decoupe(toks[i][0])[1] for i in suite)
+    if len(suite) == 1 and dit.lower() == mot.lower():
+        return texte, garder, None
+    toks[suite[0]][0] = a + mot + z
+    for i in suite[1:]:
+        garder[i] = False
+    lignes = {}
+    for (x, li), g in zip(toks, garder):
+        if g: lignes.setdefault(li, []).append(x)
+    return "|".join(" ".join(v) for _, v in sorted(lignes.items())), garder, a + mot + z
+
+
 def emojis(texte, temps, carte):
     """Le texte d'un groupe avec ses emojis (carte : instant du mot dans la voix -> l'emoji, ou None pour un mot retiré).
     temps : l'instant de chaque mot affiché, dans l'ordre. Rend (texte, garder) : garder dit, mot par mot, s'il reste

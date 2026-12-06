@@ -41,6 +41,10 @@ d'avant ; c'est maintenant le défaut, plus besoin de `style-video.json` pour ç
   mots), ou le `mot` du CTA du plan dit à 3 mots au plus de « commentaire ». Ailleurs, le même mot dit comme un mot
   ordinaire reste ordinaire. Ses crochets s'affichent même quand ceux du style sont coupés ; pas de crochets sur un plan
   filmé en plus. Pendant le CTA à l'écran, il n'y a pas de sous-titres : ça ne joue que quand le mot est dit hors du CTA.
+  **Écrit comme la ressource reliée l'attend** (06/12) : quand le contenu a une ressource reliée avec un `mot`
+  (`$STUDIO_DEPOT/contenus/<slug>/ressource-liee.json`), ce mot remplace celui qu'il dit (« dicter » devient « DICTEE »,
+  « mon site » devient « MONSITE »), seul, sans rien à écrire dans le plan ; le CTA du plan prend le même mot à la
+  validation (avertissement `MOT_RELIE`, à dire à Yoan en une phrase, jamais à lui demander).
 - **Un emoji dit à l'oral s'affiche en emoji**, jamais en mot (« emoji fusée » = 🚀) : le plan le demande par `emojis`
   (format du plan) ; le premier mot devient l'emoji, les suivants disparaissent avec leur place dans la voix.
 - Pas d'autre mot doré, pas d'autres crochets, pas d'accent fort : le plan n'en pose pas, sauf demande de Yoan.
@@ -82,7 +86,9 @@ Ce qui se règle sous `sousTitres` :
 - **Police** : `police` = une clé de `polices` ; une autre police s'ajoute dans la même clé `style` :
   `"polices": {"videoPolice": {"fichier": "<chemin complet .ttf ou .otf>", "famille": "<nom>", "poids": 400}}`.
   Ses mesures (largeur des lignes, crochets sur l'encre) sont faites seules. Polices déjà là : `interSousTitres` (le
-  défaut, Inter 800), `satoshi`, `anton`, `inter`, `jetbrains`, `plex`. Jamais une police téléchargée sans son accord.
+  défaut, Inter 800), `satoshi`, `anton`, `inter`, `jetbrains`, `plex`. Une police qu'il nomme et qui n'est pas sur son Mac : si elle est libre, tu la télécharges toi-même
+  (`$SK/animations-yoan/scripts/chercher.py police-web "<nom>" --prendre <dossier>-montage/polices`), sans la lui
+  demander ; jamais une police téléchargée qu'il n'a pas demandée.
 - **Couleurs** : `couleur` (le texte, `#F2EEE6`), `couleurDore` (le mot doré, ses crochets et son halo, `#F2B544`).
 - **Casse** `casse` : `minuscules` (le défaut), `capitales`, `texte` (comme la transcription, avec ses majuscules).
 - **Taille et place** : `taille` (px, 70), `top` (px du haut du bloc, 330), `largeur` (880), `interligne` (1,12).

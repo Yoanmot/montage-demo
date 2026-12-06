@@ -115,10 +115,15 @@ def preparer(w):
     MC = STS.get("motCta") or {}
     crochets_style = bool((STS.get("crochets") or {}).get("afficher", False))
     mots_cta = set()
+    relie = P.mot_relie(w)     # le mot de la ressource reliée : affiché tel quel, même si Yoan en dit un autre
     if MC.get("dore", True):
         cta = next((x for x in tl.get("elements", []) if x.get("type") == "cta"), None)
         voix = json.loads((w / "words.cut.json").read_text(encoding="utf-8")).get("words", [])
-        mots_cta = {round(voix[i]["start"], 3) for i in AF.mots_cta([m.get("text", "") for m in voix], cta.get("mot") if cta else None)}
+        textes = [m.get("text", "") for m in voix]
+        pos = set()
+        for cible in {(cta or {}).get("mot"), (cta or {}).get("mot_dit")} or {None}:
+            pos |= AF.mots_cta(textes, cible)
+        mots_cta = {round(voix[i]["start"], 3) for i in pos}
     carte_emojis = emojis_du_plan(w)
     excl = VT.exclusions_sous_titres(res)
     br = brolls(w)
@@ -144,7 +149,14 @@ def preparer(w):
             gardes += mg
             cr = g["crochets"] and crochets_style and not sur_broll
             if mots_cta and not dore and not g.get("accent"):   # le mot à commenter : doré, avec ses crochets
-                dore = mot_cta(texte, [round(m["t"], 3) in mots_cta for m in mg])
+                marques = [round(m["t"], 3) in mots_cta for m in mg]
+                if relie and any(marques):   # écrit comme la ressource reliée l'attend (« DICTEE », pas « dicter »)
+                    texte2, garde, dore_relie = AF.mot_relie_affiche(texte, marques, relie)
+                    if dore_relie:
+                        gardes = gardes[:len(gardes) - len(mg)]
+                        mg = [m for m, x in zip(mg, garde) if x]; marques = [x for x, y in zip(marques, garde) if y]
+                        texte = texte2; gardes += mg
+                dore = mot_cta(texte, marques)
                 if dore:
                     cr = MC.get("crochets", True) and not sur_broll; cta_ici = cta_ici or cr
             specs.append([texte, dore, {"crochets": cr, **{c: g[c] for c in ("accent", "top", "titre", "emoji") if g.get(c) is not None}}])

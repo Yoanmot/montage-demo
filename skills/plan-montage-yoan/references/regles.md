@@ -143,9 +143,11 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 - **Moment drôle possible** (un par reel au plus) : une image qui dit la phrase avec humour (`image-plein`, enchaînée
   dans un plein écran, sous-titres en haut) et un son comique calé sur la première image visible de la photo (entrée +
   1 image). L'image et le son sont fournis pour le reel (Yoan, ou recherche avec droits), jamais rangés dans le style.
-- **Médias externes** : ce que la voix montre et que la rush n'a pas (« les vidéos que tu vois là », une capture, une
-  photo) se demande à Yoan dans ton message de fin, avec ce qu'il faut exactement (nombre, format, durée). En attendant,
-  pose un geste du catalogue qui illustre la phrase.
+- **Médias externes** : ce que la voix montre et que la rush n'a pas se cherche d'abord (consigne du monteur, « Chercher
+  avant de demander » : sa Galerie, ses fichiers, la banque, son Mac, le web, une capture). Ne se demande à Yoan dans ton
+  message de fin que ce que lui seul a (une vidéo de son téléphone, une photo de lui, un écran privé), avec ce qu'il faut
+  exactement (nombre, format, durée) et ce que tu as déjà essayé. En attendant, pose un geste du catalogue qui illustre la
+  phrase.
 - **Le réel avant l'inventé** (Yoan, 2026-12-06 : « un bon monteur récupère des sons, des logos, des trucs, il crée
   très rarement de zéro ») : pour illustrer, d'abord ses plans de la Galerie et les fichiers du contenu, puis de vraies
   captures (prises par le monteur, brique `capture-ecran`), les vrais logos et des mockups qui existent, des
@@ -157,7 +159,12 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 ## 7. Le CTA
 
 - Une fois, sur la phrase du mot-clé à commenter : consigne au-dessus (« COMMENTE »), le mot en doré, la ligne du bas
-  (« ET JE T'AIDE EN DM »), chacun calé sur sa voix ; le mot est le mot-clé dit (CONTEXTE, MONTEUR...).
+  (« ET JE T'AIDE EN DM »), chacun calé sur sa voix. **Le mot** : celui de la ressource reliée au contenu quand elle en
+  a un (`$STUDIO_DEPOT/contenus/<slug>/ressource-liee.json`, champ `mot`, tel quel : c'est le mot que l'envoi automatique
+  attend sous le post) ; sinon le mot-clé dit (CONTEXTE, MONTEUR...). La validation le pose seule sur le CTA et les
+  sous-titres l'écrivent ainsi (avertissement `MOT_RELIE` si ton plan disait autre chose, ou si Yoan dit un autre mot à
+  l'oral) : jamais une question à Yoan, une phrase dans ton message suffit (06/12 : « DICTER ou DICTEE ? » laissé sans
+  réponse, la vidéo est partie avec DICTER alors que l'envoi attendait DICTEE).
 - Sur la caméra, **au-dessus de la tête sans la chevaucher** (« il faut juste que ce soit au-dessus de ma tête pour que
   les 2 ne se superposent pas »), aucun sous-titre pendant. Sur fond uni : avec faisceau et quadrillage.
 - Jamais en mot seul très grand, en faux champ de commentaire, ou avec le mot derrière la tête.

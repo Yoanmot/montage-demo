@@ -42,6 +42,51 @@ def dossier_de(chemin):
     return p.parent if p.is_file() else p
 
 
+def mot_relie(w):
+    """Le mot à commenter de la ressource reliée au contenu (06/12/2026), ou None. Il est lu dans le dépôt du head of
+    content, `$STUDIO_DEPOT/contenus/<slug>/ressource-liee.json`, champ `mot` : c'est le mot que Zernio attend sous le
+    post, donc le seul à afficher (le 01/12, « commente DICTER » est parti à l'image alors que la règle attendait DICTEE).
+    Le slug est le nom d'un des dossiers qui contiennent le montage (`<médias>/<slug>/face/<nom>-montage`). Sans dépôt,
+    sans fichier ou sans `mot` : None (alors le mot que Yoan dit)."""
+    import os
+    depot = os.environ.get("STUDIO_DEPOT")
+    if not depot:
+        return None
+    contenus = Path(depot).expanduser() / "contenus"
+    w = Path(w).resolve()
+    for p in [w, *w.parents][:5]:
+        f = contenus / p.name / "ressource-liee.json"
+        if p.name and f.is_file():
+            try:
+                mot = json.loads(f.read_text(encoding="utf-8")).get("mot")
+            except Exception:
+                return None
+            return mot.strip() if isinstance(mot, str) and mot.strip() else None
+    return None
+
+
+def appliquer_mot_relie(w, tl):
+    """Pose le mot de la ressource reliée sur chaque CTA du plan (le mot écrit dans le plan est gardé dans `mot_dit`, pour
+    retrouver le mot à l'oral dans les sous-titres). Rend les avertissements : un par CTA changé, à dire à Yoan en une
+    phrase, jamais à lui demander."""
+    mot = mot_relie(w)
+    if not mot:
+        return []
+    av = []
+    for e in tl.get("elements", []):
+        if e.get("type") != "cta":
+            continue
+        avant = e.get("mot_dit", e.get("mot"))
+        if avant != mot:
+            e["mot_dit"] = avant
+            if str(avant or "").strip().upper() != mot.upper():
+                av.append(f"MOT_RELIE : le CTA disait « {avant} », la ressource reliée à ce contenu attend « {mot} » : c'est "
+                          f"« {mot} » qui s'affiche (CTA et sous-titres). Dis-le à Yoan en une phrase dans ton message, sans "
+                          f"lui poser la question.")
+        e["mot"] = mot
+    return av
+
+
 def lire_plan(w):
     f = w / PLAN
     if not f.exists():
@@ -280,6 +325,7 @@ def resoudre(w, commande=False):
     """Rend (plan résolu, fautes, avertissements, plan développé). Le plan développé est celui qui a été validé (sous-titres
     automatiques écrits en groupes) : il est gardé à côté (`animations-yoan/plan-developpe.json`) pour relecture."""
     f, tl = lire_plan(w)
+    av_mot = appliquer_mot_relie(w, tl)   # le mot à commenter vient de la ressource reliée, jamais d'une question
     tl["_fichier"] = str(f)
     tl["_rush"] = ""
     tl["_prep"] = str(w)
@@ -294,11 +340,12 @@ def resoudre(w, commande=False):
         if any(e.get("type") == "sous_titres" and e.get("auto") for e in tl.get("elements", [])):
             sans = dict(tl, elements=[e for e in tl.get("elements", []) if e.get("type") != "sous_titres"])
             res0, f0, a0 = VT.resoudre(sans)
-            if f0: return None, f0, a0, tl
+            if f0: return None, f0, av_mot + a0, tl
             tl = developper_sous_titres(tl, A, res0)
     except VT.Faute as x:
-        return None, [str(x)], [], tl
+        return None, [str(x)], av_mot, tl
     res, fautes, avert = VT.resoudre(tl)
+    avert = av_mot + avert
     if res is not None and not fautes:
         fautes += contraintes_moteur(res)
         if VT.ECRAN_PARTAGE:
