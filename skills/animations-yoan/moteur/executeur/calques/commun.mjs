@@ -184,7 +184,7 @@ export function groupes(mots, specs, fin) {
       j++;
     }));
     out.push({ start: +(ms[0][1] - STS.debutAvantMot).toFixed(3), mots: ms, finMot: mots[i - 1].fin, accent: opt.accent, expression: kw.length > 1,
-      ...(opt.top != null ? { top: opt.top } : {}) });
+      ...(opt.top != null ? { top: opt.top } : {}), ...(opt.titre ? { titre: k, emoji: opt.emoji } : {}) });
   });
   if (i !== mots.length) throw new Error(`${i} mots affichés sur ${mots.length} : ${mots.map((m) => m.w).join(' ')}`);
   out.forEach((g, gi) => { g.end = gi < out.length - 1 ? out[gi + 1].start : Math.min(fin, +(g.finMot + STS.finApresMot).toFixed(3)); });
@@ -234,6 +234,7 @@ export function sousTitres(gs, p = 's', o = {}) {
   gs.forEach((g, gi) => {
     const id = `${p}g${gi}`;
     if (g.accent === 'fort') { const f = sousTitresFort(g, id); css += f.css; html += f.html; js += f.js; return; }
+    if (g.titre) { const f = sousTitresTitre(g, id, E); css += f.css; html += f.html; js += f.js; return; }
     // expression dorée : les mots de l'expression dans une enveloppe, les crochets autour de l'enveloppe entière
     const ex = g.expression && avecCrochets ? g.mots.filter((m) => m[4] !== undefined && m[3] !== false) : [];
     let exHtml = null;
@@ -287,6 +288,36 @@ export function sousTitres(gs, p = 's', o = {}) {
     });
     js += `tl.set('#${id}', { opacity: 0 }, ${f3(g.end)});\n`;
   });
+  return { css, html, js, polices: gs.some((g) => g.titre) ? [STS.titre.police] : [] };
+}
+
+// Mot en police de titre + emoji (retours de Yoan du 2026-12-06, validé sur « Les coachs qui postent le plus avec
+// l'IA », « Chaque matin », « Tu as écrit commente GUIDE » : « à notre SAUCE », « tu te demandes 🤔 ») : les mots
+// d'avant en petit, dans la police des sous-titres, arrivent avec le groupe ; le mot (ou l'expression) dorée passe en
+// police de titre (Anton dorée avec halo) sur sa voix, l'emoji saute juste après. C'est un groupe de sous-titres : il
+// s'arrête net quand le suivant arrive, jamais deux lignes l'une sur l'autre.
+const TI = STS.titre;
+function sousTitresTitre(g, id, E) {
+  const ms = g.mots.filter(([w]) => w !== '|'), n = g.titre.split(/\s+/).length;
+  const petits = ms.slice(0, ms.length - n), titre = ms.slice(ms.length - n);
+  const txt = titre.map(([w]) => w).join(' ').replace(/[.,;:!?…]+$/, '');
+  const taille = Math.min(TI.tailleMax, Math.floor(TI.largeur / (txt.length * TI.chasse + TI.marge)));
+  const top = g.top ?? ST.top, tE = Math.round(taille * TI.emoji);
+  const css = `
+#${id}{position:absolute;left:${STS.gauche - 40}px;top:${top}px;width:${STS.largeur + 80}px;text-align:center;opacity:0;z-index:${STS.z};}
+#${id}p{display:block;font-family:'${POLICES[STS.police].family}';font-weight:${POLICES[STS.police].poids || 900};font-size:${Math.round(ST.taille * TI.petit)}px;
+  line-height:1.1;color:${STS.couleur ?? S.blanc};text-transform:${CASSE[STS.casse ?? 'capitales']};text-shadow:${STS.ombre};}
+#${id}g{display:flex;justify-content:center;align-items:center;gap:${TI.ecart}px;margin-top:${TI.dessous}px;}
+#${id}t{display:inline-block;font-family:'${POLICES[TI.police].family}';font-size:${taille}px;line-height:1.05;letter-spacing:0.01em;text-transform:uppercase;
+  color:${S.dore};text-shadow:${TI.ombre};opacity:0;}
+#${id}e{display:inline-block;font-family:'Apple Color Emoji';font-size:${tE}px;line-height:1;opacity:0;}`;
+  const html = `  <div id="${id}">` + (petits.length ? `<span id="${id}p">${petits.map(([w]) => w).join(' ')}</span>` : '')
+    + `<div id="${id}g"><span id="${id}t">${txt}</span>${g.emoji ? `<span id="${id}e">${g.emoji}</span>` : ''}</div></div>\n`;
+  const tt = f3(Math.max(g.start, titre[0][1] - E.avance));
+  let js = `tl.set('#${id}', { opacity: 1 }, ${f3(g.start)});\n`;
+  js += `tl.fromTo('#${id}t', { opacity: 0, scale: 0.62, y: 18 }, { opacity: 1, scale: 1, y: 0, duration: 0.16, ease: 'back.out(2.2)', immediateRender: true }, ${tt});\n`;
+  if (g.emoji) js += `tl.fromTo('#${id}e', { opacity: 0, scale: 0.3, rotation: -25 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.2, ease: 'back.out(2.6)', immediateRender: true }, ${f3(+tt + 0.07)});\n`;
+  js += `tl.set('#${id}', { opacity: 0 }, ${f3(g.end)});\n`;
   return { css, html, js };
 }
 

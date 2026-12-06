@@ -135,6 +135,20 @@
    "_source": "retours de Yoan du 2026-10-23 : une expression de plusieurs mots s'accentue en entier (« UNE SEULE FOIS », « HYPER GÉNÉRALISTES »)",
    "crochets": "les crochets entourent toute l'expression (bord gauche de l'encre du premier mot, bord droit du dernier, hauteur des capitales la plus haute), ils se resserrent à l'entrée du dernier mot de l'expression, quand elle est complète"
   },
+  "titre": {
+   "_source": "2026-12-06 : le mot en police de titre avec un emoji dans les sous-titres (« à notre SAUCE », « tu te demandes 🤔 »), validé par Yoan sur ses montages du 05 et 06/12 ; à petite dose, sur les vrais temps forts",
+   "police": "anton",
+   "tailleMax": 128,
+   "largeur": 820,
+   "chasse": 0.47,
+   "marge": 1.15,
+   "petit": 0.83,
+   "emoji": 0.82,
+   "ecart": 18,
+   "dessous": 6,
+   "ombre": "0 0 18px rgba(242,181,68,0.45), 0 3px 14px rgba(20,10,4,0.55)",
+   "_note": "taille du titre = min(tailleMax, largeur / (caractères x chasse + marge)) ; petit : corps des mots d'avant (part de la taille des sous-titres) ; emoji : part de la taille du titre"
+  },
   "accentFort": {
    "_source": "retours de Yoan du 2026-10-23 sur HYPER GÉNÉRALISTES : « le texte plus gros, un peu comme sur le CTA mais sans le prolongement du quadrillage »",
    "taille": 104,

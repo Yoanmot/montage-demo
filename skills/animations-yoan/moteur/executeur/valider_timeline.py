@@ -134,6 +134,15 @@ def verifier_dore(texte, dore, opt, mots):
     l'expression (présentation du CTA sans ses lignes), deux lignes au plus, chaque ligne dans la largeur sûre."""
     acc = opt.get("accent")
     if acc not in (None, "fort"): raise Faute(f"sous_titres « {texte} » : accent « fort » seulement")
+    if opt.get("titre"):   # mot en police de titre + emoji (2026-12-06) : le doré, en fin de groupe, passe en Anton doré
+        if acc: raise Faute(f"sous_titres « {texte} » : titre ou accent fort, pas les deux")
+        if dore is None: raise Faute(f"sous_titres « {texte} » : titre = le mot (ou l'expression) doré du groupe, à donner")
+        if mots[-len(dore.split()):] != dore.split():
+            raise Faute(f"sous_titres « {texte} » : le titre « {dore} » termine le groupe (les mots d'avant restent en petit au-dessus)")
+        e = opt.get("emoji")
+        if e is not None and (not isinstance(e, str) or not e.strip() or len(e) > 12 or any(c.isalnum() for c in e)):
+            raise Faute(f"sous_titres « {texte} » : emoji « {e} » : un emoji seul (🤔, ❌, 🥫)")
+        if len(dore) > 18: raise Faute(f"sous_titres « {texte} » : titre « {dore} » trop long ({len(dore)} car., 18 au plus)")
     if dore is None:
         if acc: raise Faute(f"sous_titres « {texte} » : accent fort sans expression dorée")
         return
@@ -339,7 +348,8 @@ def resoudre_element(e, A, tl):
                 if norm(w) != v["n"]:
                     raise Faute(f"sous_titres « {texte} » : « {w} » affiché, la voix dit « {v['text']} » à {v['start']:.2f} s")
                 k += 1
-            groupes.append(dict(texte=texte, dore=dore, crochets=opt.get("crochets", True), **({"accent": opt["accent"]} if opt.get("accent") else {})))
+            groupes.append(dict(texte=texte, dore=dore, crochets=opt.get("crochets", True), **({"accent": opt["accent"]} if opt.get("accent") else {}),
+                                **({"titre": True, "emoji": opt.get("emoji")} if opt.get("titre") else {})))
         r.update(groupes=groupes, mots=[dict(w=v["text"], t=v["start"], fin=v["end"]) for v in voix],
                  de=round(voix[0]["start"] - STYLE["sousTitres"]["debutAvantMot"], 4),
                  a=round(min(A.duree, voix[-1]["end"] + STYLE["sousTitres"]["finApresMot"]), 4))

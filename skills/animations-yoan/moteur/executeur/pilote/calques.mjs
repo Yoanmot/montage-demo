@@ -72,6 +72,8 @@ const L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 for (const c of L) {
   n = 0;
   const parts = c.parts.map((x) => part(x, c.duree));
+  // polices qu'une part demande en plus (mot en police de titre dans les sous-titres)
+  c.polices = [...new Set([...c.polices, ...parts.flatMap((p) => p.polices ?? [])])];
   const fondPage = c.fondPage ?? parts.find((p) => p.fondPage)?.fondPage ?? 'transparent';
   fs.rmSync(c.dossier, { recursive: true, force: true });
   ecrireCalque(c.dossier, page(c.duree, parts, c.polices, fondPage), c.polices, c.grain);

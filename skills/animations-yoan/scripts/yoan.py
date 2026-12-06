@@ -14,6 +14,8 @@ la traduit en couches du moteur de Romain, que les briques partagées posent ens
                               mesure ; mesures de la tête par Apple Vision quand le geste en dépend
   yoan.py sons    <dossier>   sons.json : flash de chaque faisceau, CTA et ses lignes, effets du motion du plan, sons
                               propres au reel ; musique de l'ambiance du plan (piste préparée une fois, sous la voix)
+  yoan.py cadre   <dossier> centrer [échelle] | <échelle> <x> <y> | retirer
+                              recadre toute la vidéo (léger zoom, recentré) : cadre.json, vu par zooms, aperçu, planche, rendu
   yoan.py simple  <dossier> [--ecran <enregistrement>]
                               montage simple (« juste les cuts, captions classiques ») : sous-titres classiques dans
                               style-video.json, plan à coupes franches sans geste, écran partagé caméra en bas si un
@@ -222,6 +224,7 @@ class Tete:
         self.ff = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
         self.tmp = Path(tempfile.mkdtemp(prefix="tete-"))
         self.cache = {}
+        self.cadre = cadre_chaine(w)
 
     def _image(self, n):
         import numpy as np
@@ -237,7 +240,7 @@ class Tete:
                 echec(5, f"MESURE_IMPOSSIBLE : image {n} : {e.message}")
             return np.asarray(Image.open(png).convert("RGB"))
         r = subprocess.run([self.ff, "-nostdin", "-v", "error", "-y", "-ss", f"{t:.4f}", "-i", str(self.video), "-frames:v", "1",
-                            "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)], capture_output=True)
+                            "-vf", f"{self.cadre + ',' if self.cadre else ''}scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)], capture_output=True)
         if r.returncode != 0 or not png.exists(): echec(5, f"MESURE_IMPOSSIBLE : image {n} illisible ({r.stderr.decode(errors='replace')[-200:]})")
         return np.asarray(Image.open(png).convert("RGB"))
 
@@ -260,6 +263,52 @@ class Tete:
 
     def fin(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+def cadre_chaine(w):
+    """Le recadrage de toute la vidéo (cadre.json), tel que la brique rendu le pose sur l'original (chaîne ffmpeg), ou ""."""
+    if not (Path(w) / "cadre.json").exists(): return ""
+    d = str(SK / "rendu" / "scripts")
+    if d not in sys.path: sys.path.insert(0, d)
+    import rendu as R
+    return R.cadre_camera(w)
+
+
+# Recadrer toute la vidéo (2026-12-06 : il est décalé dans son cadre ; « léger zoom, recentré, tête et épaules un peu plus
+# haut ») : cadre.json, lu par la brique rendu avant les coupes (aperçu, planche, rendu, masques) et par les zooms.
+CADRE_ECHELLE = 1.08          # léger zoom par défaut
+CADRE_MAX = 1.15              # au-delà, le recadrage se verrait (image moins nette, il serait trop gros)
+CADRE_CHEVEUX = 330           # px (image 1080 x 1920) : haut des cheveux visé une fois recadré (tête et épaules plus haut)
+
+
+def cmd_cadre(w, args):
+    """yoan.py cadre <dossier> centrer [echelle]   mesure sa tête (5 images) et pose le cadre qui le remet au centre, cheveux
+    à y 330 ; yoan.py cadre <dossier> <echelle> <x> <y>   pose le cadre donné ; yoan.py cadre <dossier> retirer."""
+    f = w / "cadre.json"
+    if P.ecran_partage(w): echec(3, "ÉCRAN_PARTAGÉ : le cadre de sa caméra se règle dans ecran-partage.json (« camera »), pas ici.")
+    if args[:1] == ["retirer"]:
+        f.unlink(missing_ok=True); return dire("PRÊT cadre retiré : la vidéo reprend son cadre d'origine ; relance zooms, calques, sous-titres et l'aperçu")
+    if args[:1] == ["centrer"]:
+        f.unlink(missing_ok=True)
+        T = Tete(w); N = img(lit(w / "edl.json")["segments"][-1]["outOut"])
+        ms = [m for m in (T.mesure(int(N * k / 6)) for k in range(1, 6)) if m]; T.fin()
+        if not ms: echec(5, "MESURE_IMPOSSIBLE : personne trouvé sur les images de la vidéo")
+        xc = sorted(m["x"] for m in ms)[len(ms) // 2]; hc = sorted(m["cheveux"] for m in ms)[len(ms) // 2]
+        # une fois zoomé autour du centre, la tête passe en W/2 + (xc - W/2) * s ; on la ramène au milieu
+        # échelle : celle donnée, sinon le léger zoom qu'il faut pour le recentrer (1,08 au moins, 1,15 au plus)
+        dx = abs(xc - W / 2) / W
+        s = float(args[1]) if len(args) > 1 else min(CADRE_MAX, max(CADRE_ECHELLE, 1 / max(0.01, 1 - 2.2 * dx)))
+        x = -(xc - W / 2) * s / W; y = (CADRE_CHEVEUX - (H / 2 + (hc - H / 2) * s)) / H
+        marge = (1 - 1 / s) / 2
+        x = max(-marge, min(marge, x)); y = max(-marge, min(marge, y))
+    else:
+        try: s, x, y = (float(v) for v in args[:3])
+        except Exception: echec(2, cmd_cadre.__doc__)
+    if not 1 <= s <= 1.5 or abs(x) > 0.3 or abs(y) > 0.3: echec(2, "CADRE : échelle de 1 à 1,5 ; x et y de -0,3 à 0,3")
+    ecrit(f, {"echelle": round(s, 4), "x": round(x, 4), "y": round(y, 4),
+              "_note": "recadrage de toute la vidéo (yoan.py cadre) : x, y = déplacement de l'image en part de la largeur et de la hauteur"})
+    dire(f"PRÊT cadre : zoom {s:.2f}, image déplacée de {x * W:+.0f} px en largeur et {y * H:+.0f} px en hauteur ; relance zooms "
+         "(et la brique zooms), calques, sous-titres et l'aperçu")
 
 
 def _cgimage(rgb):
@@ -762,6 +811,11 @@ def main():
         except P.PlanFaux as e:
             echec(3, str(e))
         return cmd_regarder(w, sys.argv[3:])
+    if len(sys.argv) >= 4 and sys.argv[1] == "cadre":
+        w = P.dossier_de(sys.argv[2])
+        if not (w / "words.cut.json").exists(): echec(2, f"DOSSIER_INCONNU : {w} (couper-silences d'abord)")
+        regler_style(w)
+        return cmd_cadre(w, sys.argv[3:])
     if len(sys.argv) >= 3 and sys.argv[1] == "simple":
         w = P.dossier_de(sys.argv[2])
         if not (w / "words.cut.json").exists(): echec(2, f"DOSSIER_INCONNU : {w} (couper-silences d'abord)")

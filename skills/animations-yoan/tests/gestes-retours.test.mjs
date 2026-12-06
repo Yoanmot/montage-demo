@@ -177,3 +177,52 @@ test('montage simple : un réglage pose sous-titres classiques, coupes franches,
   assert.doesNotMatch(st, /filter: 'blur\([1-9]/);
   x.fin();
 });
+
+test('sous-titres : mot en police de titre + emoji, les mots d\'avant en petit, sans chevaucher le groupe d\'avant', () => {
+  const x = dossier(PLAN([...FAISCEAUX, { type: 'sous_titres', auto: true, titres: [{ a: 'exercices#1', emoji: '🤔' }] }]));
+  let r = lance(YOAN, 'calques', x.w);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  r = lance(ST, 'preparer', x.w);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const st = fs.readdirSync(path.join(x.w, 'calques')).filter((d) => d.startsWith('st')).map((d) => page(x.w, d)).join('\n');
+  const m = st.match(/<div id="(s\w+)"><span id="\1p">([^<]*)<\/span><div id="\1g"><span id="\1t">([^<]*)<\/span><span id="\1e">🤔<\/span><\/div><\/div>/);
+  assert.ok(m, 'groupe titre absent');
+  assert.equal(m[3], 'exercices');
+  assert.match(m[2], /trois/);
+  assert.match(st, /font-family:'Anton'/);
+  assert.match(st, /text-transform:uppercase;\s*color:#F2B544/);
+  const dirs = fs.readdirSync(path.join(x.w, 'calques')).filter((d) => d.startsWith('st'));
+  assert.ok(dirs.some((d) => fs.existsSync(path.join(x.w, 'calques', d, 'Anton-Regular.ttf'))), 'police de titre copiée');
+  // le groupe d'avant disparaît quand le titre arrive (groupes successifs, jamais l'un sur l'autre)
+  const id = m[1], g = st.match(new RegExp(`tl\\.set\\('#${id}', \\{ opacity: 1 \\}, ([\\d.]+)\\)`))[1];
+  const avant = [...st.matchAll(/tl\.set\('#(s\w+)', \{ opacity: 0 \}, ([\d.]+)\)/g)].filter(([, i]) => i !== id && i < id).map(([, , t]) => +t);
+  assert.ok(avant.every((t) => t <= +g + 1e-3), `${avant} / ${g}`);
+  x.fin();
+  // écrit à la main : le titre termine son groupe
+  const y = dossier(PLAN([...FAISCEAUX, { type: 'sous_titres', depuis: 'trois', groupes: [['trois exercices simples', 'exercices', { titre: true, emoji: '🤔' }]] }]));
+  r = lance(YOAN, 'valider', y.w);
+  assert.match(r.stdout, /le titre « exercices » termine le groupe/);
+  y.fin();
+});
+
+test('recadrer toute la vidéo : cadre.json posé sur l\'original avant les coupes (rendu, aperçu, planche, masques, zooms)', () => {
+  const x = dossier(PLAN([...FAISCEAUX, { type: 'sous_titres', auto: true }]));
+  let r = lance(YOAN, 'cadre', x.w, '1.1', '0.05', '-0.02');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /PRÊT cadre : zoom 1\.10/);
+  const code = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(SK, 'rendu', 'scripts'))}); import rendu as R
+from pathlib import Path
+w = Path(sys.argv[1]); print(json.dumps([R.cadre_camera(w), R.filtre_coupes(w, w / "essai.mp4", R.trouve_ffmpeg(), w / "rendu-cache").split(";")[0]]))`;
+  const o = spawnSync('python3', ['-c', code, x.w], { env: env(), encoding: 'utf8' });
+  assert.equal(o.status, 0, o.stdout + o.stderr);
+  const [cad, tete] = JSON.parse(o.stdout);
+  assert.equal(cad, 'crop=980:1744:1:123,scale=1080:1920:flags=lanczos,setsar=1');   // image poussée à droite et vers le haut
+  assert.ok(tete.startsWith(`[0:v]${cad},`), tete);
+  r = lance(YOAN, 'cadre', x.w, '2', '0', '0');
+  assert.equal(r.status, 2);
+  r = lance(YOAN, 'cadre', x.w, 'retirer');
+  assert.equal(r.status, 0);
+  const o2 = spawnSync('python3', ['-c', code, x.w], { env: env(), encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(o2.stdout)[0], '');
+  x.fin();
+});

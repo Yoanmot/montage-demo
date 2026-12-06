@@ -86,7 +86,7 @@ def preparer(w):
             nm = sum(len(l.split()) for l in g["texte"].split("|"))
             tg = e["mots"][k]["t"]; k += nm
             cr = g["crochets"] and not any(b0 - 0.05 <= tg <= b1 for b0, b1 in br)
-            specs.append([g["texte"], g["dore"], {"crochets": cr, **{k: g[k] for k in ("accent", "top") if g.get(k) is not None}}])
+            specs.append([g["texte"], g["dore"], {"crochets": cr, **{k: g[k] for k in ("accent", "top", "titre", "emoji") if g.get(k) is not None}}])
         mots = [dict(w=m["w"], t=r(m["t"]), fin=r(m["fin"])) for m in e["mots"]]
         coup = [r(d0) for d0, _, _ in excl if w0 < d0 < w1 + 1]
         ident = f"st{i:02d}"

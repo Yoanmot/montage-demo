@@ -517,7 +517,29 @@ def filtre_coupes(w, video, ff, cache, etalonnage_camera=None):
             return EP.substituer(f, w, sdr, etalonnage_camera)
         except EP.Refus as e:
             echec(e.sortie, e.message)
-    return f.replace("[0:v]", f"[0:v]{sdr},", 1) if sdr else f
+    cad = cadre_camera(w)   # recadrage de toute la vidéo (cadre.json, monteur de Yoan) : avant les coupes et les zooms
+    tete = ",".join(x for x in (sdr, cad) if x)
+    return f.replace("[0:v]", f"[0:v]{tete},", 1) if tete else f
+
+
+def cadre_camera(w):
+    """cadre.json (monteur de Yoan, 2026-12-06 : il est décalé dans son cadre) : léger zoom constant et décalage de toute
+    la vidéo, posé sur l'original avant les coupes ; les zooms, les masques, l'aperçu, la planche et le rendu le voient
+    donc tous. {"echelle": 1.08, "x": 0.04, "y": -0.03} : x, y = déplacement de l'image en part de la largeur et de la
+    hauteur (x > 0 vers la droite, y > 0 vers le bas). Sans fichier : chaîne vide, rien ne change."""
+    p = Path(w) / "cadre.json"
+    if not p.exists():
+        return ""
+    c = lit_json(p, 3, "CADRE")
+    s, x, y = float(c.get("echelle", 1)), float(c.get("x", 0)), float(c.get("y", 0))
+    if not 1 <= s <= 1.5 or abs(x) > 0.3 or abs(y) > 0.3:
+        echec(3, f"CADRE_ILLISIBLE : {p} (echelle de 1 à 1,5 ; x et y de -0,3 à 0,3)")
+    info = lit_json(Path(w) / "info.json", 3, "INFO")
+    W0, H0 = int(info["largeur"]), int(info["hauteur"])
+    cw, ch = int(W0 / s) // 2 * 2, int(H0 / s) // 2 * 2
+    cx = min(max(0, round((W0 - cw) / 2 - x * cw)), W0 - cw)
+    cy = min(max(0, round((H0 - ch) / 2 - y * ch)), H0 - ch)
+    return f"crop={cw}:{ch}:{cx}:{cy},scale={W0}:{H0}:flags=lanczos,setsar=1"
 
 
 def ecran_partage(w):

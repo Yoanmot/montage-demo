@@ -379,5 +379,7 @@ style est verrouillé ».
   la phrase efface les sous-titres (`efface_sous_titres`) : plus d'outil maison pour ça.
 - Un plan d'écran de téléphone de sa Galerie : élément `telephone` (vrai cadre d'iPhone, accéléré, sur sa caméra
   floutée), jamais en plein écran sauf s'il le demande.
+- Mot en police de titre + emoji dans les sous-titres : `titres` des sous-titres (sur les vrais temps forts, jamais deux
+  de suite). Il est décalé dans son cadre : `yoan.py cadre <dossier> centrer` (toute la vidéo, avant les zooms).
 - « Simple », « juste les cuts », « captions classiques » : `yoan.py simple` (sous-titres classiques, coupes franches,
   aucun geste, écran partagé caméra en bas s'il a filmé son écran), puis valider, calques, sous-titres, aperçu.

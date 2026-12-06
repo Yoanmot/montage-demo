@@ -159,13 +159,14 @@ def _tient(mots):
     return any(largeur(" ".join(mots[:k])) <= LIGNE_MAX and largeur(" ".join(mots[k:])) <= LIGNE_MAX for k in range(1, len(mots)))
 
 
-def groupes_auto(voix, joints, dores, forts):
+def groupes_auto(voix, joints, dores, forts, titres=()):
     """Découpe une suite de mots de la voix (dicts de l'Ancres du validateur) en groupes de sous-titres au style de Yoan :
     1 ou 2 lignes, coupés où la voix respire (ponctuation, blanc, coupe de montage), lignes équilibrées, un mot ou une
     expression dorée par groupe au plus (donnés par le plan), l'expression d'un accent fort seule dans son groupe."""
     # unités insécables : un mot, ou une expression dorée / un accent fort (indices dans voix)
     ex = {}
-    for (k0, n, sorte) in dores + forts:
+    titres = list(titres)
+    for (k0, n, sorte, *_) in dores + forts + titres:
         for k in range(k0, k0 + n): ex[k] = (k0, n, sorte)
     G, cur = [], []
 
@@ -181,6 +182,7 @@ def groupes_auto(voix, joints, dores, forts):
             unite = [k]; sorte = None
         if sorte == "fort":
             ferme(); G.append(unite); k += len(unite); continue
+        titre_ici = sorte == "titre"
         if cur:
             prev = voix[cur[-1]]; nxt = voix[unite[0]]
             pause = nxt["start"] - prev["end"]
@@ -190,25 +192,33 @@ def groupes_auto(voix, joints, dores, forts):
                     or not _tient(mots_g))
             fin_phrase = prev["text"].rstrip().endswith(PONCT_FIN)
             virgule = prev["text"].rstrip().endswith((",", ";", ":"))
-            deux_dores = sorte == "dore" and any(ex.get(j, (None, 0, None))[2] == "dore" for j in cur)
-            if (trop or deux_dores or fin_phrase or coupe_entre or pause >= PAUSE_COUPE or (virgule and len(cur) >= 2)
+            deux_dores = sorte in ("dore", "titre") and any(ex.get(j, (None, 0, None))[2] in ("dore", "titre") for j in cur)
+            if titre_ici:   # le titre garde les mots d'avant de sa phrase au-dessus de lui (5 au plus, sur une ligne)
+                petit = len(cur) > MOTS_MAX + 1 or largeur(" ".join(_casse(voix[j]["text"]) for j in cur)) > LIGNE_MAX
+                if deux_dores or fin_phrase or coupe_entre or pause >= PAUSE_COUPE or petit: ferme()
+            elif (trop or deux_dores or fin_phrase or coupe_entre or pause >= PAUSE_COUPE or (virgule and len(cur) >= 2)
                     or (pause >= PAUSE_DOUCE and len(cur) >= 3)):
                 ferme()
         cur += unite; k += len(unite)
+        if titre_ici: ferme()   # le mot en police de titre termine son groupe : les mots d'avant au-dessus, en petit
     ferme()
     out = []
     for g in G:
         mots = [_casse(voix[j]["text"]) for j in g]
         dore = None; opt = {}; bloque = set()
-        for (k0, n, sorte) in dores + forts:
+        for (k0, n, sorte, *plus) in dores + forts + titres:
             if k0 in g:
                 i0 = g.index(k0); dore = " ".join(mots[i0:i0 + n])
                 if sorte == "fort": opt["accent"] = "fort"
                 else: bloque = set(range(i0 + 1, i0 + n))
+                if sorte == "titre":
+                    opt["titre"] = True
+                    if plus and plus[0]: opt["emoji"] = plus[0]
         if opt.get("accent") == "fort":   # l'accent fort reste en capitales (Satoshi en grand), quelle que soit la casse
             mots = [m.upper() for m in mots]; dore = dore.upper()
         texte = " ".join(mots)
         deux = len(mots) >= 2 and (largeur(texte) > LIGNE_MAX if DEUX_LIGNES is None else len(texte) > DEUX_LIGNES)
+        if opt.get("titre"): deux = False   # le petit texte au-dessus et le titre : la page les pose sur deux lignes
         if opt.get("accent") == "fort" or deux:
             lignes = _equilibre(mots, bloque, fort=opt.get("accent") == "fort")
         else:
@@ -242,6 +252,7 @@ def developper_sous_titres(tl, A, res0):
         i1 = A.mot(e["jusqua"])["i"] if e.get("jusqua") else len(A.mots) - 1
         dores = [(*_ancre_unite(A, x, "doré"), "dore") for x in e.get("dores", [])]
         forts = [(*_ancre_unite(A, x, "accent fort"), "fort") for x in e.get("forts", [])]
+        titres = [(*_ancre_unite(A, x, "titre"), "titre", x.get("emoji") if isinstance(x, dict) else None) for x in e.get("titres", [])]
         hors = lambda m: any(d0 - VT.TOL < m["start"] - VT.AV_TEXTE < d1 for d0, d1, _ in excl)
         passage = []
 
@@ -250,10 +261,11 @@ def developper_sous_titres(tl, A, res0):
             loc = {g["i"]: j for j, g in enumerate(passage)}
             dl = [(loc[k], n, s) for k, n, s in dores if k in loc]
             fl = [(loc[k], n, s) for k, n, s in forts if k in loc]
-            for k, n, s in dl + fl:
+            tl_ = [(loc[k], n, s, em) for k, n, s, em in titres if k in loc]
+            for k, n, s, *_ in dl + fl + tl_:
                 if any(k + q not in range(len(passage)) for q in range(n)):
                     raise VT.Faute(f"sous_titres auto : l'expression qui commence à « {passage[k]['text']} » est coupée par un moment sans sous-titres")
-            specs = groupes_auto(passage, A.joints, dl, fl)
+            specs = groupes_auto(passage, A.joints, dl, fl, tl_)
             elements.append({"type": "sous_titres", "depuis": f"w{passage[0]['r']}", "groupes": specs, "_auto": True})
             passage.clear()
 

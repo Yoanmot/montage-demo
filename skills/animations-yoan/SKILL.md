@@ -128,6 +128,17 @@ Tous se posent depuis le plan (skill `plan-montage-yoan`), sans outil maison dan
   défaut ; elle cache les coupes, sans faisceau ; `"flou": false` la laisse nette et ne cache plus rien) ou sur le fond
   plein écran entre deux faisceaux (`plein`). Calque `tel<i>`. `valider` refuse s'il manque de la vidéo (la durée du
   passage fois la vitesse). Un `son` (whoosh) à son entrée.
+- **Mot en police de titre + emoji dans les sous-titres** (« à notre SAUCE », « tu te demandes 🤔 ») : dans les
+  sous-titres automatiques `"titres": [{"a": "sauce#1", "mots": 1, "emoji": "🥫"}]` ; écrit à la main, le groupe
+  `["à notre sauce", "sauce", {"titre": true, "emoji": "🥫"}]` (le titre termine son groupe). Les mots d'avant restent
+  en petit au-dessus, le mot passe en Anton dorée sur sa voix, l'emoji saute juste après ; c'est un groupe de
+  sous-titres, il s'arrête net quand le suivant arrive. À petite dose : les vrais temps forts, jamais deux de suite.
+- **Recadrer toute la vidéo** (il est décalé dans son cadre) : `python3 "$Y" cadre <dossier> centrer` mesure sa tête et
+  pose le léger zoom (1,08 à 1,15) qui le remet au centre, tête et épaules plus haut ; `cadre <dossier> 1.1 0.04 -0.03`
+  pose un cadre donné (x, y : déplacement de l'image en part de la largeur et de la hauteur) ; `cadre <dossier>
+  retirer`. `cadre.json` est posé par la brique rendu sur l'original, avant les coupes : zooms, aperçu, planche, rendu et
+  mesures de la tête le voient tous, les zooms du plan s'y ajoutent. Ensuite : `zooms` (et la brique zooms), `calques`,
+  sous-titres, aperçu. En écran partagé, le cadre de la caméra se règle dans `ecran-partage.json`.
 - **Coupes franches** : `"coupes": "franches"` en tête du plan : les coupes se voient, aucun geste n'est exigé dessus.
 - **Montage simple** (« simple », « juste les cuts », « captions classiques ») : `python3 "$Y" simple <dossier>` (après
   couper-silences ; `--ecran <enregistrement>` si l'écran n'est pas le seul fichier du dossier `ecran/` du contenu).
