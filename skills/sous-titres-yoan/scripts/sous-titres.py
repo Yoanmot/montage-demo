@@ -24,6 +24,8 @@ AY = ICI.parent.parent / "animations-yoan" / "scripts"
 sys.path.insert(0, str(AY))
 import plan as P  # noqa: E402
 from plan import VT, STYLE, IPS  # noqa: E402
+sys.path.insert(0, str(ICI))
+import affichage as AF  # noqa: E402
 
 PILOTE = P.EXE / "pilote" / "calques.mjs"
 STS = STYLE["sousTitres"]
@@ -59,6 +61,45 @@ def brolls(w):
     return out
 
 
+def emojis_du_plan(w):
+    """Les emojis demandés par le plan (clé `emojis` d'un élément `sous_titres` : [{"a": ancre, "emoji": "🚀", "mots": 2}],
+    lue dans plan-montage.json tel qu'écrit) : instant du mot dans la voix -> l'emoji (premier mot), None (mots suivants,
+    retirés : « emoji fusée » -> 🚀)."""
+    try:
+        _, tl = P.lire_plan(w)
+    except P.PlanFaux:
+        return {}
+    demandes = [x for e in tl.get("elements", []) if e.get("type") == "sous_titres" for x in (e.get("emojis") or [])]
+    if not demandes: return {}
+    A = VT.Ancres(json.loads((w / "words.cut.json").read_text(encoding="utf-8"))["words"], json.loads((w / "edl.json").read_text(encoding="utf-8")))
+    carte = {}
+    for x in demandes:
+        m = A.mot(x.get("a", "")) if isinstance(x, dict) else None
+        if m is None or not x.get("emoji"):
+            echec(3, f"PLAN_REFUSÉ sous_titres, emojis : {x!r} (il faut {{\"a\": le mot dit, \"emoji\": \"🚀\", \"mots\": n?}})")
+        n = max(1, int(x.get("mots", 1)))
+        suite = A.mots[m["i"]:m["i"] + n]
+        carte[round(suite[0]["start"], 3)] = x["emoji"]
+        for v in suite[1:]: carte[round(v["start"], 3)] = None
+    return carte
+
+
+def mot_cta(texte, marques):
+    """Le doré du mot à commenter dans le texte d'un groupe (marques : un booléen par mot affiché) : le mot, ou
+    l'expression (« mon site ») si ses mots se suivent sur la même ligne ; sinon son premier mot. None s'il n'y est pas."""
+    q, lignes = 0, []
+    for li, l in enumerate(texte.split("|")):
+        for x in l.split():
+            lignes.append((x, li, marques[q] if q < len(marques) else False)); q += 1
+    idx = [i for i, (_, _, m) in enumerate(lignes) if m]
+    if not idx: return None
+    suite = [idx[0]]
+    for i in idx[1:]:
+        if i == suite[-1] + 1 and lignes[i][1] == lignes[suite[0]][1]: suite.append(i)
+        else: break
+    return " ".join(lignes[i][0] for i in suite)
+
+
 def preparer(w):
     try:
         sv = P.style_video(w)          # réglages de CETTE vidéo (style-video.json), sinon le style de Yoan tel quel
@@ -71,6 +112,14 @@ def preparer(w):
         for f in fautes: dire(f"FAUTE {f}")
         echec(3, f"PLAN_REFUSÉ {len(fautes)} faute(s) : corrige plan-montage.json (skill plan-montage-yoan).")
     D = res["duree"]
+    MC = STS.get("motCta") or {}
+    crochets_style = bool((STS.get("crochets") or {}).get("afficher", False))
+    mots_cta = set()
+    if MC.get("dore", True):
+        cta = next((x for x in tl.get("elements", []) if x.get("type") == "cta"), None)
+        voix = json.loads((w / "words.cut.json").read_text(encoding="utf-8")).get("words", [])
+        mots_cta = {round(voix[i]["start"], 3) for i in AF.mots_cta([m.get("text", "") for m in voix], cta.get("mot") if cta else None)}
+    carte_emojis = emojis_du_plan(w)
     excl = VT.exclusions_sous_titres(res)
     br = brolls(w)
     runs = sorted((r for r in res["elements"] if r["type"] == "sous_titres"), key=lambda e: e["mots"][0]["t"])
@@ -81,18 +130,32 @@ def preparer(w):
         w1 = min([m1["fin"] + STS["finApresMot"], D] + [d0 for d0, _, _ in excl if d0 > m1["t"]]
                  + [r["mots"][0]["t"] - STS["debutAvantMot"] for r in runs[i + 1:i + 2]])
         r = lambda t: round(t - w0, 3)
-        specs, k = [], 0
+        specs, k, cta_ici, gardes = [], 0, False, []
         for g in e["groupes"]:
             nm = sum(len(l.split()) for l in g["texte"].split("|"))
-            tg = e["mots"][k]["t"]; k += nm
-            cr = g["crochets"] and not any(b0 - 0.05 <= tg <= b1 for b0, b1 in br)
-            specs.append([g["texte"], g["dore"], {"crochets": cr, **({"accent": g["accent"]} if g.get("accent") else {})}])
-        mots = [dict(w=m["w"], t=r(m["t"]), fin=r(m["fin"])) for m in e["mots"]]
+            mg = e["mots"][k:k + nm]; k += nm
+            sur_broll = any(b0 - 0.05 <= mg[0]["t"] <= b1 for b0, b1 in br)
+            texte, dore = g["texte"], g["dore"]
+            if STS.get("chiffres", True):    # nombres dits en chiffres, mot pour mot (affichage.py)
+                texte, dore = AF.chiffres(texte), (AF.chiffres(dore) if dore else dore)
+            if carte_emojis and not dore and not g.get("accent"):   # emoji dit à l'oral : l'emoji, pas le mot
+                texte2, garde = AF.emojis(texte, [round(m["t"], 3) for m in mg], carte_emojis)
+                if any(garde): texte, mg = texte2, [m for m, x in zip(mg, garde) if x]
+            gardes += mg
+            cr = g["crochets"] and crochets_style and not sur_broll
+            if mots_cta and not dore and not g.get("accent"):   # le mot à commenter : doré, avec ses crochets
+                dore = mot_cta(texte, [round(m["t"], 3) in mots_cta for m in mg])
+                if dore:
+                    cr = MC.get("crochets", True) and not sur_broll; cta_ici = cta_ici or cr
+            specs.append([texte, dore, {"crochets": cr, **({"accent": g["accent"]} if g.get("accent") else {})}])
+        mots = [dict(w=m["w"], t=r(m["t"]), fin=r(m["fin"])) for m in gardes]
         coup = [r(d0) for d0, _, _ in excl if w0 < d0 < w1 + 1]
         ident = f"st{i:02d}"
         debut, images = img(w0), max(1, img(w1) - img(w0))
+        part = dict(k="sousTitres", mots=mots, specs=specs, coupures=coup)
+        if cta_ici: part["crochets"] = True   # crochets permis sur ce passage (seuls les groupes qui les gardent en ont)
         L.append(dict(dossier=str(w / "calques" / ident), duree=round(images / IPS, 4), polices=[STS["police"]], grain=False,
-                      parts=[dict(k="sousTitres", mots=mots, specs=specs, coupures=coup)]))
+                      parts=[part]))
         fiches.append(dict(id=ident, source="sous-titres", dossier=f"calques/{ident}", debut=debut, images=images, couche="devant",
                            ordre=100, masques=[], groupes=len(specs), dores=[s[1] for s in specs if s[1]],
                            accents_forts=[s[0] for s in specs if len(s) > 2 and s[2].get("accent")]))

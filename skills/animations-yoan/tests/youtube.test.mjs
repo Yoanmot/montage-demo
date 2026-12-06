@@ -102,7 +102,7 @@ test('YouTube : calques en 1920 x 1080, sous-titres posés par le bas, faisceau 
   assert.equal(lance(ST, 'preparer', reel.w).status, 0);
   const s2 = page(reel.w, 'st00');
   assert.match(s2, /data-width="1080" data-height="1920"/);
-  assert.match(s2, /\.grp\{position:absolute;left:100px;top:242px;width:880px;/);
+  assert.match(s2, /\.grp\{position:absolute;left:100px;top:330px;width:880px;/);
   assert.match(page(reel.w, 'fx00'), /width:2200px;height:3200px/);
   reel.fin();
 });

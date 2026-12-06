@@ -1,2 +1,19 @@
-Étalonnage P20 (ffmpeg -vf), généré par _grades/interpoler.py :
+Étalonnage par défaut de Yoan (ffmpeg -vf), depuis le 2026-12-06 : la recette P20 (générée par _grades/interpoler.py,
+mix 0,640) allégée à la moyenne de ce qu'il a validé vidéo par vidéo. Copiée dans style.json (etalonnage.ffmpeg) et dans
+animations/bibliotheque/styles/yoan/style.json (ETALONNAGE, celle que lit le rendu) : les trois se changent ensemble.
+colortemperature=temperature=5300:mix=0.280,curves=all='0/0.0015 0.2/0.1920 0.5/0.4845 0.8/0.7675 1/0.9510',colorbalance=rs=0.0240:gs=0.0020:bs=-0.0280:rm=0.0220:bm=-0.0220:rh=0.0050:bh=-0.0060,huesaturation=saturation=-0.1650:colors=b+c,eq=contrast=1.0080:saturation=0.9800,vignette=angle=0.4500:x0=w/2:y0=h/2,noise=c0s=1:c0f=t
+
+D'où viennent les valeurs (style-video.json de ses vidéos, 19/11 au 06/12) :
+- température / mix : 5900 / 0,25 (je-classe), 5800 / 0,30 (ton-site), 5020 / 0,30 (tu-as-ecrit, chaque-matin),
+  5020 / 0,42 (les-coachs), 5600 / 0,15 (pov-ta-video, images de salle : encore plus léger). Retenu : 5300 / 0,28.
+- courbe, balance des couleurs : moyenne des deux versions sur la structure du P20 (tu-as-ecrit, chaque-matin), sans le
+  noir et blanc de chaque-matin.
+- saturation : bleus et cyans -0,165 (au lieu de -0,42), saturation générale 0,98 (« légèrement baissée »).
+- contraste 1,008 (au lieu de 1,012) ; grain inchangé.
+- vignette adoucie à 0,45 (au lieu de 0,65) et **centrée** (y0=h/2 au lieu de h*0,42) : centrée plus haut, les coins du
+  bas passaient au-delà de la distance maximale du filtre et sortaient noirs, l'arc noir en bas que Yoan a fait retirer
+  (« enlève le noir en bas comme un filtre rond », 05/12 ; mesuré : coin bas à 0 sur blanc avec h*0,42, 162 centré).
+Sur des images de salle (lumière déjà chaude), descendre encore : mix 0,15 environ (pov-ta-video, 05/12).
+
+Ancienne recette (P20, jusqu'au 2026-12-06) :
 colortemperature=temperature=5020:mix=0.640,curves=all='0/0.0020 0.2/0.1836 0.5/0.4680 0.8/0.7340 1/0.9040',colorbalance=rs=0.0480:gs=0.0040:bs=-0.0560:rm=0.0440:bm=-0.0440:rh=0.0100:bh=-0.0120,huesaturation=saturation=-0.4200:colors=b+c,eq=contrast=1.0120:saturation=1.0100,vignette=angle=0.6488:x0=w/2:y0=h*0.42,noise=c0s=1:c0f=t

@@ -101,7 +101,8 @@
   "_casse": "« minuscules » (tout le texte en minuscules), « capitales » (tout en capitales, l'ancien style) ou « texte » (comme la transcription)",
   "taille": 70,
   "interligne": 1.12,
-  "top": 242,
+  "top": 330,
+  "_top": "330 depuis le 2026-12-06 (242 avant) : sur 5 vidéos du 01/12 au 06/12, Yoan les a fait descendre (« presque à toucher les trucs d'Instagram », « trop hautes ») et a gardé 330 trois fois (340 et 400 une fois chacune). Une ligne va de y 330 à ~410, deux lignes à ~490 : le contenu d'un demi-écran (à partir de y 500) reste dessous",
   "gauche": 100,
   "largeur": 880,
   "espace": 0.13,
@@ -118,6 +119,13 @@
   },
   "motsMax": 4,
   "ligneMax": 860,
+  "chiffres": true,
+  "_chiffres": "2026-12-06 : les nombres dits s'affichent en chiffres (« 4 étapes », « 15 € »), mot pour mot (sous-titres-yoan/scripts/affichage.py) ; jamais « un », « une », ni « neuf » seul. false pour une vidéo où il veut les nombres en lettres",
+  "motCta": {
+   "dore": true,
+   "crochets": true,
+   "_source": "2026-11-30, ses mots : « c'est le mot à commenter, stylise-le comme d'habitude en doré avec les crochets » : le mot qui suit « commente » (ou le mot du CTA du plan dit près de « commentaire ») est doré avec ses crochets dans les sous-titres, même quand les crochets sont coupés ailleurs"
+  },
   "deuxLignes": null,
   "_deuxLignes": "null : le groupe reste sur une ligne tant qu'elle tient dans ligneMax (860 px, le bloc fait 880), sinon deux lignes équilibrées ; un nombre : deux lignes au-delà de ce nombre de caractères (ancien style : 14, avec ligneMax 700)",
   "crochets": {
@@ -140,7 +148,7 @@
    "taille": 104,
    "interligne": 1.0,
    "interlettrage": -0.005,
-   "top": 250,
+   "top": 338,
    "largeurMax": 900,
    "plus": {
     "marge": {
@@ -709,9 +717,10 @@
   "attaqueAvance": 0.04
  },
  "etalonnage": {
-  "nom": "P20",
-  "ffmpeg": "colortemperature=temperature=5020:mix=0.640,curves=all='0/0.0020 0.2/0.1836 0.5/0.4680 0.8/0.7340 1/0.9040',colorbalance=rs=0.0480:gs=0.0040:bs=-0.0560:rm=0.0440:bm=-0.0440:rh=0.0100:bh=-0.0120,huesaturation=saturation=-0.4200:colors=b+c,eq=contrast=1.0120:saturation=1.0100,vignette=angle=0.6488:x0=w/2:y0=h*0.42,noise=c0s=1:c0f=t",
-  "_source": "style/etalonnage/grades.sh (GRADE_P20), recette.txt"
+  "nom": "leger-2026-12",
+  "ffmpeg": "colortemperature=temperature=5300:mix=0.280,curves=all='0/0.0015 0.2/0.1920 0.5/0.4845 0.8/0.7675 1/0.9510',colorbalance=rs=0.0240:gs=0.0020:bs=-0.0280:rm=0.0220:bm=-0.0220:rh=0.0050:bh=-0.0060,huesaturation=saturation=-0.1650:colors=b+c,eq=contrast=1.0080:saturation=0.9800,vignette=angle=0.4500:x0=w/2:y0=h/2,noise=c0s=1:c0f=t",
+  "_source": "recette.txt : moyenne des étalonnages que Yoan a validés sur 6 vidéos du 19/11 au 06/12 (le P20 d'avant, mix 0,64, était « trop sombre, trop orangé, trop jaune » à chaque fois). Structure du P20 allégée telle que validée sur « tu-as-ecrit-commente-guide-maintenant » et « chaque-matin-les-videos-de-coachs » (05/12), sans noir et blanc ; vignette centrée (centrée plus haut, elle noircissait les coins du bas : le « filtre rond » qu'il a fait retirer le 05/12)",
+  "_ancien": "P20 jusqu'au 2026-12-06 : colortemperature=temperature=5020:mix=0.640,curves=all='0/0.0020 0.2/0.1836 0.5/0.4680 0.8/0.7340 1/0.9040',colorbalance=rs=0.0480:gs=0.0040:bs=-0.0560:rm=0.0440:bm=-0.0440:rh=0.0100:bh=-0.0120,huesaturation=saturation=-0.4200:colors=b+c,eq=contrast=1.0120:saturation=1.0100,vignette=angle=0.6488:x0=w/2:y0=h*0.42,noise=c0s=1:c0f=t"
  },
  "son": {
   "voix": {
@@ -822,6 +831,22 @@
     "rmsSousVoix": 20,
     "_note": "un curseur numérique qui se déplace (ticks et petite glisse électronique), coupé à la durée du déplacement"
    },
+   "iphone-message": {
+    "fichier": "sons/iphone-message.wav",
+    "rmsSousVoix": 15,
+    "_note": "le son de message de l'iPhone : un élément d'interface ou un graphique qui arrive (ligne de liste, carte, tuile, graphique, logo qui apparaît). Validé par Yoan le 06/12 (« sur l'arrivée des graphiques mets le son iPhone message », puis « augmente un tout petit peu ») : 15 dB sous la voix. Le son par défaut à la place de clic et pop"
+   },
+   "notification": {
+    "fichier": "sons/notification.wav",
+    "rmsSousVoix": 25,
+    "_note": "la notification iOS : sur chaque notification affichée (bannière Instagram, message qui tombe). Discret : 25 dB sous la voix, validé le 06/12 (« un peu moins fort quand même pour pas que ce soit trop chiant », puis « diminue encore un tout petit peu »)"
+   },
+   "whoosh-blow": {
+    "fichier": "sons/whoosh-blow.wav",
+    "rmsSousVoix": 11,
+    "_note": "« Whoosh Blow » : un titre ou une liste en titre qui entre, un panneau qui arrive. Assez fort pour s'entendre : 11 dB sous la voix, validé le 06/12 (« les bruits des whoosh un petit peu plus forts parce qu'on les entend pas trop »). Le son par défaut à la place de whoosh"
+   },
+   "_defauts": "2026-12-06 (montage « les coachs qui postent le plus avec l'IA ») : Yoan a refusé les sons « secs, feutrés, trop digitaux » sur l'arrivée des graphiques et des titres (clic, pop, whoosh de cette famille). Par défaut : élément d'interface = iphone-message, notification = notification, titre ou liste = whoosh-blow ; glisse et shimmer restent ; clic, pop, curseur et whoosh seulement s'il les demande. Sources : sons/SOURCES.md",
    "_niveaux": "1er rendu du 3e passage : clic et pop à 22 dB sous la voix noyés sous la parole (émergence -35 à -4 dB dans leur bande), whoosh et glisse à 24 dB (-11 à 0 dB) ; relevés à 18 (clic, pop, comme le tic du style) et 21 dB (whoosh, glisse) ; shimmer (22) et curseur (20) ressortaient déjà (+8 à +17 dB)"
   }
  },
