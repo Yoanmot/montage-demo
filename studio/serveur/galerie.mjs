@@ -464,6 +464,15 @@ export function aDecrire(config) {
     && (!f.analyse || f.analyse.etat === "faite" || f.analyse.etat === "erreur") && existe(g.chemin(f))).map((f) => f.id);
 }
 
+// Une description en souci qui n'a plus lieu d'être (06/12/2026) : fiche ou fichier partis, fiche décrite depuis (par une
+// autre action ou par le client), ou type que ce client ne fait plus décrire. Son action se clôt sans rien demander.
+export function descriptionSansObjet(config, id) {
+  const g = galerieDe(config);
+  const f = g.fiche(id);
+  if (!f || !existe(g.chemin(f))) return true;
+  return Boolean(f.description) || !seDecrit(f, config);
+}
+
 // L'action de description est finie quand la fiche porte une description écrite par elle (ou que le fichier est parti).
 export function descriptionFaitePar(config, id, actionId) {
   const f = galerieDe(config).fiche(id);

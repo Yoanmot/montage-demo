@@ -11,7 +11,7 @@ import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, 
 import { contact, clientActif } from "./client.mjs";
 import { messageDeclinaisons } from "./declinaisons.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
-import { messageDescription, ecrireDescriptionDeSession, noterEchecDescription } from "./galerie.mjs";
+import { messageDescription, ecrireDescriptionDeSession, noterEchecDescription, descriptionSansObjet } from "./galerie.mjs";
 import { plansEffectifs, Galerie, dossierGalerie, sonsActifs, resumeSon } from "../rangement/lib/galerie.mjs";
 
 const TYPES_CLAUDE = new Set(["script", "tournage", "montage", "mise_en_page", "description", "declinaisons"]);
@@ -256,6 +256,13 @@ export class File extends EventEmitter {
     let n = 0;
     for (const a of this.actions) {
       // Une action en souci dont le fichier existe maintenant (refaite depuis la carte ou le chat) est finie aussi.
+      // Une description en souci qui n'a plus lieu d'être (fiche décrite depuis, fichier parti, type plus décrit).
+      if (a.type === "description" && a.statut === "erreur" && a.galerie && descriptionSansObjet(this.config, a.galerie)) {
+        a.statut = "fini";
+        a.fin = isoZurich();
+        n += 1;
+        continue;
+      }
       if (["a_toi", "erreur"].includes(a.statut) && TYPES_CLAUDE.has(a.type) && a.type !== "idees" && attenduPresent(a, this.config)) {
         a.statut = "fini";
         a.fin = isoZurich();
@@ -520,6 +527,9 @@ export class File extends EventEmitter {
     this.journal("description_refusee", { id: a.id, pourquoi: r.pourquoi });
     if (!a.refaite) { a.refaite = true; a.aRefaire = true; return "erreur"; }
     noterEchecDescription(this.config, a.galerie);
+    // Chez un client qui retrouve ses fichiers à la vignette (« galerie_description_souci » faux : Yoan, 07/12/2026),
+    // une description ratée n'est pas un souci : la fiche le dit et se relance d'un clic, la file n'alerte pas.
+    if ((this.config.client || clientActif()).galerie_description_souci === false) return "fini";
     a.erreurDescription = "Je n'ai pas réussi à décrire ce fichier. Relance-le depuis sa fiche.";
     return "erreur";
   }

@@ -55,6 +55,7 @@
   ],
   "galerie_analyse": { "ecoute_ajout": false, "type_par_description": true, "envoi_min": 10, "apres_montage": "garder" },
   "galerie_decrire": null,
+  "galerie_description_souci": true,
   "rangement": {
     "ecoute_s": null,
     "couverture": false,

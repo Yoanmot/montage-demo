@@ -411,3 +411,25 @@ test("arrivé dans « À ranger » avant la Galerie : un clic le fait entrer dan
   assert.deepEqual(e.a_ranger, []);
   assert.equal((await api("POST", "/api/galerie/a-ranger", { json: { fichier: "../x" } })).statut, 404);
 });
+
+// 07/12/2026 : des descriptions ratées restaient « en souci » dans la file chez Yoan alors que la fiche avait été décrite
+// depuis (ou n'était plus à décrire). Elles se closent seules ; et chez Yoan un raté n'alerte plus (il reconnaît ses
+// fichiers à la vignette) : la fiche dit « pas réussi » et se relance d'un clic.
+const actionDe = (s, id) => s.file.actions.find((a) => a.type === "description" && a.galerie === id);
+test("description ratée : close d'elle-même une fois la fiche décrite ; chez Yoan, jamais en souci", { skip: SKIP }, async () => {
+  const t = await studio({ env: { FAUX_CLAUDE_DESCRIPTION: "invalide" } });
+  const id = (await envoyer(t.api, photo(path.join(t.m.racine, "IMG_3101.JPG")))).json.id;
+  await decrite(t.g, id);
+  await attendreQue(() => actionDe(t.s, id)?.statut === "erreur", { delaiMs: 10000 });
+  const desc = { titre: "Ma salle", ce_qu_on_voit: "La salle vide.", action: "Aucune : photo.", lieu: "Ta salle.", cadrage: "Vertical.", personne_a_l_image: false, passages: [], mots_cles: ["salle"] };
+  assert.equal((await t.api("POST", `/api/galerie/${id}/description`, { json: { description: desc } })).statut, 200);
+  t.s.file.cloreAttendus();
+  assert.equal(actionDe(t.s, id).statut, "fini", "décrite depuis : plus en souci");
+
+  const y = await studio({ env: { FAUX_CLAUDE_DESCRIPTION: "invalide", STUDIO_CLIENT: "yoan" } });
+  const idY = (await envoyer(y.api, photo(path.join(y.m.racine, "IMG_3102.JPG")))).json.id;
+  await decrite(y.g, idY);
+  await attendreQue(() => ["fini", "erreur"].includes(actionDe(y.s, idY)?.statut), { delaiMs: 10000 });
+  assert.equal(actionDe(y.s, idY).statut, "fini", "chez Yoan un raté de description n'est pas un souci");
+  assert.match(y.g.fiche(idY).description_erreur.message, /pas réussi/);
+});

@@ -55,6 +55,7 @@
   ],
   "galerie_analyse": null,
   "galerie_decrire": ["b-roll", "photo", "ecran"],
+  "galerie_description_souci": false,
   "rangement": {
     "ecoute_s": 60,
     "couverture": true,
