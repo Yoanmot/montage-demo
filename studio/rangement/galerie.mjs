@@ -84,10 +84,10 @@ function exigerSlide() {
 }
 // Le client choisit lui-même (bouton du studio, « --par toi ») chez un client qui partage ses b-rolls (réglage
 // « reutiliser_brolls », studio de Yoan) : la règle des 3 vidéos ne bloque pas, elle reste une préférence pour les
-// propositions et le monteur. Chez Romain (réglage absent ou faux) : bloqué comme avant.
+// propositions et le monteur. Réglage absent ou faux (témoin) : bloqué comme avant.
 const choixLibre = () => o.par === 'toi' && brollsPartages(config);
 const partage = brollsPartages(config);
-// Sans la règle des 3 vidéos (studio de Yoan, 06/12/2026) : aucun plan n'est bloqué ni écarté par elle.
+// Sans la règle des 3 vidéos (Yoan 06/12/2026, Romain 07/12/2026) : aucun plan n'est bloqué ni écarté par elle.
 const regle = regle3Videos(config);
 const contenuExiste = (slug) => SLUG.test(slug) && fs.existsSync(path.join(config.depot, 'contenus', slug));
 

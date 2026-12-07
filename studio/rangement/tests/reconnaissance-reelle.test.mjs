@@ -61,8 +61,8 @@ test('la couverture ne place jamais un texte ambigu ou hors sujet', () => {
   assert.notEqual(reconnaitreFace(melange, scripts, FACE, OUI).decision, 'place');
 });
 
-test('le réglage vient du fichier du client : Yoan écoute 60 s et compte la couverture, Romain comme avant', () => {
-  const lire = (client) => {
+test('réglages retirés des fichiers des clients (07/12/2026) : défauts pour tous, posés pour un essai par RANGEMENT_REGLAGES', () => {
+  const lire = (client, reglages = '') => {
     const r = spawnSync(process.execPath, ['--input-type=module', '-e',
       `import { lireConfig } from ${JSON.stringify(path.join(ICI, '..', 'lib', 'commun.mjs'))};
        import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -70,10 +70,12 @@ test('le réglage vient du fichier du client : Yoan écoute 60 s et compte la co
        fs.writeFileSync(f, JSON.stringify({ version: 1, depot_hoc: d }));
        const c = lireConfig(f); fs.rmSync(d, { recursive: true });
        console.log(JSON.stringify({ ecouteS: c.ecouteS, couverture: c.couverture }));`],
-      { encoding: 'utf8', env: { ...process.env, STUDIO_CLIENT: client, STUDIO_HOME: '/tmp/inexistant-studio' } });
+      { encoding: 'utf8', env: { ...process.env, STUDIO_CLIENT: client, STUDIO_HOME: '/tmp/inexistant-studio', RANGEMENT_REGLAGES: reglages } });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
   };
-  assert.deepEqual(lire('yoan'), { ecouteS: 60, couverture: true });
+  assert.deepEqual(lire('yoan'), { ecouteS: null, couverture: false });
   assert.deepEqual(lire('romain'), { ecouteS: null, couverture: false });
+  assert.deepEqual(lire('temoin'), { ecouteS: null, couverture: false });
+  assert.deepEqual(lire('yoan', JSON.stringify({ ecoute_s: 60, couverture: true })), { ecouteS: 60, couverture: true });
 });

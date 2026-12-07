@@ -36,7 +36,7 @@
   "message_lien_en_clair": true,
   "reponses_modifiables": true,
   "reutiliser_brolls": true,
-  "regle_3_videos": true,
+  "regle_3_videos": false,
   "galerie_sons": true,
   "actions_directes": true,
   "galerie_d_abord": true,
@@ -57,9 +57,6 @@
   "galerie_decrire": null,
   "galerie_description_souci": true,
   "rangement": {
-    "ecoute_s": null,
-    "couverture": false,
-    "indices": false,
     "retard_h": 24
   },
   "branche_mise_a_jour": "studio-multi-clients",

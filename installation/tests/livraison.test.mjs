@@ -1,6 +1,6 @@
 // Tests de la livraison du 21/11 : code de livraison (format, somme, collage abîmé, clé manquante), connexion de
-// Claude sans Terminal (pseudo-terminal, faux claude qui rejoue la vraie sortie), disque externe détecté, appareil
-// par défaut, Sovo (téléchargement vérifié, touche Fn, autorisations lues dans son journal).
+// Claude sans Terminal (pseudo-terminal, faux claude qui rejoue la vraie sortie), disque externe détecté,
+// Sovo (téléchargement vérifié, touche Fn, autorisations lues dans son journal).
 //   cd installation && node --test tests/*.test.mjs
 // Aucune vraie clé : valeurs factices. Aucun réseau (proxy mort), rien dans /Applications ni dans les réglages du Mac.
 import { test } from "node:test";
@@ -263,7 +263,7 @@ test("connexion-claude.sh : personne n'accepte = CONNEXION_DELAI ; échange refu
   assert.deepEqual(restants(m2), []);
 });
 
-// ------------------------------------------------------------------ disque externe et appareil, sans question
+// ------------------------------------------------------------------ disque externe, sans question
 function installerStudio(maison, volumes, confAvant) {
   const env = envDe(maison, { STUDIO_VOLUMES: volumes, HOC_DEPOT_URL: path.join(maison, "absent.git") });
   if (confAvant) {
@@ -279,13 +279,14 @@ function volumes(d, disques) {
   return d;
 }
 
-test("studio.sh : un seul disque externe branché est retenu, sinon aucun ; image disque ignorée ; appareil iPhone", () => {
+test("studio.sh : un seul disque externe branché est retenu, sinon aucun ; image disque ignorée ; plus d'appareil posé", () => {
   const t = tmp();
   let v = volumes(path.join(t, "v1"), { "Disque Romain": "externe", Claude: "image", "Macintosh HD": "interne", TM: "sauvegarde" });
   let { r, conf } = installerStudio(path.join(t, "m1"), v);
   assert.match(r.sortie, /INSTALLE studio-disque disque externe retenu : Disque Romain/, r.sortie);
   assert.equal(conf.disque_externe, path.join(v, "Disque Romain"));
-  assert.equal(conf.appareil, "iPhone");
+  assert.equal("appareil" in conf, false);
+  assert.doesNotMatch(r.sortie, /studio-appareil/);
   v = volumes(path.join(t, "v2"), { A: "externe", B: "externe" });
   ({ r, conf } = installerStudio(path.join(t, "m2"), v));
   assert.match(r.sortie, /OK studio-disque 2 disques externes branchés, aucun choisi/);
@@ -299,7 +300,6 @@ test("studio.sh : un seul disque externe branché est retenu, sinon aucun ; imag
   const ex = JSON.parse(fs.readFileSync(path.join(DEPOT, "studio/studio.config.exemple.json"), "utf8"));
   ({ r, conf } = installerStudio(path.join(t, "m4"), v, { ...ex, disque_externe: "/Volumes/Ancien", appareil: "iPhone 15 Pro" }));
   assert.equal(conf.disque_externe, "/Volumes/Ancien");
-  assert.equal(conf.appareil, "iPhone 15 Pro");
 });
 
 // ------------------------------------------------------------------ Sovo

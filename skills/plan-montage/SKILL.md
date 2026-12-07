@@ -191,7 +191,7 @@ une simple trace dans le dossier de montage.
 - [ ] Ses clips sont posés sur la phrase qu'ils jouent, chacun vérifié sur sa vignette ; jamais un
   clip qui montre autre chose que ce qu'il dit (un plan pris dans sa Galerie aussi, revérifié sur ses
   images) ; une chose concrète citée sans clip (exercice, geste, aliment, scène de vie, même citée pour
-  s'en moquer) a un plan de sa Galerie qui la montre (règle des 3 vidéos), sinon son écran « B-ROLL » qui
+  s'en moquer) a un plan de sa Galerie qui la montre, sinon son écran « B-ROLL » qui
   dit quoi filmer.
 - [ ] Aucun B-roll généré par IA qu'il n'a pas demandé, aucune image de lui prise ailleurs.
 - [ ] Plein écran : il commence sur lui (`plein-ecran-visage` : le mot clé au-dessus de sa tête, puis le fond),

@@ -1,11 +1,11 @@
 // Un b-roll de la Galerie pour deux vidéos (studio de Yoan, 30/11/2026) : Yoan a tourné un seul plan pour deux reels.
 // Dans « Choisir dans la Galerie », le plan déjà pris par une vidéo pas encore postée était grisé (« déjà pris pour un
 // contenu pas encore posté ») et le serveur le refusait (RESERVE), comme un plan passé dans une vidéo trop récente.
-// Réglage « reutiliser_brolls » du fichier du client (Yoan vrai, Romain faux) :
+// Réglage « reutiliser_brolls » du fichier du client (vrai chez Yoan et Romain, faux chez le témoin) :
 //  - chez Yoan, son propre choix (sélecteur du montage, « Prends plutôt celui-là » du brief) prend le plan, avec la
 //    mention des autres vidéos qui s'en servent ; les deux contenus le référencent (même fichier, lien physique) et le
 //    premier ne le perd pas ; le monteur et les propositions gardent leur préférence pour un plan neuf ;
-//  - chez Romain : grisé et refusé comme avant.
+//  - sans le réglage (témoin) : grisé et refusé comme avant.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -118,7 +118,7 @@ test("Yoan : « Prends plutôt celui-là » dans le brief de la deuxième vidéo
 });
 
 // La règle des 3 vidéos (réglage « regle_3_videos ») : supprimée chez Yoan le 06/12/2026 (son monteur refusait un plan
-// passé dans un post récent) ; chez Romain, le monteur et les propositions la gardent.
+// passé dans un post récent), puis chez Romain le 07/12/2026 ; un client qui la garde (témoin) l'applique toujours.
 async function passeDansLaDerniere(client) {
   const { m, s, api, id } = await studio(client);
   m.json("depot/publications/registre.json", { version: 1, publications: { [A]: { statut: "publié", publie_le: new Date(Date.now() - 3600e3).toISOString() } } });
@@ -150,27 +150,40 @@ test("Yoan : passé dans la dernière vidéo postée, il reste sélectionnable, 
   assert.equal((await api("GET", `/api/cartes/${B}`)).json.stock[0].etat, "stock");
 });
 
-test("Romain : passé dans la dernière vidéo postée, son choix passe ; le monteur et les propositions gardent la règle", { skip: SKIP }, async () => {
+test("Romain : passé dans la dernière vidéo postée, il reste sélectionnable, et le monteur peut le prendre aussi (règle supprimée le 07/12/2026)", { skip: SKIP }, async () => {
   const { m, api, id, outilGal, copie: copieHoc } = await passeDansLaDerniere("romain");
   const v = (await api("GET", `/api/galerie?pour=${B}`)).json;
+  const f = v.fichiers.find((x) => x.id === id);
+  assert.deepEqual([f.reutilisable, f.aussi_dans.map((c) => c.slug), v.sans_regle_3_videos], [true, [A], true]);
+  const liste = JSON.parse(outilGal(["lister", "--pour", B]).stdout);
+  assert.equal(liste.regle, null);
+  assert.deepEqual([liste.fichiers[0].ecart.reutilisable, liste.fichiers[0].ecart.raison, liste.fichiers[0].ecart.derniere.slug], [true, null, A]);
+  const p = outilGal(["poser", B, id]);
+  assert.equal(p.status, 0, p.stdout);
+  assert.match(p.stdout, /^POSE /m);
+  assert.equal(copieHoc().regle, null);
+  m.json(`depot/contenus/${B}/stock.json`, { version: 1, plans: [{ n: 1, type: "b-roll", texte: "Vidéo, 7 s : tu dictes", stock: { id, debut: 0, fin: 2, pourquoi: "même geste" } }] });
+  assert.equal((await api("GET", `/api/cartes/${B}`)).json.stock[0].etat, "stock");
+});
+
+// Un client qui garde la règle (« regle_3_videos » vrai, ici le témoin) : le monteur et les propositions l'appliquent toujours.
+test("règle des 3 vidéos gardée (témoin) : passé dans la dernière vidéo postée, le monteur et les propositions l'écartent", { skip: SKIP }, async () => {
+  const { m, api, id, outilGal, copie: copieHoc } = await passeDansLaDerniere("temoin");
+  const v = (await api("GET", `/api/galerie?pour=${B}`)).json;
   assert.equal(v.sans_regle_3_videos, undefined);
-  assert.equal(v.fichiers.find((x) => x.id === id).reutilisable, true);
+  assert.deepEqual([v.fichiers.find((x) => x.id === id).reutilisable, v.fichiers.find((x) => x.id === id).raison], [false, "recent"]);
   const liste = JSON.parse(outilGal(["lister", "--pour", B]).stdout);
   assert.deepEqual(liste.regle, { ecart_min_videos: 3 });
   assert.deepEqual([liste.fichiers[0].ecart.reutilisable, liste.fichiers[0].ecart.raison], [false, "recent"]);
   const p = outilGal(["poser", B, id]);
   assert.equal(p.status, 2);
   assert.match(p.stdout, /^BLOQUE RECENT/m);
-  const copie = copieHoc();
-  assert.deepEqual(copie.regle, { ecart_min_videos: 3 });
+  assert.deepEqual(copieHoc().regle, { ecart_min_videos: 3 });
   m.json(`depot/contenus/${B}/stock.json`, { version: 1, plans: [{ n: 1, type: "b-roll", texte: "Vidéo, 7 s : tu dictes", stock: { id, debut: 0, fin: 2, pourquoi: "même geste" } }] });
   assert.equal((await api("GET", `/api/cartes/${B}`)).json.stock[0].etat, "a_tourner");
-  // Son choix à lui passe.
-  const r = await api("POST", `/api/cartes/${B}/galerie/poser`, { json: { id } });
-  assert.equal(r.statut, 200, JSON.stringify(r.json));
 });
 
-test("Romain : grisé et refusé comme avant (réservé par une vidéo pas postée, puis trop récent)", { skip: SKIP }, async () => {
+test("témoin (sans partage ni règle coupée) : grisé et refusé comme avant (réservé par une vidéo pas postée, puis trop récent)", { skip: SKIP }, async () => {
   const { m, g, api, id } = await studio("temoin");
   const v = (await api("GET", `/api/galerie?pour=${B}`)).json;
   const f = v.fichiers.find((x) => x.id === id);

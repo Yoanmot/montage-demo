@@ -66,14 +66,16 @@ test("monteur de Yoan : même règle de vocabulaire (aperçu, jamais planche ni 
   for (const p of phrasesExemples(lire("agents/monteur-yoan.md"))) assert.doesNotMatch(p, INTERDITS, p);
 });
 
-test("règle des 3 vidéos (06/12/2026) : absente du monteur de Yoan, son choix passe toujours ; gardée chez Romain", () => {
-  const y = lire("agents/monteur-yoan.md").replace(/\s+/g, " ");
-  const r = lire("agents/monteur.md").replace(/\s+/g, " ");
-  assert.doesNotMatch(y, /3 vidéos|reutilisable/);
-  assert.match(y, /Ce que Yoan choisit lui-même passe toujours/);
-  assert.match(y, /jamais un plan qu'il a choisi retiré en silence/);
-  assert.match(r, /`ecart\.reutilisable` est faux : c'est la règle des 3 vidéos/);
-  assert.match(r, /Ce que Romain choisit lui-même \(ses clips du premier message, ou quand il te dit « mets celui-là »\) passe toujours/);
+test("règle des 3 vidéos supprimée (Yoan 06/12, Romain 07/12) : absente des deux monteurs, le choix du client passe toujours", () => {
+  for (const [f, prenom] of [["agents/monteur.md", "Romain"], ["agents/monteur-yoan.md", "Yoan"]]) {
+    const t = lire(f).replace(/\s+/g, " ");
+    assert.doesNotMatch(t, /3 vidéos|reutilisable/, f);
+    assert.match(t, new RegExp(`Ce que ${prenom} choisit lui-même passe toujours`), f);
+    assert.match(t, /Tu ne l'écartes jamais de toi-même, ni parce qu'il est déjà passé dans une vidéo récente/, f);
+    assert.match(t, /jamais un plan qu'il a choisi retiré en silence/, f);
+    assert.match(t, /`BLOQUE` : dis-lui en une phrase lequel et pourquoi/, f);
+  }
+  for (const f of ["skills/plan-montage/SKILL.md", "skills/plan-montage/references/regles.md"]) assert.doesNotMatch(lire(f), /règle des 3 vidéos/, f);
 });
 
 test("plan ajouté depuis la Galerie pendant le montage : les deux monteurs savent l'utiliser sans le reposer ni l'écarter", () => {

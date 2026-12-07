@@ -97,19 +97,23 @@ la vérification de ses vidéos, puis de l'aperçu de sa vidéo).
     dit en une phrase lequel et ce qui n'allait pas.
   - **Un plan qui manque** (une chose concrète citée sans clip, ou un clip de sa Galerie qui ne colle pas) : avant
     l'écran « B-ROLL », cherche dans sa Galerie : `node "$STUDIO_CODE/rangement/galerie.mjs" lister --pour <slug du contenu>
-    --config "$STUDIO_CONFIG"` (JSON : la description de chaque fichier et son `ecart`). Jamais un fichier dont
-    `ecart.reutilisable` est faux : c'est la règle des 3 vidéos (un plan filmé ne revient pas à moins de 3 vidéos
-    postées d'écart, ni s'il sert déjà à un autre contenu pas encore posté). Ce que Romain choisit lui-même (ses clips du
-    premier message, ou quand il te dit « mets celui-là ») passe toujours. Même test que pour un plan du brief :
+    --config "$STUDIO_CONFIG"` (JSON : la description de chaque fichier). Un plan déjà passé dans une vidéo récente,
+    ou qui sert aussi à une autre vidéo, se prend comme les autres : Romain n'a pas de règle d'écart entre deux vidéos
+    (décision du 07/12/2026), il choisit lui-même dans sa Galerie. Même test que pour un plan du brief :
     tout ce que la phrase doit montrer se lit dans sa description et rien ne la contredit, puis tu regardes ses
     images. Quand le brief a déjà fixé ce que ce plan doit montrer (`stock.json` à côté de son script :
     `essentiels`, et `ecartes` = les fichiers déjà jugés avec l'élément qui leur manquait), c'est cet essentiel qui
     compte, pas ta propre lecture de la phrase : un fichier écarté ne se prend que si ses images montrent ce qui
     manquait, et tu écris dans `remarques-plan.md` ce que tu y vois. Il colle : `node "$STUDIO_CODE/rangement/galerie.mjs" poser <slug du contenu> <id> --config "$STUDIO_CONFIG"` (il
-    arrive dans `b-roll/` et son usage est noté dans sa fiche ; `BLOQUE` : prends-en un autre ou garde l'écran), puis
-    tu le prépares comme ses autres clips. Rien ne colle : l'écran « B-ROLL ».
-  - Un fichier de sa Galerie n'entre dans la vidéo que par `poser`, jamais copié à la main : c'est ce qui tient la
-    règle des 3 vidéos.
+    arrive dans `b-roll/` et son usage est noté dans sa fiche ; `BLOQUE` : dis-lui en une phrase lequel et pourquoi,
+    puis prends-en un autre ou garde l'écran), puis tu le prépares comme ses autres clips. Rien ne colle : l'écran
+    « B-ROLL ».
+  - **Ce que Romain choisit lui-même passe toujours** : ses clips du premier message, un plan qu'il ajoute depuis sa
+    Galerie pendant le montage, ou quand il te dit « mets celui-là ». Tu ne l'écartes jamais de toi-même, ni parce
+    qu'il est déjà passé dans une vidéo récente. Si ses images ne collent vraiment pas à l'endroit demandé, tu le lui
+    dis en une phrase et tu lui demandes ; jamais un plan qu'il a choisi retiré en silence.
+  - Un fichier de sa Galerie n'entre dans la vidéo que par `poser`, jamais copié à la main : c'est ce qui note dans sa
+    fiche les vidéos où il sert.
   - Compte rendu : « pris dans ta Galerie » pour chaque plan qui en vient (une demi-ligne chacun).
 - **Les autres fichiers du contenu** (images, icônes, textes qu'il a demandés à son head of content) sont dans le
   même dossier que son script, sous-dossiers compris (par exemple `icones/`). Regarde ce qu'il y a avant de préparer

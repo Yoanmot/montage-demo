@@ -14,6 +14,11 @@ import { fileURLToPath } from 'node:url';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SK = path.resolve(ICI, '..', '..');
+// Satoshi (licence Fontshare) n'est pas dans le dépôt : posée à l'installation (style ou bibliothèque). Sans elle, les tests
+// qui écrivent des calques ne peuvent pas tourner (POLICE_ABSENTE) : sautés en le disant, comme style-video.test.mjs.
+const SANS_SATOSHI = ![path.join(SK, 'animations-yoan', 'moteur', 'style', 'polices', 'Satoshi-Black.woff2'),
+  path.join(SK, 'animations', 'bibliotheque', 'styles', 'yoan', 'fonts', 'Satoshi-Black.ttf')].some((f) => fs.existsSync(f))
+  && 'Satoshi non posée (police hors dépôt)';
 const FIXTURE = path.join(SK, 'rendu', 'tests', 'fixture-essai');
 const YOAN = path.join(SK, 'animations-yoan', 'scripts', 'yoan.py');
 const ST = path.join(SK, 'sous-titres-yoan', 'scripts', 'sous-titres.py');
@@ -77,7 +82,7 @@ test('YouTube : hook, mot derrière la tête, CTA, demi-écran et gabarits de mo
 
 // Une vidéo sans visage (couleur unie) suffit pour les calques : la tête introuvable, le panneau va à gauche et le plan
 // est poussé de côté de 480 px au plus (decalage_x, jamais vers le bas), le gabarit de motion est dans sa scène 9:16.
-test('YouTube : demi-écran sur une moitié (plan poussé de côté), gabarit de motion dans sa scène mise à l\'échelle', () => {
+test('YouTube : demi-écran sur une moitié (plan poussé de côté), gabarit de motion dans sa scène mise à l\'échelle', { skip: SANS_SATOSHI }, () => {
   const { d, w, fin } = dossier([
     { type: 'faisceau', a: '@coupe1' },
     { type: 'demi_ecran', de: '@coupe2', a: '@coupe3',
@@ -171,7 +176,7 @@ test('YouTube : zooms plus doux (échelles du style horizontal passées à la br
   reel.fin();
 });
 
-test('YouTube : calques en 1920 x 1080, sous-titres posés par le bas, faisceau et plein écran au cadre 16:9', () => {
+test('YouTube : calques en 1920 x 1080, sous-titres posés par le bas, faisceau et plein écran au cadre 16:9', { skip: SANS_SATOSHI }, () => {
   const plan = [{ type: 'faisceau', a: '@coupe1' }, { type: 'plein_ecran', de: '@coupe2', a: 'tous', variante: 'seule', lignes: ['TROIS', 'EXERCICES'] },
     { type: 'faisceau', a: '@coupe3' }, { type: 'sous_titres', auto: true }];
   const yt = dossier(plan, true);

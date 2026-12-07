@@ -77,7 +77,11 @@ window.__timelines['root'] = tl;
 export function ecrireCalque(dir, html, polices = ['satoshi'], grain = true) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), html);
-  for (const k of polices) fs.copyFileSync(POLICES[k].src, path.join(dir, POLICES[k].file));
+  for (const k of polices) {
+    // Satoshi (licence Fontshare) n'est pas dans le dépôt : sans elle, le dire tel quel (pas une erreur de copie illisible).
+    if (!fs.existsSync(POLICES[k].src)) throw new Error(`POLICE_ABSENTE ${POLICES[k].file} : ${POLICES[k].src} introuvable (police hors dépôt, posée à l'installation : polices_locales du fichier du client)`);
+    fs.copyFileSync(POLICES[k].src, path.join(dir, POLICES[k].file));
+  }
   if (grain) fs.copyFileSync(GRAIN, path.join(dir, 'grain.png'));
   fs.copyFileSync(GSAP, path.join(dir, 'gsap.min.js'));
   return dir;

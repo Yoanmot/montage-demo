@@ -28,7 +28,7 @@ export function monde({ config: ajout = {}, port = 0 } = {}) {
   const journalClaude = path.join(racine, "faux-claude.jsonl");
   const brut = {
     version: 1, prenom: "Test", port: port || 40000 + Math.floor(Math.random() * 20000),
-    depot_hoc: depot, depot_mac: path.join(racine, "copie-mac"), media, arrivees: null, disque_externe: null, appareil: null, skills: path.join(maison, "skills"),
+    depot_hoc: depot, depot_mac: path.join(racine, "copie-mac"), media, arrivees: null, disque_externe: null, skills: path.join(maison, "skills"),
     agents: { idees: "head-of-content", montage: "monteur" }, sessions_en_parallele: 1, synchro_minutes: 0,
     publication: { heures_par_defaut: { reel: "18:30", carrousel: "12:15" }, jours_par_defaut: ["mardi", "jeudi", "dimanche"], simulation: true },
     claude: { binaire: FAUX_CLAUDE, modele: null },

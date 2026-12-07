@@ -61,10 +61,12 @@ const TEXTES = {
   [`${H2} cam`]: F.transcriptions[`${H2} cam`], [`${H2} screen`]: F.transcriptions[`${H2} cam`],
 };
 
+// Réglages du rangement par plan de Yoan (retirés des fichiers des clients le 07/12/2026) : posés pour l'essai.
+const REGLAGES_YOAN = JSON.stringify({ ecoute_s: 60, couverture: true, indices: true });
 function lancer(s, client, { env = {} } = {}) {
   const debut = Date.now();
   const r = spawnSync(process.execPath, [path.join(ICI, '..', 'ranger.mjs'), '--tournage', 'obs', '--config', s.config], { encoding: 'utf8',
-    env: { ...process.env, STUDIO_CLIENT: client, STUDIO_HOME: path.join(s.racine, 'studio'), RANGEMENT_ATTENTE_S: '0', ARRIVEES_CALME_S: '0',
+    env: { ...process.env, STUDIO_CLIENT: client, RANGEMENT_REGLAGES: client === 'yoan' ? REGLAGES_YOAN : '', STUDIO_HOME: path.join(s.racine, 'studio'), RANGEMENT_ATTENTE_S: '0', ARRIVEES_CALME_S: '0',
       RANGEMENT_MODELE: path.join(ICI, 'faux-modele.mjs'), FAUX_MODELE_TABLE: '{}', RANGEMENT_COUPER: path.join(ICI, 'faux-couper.mjs'),
       FAUX_COUPER_TEXTES: JSON.stringify(TEXTES), FAUX_COUPER_TRACE: s.traces.noms, FAUX_COUPER_DUREES: s.traces.durees,
       FAUX_COUPER_SONDAGE: s.traces.sondage, COUPER_SONDAGE_MS: '', ...env } });

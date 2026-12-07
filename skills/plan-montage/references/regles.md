@@ -77,7 +77,7 @@ Et toujours :
   la multitude : pas de sous-titres dessous (ni pavé orange, ni pavé craie). Les briques le font.
 - **Le manque se voit.** Un plan filmé qui manque n'est jamais remplacé par rien. D'abord sa Galerie : un plan qu'il a
   déjà filmé et qui montre tout ce que la phrase doit montrer, sans rien de contraire, prend la place (le détail peut
-  différer ; règle des 3 vidéos respectée ; agent, « Sa Galerie »). Sinon l'écran « B-ROLL » prend sa place et dit ce
+  différer ; agent, « Sa Galerie »). Sinon l'écran « B-ROLL » prend sa place et dit ce
   qu'il faut filmer ; Romain le filme, le clip prend la place.
 - **Pas de recette.** Ces formes sont des réponses à des phrases ; une vidéo sans exemples parallèles n'a pas de
   substitution, une vidéo sans liste n'a pas de figures. Ce qui ne colle à aucune phrase ne se pose pas.

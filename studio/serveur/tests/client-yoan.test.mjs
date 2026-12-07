@@ -36,20 +36,19 @@ function sansCommentaires(t) {
 test("fichiers de client : même format pour les deux, Romain = les valeurs d'avant", () => {
   const r = chargerClient({ id: "romain" });
   const y = chargerClient({ id: "yoan" });
-  // « appareil » (21/11, installation livrée) : Romain filme à l'iPhone, l'installation ne lui pose plus la question ;
-  // clé facultative, absente chez Yoan.
-  const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).filter((k) => k !== "appareil").sort();
-  assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
+  // « appareil » retiré le 07/12/2026 (écrit dans la config à l'installation, lu nulle part).
+  const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).sort();
+  assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, undefined);
   assert.deepEqual(cles(y), cles(r));
   assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "couper_fin_marge_s", "declinaisons", "ecran_partage", "formats", "galerie_analyse", "galerie_d_abord", "galerie_decrire", "galerie_description_souci", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
     "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "regle_3_videos", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.
   assert.deepEqual(r.veille_comptes, { fichier: "veille/comptes.json" });
   assert.deepEqual(y.veille_comptes, { depot: "git@github.com:Yoanmot/head-of-content.git", cle_ssh: "~/.ssh/studio_veille_yoan", fichier: "veille/selection.json", format: "selection" });
-  // Reconnaissance au rangement (29/11/2026) : début de la vidéo et part du texte entendue chez Yoan ; Romain comme avant.
-  // 30/11/2026 : indices (plan, morceaux courts, voisins, demander plutôt que la Galerie) et délai des arrivées en retard.
-  assert.deepEqual(r.rangement, { ecoute_s: null, couverture: false, indices: false, retard_h: 24 });
-  assert.deepEqual(y.rangement, { ecoute_s: 60, couverture: true, indices: true, retard_h: 24 });
+  // Rangement : seul le délai des arrivées en retard reste (lu par la Galerie d'abord) ; ecoute_s, couverture et indices
+  // retirés le 07/12/2026 (lus seulement par le rangement par plan, qui ne tourne plus chez aucun des deux).
+  assert.deepEqual(r.rangement, { retard_h: 24 });
+  assert.deepEqual(y.rangement, { retard_h: 24 });
   // Polices hors dépôt (lot 10) : Satoshi chez Yoan, depuis son fichier à lui ; rien chez Romain.
   assert.deepEqual(r.polices_locales || {}, {});
   assert.deepEqual(Object.keys(y.polices_locales), ["Satoshi-Black.woff2"]);
@@ -71,8 +70,8 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual([r.planning_programmes, y.planning_programmes], [true, true]);
   // Un b-roll de la Galerie pour plusieurs vidéos, au choix du client (30/11) : chez Yoan seulement.
   assert.deepEqual([r.reutiliser_brolls, y.reutiliser_brolls], [true, true]);
-  // La règle des 3 vidéos (06/12) : supprimée chez Yoan (« c'est moi qui choisis depuis la Galerie ») ; Romain comme avant.
-  assert.deepEqual([r.regle_3_videos, y.regle_3_videos], [true, false]);
+  // La règle des 3 vidéos : supprimée chez Yoan (06/12, « c'est moi qui choisis depuis la Galerie »), puis chez Romain (07/12).
+  assert.deepEqual([r.regle_3_videos, y.regle_3_videos], [false, false]);
   // Marge de fin des coupes (06/12, couper-silences) : 0,45 s après le dernier mot chez Yoan ; Romain comme avant (0).
   assert.deepEqual([r.couper_fin_marge_s, y.couper_fin_marge_s], [0, 0.45]);
   // Les sons dans la Galerie, pour le montage (30/11) : chez Yoan seulement.

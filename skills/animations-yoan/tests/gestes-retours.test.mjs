@@ -12,6 +12,11 @@ import { fileURLToPath } from 'node:url';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const SK = path.resolve(ICI, '..', '..');
+// Satoshi (licence Fontshare) n'est pas dans le dépôt : posée à l'installation (style ou bibliothèque). Sans elle, les tests
+// qui écrivent des calques ne peuvent pas tourner (POLICE_ABSENTE) : sautés en le disant, comme style-video.test.mjs.
+const SANS_SATOSHI = ![path.join(SK, 'animations-yoan', 'moteur', 'style', 'polices', 'Satoshi-Black.woff2'),
+  path.join(SK, 'animations', 'bibliotheque', 'styles', 'yoan', 'fonts', 'Satoshi-Black.ttf')].some((f) => fs.existsSync(f))
+  && 'Satoshi non posée (police hors dépôt)';
 const FIXTURE = path.join(SK, 'rendu', 'tests', 'fixture-essai');
 const YOAN = path.join(SK, 'animations-yoan', 'scripts', 'yoan.py');
 const ST = path.join(SK, 'sous-titres-yoan', 'scripts', 'sous-titres.py');
@@ -77,7 +82,7 @@ test('hook : trois lignes et secondaire en phrase validés ; quatre lignes, seco
   assert.match(r.stdout, /trop longue \(\d+ car\., 34 au plus\)/); x.fin();
 });
 
-test('sous-titres : un passage posé sur le buste, et une animation sur mesure qui efface ceux qu\'elle recouvre', () => {
+test('sous-titres : un passage posé sur le buste, et une animation sur mesure qui efface ceux qu\'elle recouvre', { skip: SANS_SATOSHI }, () => {
   const x = dossier(PLAN([...FAISCEAUX, { type: 'sous_titres_hauteur', de: 'trois', a: 'tiens', top: 'buste' },
     { type: 'sur_mesure', calque: 'calques/sm-x', de: 'tiens', a: 'verras', efface_sous_titres: true }, { type: 'sous_titres', auto: true }]));
   fs.mkdirSync(path.join(x.w, 'calques', 'sm-x'), { recursive: true });
@@ -105,7 +110,7 @@ test('sous-titres : un passage posé sur le buste, et une animation sur mesure q
   y.fin();
 });
 
-test('téléphone : la vidéo de la Galerie accélérée dans le mockup d\'iPhone, sur la caméra floutée ; plein écran avec faisceaux', () => {
+test('téléphone : la vidéo de la Galerie accélérée dans le mockup d\'iPhone, sur la caméra floutée ; plein écran avec faisceaux', { skip: SANS_SATOSHI }, () => {
   const x = dossier(PLAN([{ type: 'faisceau', a: '@coupe1' }, { type: 'telephone', video: '../scroll.mp4', de: '@coupe2', a: 'tiens', vitesse: 4 },
     { type: 'faisceau', a: '@coupe3' }, { type: 'sous_titres', auto: true }]));
   execFileSync(FF, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=590x1278:r=60:d=14', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(x.d, 'scroll.mp4')]);
@@ -178,7 +183,7 @@ test('montage simple : un réglage pose sous-titres classiques, coupes franches,
   x.fin();
 });
 
-test('sous-titres : mot en police de titre + emoji, les mots d\'avant en petit, sans chevaucher le groupe d\'avant', () => {
+test('sous-titres : mot en police de titre + emoji, les mots d\'avant en petit, sans chevaucher le groupe d\'avant', { skip: SANS_SATOSHI }, () => {
   const x = dossier(PLAN([...FAISCEAUX, { type: 'sous_titres', auto: true, titres: [{ a: 'exercices#1', emoji: '🤔' }] }]));
   let r = lance(YOAN, 'calques', x.w);
   assert.equal(r.status, 0, r.stdout + r.stderr);

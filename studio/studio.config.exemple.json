@@ -8,7 +8,6 @@
   "carrousels": "~/Pictures/Carrousels",
   "arrivees": "~/Downloads",
   "disque_externe": null,
-  "appareil": null,
   "skills": "~/.claude/skills",
   "agents": { "idees": "head-of-content", "montage": "monteur" },
   "sessions_en_parallele": 1,

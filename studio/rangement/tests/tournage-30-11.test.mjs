@@ -64,9 +64,12 @@ function monter(nom, { suivi = F.suivi, textes = {}, couleurs = {}, seulement = 
   return { racine, media, arrivees, home, config, textes: { ...tx, ...textes } };
 }
 
+// Les réglages du rangement par plan de Yoan au 30/11 (retirés des fichiers des clients le 07/12/2026, Galerie d'abord) :
+// posés pour l'essai par RANGEMENT_REGLAGES ; Romain sans eux.
+const REGLAGES_YOAN = JSON.stringify({ ecoute_s: 60, couverture: true, indices: true });
 function lancer(s, client) {
   const r = spawnSync(process.execPath, [path.join(ICI, '..', 'ranger.mjs'), '--tournage', PLAN, '--config', s.config], { encoding: 'utf8',
-    env: { ...process.env, STUDIO_CLIENT: client, STUDIO_HOME: s.home, RANGEMENT_ATTENTE_S: '0', ARRIVEES_CALME_S: '0',
+    env: { ...process.env, STUDIO_CLIENT: client, STUDIO_HOME: s.home, RANGEMENT_REGLAGES: client === 'yoan' ? REGLAGES_YOAN : '', RANGEMENT_ATTENTE_S: '0', ARRIVEES_CALME_S: '0',
       RANGEMENT_MODELE: path.join(ICI, 'faux-modele.mjs'), FAUX_MODELE_TABLE: JSON.stringify(TABLE), RANGEMENT_COUPER: path.join(ICI, 'faux-couper.mjs'),
       FAUX_COUPER_TEXTES: JSON.stringify(s.textes) }, timeout: 300000 });
   assert.equal(r.status, 0, r.stderr + r.stdout);

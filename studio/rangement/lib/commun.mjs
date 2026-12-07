@@ -16,6 +16,12 @@ import { genreDe } from './reconnaitre.mjs';
 
 // Le client du studio (STUDIO_CLIENT, défaut romain) : racine d'installation et dossier de config Claude.
 const CLIENT = chargerClient({ maison: os.homedir() });
+// Réglages du rangement par plan : ceux du fichier du client, et pour un essai ceux de RANGEMENT_REGLAGES (voir lireConfig).
+const RANGEMENT = (() => {
+  let essai = {};
+  try { essai = process.env.RANGEMENT_REGLAGES ? JSON.parse(process.env.RANGEMENT_REGLAGES) : {}; } catch { essai = {}; }
+  return { ...(CLIENT.rangement || {}), ...(essai && typeof essai === 'object' ? essai : {}) };
+})();
 export const STUDIO_HOME = process.env.STUDIO_HOME ? deplierTot(process.env.STUDIO_HOME) : path.join(CLIENT.racineAbs, 'studio');
 
 function deplierTot(p) {
@@ -70,21 +76,20 @@ export function lireConfig(fichier) {
     simulation: process.env.STUDIO_SIMULATION === '1' || c.publication?.simulation === true,
     // Le format écran partagé (studio de Yoan, contrat 5.2) : réglé dans le fichier du client, faux chez Romain.
     ecranPartage: CLIENT.ecran_partage === true,
-    // La reconnaissance des face caméra (studio de Yoan, 29/11/2026), réglée dans le fichier du client (« rangement ») :
-    // ecoute_s = n'écouter que le début d'une vidéo longue ; couverture = reconnaître aussi une prise improvisée par
-    // la part du texte entendue (voir reconnaitreFace). Absents chez Romain : vidéo entière, seuil seul, comme avant.
-    ecouteS: Number(CLIENT.rangement?.ecoute_s) > 0 ? Number(CLIENT.rangement.ecoute_s) : null,
-    couverture: CLIENT.rangement?.couverture === true,
-    // indices (studio de Yoan, 30/11/2026) : en plus des mots et de l'image, le rangement tient compte de ce que le
-    // client a dit dans son plan (prises qu'il ne fait pas, plan gardé pour une autre vidéo), des morceaux courts de
-    // texte et du reel tourné juste avant ou juste après ; dans le doute il demande au lieu de ranger dans la Galerie.
-    // Absent chez Romain : comme avant.
-    indices: CLIENT.rangement?.indices === true,
+    // La reconnaissance des face caméra du rangement par plan (studio de Yoan, 29-30/11/2026) : ecoute_s = n'écouter que
+    // le début d'une vidéo longue ; couverture = reconnaître aussi une prise improvisée par la part du texte entendue
+    // (voir reconnaitreFace) ; indices = tenir compte de ce que le client a dit dans son plan, des morceaux courts et du
+    // reel tourné juste avant ou après, et demander dans le doute. Retirés des fichiers des clients le 07/12/2026 : avec
+    // la Galerie d'abord (Yoan et Romain), le rangement par plan (ranger.mjs --tournage) ne tourne plus ; sans eux, comme
+    // avant. Le mode reste dans le code, posé pour un essai par RANGEMENT_REGLAGES (JSON, mêmes clés).
+    ecouteS: Number(RANGEMENT.ecoute_s) > 0 ? Number(RANGEMENT.ecoute_s) : null,
+    couverture: RANGEMENT.couverture === true,
+    indices: RANGEMENT.indices === true,
     // reutiliserBrolls (studio de Yoan, 30/11/2026) : un b-roll de la Galerie que le client choisit lui-même peut servir
     // à plusieurs vidéos, même pas encore postées ou trop récentes ; les propositions gardent leur préférence pour un plan
-    // neuf. Faux chez Romain : la règle des 3 vidéos bloque comme avant.
+    // neuf. Faux (témoin) : la règle des 3 vidéos bloque comme avant.
     reutiliserBrolls: CLIENT.reutiliser_brolls === true,
-    // regle3Videos (06/12/2026) : la règle des 3 vidéos, vraie par défaut (Romain) ; fausse chez Yoan, aucun plan écarté.
+    // regle3Videos (06/12/2026) : la règle des 3 vidéos, vraie par défaut (témoin) ; fausse chez Yoan (06/12) et Romain (07/12), aucun plan écarté.
     regle3Videos: CLIENT.regle_3_videos !== false,
     // galerieSons (studio de Yoan, 30/11/2026) : la Galerie garde aussi des sons (bruitages et musiques) pour le montage.
     // Faux chez Romain : un fichier audio y est refusé comme avant.

@@ -24,7 +24,6 @@
     "site": "https://ressources.fitavecromain.com",
     "mot": "serveur"
   },
-  "appareil": "iPhone",
   "skill_carrousel": "carrousel",
   "monteur": "monteur",
   "reels_essai": false,
@@ -47,9 +46,6 @@
   "arrivees": null,
   "galerie_types": null,
   "rangement": {
-    "ecoute_s": null,
-    "couverture": false,
-    "indices": false,
     "retard_h": null
   },
   "branche_mise_a_jour": "main",

@@ -6,7 +6,6 @@
 #   /bin/bash <racine>/montage-demo/installation/studio.sh verifier
 #   /bin/bash <racine>/montage-demo/installation/studio.sh disques                  disques branchés
 #   /bin/bash <racine>/montage-demo/installation/studio.sh reglage disque_externe "<nom du disque>"
-#   /bin/bash <racine>/montage-demo/installation/studio.sh reglage appareil "<appareil>"
 #   /bin/bash <racine>/montage-demo/installation/studio.sh redemarrer-si-libre      (mise à jour)
 #   /bin/bash <racine>/montage-demo/installation/studio.sh rattraper                (mise à jour : réglages des
 #                     installations existantes, une ligne par changement, rien si tout est en place)
@@ -881,17 +880,12 @@ sys.exit(0 if ok else 1)' "$info" || continue
   echo "FIN_DISQUES"
 }
 
-# Réglages posés sans question à l'installation (le client peut les changer plus tard dans le studio) :
-#   appareil : celui du fichier du client (« appareil », iPhone chez Romain), si la config n'en a pas ;
+# Réglage posé sans question à l'installation (le client peut le changer plus tard dans le studio) :
 #   disque_externe : s'il y a exactement un disque externe branché, il est retenu ; sinon rien (les anciennes vidéos
 #   restent sur le Mac). Jamais un réglage déjà posé n'est remplacé. Une ligne par point (OK | INSTALLE).
 reglages_par_defaut() {
   [ -f "$STUDIO_CONF" ] || return 0
-  local app_conf app_client disque_conf
-  app_conf="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("appareil") or "")' "$STUDIO_CONF" 2>/dev/null)"
-  app_client="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("appareil") or "")' "$CLIENT_FICHIER" 2>/dev/null)"
-  if [ -n "$app_conf" ]; then echo "OK studio-appareil $app_conf"
-  elif [ -n "$app_client" ]; then cmd_reglage appareil "$app_client" >/dev/null && echo "INSTALLE studio-appareil $app_client (par défaut)"; fi
+  local disque_conf
   disque_conf="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("disque_externe") or "")' "$STUDIO_CONF" 2>/dev/null)"
   if [ -n "$disque_conf" ]; then echo "OK studio-disque $(basename "$disque_conf")"; return 0; fi
   local liste n
@@ -912,9 +906,7 @@ cmd_reglage() { # $1 clé, $2 valeur
       [ -n "$val" ] || { echo "REGLAGE_REFUSE disque_externe vide"; return 2; }
       case "$val" in /*) ;; *) val="/Volumes/$val";; esac
       [ -d "$val" ] || [ -d "/Volumes/$(basename "$val")" ] || echo "ATTENTION disque $val pas branché en ce moment (réglage gardé quand même)";;
-    appareil)
-      [ -n "$val" ] || { echo "REGLAGE_REFUSE appareil vide"; return 2; };;
-    *) echo "REGLAGE_REFUSE $cle (réglages permis : disque_externe, appareil)"; return 2;;
+    *) echo "REGLAGE_REFUSE $cle (réglage permis : disque_externe)"; return 2;;
   esac
   mkdir -p "$STUDIO_HOME"
   if [ ! -f "$STUDIO_CONF" ] && [ -f "$CODE/studio.config.exemple.json" ]; then cp "$CODE/studio.config.exemple.json" "$STUDIO_CONF"; fi

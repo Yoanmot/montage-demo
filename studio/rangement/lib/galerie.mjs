@@ -19,7 +19,7 @@ export const brollsPartages = (config) => config?.reutiliserBrolls === true || c
 // La règle des 3 vidéos (réglage « regle_3_videos » du fichier du client, vraie si absent) : un b-roll ne revient pas à
 // moins de 3 vidéos postées d'écart, ni s'il sert déjà à un autre contenu pas encore posté. Fausse chez Yoan (06/12/2026 :
 // « je peux mettre un b-roll deux vidéos d'affilée, c'est moi qui choisis ») : aucun plan n'est plus écarté par elle,
-// ni par le studio, ni par le monteur, ni par le head of content. Vraie chez Romain : comme avant.
+// ni par le studio, ni par le monteur, ni par le head of content. Fausse aussi chez Romain depuis le 07/12/2026.
 export const regle3Videos = (config) => !(config?.regle3Videos === false || config?.client?.regle_3_videos === false);
 // Les sons (studio de Yoan, 30/11/2026, réglage « galerie_sons » du fichier du client) : bruitages et musiques importés
 // pour le montage. Pas de vignette ni de description par une session : un nom tiré du nom du fichier, un genre proposé

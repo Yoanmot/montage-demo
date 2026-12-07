@@ -116,7 +116,6 @@ export function chargerConfig({ home = studioHome(), env = process.env } = {}) {
     carrousels: etendre(brut.carrousels || "~/Pictures/Carrousels", maison),
     arrivees: brut.arrivees ? etendre(brut.arrivees, maison) : null,
     disque: brut.disque_externe ? etendre(brut.disque_externe, maison) : null,
-    appareil: brut.appareil || null,
     skills: brut.skills ? etendre(brut.skills, maison) : null,
     agents: brut.agents || {},
     parallele: Math.max(1, Number(brut.sessions_en_parallele) || 1),
