@@ -207,9 +207,13 @@ test("Stats : visites venues du message privé gardées au cache et montrées à
   } finally { m.nettoyer(); }
 });
 
-test("visites : Romain sans ressource ; Yoan sans clé = pas encore mesuré ; erreur dite", async () => {
+test("visites : Romain compté depuis le 08/12 ; Yoan sans clé = pas encore mesuré ; erreur dite", async () => {
   const romain = chargerClient({ id: "romain" });
-  assert.equal(defautsDuClient(romain).stats, undefined);
+  // Compteur posé sur le site de Romain le 08/12/2026 (clé de lecture dans sa racine, comme chez Yoan).
+  assert.deepEqual(defautsDuClient(romain).stats.visites_ressources, {
+    url: "https://ressources.fitavecromain.com/api/visites/", debut: "2026-12-08", debut_message: "2026-12-08",
+    cle_fichier: "~/.montage-yoan/ressources.env", cle_variable: "VISITES_RESSOURCES_CLE",
+  });
   const yoan = chargerClient({ id: "yoan" });
   assert.deepEqual(defautsDuClient(yoan).stats.visites_ressources, {
     url: "https://ressources.yoanmottier.com/api/visites/", debut: yoan.ressources.compteur_depuis,

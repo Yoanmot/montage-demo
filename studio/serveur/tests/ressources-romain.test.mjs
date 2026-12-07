@@ -102,7 +102,10 @@ test("Romain : son site rattrape une configuration écrite avant (apercu_ressour
   assert.equal(JSON.parse(fs.readFileSync(path.join(m.home, "studio.config.json"), "utf8")).apercu_ressources, null);
   assert.equal(s.config.apercuRessources, SITE);
   assert.equal(s.config.ressourcesMot, "serveur");
-  assert.equal(s.config.stats.visitesRessources, null, "pas de compteur de visites chez Romain");
+  // Compteur de visites de son site depuis le 08/12/2026 : clé de lecture dans sa racine (ressources.env).
+  assert.equal(s.config.stats.visitesRessources?.url, `${SITE}/api/visites/`);
+  assert.equal(s.config.stats.visitesRessources?.debut, "2026-12-08");
+  assert.equal(s.config.stats.visitesRessources?.cleFichier, path.join(path.dirname(m.home), "maison", ".montage-yoan", "ressources.env"));
   const e = (await requete("/api/etat")).json;
   assert.equal(e.config.ressources, true);
   assert.equal(e.config.ressources_mot, "serveur");

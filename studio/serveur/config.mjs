@@ -29,7 +29,7 @@ export function defautsDuClient(client) {
     apercu_ressources: client.ressources?.site || null,
     // Lot 11 : le compteur des visites des ressources gratuites (site du client), lu par stats.mjs. Clé de lecture hors
     // du dépôt : <racine>/ressources.env (ligne VISITES_RESSOURCES_CLE=...), illisible par les sessions (*.env).
-    // Seulement chez un client dont le site a le compteur (« compteur_depuis ») : Romain n'en a pas.
+    // Seulement chez un client dont le site a le compteur (« compteur_depuis ») : Yoan, et Romain depuis le 08/12/2026.
     ...(client.ressources?.site && client.ressources?.compteur_depuis ? {
       stats: {
         visites_ressources: {

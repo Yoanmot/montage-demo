@@ -98,13 +98,17 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   for (const k of Object.keys(d)) {
     if (k === "claude") continue; // Romain passe sur opus par son fichier de client (lot 12)
     if (k === "apercu_ressources") continue; // son site des ressources est branché (21/11/2026)
+    if (k === "stats") continue; // compteur de visites de son site (08/12/2026), vérifié plus bas ; fusionné en profondeur avec fichier et heures
     assert.deepEqual(d[k], exemple[k], k);
   }
   assert.deepEqual(d.claude, { modele: "opus", modele_sous_agents: "opus" });
-  // Ressources gratuites de Romain : son site, le mot posé par son serveur, pas de compteur de visites.
+  // Ressources gratuites de Romain : son site, le mot posé par son serveur, et le compteur de visites depuis le 08/12/2026.
   assert.equal(d.apercu_ressources, "https://ressources.fitavecromain.com");
-  assert.deepEqual(r.ressources, { site: "https://ressources.fitavecromain.com", mot: "serveur" });
-  assert.equal(d.stats, undefined);
+  assert.deepEqual(r.ressources, { site: "https://ressources.fitavecromain.com", mot: "serveur", compteur_depuis: "2026-12-08", compteur_message_depuis: "2026-12-08" });
+  assert.deepEqual(d.stats, { visites_ressources: {
+    url: "https://ressources.fitavecromain.com/api/visites/", debut: "2026-12-08", debut_message: "2026-12-08",
+    cle_fichier: "~/.montage-yoan/ressources.env", cle_variable: "VISITES_RESSOURCES_CLE",
+  } });
   assert.equal(r.racine, "~/.montage-yoan");
   assert.equal(r.config_claude, null);
   assert.equal(y.contact, "Yoan");
