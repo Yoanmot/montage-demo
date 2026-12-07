@@ -39,6 +39,13 @@ export function minutes(s) {
 const dureeSon = (s) => (Number(s) < 10 ? `${String(Math.round(Number(s) * 10) / 10).replace(".", ",")} s` : minutes(s));
 const jour = (iso) => (iso ? new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "short" }).format(new Date(iso)) : "");
 const jourCourt = (iso) => (iso ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(iso)) : "");
+// « sam. 30 nov. à 15:27 » : le moment où la vidéo a été filmée (date de prise), sinon celui où elle est arrivée.
+const momentFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+const heureFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+export function moment(iso) {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? `${momentFmt.format(d)} à ${heureFmt.format(d)}` : null;
+}
 const sansAccents = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const maj = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 // Les mots cherchés sont tous dans la description (accents et majuscules ignorés).
@@ -93,8 +100,9 @@ export function unites(liste) {
       vus.add(f.id); vus.add(autre.id);
       const cam = f.type === "ecran" && autre.type !== "ecran" ? autre : f;
       const ecran = cam === f ? autre : f;
-      r.push({ paire: true, cam, ecran, membres: [cam, ecran], ids: [cam.id, ecran.id], ajoute_le: [cam.ajoute_le, ecran.ajoute_le].sort().at(-1), taille: (cam.taille || 0) + (ecran.taille || 0) });
-    } else { vus.add(f.id); r.push({ paire: false, f, membres: [f], ids: [f.id], ajoute_le: f.ajoute_le, taille: f.taille || 0 }); }
+      r.push({ paire: true, cam, ecran, membres: [cam, ecran], ids: [cam.id, ecran.id], ajoute_le: [cam.ajoute_le, ecran.ajoute_le].sort().at(-1),
+        pris_le: cam.pris_le || ecran.pris_le || null, taille: (cam.taille || 0) + (ecran.taille || 0) });
+    } else { vus.add(f.id); r.push({ paire: false, f, membres: [f], ids: [f.id], ajoute_le: f.ajoute_le, pris_le: f.pris_le || null, taille: f.taille || 0 }); }
   }
   return r;
 }
@@ -302,7 +310,7 @@ export class ChoixGalerie {
     Object.assign(this, { api, studio, pour, apres, fermer, types, envoyer, libelle, invite, avant });
     this.prefere = tournage ? `plan:${tournage}` : null;
     this.choix = new Set();
-    this.filtre = { type: "tous", tournage: tousLesTournages ? "tous" : null, q: "" };
+    this.filtre = { type: "tous", tournage: tousLesTournages ? "tous" : null, q: "", tri: triChoix() };
     this.donnees = null;
     this.envoi = false;
     this.racine = el("div", { class: "gal-choisir gal-multi" });
@@ -326,7 +334,10 @@ export class ChoixGalerie {
     const toutes = unites(d.fichiers);
     const visibles = toutes.filter((u) => (f.tournage === "tous" || u.membres.some((x) => x.tournage_cle === f.tournage))
       && (f.type === "tous" || u.membres.some((x) => vu(x) === f.type)) && u.membres.some((x) => correspond(x, f.q)))
-      .sort((a, b) => String(b.ajoute_le).localeCompare(String(a.ajoute_le)));
+      .sort(TRIS_CHOIX[f.tri]?.[1] || TRIS_CHOIX.filmes_recents[1]);
+    const tri = el("select", { class: "champ", "aria-label": "Trier" },
+      ...Object.entries(TRIS_CHOIX).map(([v, [t]]) => el("option", { value: v, selected: v === f.tri || null }, t)));
+    tri.addEventListener("change", () => { f.tri = tri.value; try { localStorage.setItem(CLE_TRI_CHOIX, f.tri); } catch {} this.dessiner(); });
     const noms = nomsTournages(d.tournages || [], this.studio.tournages || []);
     const tournage = el("select", { class: "champ", "aria-label": "Tournage" }, el("option", { value: "tous", selected: f.tournage === "tous" || null }, "Tous les tournages"),
       ...(d.tournages || []).map((t) => el("option", { value: t.cle, selected: f.tournage === t.cle || null }, noms.get(t.cle))));
@@ -354,6 +365,7 @@ export class ChoixGalerie {
       const b = el("button", { type: "button", class: "gal-mini-choix", "aria-pressed": String(pris), disabled: deja || null,
         "aria-label": `${titreDe(tete)}, ${type.toLowerCase()}${deja ? " : déjà dans cette vidéo" : ""}` }, m,
         el("span", { class: "gal-mini-titre" }, titreDe(tete)),
+        moment(u.pris_le || u.ajoute_le) ? el("span", { class: "gal-mini-date" }, moment(u.pris_le || u.ajoute_le)) : null,
         el("span", { class: "gal-mini-raison" }, deja ? "déjà dans cette vidéo" : [type, tete.duree_s ? minutes(tete.duree_s) : null, regarde ? "je regarde" : null].filter(Boolean).join(" · ")),
         aussi ? el("span", { class: "gal-mini-aussi" }, aussi) : null);
       b.addEventListener("click", () => {
@@ -361,7 +373,14 @@ export class ChoixGalerie {
         this.dessiner();
         this.racine.querySelector(`[data-ids="${u.ids.join(",")}"] button`)?.focus();
       });
-      return el("li", { class: pris ? "choisie" : "", dataset: { ids: u.ids.join(",") } }, b);
+      // Revoir la vidéo avant de la prendre : chargée seulement au clic, dans une boîte par-dessus.
+      const video = u.membres.find((x) => x.url && x.type !== "photo" && x.type !== "son");
+      let voir = null;
+      if (video) {
+        voir = el("button", { type: "button", class: "gal-voir", "aria-label": `Regarder ${titreDe(tete)}`, title: "Regarder", html: icone("lecture") });
+        voir.addEventListener("click", () => this.regarder(u, voir));
+      }
+      return el("li", { class: pris ? "choisie" : "", dataset: { ids: u.ids.join(",") } }, b, voir ? el("span", { class: "gal-voir-zone" }, voir) : null);
     }));
     const n = this.choix.size;
     const ok = el("button", { class: "bouton bouton-plein bouton-petit gal-prendre", type: "button", disabled: !n || this.envoi || null,
@@ -388,12 +407,85 @@ export class ChoixGalerie {
       : !d.fichiers.length ? (dossierICloud(this.studio?.config) ? `Ta Galerie est vide : ${enregistreDans(this.studio.config)}, elles arrivent ici toutes seules.` : "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules.")
       : !visibles.length ? (f.q ? "Rien ne correspond à ta recherche." : "Rien de ce genre dans ce tournage.") : null;
     this.racine.replaceChildren(
-      el("div", { class: "gal-outils" }, el("label", { class: "gal-tri gal-tournage" }, "Tournage", tournage), seg),
+      el("div", { class: "gal-outils" }, el("label", { class: "gal-tri gal-tournage" }, "Tournage", tournage), el("label", { class: "gal-tri" }, "Trier", tri), seg),
       el("div", { class: "gal-outils" }, el("label", { class: "gal-recherche" }, el("span", { class: "visuel-cache" }, "Chercher"), el("span", { html: icone("chercher") }), champ)),
       vide ? el("p", { class: "vide-doux" }, vide) : grille,
-      this.avant,
+      this.avant || "",
       el("div", { class: "gal-mini-pied" }, el("span", {}, n ? `${pluriel(n, "fichier choisi", "fichiers choisis")}` : this.invite || `Coche ce qui va dans cette vidéo : ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""}, tes plans.`), non, ok));
   }
+  // La vidéo d'une carte en grand, par-dessus le choix : sa barre de lecture pour avancer, « Caméra » ou « Écran » pour
+  // un enregistrement double (même moment gardé), et la prendre ou la retirer sans fermer. Rien n'est chargé avant le
+  // clic ; à la fermeture la vidéo est déchargée.
+  regarder(u, retour) {
+    const tete = u.paire ? u.cam : u.f;
+    const sources = u.membres.filter((x) => x.url && x.type !== "photo" && x.type !== "son");
+    let actuelle = sources[0];
+    const lecteur = el("video", { class: "gal-voir-video", controls: true, autoplay: true, playsinline: true, preload: "metadata", src: actuelle.url, poster: actuelle.vignette_url || null });
+    const quand = moment(u.pris_le || u.ajoute_le);
+    const titre = el("div", { class: "gal-voir-titre" }, el("p", { class: "af-grand-nom", id: "gal-voir-nom" }, titreDe(tete)),
+      quand ? el("p", { class: "gal-voir-quand" }, `Filmé le ${quand}`) : null);
+    const fermer = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("fermer")}<span>Fermer</span>` });
+    let bascule = null;
+    if (sources.length > 1) {
+      bascule = el("div", { class: "segment", role: "group", "aria-label": "Quelle image" }, ...sources.map((s) => {
+        const b = el("button", { type: "button", "aria-pressed": String(s === actuelle) }, s.type === "ecran" ? "Écran" : "Caméra");
+        b.addEventListener("click", () => {
+          if (s === actuelle) return;
+          const t = lecteur.currentTime, enPause = lecteur.paused;
+          actuelle = s;
+          lecteur.src = s.url; lecteur.poster = s.vignette_url || "";
+          lecteur.addEventListener("loadedmetadata", () => { lecteur.currentTime = Math.min(t, lecteur.duration || t); if (!enPause) lecteur.play().catch(() => {}); }, { once: true });
+          bascule.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        });
+        return b;
+      }));
+    }
+    const deja = u.membres.every((x) => x.dans_ce_contenu);
+    let prendre = null;
+    const majPrendre = () => {
+      const pris = u.ids.every((x) => this.choix.has(x));
+      prendre.className = `bouton bouton-petit${pris ? "" : " bouton-plein"}`;
+      prendre.innerHTML = `${icone(pris ? "fermer" : "coche")}<span>${pris ? "Ne pas le prendre" : "Le prendre"}</span>`;
+    };
+    if (!deja) {
+      prendre = el("button", { type: "button" });
+      prendre.addEventListener("click", () => {
+        const pris = u.ids.every((x) => this.choix.has(x));
+        u.ids.forEach((x) => (pris ? this.choix.delete(x) : this.choix.add(x)));
+        majPrendre();
+        this.dessiner();
+      });
+      majPrendre();
+    }
+    const boite = el("dialog", { class: "af-boite gal-voir-boite", "aria-labelledby": "gal-voir-nom" },
+      el("div", { class: "af-boite-tete" }, titre, fermer),
+      el("div", { class: "gal-voir-cadre" }, lecteur),
+      el("div", { class: "af-boite-pied" }, bascule || el("span"), deja ? el("span", { class: "gal-mini-raison" }, "Déjà dans cette vidéo") : prendre));
+    fermer.addEventListener("click", () => boite.close());
+    boite.addEventListener("click", (e) => { if (e.target === boite) boite.close(); });
+    // Échap ferme la boîte seulement : sans ça, le studio reviendrait aussi à l'accueil.
+    boite.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); boite.close(); } });
+    boite.addEventListener("close", () => {
+      lecteur.pause(); lecteur.removeAttribute("src"); lecteur.load();
+      boite.remove();
+      (this.racine.querySelector(`[data-ids="${u.ids.join(",")}"] .gal-voir`) || retour)?.focus();
+    });
+    document.body.append(boite);
+    boite.showModal();
+    fermer.focus();
+  }
+}
+// Le tri du choix dans la Galerie : par moment filmé (date de prise, sinon arrivée), ou par arrivée. Gardé d'une fois à l'autre.
+const quandFilme = (u) => String(u.pris_le || u.ajoute_le || "");
+const TRIS_CHOIX = {
+  filmes_recents: ["Derniers filmés d'abord", (a, b) => quandFilme(b).localeCompare(quandFilme(a))],
+  filmes_ordre: ["Dans l'ordre du tournage", (a, b) => quandFilme(a).localeCompare(quandFilme(b))],
+  ajoutes: ["Derniers arrivés d'abord", (a, b) => String(b.ajoute_le).localeCompare(String(a.ajoute_le))],
+};
+const CLE_TRI_CHOIX = "studio.choix-galerie.tri";
+function triChoix() {
+  try { const v = localStorage.getItem(CLE_TRI_CHOIX); if (v in TRIS_CHOIX) return v; } catch {}
+  return "filmes_recents";
 }
 
 // ---------------------------------------------------------------- la vue Galerie et la fiche

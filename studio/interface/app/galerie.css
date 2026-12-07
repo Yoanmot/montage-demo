@@ -292,3 +292,22 @@
 .gal-ou-titre { font-size: 14px; font-weight: 650; color: var(--encre); }
 .gal-ou-aide { font-weight: 400; color: var(--encre-3); }
 .gal-ou { width: 100%; min-height: 64px; resize: vertical; font: inherit; }
+
+/* Choix dans la Galerie : le moment filmé sous le titre, et « Regarder » en bas à droite de la vignette (zone posée sur
+   l'image au même format 9:16, qui laisse passer les clics ailleurs vers la carte). */
+.gal-mini-date { font-size: 11px; color: var(--encre-2); font-variant-numeric: tabular-nums; }
+.gal-mini-multi li { position: relative; }
+.gal-voir-zone { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 9 / 16; pointer-events: none; }
+.gal-voir { pointer-events: auto; position: absolute; right: 6px; bottom: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer; background: rgb(0 0 0 / .62); color: #fff; }
+.gal-voir:hover { background: rgb(0 0 0 / .82); }
+.gal-voir:focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 4px var(--encre); }
+.gal-voir .ico { width: 15px; height: 15px; }
+@media (max-width: 860px) { .gal-voir { width: 40px; height: 40px; } }
+/* La boîte qui montre la vidéo : la vidéo entière (couchée ou debout), barre de lecture comprise, sans dépasser l'écran. */
+.gal-voir-boite { width: min(960px, calc(100vw - 32px)); }
+.gal-voir-titre { min-width: 0; }
+.gal-voir-titre .af-grand-nom { margin: 0; }
+.gal-voir-quand { margin: 2px 0 0; font-size: 12.5px; color: var(--encre-3); }
+.gal-voir-cadre { display: grid; place-items: center; min-height: 0; background: #000; }
+.gal-voir-video { display: block; width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; background: #000; }
