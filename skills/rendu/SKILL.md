@@ -72,7 +72,9 @@ et de la vidéo, vidéo légère 1280 x 720, masques 384 x 216, vignettes 16:9) 
 `sous-titres-yoan` (son style décliné en horizontal). En YouTube : un calque d'une autre définition est refusé
 (`CALQUE_MAUVAIS_FORMAT`, code 4), pas de plafond de poids (seulement le débit maximal du style), et le vignettage de
 l'étalonnage est recentré en hauteur (sinon ses coins du bas sortent noirs en 16:9). `format.py reel` revient au
-vertical ; l'écran partagé reste vertical (`FORMAT_IMPOSSIBLE`, code 3).
+vertical. Un écran partagé suit le format (2026-12-07) : en YouTube, son écran plein cadre et sa caméra en vignette
+dans un coin (brique `ecran-partage`, qui choisit le coin au passage en YouTube). Un calque peut pousser le plan de côté
+au lieu de vers le bas (`plan.decalage_x`, demi-écran d'une vidéo 16:9), dans le rendu, la planche et l'aperçu.
 
 ## Ce qu'elle fait, dans l'ordre
 0. **Vidéo d'origine** : celle qui est à côté du dossier de montage (`<nom>.<ext>` à côté de `<nom>-montage`), sinon le

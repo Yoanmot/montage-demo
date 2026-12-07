@@ -250,14 +250,15 @@ class Tete:
         import numpy as np
         rgb = self._image(n)
         m = masque_vision(rgb)
-        fx = visage_x(rgb)
+        v = visage(rgb)
+        fx = v[0] if v else None
         cx = int(fx) if fx is not None else W // 2
         bande = (m[:, max(0, cx - 220):min(W, cx + 220)] > 0.5).any(1)
         rows = np.where(bande)[0]
         if not len(rows): self.cache[n] = None; return None
         y, x = float(rows[0]), float(cx)
         s, ax, ay = echelle_zoom(self.w, n)
-        out = dict(cheveux=ay + (y - ay) * s, x=ax + (x - ax) * s, echelle=s)
+        out = dict(cheveux=ay + (y - ay) * s, x=ax + (x - ax) * s, echelle=s, demi=(v[1] / 2 * s) if v else None)
         self.cache[n] = out
         return out
 
@@ -340,13 +341,19 @@ def masque_vision(rgb):
     return np.asarray(Image.fromarray(arr).resize((rgb.shape[1], rgb.shape[0]), Image.BILINEAR)).astype(np.float32) / 255.
 
 
-def visage_x(rgb):
+def visage(rgb):
+    """(centre x, largeur) du plus grand visage en px de l'image (Apple Vision), ou None."""
     import Vision
     req = Vision.VNDetectFaceRectanglesRequest.alloc().init()
     Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(_cgimage(rgb), {}).performRequests_error_([req], None)
     if not req.results(): return None
     b = max(req.results(), key=lambda r: r.boundingBox().size.width).boundingBox()
-    return (b.origin.x + b.size.width / 2) * rgb.shape[1]
+    return (b.origin.x + b.size.width / 2) * rgb.shape[1], b.size.width * rgb.shape[1]
+
+
+def visage_x(rgb):
+    v = visage(rgb)
+    return v[0] if v else None
 
 
 # ------------------------------------------------------------------------------------------------ demi-écran
@@ -369,7 +376,8 @@ def courbe(nom, p):
 def demi_decalage(d, t):
     """Décalage vertical du visage (px) pendant un demi-écran : la loi de camera.py du pipeline de Yoan (le fond descend
     en courbe « banque » et pousse le visage dès qu'il l'atteint ; la bascule pousse le panneau vers le plein écran)."""
-    Hh, ty = DE["hauteur"], DE["decalage"]
+    cote = DE.get("axe") == "x"   # 16:9 (clé youtube.demiEcran) : le fond arrive par le côté, sur DE["largeur"] px
+    Hh, ty = (DE["largeur"] if cote else DE["hauteur"]), d.get("ty", DE["decalage"])
     nom = d.get("courbe", DE["courbe"]); tab = DE["courbes"].get(nom); dur = tab["duree"] if tab else 0.7
     sortie = d.get("sortie", "coupe" if d.get("bascule") else "remonte")
     if t < d["t0"]: return 0.0
@@ -379,7 +387,7 @@ def demi_decalage(d, t):
     dec = min(ty, max(0.0, V + ty))
     b = d.get("bascule")
     if b and b["type"] == "pousse" and t >= b["t"]:
-        dec += (H - Hh + 240) * courbe(DE["bascule"]["courbe"], (t - b["t"]) / DE["bascule"]["duree"])
+        dec += ((W if cote else H) - Hh + 240) * courbe(DE["bascule"]["courbe"], (t - b["t"]) / DE["bascule"]["duree"])
     return dec
 
 
@@ -456,11 +464,25 @@ class Calques:
             if ct["gabarit"] == "champ-chat": ct["params"].setdefault("fin", round(w1 - w0, 3))
             b = dict(type=e["bascule"]["type"], t=r(e["bascule"]["t"])) if e.get("bascule") else None
             p = dict(k="demi", t0=r(e["de"]), t1=r(e["a"]), contenu=ct, sortie=e["sortie"], bascule=b)
+            cote = None
+            if DE.get("axe") == "x":   # 16:9 : le panneau du côté opposé à sa tête (mesurée à l'entrée), lui poussé de l'autre
+                m = self.mesure(img(e["de"]))
+                cote = "droite" if m and m["x"] < W / 2 else "gauche"
+                p["cote"] = cote
+                # poussé juste assez pour que son visage arrive au milieu de la moitié libre (au plus DE["decalage"])
+                xc = m["x"] if m else W / 2
+                cible = (W + DE["largeur"]) / 2 if cote == "gauche" else (W - DE["largeur"]) / 2
+                ty = round(max(0.0, min(DE["decalage"], (cible - xc) if cote == "gauche" else (xc - cible))), 1)
             f, _ = self.calque(f"de{i}", w0, w1, [p], "devant", 20, POLICES, True, geste=f"demi-écran ({ct['gabarit']})")
             dd = dict(t0=r(e["de"]), t1=r(e["a"]), sortie=e["sortie"], bascule=b)
+            if cote: dd["ty"] = ty
             dec = [round(demi_decalage(dd, k / FPS), 3) for k in range(f["images"])]
             ecrit_dec = f"calques/{f['id']}/decalage.json"
-            f["plan"] = {"decalage_y": ecrit_dec}
+            if cote:   # panneau à gauche : il pousse le plan vers la droite (+), à droite vers la gauche (-)
+                dec = [(v if cote == "gauche" else -v) + 0.0 for v in dec]
+                f["plan"] = {"decalage_x": ecrit_dec}
+            else:
+                f["plan"] = {"decalage_y": ecrit_dec}
             f["_decalage"] = dec
         # gabarits de motion (sur la caméra, ou plein écran sur le fond granuleux entre deux faisceaux)
         for i, e in enumerate(self.de_type("motion")):
@@ -488,7 +510,8 @@ class Calques:
                 parts.insert(0, dict(k="hookOuverture", groupes=og))
             m0 = self.mesure(0)
             cible = STYLE["hook"]["camera"]["cheveuxY"]
-            dy = 0.0 if not m0 else max(-150.0, min(260.0, m0["cheveux"] - cible))
+            bmin, bmax = STYLE["hook"]["camera"].get("bornes", (-150.0, 260.0))   # 16:9 : bornes du style (titre dans le cadre)
+            dy = 0.0 if not m0 else max(bmin, min(bmax, m0["cheveux"] - cible))
             self.calque("hook-titre", 0.0, e["a"], parts, "derriere", 10, ["anton"], geste="hook (ouverture et titre derrière la tête)",
                         suit_ouverture=True, _suivi=dict(dy=round(dy, 1)))
             if e.get("secondaire"):
@@ -505,8 +528,15 @@ class Calques:
             ms = [m for m in (self.mesure(k) for k in range(k0, min(self.N, k0 + 5), 2)) if m]
             if not ms: echec(5, f"MESURE_IMPOSSIBLE : mot derrière la tête à {e['de']:.2f} s, personne trouvé sur l'image")
             hc = sorted(m["cheveux"] for m in ms)[len(ms) // 2]; xc = sorted(m["x"] for m in ms)[len(ms) // 2]
-            self.calque(f"md{i}", w0, e["a"], [dict(k="motDerriere", mot=e["mot"], t=round(e["de"] - w0, 3), hautCheveux=int(hc), xCentre=round(xc, 1))],
-                        "derriere", 12, ["anton"], geste="mot derrière la tête")
+            part = dict(k="motDerriere", mot=e["mot"], t=round(e["de"] - w0, 3), hautCheveux=int(hc), xCentre=round(xc, 1))
+            MD = STYLE["motDerriere"]
+            if MD.get("margeHaut") is not None:   # 16:9 : la largeur de son visage (le mot déborde de sa tête s'il manque de place)
+                ds = sorted(m["demi"] for m in ms if m.get("demi"))
+                if ds: part["demiLargeur"] = round(ds[len(ds) // 2], 1)
+                if hc + MD["profondeur"] - (MD["capitale"] + MD["hautCapitale"]) * MD["taille"] < MD["margeHaut"]:
+                    dire(f"AVERTISSEMENT mot derrière la tête « {e['mot']} » à {e['de']:.2f} s : peu de place au-dessus de sa tête "
+                         f"(cheveux à y {hc:.0f}) : le mot est posé en haut du cadre, assez large pour déborder de sa tête ; regarde l'aperçu")
+            self.calque(f"md{i}", w0, e["a"], [part], "derriere", 12, ["anton"], geste="mot derrière la tête")
         # CTA (au-dessus de la tête sur la caméra, ou sur le fond granuleux)
         for i, e in enumerate(self.de_type("cta")):
             fond = e["support"] == "fond"; q = e["quand"]
@@ -519,6 +549,10 @@ class Calques:
                 if not ms: echec(5, "MESURE_IMPOSSIBLE : CTA sur la caméra, personne trouvé")
                 hcs = sorted(int(m["cheveux"]) for m in ms)
                 o["hautCheveux"] = hcs[len(hcs) // 2]; o["hautCheveuxMin"] = hcs[0]
+                if STYLE["cta"]["camera"].get("cote"):   # 16:9 : le bloc se centre sur sa tête, ou se pose à côté d'elle
+                    o["xCentre"] = round(sorted(m["x"] for m in ms)[len(ms) // 2], 1)
+                    ds = sorted(m["demi"] for m in ms if m.get("demi"))
+                    if ds: o["demiLargeur"] = round(ds[len(ds) // 2] * 1.25, 1)   # le visage, plus ses cheveux et ses oreilles
             f, _ = self.calque(f"cta{i}", w0, e["a"], [o], "devant", 60, grain=fond, geste=f"CTA ({e['support']})")
             lignes_t = q["mot"] + STYLE["cta"]["lignes"]["decalage"]
             f["sons_suggeres"] += [son_style("cta", img(q["mot"]), f"CTA : le mot {e['mot']}", f["id"]),
@@ -625,6 +659,8 @@ def suivre_ouverture(w, dc, dy):
     debut = '<div id="root"'
     i = html.index(debut); j = html.index(">", i) + 1; k = html.index("</div>\n<svg", j)
     ax, ay = (o.get("ancre_1080x1920") or [W / 2, H / 2])
+    if o.get("ancre_1080x1920") and (W, H) != (1080, 1920):   # zooms.py la note en px d'un cadre 1080 x 1920
+        ax, ay = ax * W / 1080, ay * H / 1920
     html = (html[:j] + f'\n<div id="suit" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform-origin:{ax}px {ay}px;">'
             f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform:translateY({dy}px);">' + html[j:k] + "</div></div>\n" + html[k:])
     js = ""

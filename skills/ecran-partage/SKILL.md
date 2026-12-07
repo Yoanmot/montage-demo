@@ -22,7 +22,8 @@ STUDIO_CLIENT=yoan /usr/bin/python3 "<dossier de ce skill>/scripts/ecran_partage
 Après `couper-silences` (transcription et coupes faites sur la vidéo de la caméra : c'est elle la vidéo du montage, son
 son est celui de la vidéo), avant le plan. Une dizaine de secondes. Elle écrit `<nom>-montage/ecran-partage.json` et
 ne fabrique rien. Dès que ce fichier existe, toutes les briques travaillent sur l'image composée :
-- **rendu** (aperçu, planche, rendu final) compose en 1080 x 1920 : la caméra recadrée sur son visage dans la moitié
+- **rendu** (aperçu, planche, rendu final) compose en 1080 x 1920 (en 1920 x 1080 pour une vidéo YouTube : voir plus
+  bas) : la caméra recadrée sur son visage dans la moitié
   haute (cadre fixe 9:8, cheveux vers y 350 ; une webcam en largeur est prise sur toute sa hauteur, jamais agrandie
   plus de 1,25 fois), l'écran dans la moitié basse : par défaut recadré sur la zone de sa mindmap (le tableau blanc,
   trouvé sur plusieurs images ; un enregistrement de tout l'écran ou d'une fenêtre avec sa barre d'outils), puis rempli
@@ -75,6 +76,24 @@ STUDIO_CLIENT=yoan /usr/bin/python3 "<dossier de ce skill>/scripts/ecran_partage
 la planche, le rendu final et la mesure de la tête composent l'écran en haut et la caméra en bas : plus aucun lanceur à
 écrire. Les sous-titres se posent en haut de sa caméra, au-dessus de sa tête (y 995, rendu validé de « Ce coach allait
 embaucher quelqu'un »), le hook secondaire sur la jointure. Après un changement : animations, sous-titres, aperçu.
+
+## Vidéo YouTube (format.json : 1920 x 1080)
+Rien n'est refusé : la même synchro et les mêmes cadres, une autre composition, que le rendu, l'aperçu, la planche et la
+mesure de la tête suivent seuls. Son écran prend tout le cadre (la zone de sa mindmap si elle est trouvée ; recadré au
+centre s'il perd au plus 12 %, sinon ajusté entier sur un fond de la couleur de ses bords ; jamais déformé). Sa caméra,
+recadrée sur son visage (le même cadre qu'en vertical, ramené au rapport de la vignette), se pose en vignette 9:8 à coins
+arrondis (432 x 384, à 40 px des bords), bordure crème discrète et ombre douce. Le coin est choisi là où son écran est
+le plus vide (5 images de l'enregistrement), les coins du haut d'abord à détail presque égal ; il est noté dans
+`ecran-partage.json` (`camera_coin`), au `preparer` si `format.json` existe déjà, sinon par `format.py youtube`.
+L'étalonnage ne touche que la vignette ; les coupes coupent l'écran et la vignette au même instant. Sous-titres en bas
+comme le reste du YouTube (ombre plus large, lisible sur un écran clair) ; une vignette dans un coin du bas les resserre
+de son côté. Géométrie : clé `youtube.ecranPartage` du style de Yoan (`animations-yoan/moteur/style/style.json`).
+Changer de coin (« mets ma tête en bas à gauche ») :
+```
+STUDIO_CLIENT=yoan /usr/bin/python3 "<dossier de ce skill>/scripts/ecran_partage.py" disposition "<nom>-montage" bas-gauche
+```
+(`haut-gauche`, `haut-droite`, `bas-gauche`, `bas-droite`, ou `auto` pour rechoisir le coin le plus vide), puis
+animations, sous-titres et aperçu.
 
 ## Retouches
 « Recadre-moi plus haut / plus serré » : le cadre de la caméra est dans `ecran-partage.json` (`camera` : x, y,

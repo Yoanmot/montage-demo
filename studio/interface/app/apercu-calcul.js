@@ -41,12 +41,16 @@ function suivre(z, n) {
   return [z.ancre[0] + dx * f, z.ancre[1] + dy * f];
 }
 
-// Le plan caméra à l'image n : zoom, décalage (px sur la hauteur du cadre, 1920 en vertical), flou (rayon en px sur sa
-// largeur, 1080 en vertical ; assombrissement).
+// Le plan caméra à l'image n : zoom, décalage (px sur la hauteur du cadre, 1920 en vertical ; axe « x » : px sur sa
+// largeur, le plan poussé de côté, demi-écran d'une vidéo 16:9), flou (rayon en px sur sa largeur, 1080 en vertical ;
+// assombrissement).
 export function planA(d, n) {
   const z = zoomA(d.zooms, n);
-  let dy = 0;
-  for (const x of d.decalages || []) if (n >= x.debut && n < x.debut + x.valeurs.length) dy = x.valeurs[n - x.debut];
+  let dx = 0, dy = 0;
+  for (const x of d.decalages || []) {
+    if (n < x.debut || n >= x.debut + x.valeurs.length) continue;
+    if (x.axe === "x") dx = x.valeurs[n - x.debut]; else dy = x.valeurs[n - x.debut];
+  }
   const flou = (d.flous || []).find((f) => n >= f.debut && n < f.fin) || null;
-  return { ...z, dy, flou };
+  return { ...z, dx, dy, flou };
 }

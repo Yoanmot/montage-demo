@@ -303,8 +303,10 @@ function sousTitresTitre(g, id, E) {
   const txt = titre.map(([w]) => w).join(' ').replace(/[.,;:!?…]+$/, '');
   const taille = Math.min(TI.tailleMax, Math.floor(TI.largeur / (txt.length * TI.chasse + TI.marge)));
   const top = g.top ?? ST.top, tE = Math.round(taille * TI.emoji);
+  // 16:9 (sousTitres.bas, clé youtube) : posé par le bas comme les autres groupes, sauf hauteur demandée par le plan
+  const place = g.top == null && STS.bas != null ? `bottom:${STS.bas}px` : `top:${top}px`;
   const css = `
-#${id}{position:absolute;left:${STS.gauche - 40}px;top:${top}px;width:${STS.largeur + 80}px;text-align:center;opacity:0;z-index:${STS.z};}
+#${id}{position:absolute;left:${STS.gauche - 40}px;${place};width:${STS.largeur + 80}px;text-align:center;opacity:0;z-index:${STS.z};}
 #${id}p{display:block;font-family:'${POLICES[STS.police].family}';font-weight:${POLICES[STS.police].poids || 900};font-size:${Math.round(ST.taille * TI.petit)}px;
   line-height:1.1;color:${STS.couleur ?? S.blanc};text-transform:${CASSE[STS.casse ?? 'capitales']};text-shadow:${STS.ombre};}
 #${id}g{display:flex;justify-content:center;align-items:center;gap:${TI.ecart}px;margin-top:${TI.dessous}px;}

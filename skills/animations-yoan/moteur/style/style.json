@@ -923,7 +923,7 @@
   "_etatConseille": "plus court état demi ou plein du reel 4 (plein écran 4,77 -> 7,17 s ; demi-écran 54,03 -> 56,57 s, 2,53 s) : avertissement en dessous."
  },
  "youtube": {
-  "_source": "2026-12-04 : la DA de Yoan déclinée pour une vidéo YouTube horizontale (1920 x 1080), appliquée par-dessus le style quand le dossier de montage a format.json (format.py youtube, brique rendu). Mêmes polices, couleurs, sons et étalonnage ; ce qui change : le cadre, les sous-titres en bas (plus petits, lus sur un ordinateur), les zooms plus doux, le plein écran et le faisceau mis au cadre 16:9. Le hook derrière la tête, le CTA au-dessus de la tête, les demi-écrans, le mot derrière la tête et les gabarits de motion (dessinés pour le 9:16) ne sont pas posés en YouTube (refus de yoan.py valider).",
+  "_source": "2026-12-04 : la DA de Yoan déclinée pour une vidéo YouTube horizontale (1920 x 1080), appliquée par-dessus le style quand le dossier de montage a format.json (format.py youtube, brique rendu). Mêmes polices, couleurs, sons et étalonnage ; ce qui change : le cadre, les sous-titres en bas (plus petits, lus sur un ordinateur), les zooms plus doux, le plein écran et le faisceau mis au cadre 16:9. 2026-12-07 (« ce n'est pas parce que je fais un format en vertical que je ne peux pas le faire en format YouTube ; on ne met aucune limitation ») : tous les gestes du vertical existent aussi en 16:9, mis au cadre au lieu d'être refusés : hook et mot derrière la tête (la tête mesurée sur l'image, tailles et bornes ci-dessous), CTA au-dessus de la tête (à côté d'elle quand la place manque au-dessus), demi-écran en panneau sur une moitié gauche ou droite (lui poussé de l'autre côté), gabarits de motion composés dans leur scène 9:16 mise à l'échelle et centrée, téléphone, écran partagé (son écran plein cadre, sa caméra en vignette dans un coin).",
   "format": { "largeur": 1920, "hauteur": 1080, "ips": 30 },
   "sousTitres": {
    "_source": "en bas, centrés, dans la zone sûre (96 px du bord bas : au-dessus de la barre de lecture de YouTube) ; 56 px sur 1080 de haut, lisible sur un ordinateur sans couvrir le visage ; une ligne de 4 mots tient toujours (ligneMax 1380 dans un bloc de 1400)",
@@ -944,6 +944,59 @@
    "_source": "zooms plus doux en YouTube : échelles passées à la brique zooms par yoan.py zooms (éclair 108 %, rapprochement 106 %)",
    "eclair": { "echelle": 1.08 },
    "adouci": { "echelle": 1.06 }
+  },
+  "hook": {
+   "_source": "2026-12-07 : le titre derrière la tête en 16:9 : Anton 150 px (145 en vertical), deux lignes en haut du cadre ; la tête mesurée à la première image pose le titre (haut des cheveux vers y 345, au tiers de la 2e ligne, comme en vertical) ; bornes du déplacement : la 1re ligne jamais au-dessus de y 30, la 2e jamais sur les sous-titres. Hook secondaire sur sa poitrine (y 800), au-dessus des sous-titres.",
+   "titre": { "taille": 150, "tops": [140, 295] },
+   "camera": { "cheveuxY": 345, "bornes": [-110, 300] },
+   "secondaire": { "centreY": 790, "instagram": { "centreY": 800 } }
+  },
+  "motDerriere": {
+   "_source": "2026-12-07 : le mot derrière la tête en 16:9 : Anton 240 px (300 en vertical), bas des lettres 72 px derrière le haut des cheveux ; s'il n'a pas la place au-dessus de sa tête (cheveux près du haut du cadre), le mot se pose à 30 px du bord haut, assez large pour déborder de sa tête des deux côtés (entre 150 et 380 px)",
+   "taille": 240,
+   "profondeur": 72,
+   "margeHaut": 30,
+   "tailleMin": 150,
+   "tailleMax": 380
+  },
+  "cta": {
+   "_source": "2026-12-07 : le CTA sur la caméra en 16:9 : un peu plus petit, centré sur sa tête ; s'il ne tient pas au-dessus de sa tête (moins de margeHaut px au-dessus de la consigne), il se pose à côté d'elle, du côté où il y a le plus de place, à hauteur de son visage, jamais sur les sous-titres (bas du bloc au-dessus de basMax)",
+   "mot": { "taille": 112 },
+   "consigne": { "taille": 34 },
+   "bas": { "taille": 28 },
+   "consigneAuDessus": 110,
+   "basSous": 22,
+   "camera": { "cote": { "margeHaut": 30, "ecart": 70, "bord": 70, "basMax": 860, "centreY": 0.42, "largeurMax": 760 } }
+  },
+  "demiEcran": {
+   "_source": "2026-12-07 : le demi-écran en 16:9 : le fond arrive par le côté sur une moitié (960 px, frontière en fondu de 260 px) et pousse son visage de l'autre côté (480 px, même courbe qu'en vertical) ; le côté du panneau est celui opposé à sa tête (mesurée à l'entrée). Le contenu (composé pour la moitié haute du vertical, 1080 x 1080) est mis à l'échelle dans la moitié et centré en hauteur. Bascule « pousse » : le fond prend tout le cadre, le contenu passe au centre.",
+   "axe": "x",
+   "largeur": 960,
+   "decalage": 480,
+   "contenu": { "largeur": 1080, "hauteur": 1080 }
+  },
+  "motion": {
+   "_source": "2026-12-07 : les gabarits de motion sont composés dans leur scène verticale 1080 x 1920 (leurs paramètres x, y restent en px de cette scène), mise à l'échelle du cadre (1080 / 1920) et centrée : c'est la bande verticale du milieu de l'image 16:9, là où il se tient ; rien ne sort du cadre",
+   "scene": { "largeur": 1080, "hauteur": 1920 }
+  },
+  "telephone": {
+   "_source": "2026-12-07 : le téléphone mis au cadre 16:9 (même mockup, plus petit) : sur la caméra 760 px de haut depuis y 220, en plein écran 900 px depuis y 90 ; il monte et repart d'une hauteur de cadre",
+   "camera": { "hauteur": 760, "haut": 220 },
+   "plein": { "hauteur": 900, "haut": 90 },
+   "entree": { "y": 700 },
+   "sortie": { "y": 800 }
+  },
+  "ecranPartage": {
+   "_source": "2026-12-07 : l'écran partagé en 16:9 (brique ecran-partage, qui lit cette clé) : son écran prend tout le cadre (recadré s'il ne perd presque rien, sinon ajusté sur un fond de la couleur de ses bords), sa caméra recadrée sur son visage dans une vignette 9:8 à coins arrondis (432 x 384, à 40 px des bords), bordure crème discrète et ombre douce ; le coin est celui où son écran est le plus vide (à détail presque égal : l'ordre de « coins », les coins du haut d'abord : en bas, la vignette resserre les sous-titres). Une vignette en bas resserre les sous-titres de son côté (ecart px avant elle).",
+   "camera": { "largeur": 432, "hauteur": 384, "marge": 40, "forme": "arrondi", "rayon": 28, "bordure": 3, "couleurBordure": [244, 239, 228, 150],
+               "ombre": { "flou": 16, "opacite": 0.5, "decalage": 8 } },
+   "coins": ["haut-droite", "haut-gauche", "bas-droite", "bas-gauche"],
+   "egalite": 0.25,
+   "sousTitres": { "ecart": 40, "bord": 100 },
+   "style": {
+    "_source": "réglages des animations quand la vidéo est un écran partagé 16:9 : son écran est souvent clair (tableau blanc), les sous-titres blancs y gardent une ombre sombre plus large pour rester lisibles",
+    "sousTitres": { "ombre": "0 2px 3px rgba(0,0,0,0.8), 0 0 16px rgba(0,0,0,0.75), 0 0 34px rgba(0,0,0,0.55)" }
+   }
   }
  }
 }

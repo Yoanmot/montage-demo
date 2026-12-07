@@ -351,37 +351,19 @@ def resoudre(w, commande=False):
         if VT.ECRAN_PARTAGE:
             f2, a2 = contraintes_ecran_partage(res)
             fautes += f2; avert += a2
-        if VT.YOUTUBE:
-            fautes += contraintes_youtube(res)
     return res, fautes, avert, tl
 
 
 # ------------------------------------------------------------------------------------------------ vidéo YouTube
 def youtube(w):
     """Vidéo YouTube horizontale (format.json, écrit par format.py de la brique rendu) : 1920 x 1080, style décliné
-    (clé « youtube » de style.json, appliquée par style_video)."""
+    (clé « youtube » de style.json, appliquée par style_video). Tous les gestes du vertical y sont permis, mis au cadre
+    16:9 (2026-12-07) ; seules les coupes peuvent y rester visibles (coupes franches : VT.YOUTUBE dans le validateur)."""
     import style as _style
     try:
         return _style.format_youtube(w)
     except ValueError as e:
         raise PlanFaux(str(e))
-
-
-YOUTUBE_SANS = {
-    "hook": "pas de titre derrière la tête en YouTube : la vidéo s'ouvre sur lui qui parle (le titre et la miniature de "
-            "YouTube font l'accroche) ; s'il veut un titre à l'ouverture, un plein écran à mots court",
-    "cta": "pas de CTA au-dessus de la tête en YouTube (il le dit à voix haute ; l'écran de fin se règle sur YouTube)",
-    "demi_ecran": "pas de demi-écran en YouTube (dessiné pour le 9:16) ; un plan filmé en plus ou un plein écran à mots",
-    "mot_derriere": "pas de mot derrière la tête en YouTube (dessiné pour le 9:16)",
-    "motion": "les gabarits de motion sont dessinés pour le 9:16 : en YouTube, un plein écran à mots ou une animation sur "
-              "mesure en 1920 x 1080",
-}
-
-
-def contraintes_youtube(res):
-    """Ce qui n'est pas décliné en 16:9 : refusé avec la raison et ce qu'on pose à la place. Les coupes peuvent rester
-    visibles (coupes franches, normales sur YouTube : VT.YOUTUBE dans le validateur)."""
-    return [f"{r['_nom']} : {YOUTUBE_SANS[r['type']]} ; enlève-le" for r in res["elements"] if r["type"] in YOUTUBE_SANS]
 
 
 # ------------------------------------------------------------------------------------------------ écran partagé
@@ -408,6 +390,9 @@ def contraintes_ecran_partage(res):
             fautes.append(f"{r['_nom']} : pas de zoom en écran partagé (il recadrerait aussi son écran) ; enlève-le")
         elif r["type"] == "demi_ecran":
             fautes.append(f"{r['_nom']} : pas de demi-écran en écran partagé (la moitié basse est déjà son écran) ; enlève-le")
+        elif VT.YOUTUBE and (r["type"] in ("hook", "mot_derriere") or (r["type"] == "cta" and r.get("support") == "camera")):
+            avert.append(f"{r['_nom']} : en écran partagé YouTube, sa tête est dans la petite vignette du coin : ce geste se "
+                         "pose sur son écran, autour de la vignette (un CTA sur le fond ou un plein écran à mots se lit mieux)")
         elif r["type"] == "motion" and r.get("support") == "camera":
             moitie = "basse (y au-dessus de 1020)" if CAMERA_EN_BAS else "haute (y sous 900)"
             avert.append(f"{r['_nom']} : en écran partagé, un geste sur la caméra se pose dans la moitié {moitie}, "

@@ -298,7 +298,9 @@ def main():
     if any(c["couche"] == "derriere" for c in calques):
         dire(f"  masques : {sum(c['couche'] == 'derriere' for c in calques)} calque(s) derrière en {time.time() - t0:.0f} s")
 
-    decalages = [dict(debut=c["debut"], valeurs=[round(v, 2) for v in c["decalage"]]) for c in calques if c["decalage"]]
+    # axe « x » (demi-écran en 16:9) : le plan poussé de côté, px sur la largeur du cadre ; sans axe : vers le bas, comme avant
+    decalages = [dict(debut=c["debut"], valeurs=[round(v, 2) for v in c["decalage"]], **({"axe": "x"} if c.get("axe") == "x" else {}))
+                 for c in calques if c["decalage"]]
     flous = [dict(debut=c["debut"] + c["flou"]["debut"], fin=c["debut"] + c["flou"]["fin"], rayon=c["flou"]["rayon"],
                   assombrir=c["flou"]["assombrir"]) for c in calques if c["flou"]]
     d = dict(version=VERSION, fps=FPS, images=total, largeur=BW, hauteur=BH,

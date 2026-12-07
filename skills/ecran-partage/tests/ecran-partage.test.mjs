@@ -111,6 +111,43 @@ g = R.filtre_coupes(w, v, R.trouve_ffmpeg(), w / "rendu-cache", None) + ";\\n[a]
   assert.equal(im.status, 0, im.stdout + im.stderr);
 });
 
+test('vidéo YouTube : écran plein cadre 1920 x 1080, caméra en vignette dans un coin, la coupe tombe sur les deux', () => {
+  const w = montage('youtube');
+  fs.writeFileSync(path.join(w, 'format.json'), JSON.stringify({ format: 'youtube', largeur: 1920, hauteur: 1080 }));
+  const p = py([EP, 'preparer', w, f('ecran 2026-11-23.mp4')]);
+  assert.equal(p.status, 0, p.stdout + p.stderr);
+  assert.match(p.stdout, /caméra en vignette \(vidéo YouTube\) : coin (haut|bas)-(gauche|droite)/);
+  const d = JSON.parse(fs.readFileSync(path.join(w, 'ecran-partage.json'), 'utf8'));
+  assert.ok(['haut-droite', 'haut-gauche', 'bas-droite', 'bas-gauche'].includes(d.camera_coin));
+  // coin imposé : en haut à droite (vignette 432 x 384 à 40 px des bords : x 1448 à 1880, y 40 à 424)
+  const r0 = py([EP, 'disposition', w, 'haut-droite']);
+  assert.equal(r0.status, 0, r0.stdout + r0.stderr);
+  const code = `import sys, json; sys.path.insert(0, ${JSON.stringify(path.join(SK, 'rendu', 'scripts'))}); import rendu as R
+from pathlib import Path
+w = Path(sys.argv[1]); R.regler_definition(w); info = json.loads((w / "info.json").read_text()); v = R.video_de(w, info)
+g = R.filtre_coupes(w, v, R.trouve_ffmpeg(), w / "rendu-cache", None) + ";\\n[a]anullsink;\\n[v]select='eq(n\\\\,45)+eq(n\\\\,135)',format=rgb24[o]"
+(w / "g.txt").write_text(g); print(R.trouve_ffmpeg())`;
+  const r = py(['-c', code, w]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const sortie = execFileSync(r.stdout.trim(), ['-v', 'error', '-i', path.join(w, '..', 'camera.mp4'), '-/filter_complex', path.join(w, 'g.txt'),
+    '-map', '[o]', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  const T = 1920 * 1080 * 3;
+  assert.equal(sortie.length, 2 * T, 'deux images 1920 x 1080');
+  const px = (k, x, y) => { const o = k * T + (y * 1920 + x) * 3; return [...sortie.subarray(o, o + 3)]; };
+  const proche = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 45);
+  // avant la coupe : vignette rouge, écran bleu ; après : vignette verte, écran jaune (la coupe tombe sur les deux)
+  assert.ok(proche(px(0, 1664, 232), [255, 0, 0]), `vignette ${px(0, 1664, 232)}`);
+  assert.ok(proche(px(0, 700, 540), [0, 0, 230]), `écran ${px(0, 700, 540)}`);
+  assert.ok(proche(px(1, 1664, 232), [0, 200, 0]), `vignette ${px(1, 1664, 232)}`);
+  assert.ok(proche(px(1, 700, 540), [240, 220, 0]), `écran ${px(1, 700, 540)}`);
+  // coin arrondi de la vignette : le tout premier pixel du coin montre l'écran (ou son fond), pas la caméra
+  assert.ok(!proche(px(0, 1449, 41), [255, 0, 0]), `coin ${px(0, 1449, 41)}`);
+  const im = py([EP, 'image', w, '3', path.join(w, 'i.png')]);
+  assert.equal(im.status, 0, im.stdout + im.stderr);
+  const dim = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(w, 'i.png')], { encoding: 'utf8' });
+  assert.equal(dim.trim(), '1920,1080');
+});
+
 test('écran 16:9 : ajusté entier sur un fond de la couleur de ses bords, jamais déformé', () => {
   const w = montage('large');
   const p = py([EP, 'preparer', w, f('ecran-muet.mp4'), '--decalage', '0']);

@@ -48,14 +48,13 @@ import format as FMT  # noqa: E402  (format.py, même dossier : la seule source 
 def regler_definition(w):
     """Format du dossier de montage (format.json, écrit par format.py) : pose BASE_W, BASE_H (définition des calques et
     de la vidéo montée) et FORMAT. Sans format.json : 1080 x 1920, comme toujours. À appeler en tête de main() (rendu,
-    aperçu, planche), avant tout calcul. Écran partagé et 16:9 ensemble : refusé (l'écran partagé reste vertical)."""
+    aperçu, planche), avant tout calcul. Écran partagé en 16:9 : son écran plein cadre et sa caméra dans un coin (brique
+    ecran-partage, qui lit le même format.json)."""
     global BASE_W, BASE_H, FORMAT
     try:
         FORMAT, BASE_W, BASE_H = FMT.lire(w)
     except FMT.FormatFaux as e:
         echec(3, str(e))
-    if FORMAT != FMT.DEFAUT and ecran_partage(w):
-        echec(3, "FORMAT_IMPOSSIBLE : l'écran partagé reste vertical ; retire format.json (format.py reel) ou ecran-partage.json.")
     return BASE_W, BASE_H
 HYPERFRAMES = "hyperframes@0.7.55"
 
@@ -397,18 +396,23 @@ def calques_demandes(w, sources, total):
             echec(3, f"CALQUES_ILLISIBLE : calque {cid}, couche « {couche} » inconnue (devant ou derriere).")
         plan = c.get("plan") or {}
         for k in plan:
-            if k not in ("flou", "decalage_y", "detoure"):
-                echec(3, f"CALQUES_ILLISIBLE : calque {cid}, effet de plan « {k} » inconnu (flou, decalage_y, detoure).")
+            if k not in ("flou", "decalage_y", "decalage_x", "detoure"):
+                echec(3, f"CALQUES_ILLISIBLE : calque {cid}, effet de plan « {k} » inconnu (flou, decalage_y, decalage_x, detoure).")
         if plan.get("detoure") and couche != "derriere":
             echec(3, f"CALQUES_ILLISIBLE : calque {cid}, « detoure » demande la couche derriere.")
-        decal = None
-        if "decalage_y" in plan:
-            fp = Path(plan["decalage_y"]); fp = fp if fp.is_absolute() else w / fp
+        decal, axe = None, "y"
+        if "decalage_y" in plan and "decalage_x" in plan:
+            echec(3, f"CALQUES_ILLISIBLE : calque {cid}, un seul décalage par calque (decalage_y ou decalage_x).")
+        # decalage_x (vidéo 16:9, demi-écran de Yoan) : le plan est poussé de côté au lieu de vers le bas
+        cle_dec = "decalage_x" if "decalage_x" in plan else "decalage_y"
+        if cle_dec in plan:
+            axe = cle_dec[-1]
+            fp = Path(plan[cle_dec]); fp = fp if fp.is_absolute() else w / fp
             if not fp.exists():
-                fp2 = d / plan["decalage_y"]
+                fp2 = d / plan[cle_dec]
                 fp = fp2 if fp2.exists() else fp
             if not fp.exists():
-                echec(2, f"CALQUE_INTROUVABLE {cid} : fichier de décalage {plan['decalage_y']} absent.")
+                echec(2, f"CALQUE_INTROUVABLE {cid} : fichier de décalage {plan[cle_dec]} absent.")
             decal = lit_json(fp, 3, "CALQUES")
             decal = decal.get("decalage", decal) if isinstance(decal, dict) else decal
             if not isinstance(decal, list) or not decal:
@@ -422,7 +426,8 @@ def calques_demandes(w, sources, total):
             except Exception:
                 echec(3, f"CALQUES_ILLISIBLE : calque {cid}, flou = {{ \"rayon\": px, \"assombrir\": 0..1 }}.")
         retenus.append(dict(id=cid, source=c["source"], dossier=d, debut=debut, images=images, couche=couche,
-                            ordre=float(c.get("ordre", 50)), flou=flou, decalage=decal, detoure=bool(plan.get("detoure"))))
+                            ordre=float(c.get("ordre", 50)), flou=flou, decalage=decal, detoure=bool(plan.get("detoure")),
+                            **({"axe": "x"} if axe == "x" else {})))
     if "sous-titres" in sources:
         # les sous-titres retirent leurs groupes pendant les calques qui portent leur propre ligne (masque_sous_titres) :
         # s'ils ont été préparés avant ces calques (ou avant qu'ils bougent), on aurait deux lignes l'une sur l'autre.
@@ -691,7 +696,8 @@ def geometrie(lignes, src, info, OW, OH, zooms, calques, w):
         lignes.append(f"[{cur}]scale={OW}:{OH}:force_original_aspect_ratio=increase:flags=lanczos,crop={OW}:{OH},setsar=1[ge0]")
         cur = "ge0"
     for i, c in enumerate(x for x in calques if x["decalage"]):
-        k = OH / BASE_H
+        horiz = c.get("axe") == "x"   # demi-écran en 16:9 : le plan poussé de côté (px sur la largeur du cadre)
+        k = OW / BASE_W if horiz else OH / BASE_H
         vals = [int(round(v * k)) for v in c["decalage"]]
         a, b = c["debut"], c["debut"] + c["images"]
         # Sur le plan entier, image par image (pas de split + trim : la branche découpée ferait attendre le plan
@@ -699,7 +705,8 @@ def geometrie(lignes, src, info, OW, OH, zooms, calques, w):
         # 0 px hors du calque.
         expr = f"if(between(round(t*{FPS}),{a},{b - 1}),{arbre_si(vals, f'(round(t*{FPS})-{a})')},0)"
         lignes.append(f"color=black:s={OW}x{OH}:r={FPS},setsar=1[gd{i}n];"
-                      f"[gd{i}n][{cur}]overlay=x=0:y='{expr}':eval=frame:shortest=1[gd{i}]")
+                      + (f"[gd{i}n][{cur}]overlay=x='{expr}':y=0:eval=frame:shortest=1[gd{i}]" if horiz else
+                         f"[gd{i}n][{cur}]overlay=x=0:y='{expr}':eval=frame:shortest=1[gd{i}]"))
         cur = f"gd{i}"
     return cur
 
@@ -808,7 +815,8 @@ def calcule_masques(c, ff, w, info, OW, OH, zooms, calques_geo, cache):
     images du calque. Écrit un mkv gris sans perte (FFV1) à 1080 x 1920. Recalculé seulement si le plan change."""
     video = video_de(w, info)
     filtre = filtre_coupes(w, video, ff, cache)
-    cle = empreinte(filtre, zooms or "", json.dumps([[x["debut"], x["images"], x["decalage"]] for x in calques_geo]),
+    cle = empreinte(filtre, zooms or "", json.dumps([[x["debut"], x["images"], x["decalage"]] + (["x"] if x.get("axe") == "x" else [])
+                                                     for x in calques_geo]),
                     c["debut"], c["images"], OW, OH, "tete-1")
     out = cache / "masques" / f"{c['id']}-{cle}.mkv"
     if out.exists():

@@ -158,9 +158,25 @@ Tous se posent depuis le plan (skill `plan-montage-yoan`), sans outil maison dan
 `format.py youtube` (brique `rendu`) pose la clé `youtube` de `moteur/style/style.json` par-dessus le style, avant
 `style-video.json` : 1920 x 1080, sous-titres en bas (`sousTitres.bas`), plein écran et faisceau au cadre 16:9, zooms
 plus doux (`camera.eclair` et `camera.adouci`, passés à la brique zooms par `yoan.py zooms`). `valider` permet les
-coupes franches et refuse ce qui est dessiné pour le 9:16 : hook, CTA, demi-écran, mot derrière la tête, gabarits de
-motion. Une animation sur mesure se dessine sur la page du montage : `scripts/sur-mesure.mjs` lit le format du
-dossier de montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur`).
+coupes franches. Aucun geste n'est refusé (2026-12-07, Yoan : « on ne met aucune limitation ») : chacun est mis au cadre
+16:9, géométries dans la même clé `youtube` :
+- **hook** : titre Anton 150 px en haut du cadre, posé sur la tête mesurée (cheveux vers y 345, bornes pour rester dans
+  le cadre) ; hook secondaire sur sa poitrine (y 800) ;
+- **mot derrière la tête** : Anton 240 px ; s'il n'a pas de place au-dessus de sa tête, le mot se pose à 30 px du haut,
+  assez large pour déborder de sa tête (`AVERTISSEMENT` : regarde l'aperçu) ;
+- **CTA sur la caméra** : un peu plus petit, centré sur sa tête ; sans place au-dessus, à côté d'elle (côté le plus
+  large), jamais sur les sous-titres ;
+- **demi-écran** : le panneau arrive par le côté sur une moitié (960 px), du côté opposé à sa tête mesurée, et le pousse
+  de l'autre côté juste assez pour que son visage soit au milieu de la moitié libre (`plan.decalage_x`, rendu et aperçu
+  le suivent). Le contenu garde ses paramètres du vertical (moitié haute 1080 x 1080), mis à l'échelle dans le panneau ;
+- **gabarits de motion** : composés dans leur scène verticale 1080 x 1920 (paramètres x, y inchangés, en px de cette
+  scène), mise à l'échelle du cadre et centrée : la bande du milieu, là où il se tient ;
+- **téléphone** : même mockup, plus petit (760 px de haut sur la caméra, 900 en plein écran) ;
+- **écran partagé** : voir le skill `ecran-partage` (son écran plein cadre, sa caméra en vignette dans un coin ; les
+  sous-titres restent en bas, resserrés si la vignette est dans un coin du bas). Hook, mot derrière la tête et CTA sur
+  la caméra y sont permis mais avertis : sa tête est dans la vignette, un CTA sur le fond se lit mieux.
+Une animation sur mesure se dessine sur la page du montage : `scripts/sur-mesure.mjs` lit le format du dossier de
+montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur`).
 
 ## Un son propre au reel, généré (ElevenLabs)
 Quand il veut un son que sa bibliothèque n'a pas, ou trouve ceux du style trop feutrés sur une animation :

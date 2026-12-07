@@ -117,6 +117,7 @@ export function pleinEcranMots(p, o) {
 const DE = STYLE.demiEcran;
 const easeBanque = (T) => `((T) => (p) => { const x = Math.min(1, Math.max(0, p)) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(x)); return T[i] + (T[i + 1] - T[i]) * (x - i); })(${JSON.stringify(T)})`;
 export function demiEcran(p, o) {
+  if (DE.axe === 'x') return demiEcranCote(p, o);
   const Hh = DE.hauteur, courbe = o.courbe ?? DE.courbe, sortie = o.sortie ?? (o.bascule ? 'coupe' : 'remonte');
   const tab = DE.courbes[courbe], ease = tab ? easeBanque(tab.table) : `'${courbe}'`, d = tab ? tab.duree : 0.7;
   const fin = o.t1 + (sortie === 'remonte' ? DE.sortie : 0);
@@ -145,16 +146,57 @@ export function demiEcran(p, o) {
   } else js += `tl.set('#${p}scene', { opacity: 0 }, ${f3(o.t1 - 0.001)});\n`;
   return { css, html, js: js + o.contenu.js, flashs: o.bascule?.type === 'faisceau' ? [o.bascule.t] : [] };
 }
+// Demi-écran d'une vidéo 16:9 (2026-12-07, clé youtube.demiEcran) : le même geste tourné d'un quart. Le fond arrive
+// par le côté (o.cote : 'gauche' par défaut, ou 'droite') sur DE.largeur px, frontière en fondu vers l'intérieur de
+// l'image, et pousse le visage de l'autre côté (plan.decalage_x, même loi que demi_decalage de yoan.py). Le contenu,
+// composé pour la moitié haute du vertical (DE.contenu : 1080 x 1080, mêmes paramètres qu'en vertical), est mis à
+// l'échelle dans le panneau et centré en hauteur. Bascule « pousse » : le fond prend tout le cadre, le contenu glisse au
+// centre ; « faisceau » : pareil d'un coup, à l'image pleine du faisceau.
+function demiEcranCote(p, o) {
+  const Lp = DE.largeur, gauche = (o.cote ?? 'gauche') === 'gauche', sg = gauche ? -1 : 1;
+  const courbe = o.courbe ?? DE.courbe, sortie = o.sortie ?? (o.bascule ? 'coupe' : 'remonte');
+  const tab = DE.courbes[courbe], ease = tab ? easeBanque(tab.table) : `'${courbe}'`, d = tab ? tab.duree : 0.7;
+  const fin = o.t1 + (sortie === 'remonte' ? DE.sortie : 0);
+  const f = fondC(`${p}f`, Math.max(0, o.t0), fin + 0.05);
+  const CW = DE.contenu.largeur, CH = DE.contenu.hauteur, k = Math.min(Lp / CW, H / CH);
+  const cx = +((Lp - CW * k) / 2).toFixed(2), cy = +((H - CH * k) / 2).toFixed(2);
+  const mk = `linear-gradient(to ${gauche ? 'right' : 'left'},#000 0,#000 calc(100% - ${DE.fondu}px),rgba(0,0,0,0) 100%)`;
+  const css = f.css + `
+#${p}scene{position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:10;opacity:0;}
+#${p}voile{position:absolute;${gauche ? 'left' : 'right'}:0;top:0;width:${Lp}px;height:${H}px;overflow:hidden;-webkit-mask-image:${mk};mask-image:${mk};}
+#${p}fd{position:absolute;${gauche ? 'left' : 'right'}:0;top:0;width:${W}px;height:${H}px;}
+#${p}haut{position:absolute;left:${gauche ? 0 : W - Lp}px;top:0;width:${Lp}px;height:${H}px;}
+#${p}sc{position:absolute;left:${cx}px;top:${cy}px;width:${CW}px;height:1920px;transform:scale(${+k.toFixed(5)});transform-origin:0 0;}` + o.contenu.css;
+  const html = `  <div id="${p}scene"><div id="${p}voile"><div id="${p}fd">${f.html}</div></div><div id="${p}haut"><div id="${p}sc">${o.contenu.html}</div></div></div>\n`;
+  let js = f.js;
+  if (o.t0 >= 0) {
+    js += `tl.set('#${p}scene', { opacity: 1 }, ${f3(o.t0)});\n`;
+    js += `tl.fromTo('#${p}voile, #${p}haut', { x: ${sg * Lp} }, { x: 0, duration: ${d}, ease: ${ease}, immediateRender: true }, ${f3(o.t0)});\n`;
+  } else js += `tl.set('#${p}scene', { opacity: 1 }, 0);\n`;
+  const dx = -sg * (W - Lp) / 2;   // bascule : le contenu passe au centre du cadre
+  if (o.bascule?.type === 'pousse') {
+    js += `tl.to('#${p}voile', { width: ${W + 280}, duration: ${DE.bascule.duree}, ease: '${DE.bascule.courbe}' }, ${f3(o.bascule.t)});\n`;
+    js += `tl.to('#${p}haut', { x: ${dx}, duration: ${DE.bascule.duree}, ease: '${DE.bascule.courbe}' }, ${f3(o.bascule.t)});\n`;
+  } else if (o.bascule?.type === 'faisceau') {
+    js += `tl.set('#${p}voile', { width: ${W + 280} }, ${f3(o.bascule.t + 0.001)});\ntl.set('#${p}haut', { x: ${dx} }, ${f3(o.bascule.t + 0.001)});\n`;
+  }
+  if (sortie === 'remonte') {
+    js += `tl.to('#${p}voile, #${p}haut', { x: ${sg * Lp}, duration: ${DE.sortie}, ease: 'none' }, ${f3(o.t1)});\n`;
+    js += `tl.set('#${p}scene', { opacity: 0 }, ${f3(o.t1 + DE.sortie + 0.001)});\n`;
+  } else js += `tl.set('#${p}scene', { opacity: 0 }, ${f3(o.t1 - 0.001)});\n`;
+  return { css, html, js: js + o.contenu.js, flashs: o.bascule?.type === 'faisceau' ? [o.bascule.t] : [] };
+}
+
 // Contenu du demi-écran des cartes r3-03 : un champ de chat en verre sombre qui se tape (frappe muette).
 // o = { texte, entree (instant d'entrée du champ), debutFrappe, fin, placeholder, modele, graine, pas }
 export function champChat(p, o) {
-  const ch = DE.champ, Wc = ch.largeur, Hc = ch.hauteur;
+  const ch = DE.champ, Wc = ch.largeur, Hc = ch.hauteur, Ws = DE.contenu?.largeur ?? W;   // largeur de sa scène (16:9 : la scène verticale)
   const pas = o.pas ?? { espace: 0.13, lettre: 0.07, alea: 0.05 };
   let sd = o.graine ?? 4242; const rnd = () => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd / 2147483648; };
   let t = o.debutFrappe; const touches = [];
   for (const c of o.texte) { touches.push([c, +t.toFixed(3)]); t += (c === ' ' ? pas.espace : pas.lettre) + rnd() * pas.alea; }
   const css = `
-#${p}champ{position:absolute;left:${(W - Wc) / 2}px;top:${DE.champSplitY - Hc / 2}px;width:${Wc}px;height:${Hc}px;box-sizing:border-box;
+#${p}champ{position:absolute;left:${(Ws - Wc) / 2}px;top:${DE.champSplitY - Hc / 2}px;width:${Wc}px;height:${Hc}px;box-sizing:border-box;
   border-radius:${ch.rayon}px;background:${ch.fond};border:${ch.bord};
   box-shadow:${ch.ombre};backdrop-filter:blur(${ch.flou}px);-webkit-backdrop-filter:blur(${ch.flou}px);
   font-family:'${fam('inter')}';color:${C.blanc};}
@@ -324,15 +366,24 @@ export function hookSecondaire(p, o) {
 const MD = STYLE.motDerriere;
 export function motDerriere(p, o) {
   const capBas = o.hautCheveux + MD.profondeur;
-  const top = Math.round(capBas - MD.capitale * MD.taille - MD.hautCapitale * MD.taille);
+  // margeHaut (16:9, clé youtube.motDerriere) : sans place au-dessus de sa tête (cheveux près du haut du cadre), le mot se
+  // pose à margeHaut px du bord haut, assez large pour déborder de sa tête des deux côtés (3 demi-largeurs de visage,
+  // Anton ~0,55 em par lettre), entre tailleMin et tailleMax ; sans margeHaut (vertical) : la taille du style, toujours
+  let taille = MD.taille;
+  let top = Math.round(capBas - MD.capitale * taille - MD.hautCapitale * taille);
+  if (MD.margeHaut != null && top < MD.margeHaut) {
+    const n = Math.max(1, [...o.mot].length), dl = o.demiLargeur ?? W * 0.1;
+    taille = Math.round(Math.min(MD.tailleMax ?? MD.taille, 0.9 * W / (n * 0.55), Math.max(MD.tailleMin ?? 0, 3 * dl / (n * 0.55))));
+    top = MD.margeHaut;
+  }
   const css = `
 #${p}gw{position:absolute;left:0;top:${top}px;width:${W}px;text-align:center;}
-#${p}gros{display:inline-block;font-family:'${fam(MD.police)}';font-size:${MD.taille}px;line-height:1;color:${C.dore};letter-spacing:${MD.interlettrage}em;
+#${p}gros{display:inline-block;font-family:'${fam(MD.police)}';font-size:${taille}px;line-height:1;color:${C.dore};letter-spacing:${MD.interlettrage}em;
   text-shadow:${MD.halo.map(([r, a]) => `0 0 ${r}px rgba(${RGB_D},${a})`).join(',')};opacity:0;}`;
   const html = `  <div id="${p}gw"><span id="${p}gros">${o.mot}</span></div>\n`;
   let js = `tl.set('#${p}gw', { x: ${((o.xCentre ?? W / 2) - W / 2).toFixed(1)} }, 0);\n`;
   js += flouEntree(`#${p}gros`, o.t, { flou: MD.entree.flou, d: MD.entree.duree });
-  return { css, html, js, top };
+  return { css, html, js, top, taille };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -434,11 +485,11 @@ export function visuelDossier(p = 'b', instants = { anciens: 1.943, finAnciens: 
 // Rend aussi les instants à donner au son : { mot, lignes }.
 // ---------------------------------------------------------------------------------------------------------------
 const CT = STYLE.cta;
-function boiteEncre(mot, taille, ls) {
+function boiteEncre(mot, taille, ls, gx = 90, bw = 900) {
   const e = encre(mot, taille, 1, ls);
   // largeur du span inline-block : avance de chaque glyphe + interlettrage après chaque lettre (Chrome)
   const larg = largeurMot(mot, taille, ls);
-  const x0 = 90 + (900 - larg) / 2;
+  const x0 = gx + (bw - larg) / 2;   // bloc de bw px à gx (vertical : 900 px à x 90, centré)
   // bords calés sur les pixels comme la boîte mesurée sur l'image de la carte r6-01a (briques/sources/mesure_cta.r6.py) :
   // gauche arrondie vers l'intérieur, droite et haut vers le bas, bas exclusif. Sans ce calage, « + » et quadrillage
   // tombent entre deux pixels (traits flous, 1 px plus bas que la carte).
@@ -448,11 +499,29 @@ const GLY = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(impo
 export const largeurMot = (mot, taille, ls) => [...mot].reduce((a, c) => a + GLY.chars[c].adv * taille / GLY.upm + ls * taille, 0);
 export function cta(p, o) {
   const fondU = o.support === 'fond', taille = CT.mot.taille;
-  const B = boiteEncre(o.mot, taille, CT.mot.interlettrage);
+  // 16:9 (clé youtube.cta, camera.cote) : le bloc se centre sur sa tête (xCentre), et se pose à côté d'elle quand il ne
+  // tient pas au-dessus ; sans camera.cote (vertical) : le bloc de 900 px centré dans le cadre, toujours au-dessus
+  const CC = fondU ? null : CT.camera.cote;
+  let bw = 900, gx = (W - bw) / 2;
+  if (CC && o.xCentre != null) gx = Math.round(Math.min(W - bw, Math.max(0, o.xCentre - bw / 2)));
+  let B = boiteEncre(o.mot, taille, CT.mot.interlettrage, gx, bw);
   // sur la caméra (3e passage de Yoan, 2026-10-23) : tout le bloc au-dessus de la tête, la ligne du bas finit
   // cta.camera.dessus.marge px au-dessus du point le plus haut des cheveux (hautCheveuxMin) ; plus de morsure (r6-01b)
   const hc = o.hautCheveuxMin ?? o.hautCheveux;
-  const motTop = fondU ? CT.fond.motTop : Math.round(hc - CT.camera.dessus.marge - CT.bas.taille - CT.basSous - CT.marge.y - B.bas);
+  let motTop = fondU ? CT.fond.motTop : Math.round(hc - CT.camera.dessus.marge - CT.bas.taille - CT.basSous - CT.marge.y - B.bas);
+  let cote = null;
+  if (CC && motTop - CT.consigneAuDessus < CC.margeHaut) {   // pas la place au-dessus de sa tête : à côté d'elle
+    const xc = o.xCentre ?? W / 2, dl = o.demiLargeur ?? H * 0.18;
+    const libreG = xc - dl - CC.ecart - CC.bord, libreD = W - CC.bord - (xc + dl + CC.ecart);
+    cote = libreD >= libreG ? 'droite' : 'gauche';
+    bw = Math.round(Math.max(200, Math.min(CC.largeurMax, Math.max(libreG, libreD))));
+    const cx = cote === 'droite' ? (xc + dl + CC.ecart + W - CC.bord) / 2 : (CC.bord + xc - dl - CC.ecart) / 2;
+    gx = Math.round(Math.min(W - bw, Math.max(0, cx - bw / 2)));
+    B = boiteEncre(o.mot, taille, CT.mot.interlettrage, gx, bw);
+    const sous = B.bas + CT.marge.y + CT.basSous + CT.bas.taille;   // du haut du mot au bas de la ligne du bas
+    motTop = Math.round(CC.centreY * H - (CT.consigneAuDessus + sous) / 2 + CT.consigneAuDessus);
+    motTop = Math.max(CC.margeHaut + CT.consigneAuDessus, Math.min(CC.basMax - sous, motTop));
+  }
   const ex0 = B.gauche, ex1 = B.droite, ey0 = motTop + B.haut, ey1 = motTop + B.bas;
   const cx0 = ex0 - CT.marge.x, cx1 = ex1 + CT.marge.x, cy0 = ey0 - CT.marge.y, cy1 = ey1 + CT.marge.y;
   const yc = motTop - CT.consigneAuDessus, yb = ey1 + CT.marge.y + CT.basSous;
@@ -462,7 +531,7 @@ export function cta(p, o) {
   const f = fondU ? fondC(`${p}c`, o.T - 0.2, o.fin) : null;
   const css = (f ? f.css : '') + `
 #${p}fs{position:absolute;left:0;top:0;width:${W}px;height:${H}px;overflow:hidden;z-index:${CT.z};${fondU ? `opacity:0;background:${C.fondFS};` : ''}}
-.${p}ct{position:absolute;left:90px;width:900px;text-align:center;font-family:'${fam('satoshi')}';font-weight:900;text-transform:uppercase;opacity:0;}
+.${p}ct{position:absolute;left:${gx}px;width:${bw}px;text-align:center;font-family:'${fam('satoshi')}';font-weight:900;text-transform:uppercase;opacity:0;}
 #${p}consigne,#${p}bas{font-size:${CT.consigne.taille}px;line-height:1;letter-spacing:${CT.consigne.interlettrage}em;color:${C.creme};text-shadow:0 2px 14px rgba(0,0,0,${CT.ombre[sup]});}
 #${p}consigne{top:${yc}px;padding-left:${CT.consigne.interlettrage}em;} #${p}bas{top:${yb}px;font-size:${CT.bas.taille}px;letter-spacing:${CT.bas.interlettrage}em;padding-left:${CT.bas.interlettrage}em;color:rgba(${cr},${CT.bas.opacite[sup]});}
 #${p}motw{top:${motTop}px;height:${taille}px;}
@@ -497,7 +566,7 @@ export function cta(p, o) {
   js += ent(`#${p}motw`, o.tMot) + ent(`#${p}consigne`, o.tConsigne) + ent(`#${p}bas`, o.tBas);
   const html = `  <div id="${p}fs">${f ? f.html : ''}${deco}<div class="${p}ct" id="${p}consigne">${o.consigne}</div><div class="${p}ct" id="${p}motw"><span id="${p}mot">${o.mot}</span></div>`
     + `<div class="${p}ct" id="${p}bas">${o.bas}</div></div>\n`;
-  return { css, html, js, motTop, encre: B, instants: { mot: o.tMot, lignes }, flashs: fondU ? [o.T] : [] };
+  return { css, html, js, motTop, encre: B, instants: { mot: o.tMot, lignes }, flashs: fondU ? [o.T] : [], ...(cote ? { cote } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
