@@ -55,6 +55,25 @@ def format_youtube(w):
     return nom == "youtube"
 
 
+def style_ecran_partage_youtube(d):
+    """Écran partagé d'une vidéo YouTube : sa caméra est une vignette dans un coin (brique ecran-partage, clé
+    youtube.ecranPartage). Les sous-titres restent en bas, centrés ; une vignette dans un coin du bas les resserre de son
+    côté (ils finissent « ecart » px avant elle, à « bord » px du bord opposé). Rend la couche de style (dict)."""
+    E = STYLE["youtube"]["ecranPartage"]
+    coin = d.get("camera_coin") or E["coins"][0]
+    base = {k: v for k, v in json.loads(json.dumps(E.get("style", {}))).items() if not k.startswith("_")}
+    if not coin.startswith("bas"):
+        return base
+    L = STYLE["youtube"]["format"]["largeur"]
+    cam, st = E["camera"], E["sousTitres"]
+    bord_vignette = cam["marge"] + cam["largeur"] + st["ecart"]   # du bord de l'image à la fin de la zone libre
+    gauche = st["bord"] if coin.endswith("droite") else bord_vignette
+    largeur = L - bord_vignette - st["bord"]
+    _fusion(base, {"sousTitres": {"gauche": gauche, "largeur": largeur, "ligneMax": largeur - 20,
+                                  "accentFort": {"largeurMax": largeur}}})
+    return base
+
+
 def appliquer_style_video(w):
     """Applique la clé « style » de <w>/style-video.json au style. Rend le dict appliqué (ou None).
     Vidéo YouTube (<w>/format.json) : la clé « youtube » de style.json (1920 x 1080, sous-titres en bas...) passe d'abord.
@@ -66,12 +85,15 @@ def appliquer_style_video(w):
     couches = []
     yt = format_youtube(w)
     if yt:   # vidéo YouTube (format.json, brique rendu) : la déclinaison 16:9 de son style passe en premier
-        couches.append((Path(w) / "format.json", json.loads(json.dumps(STYLE["youtube"]))))
+        couches.append((Path(w) / "format.json", {k: v for k, v in json.loads(json.dumps(STYLE["youtube"])).items()
+                                                  if k != "ecranPartage"}))   # (géométrie de la brique ecran-partage)
     for f in (fmt, p):
         if not f.exists():
             continue
         d = json.loads(f.read_text(encoding="utf-8"))
         sv = d.get("style") if isinstance(d, dict) else None
+        if yt and f == fmt:   # écran partagé en 16:9 : pas la mise en page verticale (jointure), celle de la vignette
+            sv = style_ecran_partage_youtube(d) if isinstance(d, dict) else None
         if not sv:
             continue
         inconnues = [k for k in sv if k not in STYLE and not k.startswith("_")]

@@ -188,6 +188,8 @@ export function questionAuClient(texte) {
   return enFrancais(texte) && /\?\s*(?:\*\*)?\s*$|\?\s/.test(String(texte || ""));
 }
 
+const FINS_DE_TACHE = new Set(["completed", "failed", "killed", "stopped"]);
+
 // Un normaliseur par processus `claude`. `allouer()` donne le numéro du prochain message du chat.
 export class Normaliseur {
   constructor(allouer) {
@@ -196,6 +198,7 @@ export class Normaliseur {
     this.avecPartiels = new Set(); // messages dont le texte est arrivé par morceaux
     this.derniereActivite = null;
     this.attente = null;          // dernier texte fini du tour : message si le tour s'arrête là, activité si un outil suit
+    this.taches = new Set();      // tâches lancées et pas encore finies (commande en arrière-plan, agent), par leur id
   }
 
   // Le texte en attente devient un message (fin du tour, nouveau texte sans outil entre les deux, processus fini).
@@ -236,10 +239,20 @@ export class Normaliseur {
   //   { genre: "texte", n, texte, partiel: bool }
   //   { genre: "activite", texte, n?, remplace? }  (n + remplace : un texte intermédiaire déjà montré en partiel,
   //                                                  qui devient une ligne d'activité sous le même numéro)
-  //   { genre: "fin", erreur: string | null, limite: bool, motif?, reprise? }  (motif : voir classerErreur)
+  //   { genre: "fin", erreur: string | null, limite: bool, motif?, reprise?, enFond }  (motif : voir classerErreur ;
+  //                                                  enFond : tâches encore en cours à la fin du tour)
   traiter(evt) {
     const sortie = [];
     if (!evt || typeof evt !== "object") return sortie;
+    // Les tâches de Claude (6/12/2026) : une commande passée en arrière-plan (lancée ainsi, ou trop longue et basculée
+    // au bout de son délai, comme un rendu final), un agent. Claude annonce chacune (task_started) et sa fin
+    // (task_notification, quel que soit son statut). Celles qui tournent encore à la fin du tour feront reparler
+    // la session quand elles finiront : le tour n'est pas vraiment fini.
+    if (evt.type === "system" && evt.task_id) {
+      if (evt.subtype === "task_started") this.taches.add(evt.task_id);
+      else if (evt.subtype === "task_notification") this.taches.delete(evt.task_id);
+      else if (evt.subtype === "task_updated" && FINS_DE_TACHE.has(evt.patch?.status)) this.taches.delete(evt.task_id);
+    }
     if (evt.session_id && evt.type === "system" && evt.subtype === "init") {
       sortie.push({ genre: "session", session_id: evt.session_id });
     }
@@ -302,7 +315,7 @@ export class Normaliseur {
       const limiteVue = this.limite;
       this.limite = null;
       if (!enErreur) {
-        sortie.push({ genre: "fin", erreur: null, limite: false });
+        sortie.push({ genre: "fin", erreur: null, limite: false, enFond: this.taches.size });
         return sortie;
       }
       const c = classerErreur(`${synth}\n${evt.result || ""}\n${(evt.errors || []).join?.("\n") || ""}`, evt.api_error_status);

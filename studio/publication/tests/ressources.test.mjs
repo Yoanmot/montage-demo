@@ -412,3 +412,19 @@ describe('client sans site de ressources (Romain)', { skip: SAUTER }, () => {
     assert.ok(!r.elements[0].messages.includes(PHRASE_MOT_SANS_RESSOURCE));
   });
 });
+
+describe('mot d\'une ressource employé comme un mot ordinaire (06/12/2026)', () => {
+  test('« monteur » dans une phrase n\'annonce rien ; en capitales, entre guillemets ou après « commente », oui', async () => {
+    const { annonceUnMot } = await import('../publication.mjs');
+    const pretes = [{ slug: 'le-monteur', mot: 'MONTEUR' }];
+    const non = (l) => assert.equal(annonceUnMot(l, [], pretes), false, l);
+    const oui = (l) => assert.equal(annonceUnMot(l, [], pretes), true, l);
+    non('Monter une vidéo, ça me prenait 2 heures. Et un monteur, j\'avais pas les moyens. Du coup j\'ai construit le mien.');
+    non('Monteur ou pas, poste.');
+    oui('Commente MONTEUR et je t\'envoie la méthode.');
+    oui('Le mot MONTEUR en commentaire, je t\'envoie tout.');
+    oui('Commente « monteur » et je t\'envoie la méthode.');
+    oui('Commente monteur et je t\'envoie la méthode.');
+    oui('Écris « Monteur » sous la vidéo.');
+  });
+});

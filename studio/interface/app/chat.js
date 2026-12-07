@@ -1,6 +1,7 @@
 // Un fil de discussion (chat général ou chat d'une carte), relayé au fil de l'eau.
 
 import { el, markdown, icone, annoncer, heure, previens } from "./outils.js";
+import { ChoixGalerie } from "./galerie.js";
 
 // Fichiers joints (22/11/2026) : le trombone ou un glisser-déposer sur le chat. Chaque fichier part au studio dès qu'il
 // est choisi (pastille avec sa progression), puis le message emporte leurs identifiants. Les mêmes refus que le studio,
@@ -27,8 +28,11 @@ const LIGNES_ETAT = {
 };
 
 export class Chat {
-  constructor({ api, chatId, vide, invite, onEtat }) {
-    this.api = api; this.chatId = chatId; this.onEtat = onEtat;
+  constructor({ api, chatId, vide, invite, onEtat, studio = null }) {
+    this.api = api; this.chatId = chatId; this.onEtat = onEtat; this.studio = studio;
+    // Le chat du monteur (06/12/2026) : pas de lignes d'activité, une barre d'avancement du montage pendant qu'il travaille.
+    this.monteur = /:monteur$/.test(chatId);
+    this.avancement = null;
     this.messages = new Map(); // n -> { message, noeud }
     this.etat = null;
     this.racine = el("section", { class: "chat", "aria-label": "Discussion" });
@@ -36,6 +40,9 @@ export class Chat {
     this.videNoeud = el("div", { class: "chat-vide" }, vide || "Écris ce que tu veux, comme à quelqu'un de ton équipe.");
     this.fil.append(this.videNoeud);
     this.ecrit = el("div", { class: "chat-ecrit", hidden: true }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("span", { texte: "en train de travailler" }));
+    this.barre = el("div", { class: "chat-avancement", hidden: true, role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100" },
+      el("div", { class: "av-tete" }, el("span", { class: "av-etape" }), el("span", { class: "av-pct" })),
+      el("div", { class: "av-piste", "aria-hidden": "true" }, el("i")));
     this.bandeau = el("div", { class: "chat-a-toi", hidden: true, role: "status" }, el("strong", { texte: "À toi de répondre." }), el("span", { texte: " Écris ou dicte ta réponse juste en dessous." }));
     this.champ = el("textarea", { class: "chat-champ", rows: "1", placeholder: invite || "Écris ou dicte ici", "aria-label": "Ton message" });
     this.bouton = el("button", { class: "bouton bouton-plein chat-envoyer", type: "button", html: `${icone("envoyer")}<span>Envoyer</span>` });
@@ -46,14 +53,18 @@ export class Chat {
     this.entreeJoints.addEventListener("change", () => { this.joindre([...this.entreeJoints.files]); this.entreeJoints.value = ""; });
     this.trombone = el("button", { class: "bouton-icone chat-joindre", type: "button", title: "Joindre un fichier", "aria-label": "Joindre un fichier", html: icone("trombone") });
     this.trombone.addEventListener("click", () => this.entreeJoints.click());
+    // Chat du monteur, une fois le montage commencé (06/12/2026) : ajouter un plan de sa Galerie sans copier son titre.
+    this.galerieBt = el("button", { class: "bouton-icone chat-joindre chat-galerie", type: "button", hidden: true,
+      title: "Ajouter un plan de ta Galerie", "aria-label": "Ajouter un plan de ta Galerie", html: icone("galerie") });
+    this.galerieBt.addEventListener("click", () => this.ouvrirGalerie());
     this.pastilles = el("ul", { class: "pj-pastilles", hidden: true, "aria-label": "Fichiers joints" });
     const zone = el("div", { class: "chat-saisie" }, this.bandeau, this.pastilles,
-      el("div", { class: "chat-ligne" }, this.trombone, this.entreeJoints, this.champ, this.bouton, this.stop), aide);
+      el("div", { class: "chat-ligne" }, this.trombone, this.galerieBt, this.entreeJoints, this.champ, this.bouton, this.stop), aide);
     // « Nouveaux messages » : seulement quand on est remonté lire plus haut et que quelque chose arrive.
     this.nouveaux = el("button", { class: "chat-nouveaux", type: "button", hidden: true, html: `<span>Nouveaux messages</span>${icone("bas")}` });
     this.nouveaux.addEventListener("click", () => { this._collé = true; this.basDeFil(true, true); });
     const cadre = el("div", { class: "chat-cadre" }, this.fil, this.nouveaux);
-    this.racine.append(cadre, this.ecrit, zone);
+    this.racine.append(cadre, this.ecrit, this.barre, zone);
 
     // Défilement comme une messagerie : collé en bas tant qu'on y est (on y est au départ), libre dès
     // qu'on remonte. Seul un défilement fait par la personne change ce choix ; tout ce qui fait grandir
@@ -159,6 +170,43 @@ export class Chat {
     }));
   }
 
+  // ---------- Un plan de la Galerie pendant le montage ----------
+  // Le bouton se montre quand le montage a commencé (avant, « Choisir dans la Galerie » de l'onglet Montage s'en charge).
+  poserAjoutGalerie(actif) {
+    this.galerieBt.hidden = !(this.monteur && actif && this.studio);
+  }
+
+  // Sa Galerie dans une boîte : il coche un ou plusieurs plans, dit s'il veut où les mettre ; le studio les pose dans
+  // la vidéo et prévient le monteur (sa bulle apparaît dans le chat). Marche aussi pendant que le monteur travaille :
+  // le message attend la fin de son étape.
+  ouvrirGalerie() {
+    const slug = this.chatId.replace(/:monteur$/, "");
+    const note = el("textarea", { class: "champ gal-ou", rows: "2", maxlength: "1000", placeholder: "Par exemple : quand je parle du frigo, à la place du plan de la salle" });
+    const champ = el("label", { class: "gal-ou-champ" }, el("span", { class: "gal-ou-titre" }, "Où le mettre ", el("span", { class: "gal-ou-aide" }, "(facultatif)")), note);
+    const fermer = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("fermer")}<span>Fermer</span>` });
+    const boite = el("dialog", { class: "af-boite gal-boite-montage", "aria-labelledby": "gal-montage-titre" });
+    const choix = new ChoixGalerie({ api: this.api, studio: this.studio, pour: slug, types: ["b-roll", "photo"], tousLesTournages: true, avant: champ,
+      invite: "Coche le plan à ajouter à ta vidéo. Tu peux en prendre plusieurs.",
+      libelle: (n) => (n > 1 ? `Envoyer les ${n} à ton monteur` : "L'envoyer à ton monteur"),
+      envoyer: async (ids) => {
+        await this.api.ajouterAuMontage(slug, ids, note.value.trim());
+        annoncer(ids.length > 1 ? "C'est envoyé : tes plans sont dans ta vidéo et ton monteur les a reçus." : "C'est envoyé : le plan est dans ta vidéo et ton monteur l'a reçu.");
+        if (this.etat !== "en_cours") this.poserEtat("en_cours");
+        this._collé = true; this.basDeFil(true);
+      },
+      apres: () => boite.close(), fermer: () => boite.close() });
+    boite.append(el("div", { class: "af-boite-tete" }, el("p", { class: "af-grand-nom", id: "gal-montage-titre" }, "Ajouter un plan de ta Galerie"), fermer),
+      el("div", { class: "gal-boite-corps" }, choix.racine));
+    fermer.addEventListener("click", () => boite.close());
+    boite.addEventListener("click", (e) => { if (e.target === boite) boite.close(); });
+    // Échap ferme la boîte seulement : sans ça, le studio reviendrait aussi à l'accueil.
+    boite.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); boite.close(); } });
+    boite.addEventListener("close", () => { boite.remove(); this.galerieBt.focus(); });
+    document.body.append(boite);
+    boite.showModal();
+    fermer.focus();
+  }
+
   // Une image jointe en grand (même boîte que « Autres fichiers »).
   agrandirJoint(url, nom, retour) {
     const fermer = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("fermer")}<span>Fermer</span>` });
@@ -226,6 +274,13 @@ export class Chat {
 
   recevoir(m, partiel, silencieux) {
     if (m.type === "etat") { this.poserEtat(m.etat); if (!LIGNES_ETAT[m.etat]) return; }
+    // Chat du monteur : une ligne d'activité ne s'affiche pas (la barre dit où il en est). Un texte intermédiaire déjà
+    // montré pendant qu'il s'écrivait, devenu ligne d'activité sous le même numéro, s'en va.
+    if (this.monteur && m.type === "activite") {
+      const avant = this.messages.get(m.n);
+      if (avant && m.n) { avant.noeud.remove(); this.messages.delete(m.n); this.videNoeud.hidden = this.messages.size > 0; }
+      return;
+    }
     const exist = this.messages.get(m.n);
     const noeud = this.dessiner(m, partiel);
     if (exist) exist.noeud.replaceWith(noeud); else this.fil.append(noeud);
@@ -249,10 +304,37 @@ export class Chat {
     return n;
   }
 
+  // L'avancement du montage (carte du contenu, déduit des fichiers par le studio) : { libelle, detail, pourcentage }.
+  // Sans pourcentage, seulement le nom de l'étape : jamais de chiffre inventé.
+  poserAvancement(a) {
+    this.avancement = this.monteur && a ? a : null;
+    const b = this.barre, x = this.avancement;
+    if (x) {
+      const nom = x.detail ? `${x.libelle}, ${x.detail}` : x.libelle;
+      const connu = Number.isFinite(x.pourcentage);
+      b.querySelector(".av-etape").textContent = nom;
+      b.querySelector(".av-pct").textContent = connu ? `${x.pourcentage} %` : "";
+      b.querySelector(".av-piste i").style.width = connu ? `${x.pourcentage}%` : "";
+      b.classList.toggle("inconnu", !connu);
+      if (connu) b.setAttribute("aria-valuenow", String(x.pourcentage)); else b.removeAttribute("aria-valuenow");
+      b.setAttribute("aria-valuetext", connu ? `${nom} : ${x.pourcentage} %` : nom);
+      b.setAttribute("aria-label", "Avancement du montage");
+    }
+    this.majTravail();
+  }
+
+  // Pendant qu'il travaille : la barre du montage si on sait où il en est, sinon « en train de travailler ».
+  majTravail() {
+    const enCours = this.etat === "en_cours";
+    const barre = enCours && Boolean(this.avancement);
+    this.barre.hidden = !barre;
+    this.ecrit.hidden = !enCours || barre;
+  }
+
   poserEtat(etat) {
     this.etat = etat || null;
     const enCours = this.etat === "en_cours";
-    this.ecrit.hidden = !enCours;
+    this.majTravail();
     this.bandeau.hidden = this.etat !== "a_toi";
     this.racine.classList.toggle("attend", this.etat === "a_toi");
     this.stop.hidden = !enCours; this.bouton.hidden = enCours;

@@ -95,6 +95,8 @@ def image_du_calque(w, c):
 def texte_dit(w, n):
     """Ce qu'il dit à l'image n : la phrase en cours (orthographe des sous-titres), 12 mots au plus autour du mot."""
     mots = R.lit_json(w / "words.cut.json", 3, "COUPES")["words"]
+    if not mots:   # vidéo sans parole (couper-silences sans-parole) : rien de dit (avant le 2026-12-01 : IndexError)
+        return ""
     corr = {}
     if (w / "sous-titres.json").exists():
         corr = {int(k): v for k, v in (R.lit_json(w / "sous-titres.json", 3, "SOUS-TITRES").get("corrections") or {}).items()}
@@ -377,7 +379,8 @@ def main():
 
     # 1. empreintes : plan caméra (graphe commun + flou actif) et calques actifs, par vignette
     socle = R.empreinte(R.filtre_coupes(w, R.video_de(w, info), ff, cache / "plan", C.get("ETALONNAGE_CAMERA")), zooms or "", json.dumps(brolls or {}), "tete-1",
-                        C["ETALONNAGE"], OW, OH, json.dumps([[c["debut"], c["images"], c["decalage"]] for c in calques if c["decalage"]]))
+                        C["ETALONNAGE"], OW, OH, json.dumps([[c["debut"], c["images"], c["decalage"]] + (["x"] if c.get("axe") == "x" else [])
+                                    for c in calques if c["decalage"]]))
     emp = {c["id"]: R.empreinte_dossier(c["dossier"]) for c in calques}
     for v in vignettes:
         n = v["image"]

@@ -206,6 +206,60 @@ test("garde : redémarrage attendu tant qu'une session tourne, fait au repos", a
   assert.equal(m.lire("maj/bonne"), C);
 });
 
+test("garde : une attente laissée par un redémarrage fait hors du garde ne force pas le suivant (06/12/2026)", async () => {
+  const m = await monde();
+  m.rattraper();
+  m.garde("--maintenant");
+  const repere = path.join(m.racine, "studio/redemarrage-demande");
+  const attente = path.join(m.racine, "maj/attente-depuis");
+  // Un serveur occupé (une session du monteur) : pid d'un shell qui a un enfant.
+  const parent = spawnSync("/bin/bash", ["-c", "(sleep 90 & sleep 90; ) >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).stdout.trim();
+  const occupeSvc = path.join(m.t, "occupe.sh");
+  fs.writeFileSync(occupeSvc, `#!/bin/bash\n[ "$1" = pid ] && { echo ${parent}; exit 0; }\nexec "${m.env.GARDE_FAUX_SERVICE}" "$@"\n`, { mode: 0o755 });
+  const gardeOccupe = () => m.bash(path.join(m.racine, "garde/garde.sh"), ["--maintenant"], { GARDE_FAUX_SERVICE: occupeSvc });
+  const vieillir = (f, h) => { const t = Date.now() / 1000 - h * 3600; fs.utimesSync(f, t, t); };
+  try {
+    // 05/12 18:04 : mise à jour pendant une session, le garde attend.
+    m.publier({ "studio/serveur/studio.mjs": SERVEUR_BON("C") }, "C");
+    gardeOccupe();
+    assert.ok(fs.existsSync(repere) && fs.existsSync(attente), m.journal());
+    const ancienne = fs.readFileSync(attente, "utf8");
+    // 18:26 : le studio redémarre au repos hors du garde (studio.sh / commun.sh) : repère ET attente retirés.
+    const r = m.bash("-c", [`. "${path.join(m.clone, "studio/lancement/commun.sh")}" && studio_redemarrer_si_demande`]);
+    assert.match(r.sortie, /RIEN|REDEMARRE/, r.sortie);
+    assert.ok(!fs.existsSync(repere), "repère resté");
+    assert.ok(!fs.existsSync(attente), "attente restée après le retrait du repère hors du garde");
+    // Filet : une attente restée quand même (ancienne copie du studio), vieille de 13 h, sans repère.
+    fs.writeFileSync(attente, ancienne); vieillir(attente, 13);
+    // 06/12 10:18 : nouvelle mise à jour pendant une session : le garde attend, il ne force pas.
+    m.publier({ "studio/serveur/studio.mjs": SERVEUR_BON("D") }, "D");
+    fs.writeFileSync(attente, ancienne); vieillir(attente, 13);   // le passage de la mise à jour l'aurait retirée sinon
+    const r2 = gardeOccupe();
+    assert.doesNotMatch(m.journal(), /REDEMARRAGE_FORCE/, r2.sortie + m.journal());
+    assert.match(m.journal(), /GARDE ATTENTE_PERIMEE/);
+    assert.ok(fs.existsSync(repere), "redémarrage fait alors qu'une session tournait");
+    assert.equal((Date.now() - fs.statSync(attente).mtimeMs) < 60000, true, "l'attente n'est pas repartie de maintenant");
+    // Le forçage reste vrai pour le repère en cours, même réécrit par une mise à jour suivante (même fichier).
+    vieillir(attente, 13);
+    const E = m.publier({ "studio/serveur/studio.mjs": SERVEUR_BON("E") }, "E");
+    gardeOccupe();
+    assert.match(m.journal(), /GARDE REDEMARRAGE_FORCE après 12 h/, m.journal());
+    assert.equal(m.tete(), E);
+    assert.ok(!fs.existsSync(repere) && !fs.existsSync(attente));
+    assert.equal(await (await fetch(`http://127.0.0.1:${m.port}/`)).text(), "ok E");
+  } finally {
+    try { process.kill(Number(parent), "SIGKILL"); } catch {}
+  }
+});
+
+test("garde : plus de repère, plus d'attente ; tout retrait du repère dans le code passe par studio_retirer_repere", () => {
+  for (const f of ["installation/studio.sh", "studio/lancement/commun.sh", "studio/lancement/ouvrir.sh", "installation/mettre-a-jour.sh", "installation/cles.sh"]) {
+    const lignes = fs.readFileSync(path.join(DEPOT, f), "utf8").split("\n")
+      .filter((l) => /rm -f[^\n]*(STUDIO_REPERE_REDEMARRAGE|redemarrage-demande)/.test(l) && !/attente-depuis/.test(l));
+    assert.deepEqual(lignes, [], `${f} retire le repère sans l'attente du garde`);
+  }
+});
+
 test("garde : une fenêtre de tournage laissée ouverte (enfant du serveur) ne bloque pas le redémarrage", async () => {
   const m = await monde();
   m.rattraper();

@@ -65,3 +65,24 @@ test("monteur de Yoan : même règle de vocabulaire (aperçu, jamais planche ni 
   assert.match(m, /Tu ne fabriques la vidéo que sur son clic « Fabrique la vidéo »/);
   for (const p of phrasesExemples(lire("agents/monteur-yoan.md"))) assert.doesNotMatch(p, INTERDITS, p);
 });
+
+test("règle des 3 vidéos (06/12/2026) : absente du monteur de Yoan, son choix passe toujours ; gardée chez Romain", () => {
+  const y = lire("agents/monteur-yoan.md").replace(/\s+/g, " ");
+  const r = lire("agents/monteur.md").replace(/\s+/g, " ");
+  assert.doesNotMatch(y, /3 vidéos|reutilisable/);
+  assert.match(y, /Ce que Yoan choisit lui-même passe toujours/);
+  assert.match(y, /jamais un plan qu'il a choisi retiré en silence/);
+  assert.match(r, /`ecart\.reutilisable` est faux : c'est la règle des 3 vidéos/);
+  assert.match(r, /Ce que Romain choisit lui-même \(ses clips du premier message, ou quand il te dit « mets celui-là »\) passe toujours/);
+});
+
+test("plan ajouté depuis la Galerie pendant le montage : les deux monteurs savent l'utiliser sans le reposer ni l'écarter", () => {
+  for (const [f, prenom] of [["agents/monteur.md", "Romain"], ["agents/monteur-yoan.md", "Yoan"]]) {
+    const t = lire(f).replace(/\s+/g, " ");
+    assert.match(t, /\*\*Un plan qu'il ajoute depuis sa Galerie pendant le montage\*\*/, f);
+    assert.ok(t.includes(`« ${prenom} vient d'ajouter depuis sa Galerie... »`), f);
+    assert.match(t, /noté dans sa fiche \(ne le repose pas\)/, f);
+    assert.match(t, /tu ne l'écartes jamais de toi-même/, f);
+    assert.match(t, /sinon c'est une retouche \(le plan, l'étape touchée, puis l'aperçu\)/, f);
+  }
+});

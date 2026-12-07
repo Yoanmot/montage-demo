@@ -14,6 +14,12 @@ la traduit en couches du moteur de Romain, que les briques partagées posent ens
                               mesure ; mesures de la tête par Apple Vision quand le geste en dépend
   yoan.py sons    <dossier>   sons.json : flash de chaque faisceau, CTA et ses lignes, effets du motion du plan, sons
                               propres au reel ; musique de l'ambiance du plan (piste préparée une fois, sous la voix)
+  yoan.py cadre   <dossier> centrer [échelle] | <échelle> <x> <y> | retirer
+                              recadre toute la vidéo (léger zoom, recentré) : cadre.json, vu par zooms, aperçu, planche, rendu
+  yoan.py simple  <dossier> [--ecran <enregistrement>]
+                              montage simple (« juste les cuts, captions classiques ») : sous-titres classiques dans
+                              style-video.json, plan à coupes franches sans geste, écran partagé caméra en bas si un
+                              enregistrement d'écran est là
 
 Toutes les valeurs de style viennent de moteur/style/style.json (copie du style @ia.yoan) ; tous les dessins viennent
 des gestes et gabarits de moteur/ (copie du pipeline de Yoan). Le zoom, le détourage, l'aperçu et le rendu sont ceux du
@@ -218,6 +224,7 @@ class Tete:
         self.ff = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
         self.tmp = Path(tempfile.mkdtemp(prefix="tete-"))
         self.cache = {}
+        self.cadre = cadre_chaine(w)
 
     def _image(self, n):
         import numpy as np
@@ -233,7 +240,7 @@ class Tete:
                 echec(5, f"MESURE_IMPOSSIBLE : image {n} : {e.message}")
             return np.asarray(Image.open(png).convert("RGB"))
         r = subprocess.run([self.ff, "-nostdin", "-v", "error", "-y", "-ss", f"{t:.4f}", "-i", str(self.video), "-frames:v", "1",
-                            "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)], capture_output=True)
+                            "-vf", f"{self.cadre + ',' if self.cadre else ''}scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)], capture_output=True)
         if r.returncode != 0 or not png.exists(): echec(5, f"MESURE_IMPOSSIBLE : image {n} illisible ({r.stderr.decode(errors='replace')[-200:]})")
         return np.asarray(Image.open(png).convert("RGB"))
 
@@ -243,19 +250,66 @@ class Tete:
         import numpy as np
         rgb = self._image(n)
         m = masque_vision(rgb)
-        fx = visage_x(rgb)
+        v = visage(rgb)
+        fx = v[0] if v else None
         cx = int(fx) if fx is not None else W // 2
         bande = (m[:, max(0, cx - 220):min(W, cx + 220)] > 0.5).any(1)
         rows = np.where(bande)[0]
         if not len(rows): self.cache[n] = None; return None
         y, x = float(rows[0]), float(cx)
         s, ax, ay = echelle_zoom(self.w, n)
-        out = dict(cheveux=ay + (y - ay) * s, x=ax + (x - ax) * s, echelle=s)
+        out = dict(cheveux=ay + (y - ay) * s, x=ax + (x - ax) * s, echelle=s, demi=(v[1] / 2 * s) if v else None)
         self.cache[n] = out
         return out
 
     def fin(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+def cadre_chaine(w):
+    """Le recadrage de toute la vidéo (cadre.json), tel que la brique rendu le pose sur l'original (chaîne ffmpeg), ou ""."""
+    if not (Path(w) / "cadre.json").exists(): return ""
+    d = str(SK / "rendu" / "scripts")
+    if d not in sys.path: sys.path.insert(0, d)
+    import rendu as R
+    return R.cadre_camera(w)
+
+
+# Recadrer toute la vidéo (2026-12-06 : il est décalé dans son cadre ; « léger zoom, recentré, tête et épaules un peu plus
+# haut ») : cadre.json, lu par la brique rendu avant les coupes (aperçu, planche, rendu, masques) et par les zooms.
+CADRE_ECHELLE = 1.08          # léger zoom par défaut
+CADRE_MAX = 1.15              # au-delà, le recadrage se verrait (image moins nette, il serait trop gros)
+CADRE_CHEVEUX = 330           # px (image 1080 x 1920) : haut des cheveux visé une fois recadré (tête et épaules plus haut)
+
+
+def cmd_cadre(w, args):
+    """yoan.py cadre <dossier> centrer [echelle]   mesure sa tête (5 images) et pose le cadre qui le remet au centre, cheveux
+    à y 330 ; yoan.py cadre <dossier> <echelle> <x> <y>   pose le cadre donné ; yoan.py cadre <dossier> retirer."""
+    f = w / "cadre.json"
+    if P.ecran_partage(w): echec(3, "ÉCRAN_PARTAGÉ : le cadre de sa caméra se règle dans ecran-partage.json (« camera »), pas ici.")
+    if args[:1] == ["retirer"]:
+        f.unlink(missing_ok=True); return dire("PRÊT cadre retiré : la vidéo reprend son cadre d'origine ; relance zooms, calques, sous-titres et l'aperçu")
+    if args[:1] == ["centrer"]:
+        f.unlink(missing_ok=True)
+        T = Tete(w); N = img(lit(w / "edl.json")["segments"][-1]["outOut"])
+        ms = [m for m in (T.mesure(int(N * k / 6)) for k in range(1, 6)) if m]; T.fin()
+        if not ms: echec(5, "MESURE_IMPOSSIBLE : personne trouvé sur les images de la vidéo")
+        xc = sorted(m["x"] for m in ms)[len(ms) // 2]; hc = sorted(m["cheveux"] for m in ms)[len(ms) // 2]
+        # une fois zoomé autour du centre, la tête passe en W/2 + (xc - W/2) * s ; on la ramène au milieu
+        # échelle : celle donnée, sinon le léger zoom qu'il faut pour le recentrer (1,08 au moins, 1,15 au plus)
+        dx = abs(xc - W / 2) / W
+        s = float(args[1]) if len(args) > 1 else min(CADRE_MAX, max(CADRE_ECHELLE, 1 / max(0.01, 1 - 2.2 * dx)))
+        x = -(xc - W / 2) * s / W; y = (CADRE_CHEVEUX - (H / 2 + (hc - H / 2) * s)) / H
+        marge = (1 - 1 / s) / 2
+        x = max(-marge, min(marge, x)); y = max(-marge, min(marge, y))
+    else:
+        try: s, x, y = (float(v) for v in args[:3])
+        except Exception: echec(2, cmd_cadre.__doc__)
+    if not 1 <= s <= 1.5 or abs(x) > 0.3 or abs(y) > 0.3: echec(2, "CADRE : échelle de 1 à 1,5 ; x et y de -0,3 à 0,3")
+    ecrit(f, {"echelle": round(s, 4), "x": round(x, 4), "y": round(y, 4),
+              "_note": "recadrage de toute la vidéo (yoan.py cadre) : x, y = déplacement de l'image en part de la largeur et de la hauteur"})
+    dire(f"PRÊT cadre : zoom {s:.2f}, image déplacée de {x * W:+.0f} px en largeur et {y * H:+.0f} px en hauteur ; relance zooms "
+         "(et la brique zooms), calques, sous-titres et l'aperçu")
 
 
 def _cgimage(rgb):
@@ -287,13 +341,19 @@ def masque_vision(rgb):
     return np.asarray(Image.fromarray(arr).resize((rgb.shape[1], rgb.shape[0]), Image.BILINEAR)).astype(np.float32) / 255.
 
 
-def visage_x(rgb):
+def visage(rgb):
+    """(centre x, largeur) du plus grand visage en px de l'image (Apple Vision), ou None."""
     import Vision
     req = Vision.VNDetectFaceRectanglesRequest.alloc().init()
     Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(_cgimage(rgb), {}).performRequests_error_([req], None)
     if not req.results(): return None
     b = max(req.results(), key=lambda r: r.boundingBox().size.width).boundingBox()
-    return (b.origin.x + b.size.width / 2) * rgb.shape[1]
+    return (b.origin.x + b.size.width / 2) * rgb.shape[1], b.size.width * rgb.shape[1]
+
+
+def visage_x(rgb):
+    v = visage(rgb)
+    return v[0] if v else None
 
 
 # ------------------------------------------------------------------------------------------------ demi-écran
@@ -316,7 +376,8 @@ def courbe(nom, p):
 def demi_decalage(d, t):
     """Décalage vertical du visage (px) pendant un demi-écran : la loi de camera.py du pipeline de Yoan (le fond descend
     en courbe « banque » et pousse le visage dès qu'il l'atteint ; la bascule pousse le panneau vers le plein écran)."""
-    Hh, ty = DE["hauteur"], DE["decalage"]
+    cote = DE.get("axe") == "x"   # 16:9 (clé youtube.demiEcran) : le fond arrive par le côté, sur DE["largeur"] px
+    Hh, ty = (DE["largeur"] if cote else DE["hauteur"]), d.get("ty", DE["decalage"])
     nom = d.get("courbe", DE["courbe"]); tab = DE["courbes"].get(nom); dur = tab["duree"] if tab else 0.7
     sortie = d.get("sortie", "coupe" if d.get("bascule") else "remonte")
     if t < d["t0"]: return 0.0
@@ -326,7 +387,7 @@ def demi_decalage(d, t):
     dec = min(ty, max(0.0, V + ty))
     b = d.get("bascule")
     if b and b["type"] == "pousse" and t >= b["t"]:
-        dec += (H - Hh + 240) * courbe(DE["bascule"]["courbe"], (t - b["t"]) / DE["bascule"]["duree"])
+        dec += ((W if cote else H) - Hh + 240) * courbe(DE["bascule"]["courbe"], (t - b["t"]) / DE["bascule"]["duree"])
     return dec
 
 
@@ -403,11 +464,25 @@ class Calques:
             if ct["gabarit"] == "champ-chat": ct["params"].setdefault("fin", round(w1 - w0, 3))
             b = dict(type=e["bascule"]["type"], t=r(e["bascule"]["t"])) if e.get("bascule") else None
             p = dict(k="demi", t0=r(e["de"]), t1=r(e["a"]), contenu=ct, sortie=e["sortie"], bascule=b)
+            cote = None
+            if DE.get("axe") == "x":   # 16:9 : le panneau du côté opposé à sa tête (mesurée à l'entrée), lui poussé de l'autre
+                m = self.mesure(img(e["de"]))
+                cote = "droite" if m and m["x"] < W / 2 else "gauche"
+                p["cote"] = cote
+                # poussé juste assez pour que son visage arrive au milieu de la moitié libre (au plus DE["decalage"])
+                xc = m["x"] if m else W / 2
+                cible = (W + DE["largeur"]) / 2 if cote == "gauche" else (W - DE["largeur"]) / 2
+                ty = round(max(0.0, min(DE["decalage"], (cible - xc) if cote == "gauche" else (xc - cible))), 1)
             f, _ = self.calque(f"de{i}", w0, w1, [p], "devant", 20, POLICES, True, geste=f"demi-écran ({ct['gabarit']})")
             dd = dict(t0=r(e["de"]), t1=r(e["a"]), sortie=e["sortie"], bascule=b)
+            if cote: dd["ty"] = ty
             dec = [round(demi_decalage(dd, k / FPS), 3) for k in range(f["images"])]
             ecrit_dec = f"calques/{f['id']}/decalage.json"
-            f["plan"] = {"decalage_y": ecrit_dec}
+            if cote:   # panneau à gauche : il pousse le plan vers la droite (+), à droite vers la gauche (-)
+                dec = [(v if cote == "gauche" else -v) + 0.0 for v in dec]
+                f["plan"] = {"decalage_x": ecrit_dec}
+            else:
+                f["plan"] = {"decalage_y": ecrit_dec}
             f["_decalage"] = dec
         # gabarits de motion (sur la caméra, ou plein écran sur le fond granuleux entre deux faisceaux)
         for i, e in enumerate(self.de_type("motion")):
@@ -435,23 +510,33 @@ class Calques:
                 parts.insert(0, dict(k="hookOuverture", groupes=og))
             m0 = self.mesure(0)
             cible = STYLE["hook"]["camera"]["cheveuxY"]
-            dy = 0.0 if not m0 else max(-150.0, min(260.0, m0["cheveux"] - cible))
+            bmin, bmax = STYLE["hook"]["camera"].get("bornes", (-150.0, 260.0))   # 16:9 : bornes du style (titre dans le cadre)
+            dy = 0.0 if not m0 else max(bmin, min(bmax, m0["cheveux"] - cible))
             self.calque("hook-titre", 0.0, e["a"], parts, "derriere", 10, ["anton"], geste="hook (ouverture et titre derrière la tête)",
                         suit_ouverture=True, _suivi=dict(dy=round(dy, 1)))
             if e.get("secondaire"):
                 SC = STYLE["hook"]["secondaire"]; v = SC["variante"]
                 dore = next(x for l in lignes for x in l if x[2])
                 t_sec = round(lignes[-1][-1][1] + SC["apresTitre"], 3) if v == "apres" else 0.0 if v == "presente" else SC["entree"]["t"]
+                natif = SC.get("forme", "neon") == "instagram"   # texte natif d'Instagram (défaut depuis le 2026-12-06)
                 self.calque("hook-secondaire", 0.0, e["a"], [dict(k="hookSecondaire", lignes=e["secondaire"], t=t_sec, fin=None, variante=v,
-                                                                  tAllume=dore[1])], "devant", 31, geste="hook secondaire")
+                                                                  tAllume=dore[1])], "devant", 31, ["inter"] if natif else ["satoshi"],
+                            geste="hook secondaire (texte natif d'Instagram)" if natif else "hook secondaire (néon)")
         # mot derrière la tête (mesures de la tête à son entrée)
         for i, e in enumerate(self.de_type("mot_derriere")):
             w0 = grille(max(0.0, e["de"] - 0.1)); k0 = img(e["de"])
             ms = [m for m in (self.mesure(k) for k in range(k0, min(self.N, k0 + 5), 2)) if m]
             if not ms: echec(5, f"MESURE_IMPOSSIBLE : mot derrière la tête à {e['de']:.2f} s, personne trouvé sur l'image")
             hc = sorted(m["cheveux"] for m in ms)[len(ms) // 2]; xc = sorted(m["x"] for m in ms)[len(ms) // 2]
-            self.calque(f"md{i}", w0, e["a"], [dict(k="motDerriere", mot=e["mot"], t=round(e["de"] - w0, 3), hautCheveux=int(hc), xCentre=round(xc, 1))],
-                        "derriere", 12, ["anton"], geste="mot derrière la tête")
+            part = dict(k="motDerriere", mot=e["mot"], t=round(e["de"] - w0, 3), hautCheveux=int(hc), xCentre=round(xc, 1))
+            MD = STYLE["motDerriere"]
+            if MD.get("margeHaut") is not None:   # 16:9 : la largeur de son visage (le mot déborde de sa tête s'il manque de place)
+                ds = sorted(m["demi"] for m in ms if m.get("demi"))
+                if ds: part["demiLargeur"] = round(ds[len(ds) // 2], 1)
+                if hc + MD["profondeur"] - (MD["capitale"] + MD["hautCapitale"]) * MD["taille"] < MD["margeHaut"]:
+                    dire(f"AVERTISSEMENT mot derrière la tête « {e['mot']} » à {e['de']:.2f} s : peu de place au-dessus de sa tête "
+                         f"(cheveux à y {hc:.0f}) : le mot est posé en haut du cadre, assez large pour déborder de sa tête ; regarde l'aperçu")
+            self.calque(f"md{i}", w0, e["a"], [part], "derriere", 12, ["anton"], geste="mot derrière la tête")
         # CTA (au-dessus de la tête sur la caméra, ou sur le fond granuleux)
         for i, e in enumerate(self.de_type("cta")):
             fond = e["support"] == "fond"; q = e["quand"]
@@ -464,6 +549,10 @@ class Calques:
                 if not ms: echec(5, "MESURE_IMPOSSIBLE : CTA sur la caméra, personne trouvé")
                 hcs = sorted(int(m["cheveux"]) for m in ms)
                 o["hautCheveux"] = hcs[len(hcs) // 2]; o["hautCheveuxMin"] = hcs[0]
+                if STYLE["cta"]["camera"].get("cote"):   # 16:9 : le bloc se centre sur sa tête, ou se pose à côté d'elle
+                    o["xCentre"] = round(sorted(m["x"] for m in ms)[len(ms) // 2], 1)
+                    ds = sorted(m["demi"] for m in ms if m.get("demi"))
+                    if ds: o["demiLargeur"] = round(ds[len(ds) // 2] * 1.25, 1)   # le visage, plus ses cheveux et ses oreilles
             f, _ = self.calque(f"cta{i}", w0, e["a"], [o], "devant", 60, grain=fond, geste=f"CTA ({e['support']})")
             lignes_t = q["mot"] + STYLE["cta"]["lignes"]["decalage"]
             f["sons_suggeres"] += [son_style("cta", img(q["mot"]), f"CTA : le mot {e['mot']}", f["id"]),
@@ -475,6 +564,16 @@ class Calques:
             ident = src.name if src.parent.resolve() == (self.w / "calques").resolve() else f"sm{i}-{src.name}"
             f, _ = self.calque(ident, e["de"], e["a"], None, "derriere" if e["perforer"] else "devant", 45, geste="sur mesure")
             f["_sur_mesure"] = str(src)
+        # plan filmé dans un téléphone (vidéo de sa Galerie accélérée dans le mockup d'iPhone), sur la caméra floutée ou plein écran
+        for i, e in enumerate(self.de_type("telephone")):
+            plein = e["support"] == "plein"
+            w0 = grille(max(0.0, e["de"] - (0.25 if plein else 0.0))); w1 = min(D, e["a"] + (0.15 if plein else 0.0))
+            clip = preparer_clip(self.w, e, w1 - w0 if not plein else e["a"] - e["de"])
+            p = dict(k="telephone", clip=str(clip), support=e["support"])
+            if plein: p.update(T1=round(e["de"] - w0, 3), T2=round(e["a"] - w0, 3))
+            f, _ = self.calque(f"tel{i}", w0, w1, [p], "devant", 40 if plein else 45, grain=plein,
+                               geste=f"plan filmé dans un téléphone ({'plein écran' if plein else 'sur la caméra'})")
+            if e.get("flou"): f["plan"] = {"flou": dict(STYLE["telephone"]["flou"])}
         # sons demandés par le plan (événements visuels des animations, son propre au reel)
         for e in self.de_type("son"):
             cq = next((f for f in self.fiches if f["debut"] - 1 <= img(e["de"]) <= f["debut"] + f["images"] and f["id"][:2] != "fx"), None)
@@ -529,6 +628,28 @@ class Calques:
         return miens
 
 
+def preparer_clip(w, e, duree):
+    """La vidéo du téléphone, prête à jouer : de « debut » (s) dans le plan de sa Galerie, accélérée « vitesse » fois, coupée
+    à la durée du passage, sans son, 30 i/s, à la taille de l'écran du mockup (une fois, gardée par empreinte dans
+    animations-yoan/telephone/)."""
+    T = STYLE["telephone"]; pos = T["plein" if e["support"] == "plein" else "camera"]
+    k = pos["hauteur"] / T["mockupTaille"][1]
+    hauteur = int(round(T["ecran"][3] * k * 1.5 / 2) * 2)     # 1,5 fois l'écran affiché : net après la mise à l'échelle
+    src = Path(e["video"])
+    cle = hashlib.sha1(json.dumps([str(src), src.stat().st_size, int(src.stat().st_mtime), e["debut"], e["vitesse"], round(duree, 3), hauteur]).encode()).hexdigest()[:12]
+    d = w / "animations-yoan" / "telephone"; d.mkdir(parents=True, exist_ok=True)
+    out = d / f"clip-{cle}.mp4"
+    if out.exists(): return out
+    ff = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+    v = e["vitesse"]
+    r = subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-ss", f"{e['debut']:.3f}", "-t", f"{duree * v + 0.2:.3f}", "-i", str(src), "-an",
+                        "-vf", f"setpts=(PTS-STARTPTS)/{v},fps={FPS},scale=-2:{hauteur}:flags=lanczos,format=yuv420p",
+                        "-t", f"{duree + 0.1:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-movflags", "+faststart", str(out)],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not out.exists(): echec(5, f"TÉLÉPHONE_RATÉ : {src.name} illisible ({r.stderr.strip()[-300:]})")
+    return out
+
+
 def suivre_ouverture(w, dc, dy):
     """Le titre derrière la tête suit le dézoom d'ouverture (ouverture.json de la brique zooms) image par image, autour
     du même point fixe, et se pose d'abord sur la tête mesurée à la première image (haut des cheveux au tiers de la
@@ -538,6 +659,8 @@ def suivre_ouverture(w, dc, dy):
     debut = '<div id="root"'
     i = html.index(debut); j = html.index(">", i) + 1; k = html.index("</div>\n<svg", j)
     ax, ay = (o.get("ancre_1080x1920") or [W / 2, H / 2])
+    if o.get("ancre_1080x1920") and (W, H) != (1080, 1920):   # zooms.py la note en px d'un cadre 1080 x 1920
+        ax, ay = ax * W / 1080, ay * H / 1920
     html = (html[:j] + f'\n<div id="suit" style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform-origin:{ax}px {ay}px;">'
             f'<div style="position:absolute;left:0;top:0;width:{W}px;height:{H}px;transform:translateY({dy}px);">' + html[j:k] + "</div></div>\n" + html[k:])
     js = ""
@@ -560,7 +683,7 @@ def cmd_calques(w):
     miens = C.ecrire()
     for c in miens:
         dire(f"   {c['id']:<16} {c['couche']:<8} ordre {c['ordre']:>3}  images {c['debut']}-{c['debut'] + c['images'] - 1}"
-             f"{' (visage poussé)' if c.get('plan') else ''}{', %d son(s)' % len(c['sons_suggeres']) if c['sons_suggeres'] else ''}")
+             f"{' (visage poussé)' if (c.get('plan') or {}).get('decalage_y') else ''}{' (caméra floutée)' if (c.get('plan') or {}).get('flou') else ''}{', %d son(s)' % len(c['sons_suggeres']) if c['sons_suggeres'] else ''}")
     dire(f"PRÊT calques.json : {len(miens)} calque(s) d'animation ; lance maintenant les sous-titres (sous-titres-yoan)")
 
 
@@ -645,6 +768,69 @@ def cmd_regarder(w, temps):
     dire(f"PRÊT {d / 'regard.png'} ({len(ims)} images) : regarde-la avec Read")
 
 
+# Montage simple (2026-12-06, retours de Yoan sur 5 vidéos : « simple », « juste les cuts », « captions classiques ») :
+# les sous-titres de « Ce coach allait embaucher quelqu'un » (minuscules, Inter 800, 4 mots, la ligne entière d'un coup,
+# crochets à l'encre), ni zoom ni animation, coupes franches, et l'écran partagé caméra en bas s'il a filmé son écran.
+SIMPLE_SOUS_TITRES = {
+    "police": "interSousTitres", "casse": "minuscules", "taille": 70, "motsMax": 4, "deuxLignes": None,
+    "entree": {"flou": 0, "duree": 0.06, "montee": 0, "echelle": 1, "mode": "groupe"},
+    "crochets": {"mode": "encre"},
+    "ombre": "0 2px 3px rgba(0,0,0,0.55), 0 2px 14px rgba(0,0,0,0.6)",
+}
+GARDES_SIMPLE = ("sous_titres", "sous_titres_hauteur")
+VIDEOS = (".mov", ".mp4", ".m4v")
+
+
+def cmd_simple(w, ecran=None):
+    """Pose le montage simple d'un coup (réglage unique) ; rien n'est fabriqué. Réglages posés :
+    - style-video.json : les sous-titres classiques (clé style.sousTitres, le reste gardé) ;
+    - plan-montage.json : « montage »: « simple » (repère), « coupes »: « franches » (yoan.py valider laisse les coupes se voir), sous-titres automatiques,
+      aucun geste (un plan existant est gardé à côté : plan-montage.avant-simple.json ; ses sous-titres restent) ;
+    - écran partagé caméra en bas : ecran-partage.json déjà là (disposition bas), ou l'enregistrement donné (--ecran) ou
+      le seul du dossier ecran/ du contenu (preparer --camera bas).
+    Les coupes elles-mêmes (« garder tout sauf le début et la fin ») se règlent dans couper-silences."""
+    sv_f = w / "style-video.json"
+    sv = lit(sv_f, {}) if sv_f.exists() else {}
+    st = sv.setdefault("style", {}).setdefault("sousTitres", {})
+    for k, v in SIMPLE_SOUS_TITRES.items():
+        st[k] = json.loads(json.dumps(v))
+    sv.setdefault("pourquoi", "montage simple demandé par Yoan : juste les coupes, sous-titres classiques")
+    ecrit(sv_f, sv)
+    pf = w / P.PLAN
+    base = {"contrat": "timeline/1", "montage": "simple", "densite": "sobre", "ambiance": None, "coupes": "franches", "elements": []}
+    retires = []
+    if pf.exists():
+        tl = lit(pf)
+        garde = [e for e in tl.get("elements", []) if e.get("type") in GARDES_SIMPLE]
+        retires = [e.get("type", "?") for e in tl.get("elements", []) if e.get("type") not in GARDES_SIMPLE]
+        if retires: shutil.copyfile(pf, w / "plan-montage.avant-simple.json")
+        base["elements"] = garde
+        base["ambiance"] = tl.get("ambiance") if isinstance(tl.get("ambiance"), dict) else None   # sa musique à lui reste
+    if not any(e.get("type") == "sous_titres" for e in base["elements"]):
+        base["elements"].append({"type": "sous_titres", "auto": True})
+    ecrit(pf, base)
+    # écran partagé caméra en bas
+    dispo = "caméra seule (pas d'enregistrement d'écran)"
+    if (w / "ecran-partage.json").exists() or ecran is None:
+        if not (w / "ecran-partage.json").exists():
+            dossier_ecran = w.resolve().parent.parent / "ecran"
+            vus = sorted(x for x in dossier_ecran.glob("*") if x.suffix.lower() in VIDEOS) if dossier_ecran.is_dir() else []
+            if len(vus) == 1: ecran = vus[0]
+            elif len(vus) > 1: dire(f"AVERTISSEMENT {len(vus)} enregistrements d'écran dans {dossier_ecran} : relance avec --ecran <celui de ce tournage>")
+    if (w / "ecran-partage.json").exists() or ecran is not None:
+        EP = module_ecran_partage()
+        try:
+            if (w / "ecran-partage.json").exists() and ecran is None: EP.disposition(w, "bas")
+            else: EP.preparer(w, ecran, None, "bas")
+        except EP.Refus as e:
+            echec(e.sortie, e.message)
+        dispo = "écran partagé, écran en haut et caméra en bas"
+    if retires: dire(f"   plan précédent gardé dans plan-montage.avant-simple.json ; retirés : {', '.join(retires)}")
+    dire("   coupes : dans couper-silences, garde tout sauf le début et la fin s'il le demande (une prise)")
+    dire(f"PRÊT montage simple : sous-titres classiques, coupes franches, aucun zoom ni animation, {dispo} ; "
+         "lance « valider », puis « calques », les sous-titres et l'aperçu (pas de zooms)")
+
+
 def regler_style(w):
     """Style de CETTE vidéo appliqué (style-video.json ; en YouTube, format.json et la clé « youtube » du style d'abord),
     puis la définition de l'image qui en découle (W, H : 1080 x 1920, ou 1920 x 1080 en YouTube)."""
@@ -661,6 +847,19 @@ def main():
         except P.PlanFaux as e:
             echec(3, str(e))
         return cmd_regarder(w, sys.argv[3:])
+    if len(sys.argv) >= 4 and sys.argv[1] == "cadre":
+        w = P.dossier_de(sys.argv[2])
+        if not (w / "words.cut.json").exists(): echec(2, f"DOSSIER_INCONNU : {w} (couper-silences d'abord)")
+        regler_style(w)
+        return cmd_cadre(w, sys.argv[3:])
+    if len(sys.argv) >= 3 and sys.argv[1] == "simple":
+        w = P.dossier_de(sys.argv[2])
+        if not (w / "words.cut.json").exists(): echec(2, f"DOSSIER_INCONNU : {w} (couper-silences d'abord)")
+        a = sys.argv[3:]; ecran = None
+        if "--ecran" in a:
+            i = a.index("--ecran"); ecran = Path(a[i + 1]).expanduser() if i + 1 < len(a) else None
+            if ecran is None or not ecran.is_file(): echec(2, f"ECRAN_INTROUVABLE : {ecran}")
+        return cmd_simple(w, ecran)
     if len(sys.argv) < 3 or sys.argv[1] not in ("texte", "valider", "zooms", "calques", "sons"):
         echec(2, __doc__)
     w = P.dossier_de(sys.argv[2])

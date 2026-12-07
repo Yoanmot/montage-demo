@@ -41,8 +41,8 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).filter((k) => k !== "appareil").sort();
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, "iPhone");
   assert.deepEqual(cles(y), cles(r));
-  assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "declinaisons", "ecran_partage", "formats", "galerie_analyse", "galerie_d_abord", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
-    "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
+  assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "claude", "config_claude", "contact", "couper_fin_marge_s", "declinaisons", "ecran_partage", "formats", "galerie_analyse", "galerie_d_abord", "galerie_decrire", "galerie_description_souci", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
+    "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "regle_3_videos", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.
   assert.deepEqual(r.veille_comptes, { fichier: "veille/comptes.json" });
   assert.deepEqual(y.veille_comptes, { depot: "git@github.com:Yoanmot/head-of-content.git", cle_ssh: "~/.ssh/studio_veille_yoan", fichier: "veille/selection.json", format: "selection" });
@@ -71,6 +71,10 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual([r.planning_programmes, y.planning_programmes], [true, true]);
   // Un b-roll de la Galerie pour plusieurs vidéos, au choix du client (30/11) : chez Yoan seulement.
   assert.deepEqual([r.reutiliser_brolls, y.reutiliser_brolls], [true, true]);
+  // La règle des 3 vidéos (06/12) : supprimée chez Yoan (« c'est moi qui choisis depuis la Galerie ») ; Romain comme avant.
+  assert.deepEqual([r.regle_3_videos, y.regle_3_videos], [true, false]);
+  // Marge de fin des coupes (06/12, couper-silences) : 0,45 s après le dernier mot chez Yoan ; Romain comme avant (0).
+  assert.deepEqual([r.couper_fin_marge_s, y.couper_fin_marge_s], [0, 0.45]);
   // Les sons dans la Galerie, pour le montage (30/11) : chez Yoan seulement.
   assert.deepEqual([r.galerie_sons, y.galerie_sons], [true, true]);
   // Actions directes (30/11) : un clic mécanique enregistré tout de suite, envoyé en fond ; chez Yoan seulement.
@@ -81,6 +85,12 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   // Bascule de Romain (01/12/2026) : ses réglages d'analyse, « garder » après le montage ; rien de tout ça chez Yoan.
   assert.deepEqual(r.galerie_analyse, { ecoute_ajout: false, type_par_description: true, envoi_min: 10, apres_montage: "garder", remise: "appliquer" });
   assert.equal(y.galerie_analyse, null);
+  // Description (06/12/2026) : Yoan fait aussi décrire ses écrans (pas ses faces caméra : retrouvées par ce qu'il y dit) ; Romain : b-roll et photo.
+  assert.deepEqual(y.galerie_decrire, ["b-roll", "photo", "ecran"]);
+  assert.equal(r.galerie_decrire, null);
+  // 07/12/2026 : une description ratée n'est pas un souci chez Yoan (il reconnaît ses fichiers à la vignette).
+  assert.equal(y.galerie_description_souci, false);
+  assert.equal(r.galerie_description_souci, true);
   assert.deepEqual(y.galerie_types.map((t) => t.id), ["face", "ecran", "b-roll", "photo", "son"]);
   assert.equal(r.reels_essai, true);
   // Les valeurs que Romain avait dans l'exemple de configuration ne bougent pas.

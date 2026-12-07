@@ -35,6 +35,7 @@
   "message_lien_en_clair": false,
   "reponses_modifiables": false,
   "reutiliser_brolls": false,
+  "regle_3_videos": true,
   "galerie_sons": false,
   "actions_directes": false,
   "galerie_d_abord": false,
@@ -59,5 +60,7 @@
     "modele_rangement": null,
     "modele_sous_agents": "opus"
   },
-  "galerie_analyse": null
+  "galerie_analyse": null,
+  "galerie_decrire": null,
+  "galerie_description_souci": true
 }

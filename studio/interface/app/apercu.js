@@ -215,7 +215,8 @@ export class Apercu {
     const k = this.k || (this.ecran.clientWidth / (this.L || 1080));
     this.cam.style.transformOrigin = `${p.ancre[0] * 100}% ${p.ancre[1] * 100}%`;
     this.cam.style.transform = p.s === 1 ? "" : `scale(${p.s})`;
-    this.plan.style.transform = p.dy ? `translateY(${p.dy * (this.ecran.clientHeight / (this.H || 1920))}px)` : "";
+    this.plan.style.transform = p.dx ? `translateX(${p.dx * (this.ecran.clientWidth / (this.L || 1080))}px)`
+      : p.dy ? `translateY(${p.dy * (this.ecran.clientHeight / (this.H || 1920))}px)` : "";
     this.plan.style.filter = p.flou ? `blur(${p.flou.rayon * k}px) brightness(${p.flou.assombrir})` : "";
     for (const x of this.calques) {
       const dedans = n >= x.c.debut && n < x.c.debut + x.c.images;
@@ -280,7 +281,7 @@ export class Apercu {
     const p = planA(this.d, n);
     const k = W / (this.L || 1080);
     ctx.filter = p.flou ? `blur(${p.flou.rayon * k}px) brightness(${p.flou.assombrir})` : "none";
-    ctx.setTransform(p.s, 0, 0, p.s, p.ancre[0] * W * (1 - p.s), p.ancre[1] * H * (1 - p.s) + p.dy * H / (this.H || 1920));
+    ctx.setTransform(p.s, 0, 0, p.s, p.ancre[0] * W * (1 - p.s) + p.dx * W / (this.L || 1080), p.ancre[1] * H * (1 - p.s) + p.dy * H / (this.H || 1920));
     ctx.drawImage(this.cam, 0, 0, W, H);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.filter = "none";

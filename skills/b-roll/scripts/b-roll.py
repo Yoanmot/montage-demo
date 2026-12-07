@@ -34,13 +34,18 @@ VITESSE_MIN, VITESSE_MAX = 0.5, 4.0
 PAUSE_MAX = 0.6   # sans coupe après le dernier mot : le clip reste jusqu'au mot suivant si la pause est courte
 
 
+class BrollFaux(Exception):
+    """b-roll.json impossible à poser : code de sortie et message (B-ROLL_ILLISIBLE, COUPES_INTROUVABLES...)."""
+    def __init__(self, code, message):
+        super().__init__(message); self.code, self.message = code, message
+
+
 def say(m=""):
     print(m, flush=True)
 
 
 def fail(code, m):
-    print(m, flush=True)
-    sys.exit(code)
+    raise BrollFaux(code, m)
 
 
 def num(x):
@@ -118,40 +123,63 @@ def cmd_texte(w):
     say(f"PRÊT texte={out} mots={len(W)}")
 
 
-def cmd_preparer(w):
+def bords_des_morceaux(segs, W):
+    """Premier et dernier mot de chaque morceau gardé, en numéros de words.cut.json (ceux de b-roll.json), avec l'image
+    de la coupe : ({mot qui ouvre: outInF}, {mot qui ferme: outOutF}). edl.json donne, pour chaque morceau, ses mots en
+    numéros de la vidéo d'origine (« words » : premier et dernier de words.json) ; words.cut.json les met bout à bout,
+    morceau après morceau. Avant le 2026-12-06, ces numéros d'origine servaient tels quels : un plan filmé partait sur
+    la coupe d'un autre morceau (36 s au lieu de 50,8 s). Si le compte ne tombe pas juste (edl retouché à la main), le
+    mot est retrouvé par son instant dans le morceau."""
+    morceaux = [s for s in segs if s.get("words")]
+    tailles = [int(s["words"][-1]) - int(s["words"][0]) + 1 for s in morceaux]
+    ouvre, ferme = {}, {}
+    if sum(tailles) == len(W) and all(t > 0 for t in tailles):
+        k = 0
+        for s, t in zip(morceaux, tailles):
+            ouvre[k] = int(s["outInF"]); ferme[k + t - 1] = int(s["outOutF"]); k += t
+        return ouvre, ferme
+    for s in morceaux:
+        a, b = float(s["outIn"]), float(s["outOut"])
+        dedans = [i for i, m in enumerate(W) if str(m["text"]).strip() and a - 0.05 <= float(m["start"]) < b]
+        if dedans:
+            ouvre[dedans[0]] = int(s["outInF"]); ferme[dedans[-1]] = int(s["outOutF"])
+    return ouvre, ferme
+
+
+def poses_de(w, ffprobe=None):
+    """Les B-rolls de b-roll.json calés en images de la vidéo coupée : liste de dict(n, f, i0, N, depart, k, court,
+    phrase, cale), triée par i0. Lève BrollFaux. Partagée avec le contrôle du plan du monteur de Yoan (un plan filmé
+    posé ici cache les coupes qu'il couvre)."""
     w = Path(w).expanduser().resolve()
-    info = json.loads((w / "info.json").read_text(encoding="utf-8-sig"))
     W = mots(w)
     if not (w / "edl.json").exists():
-        fail(2, "COUPES_INTROUVABLES : lance d'abord couper-silences (compiler) sur cette vidéo.")
+        raise BrollFaux(2, "COUPES_INTROUVABLES : lance d'abord couper-silences (compiler) sur cette vidéo.")
     segs = json.loads((w / "edl.json").read_text(encoding="utf-8-sig"))["segments"]
     total = int(segs[-1]["outOutF"])
     bp = w / "b-roll.json"
     if not bp.exists():
-        fail(2, f"B-ROLL_INTROUVABLE : écris d'abord b-roll.json dans {w}.")
+        raise BrollFaux(2, f"B-ROLL_INTROUVABLE : écris d'abord b-roll.json dans {w}.")
     try:
         plan = json.loads(bp.read_text(encoding="utf-8-sig"))
     except Exception as e:
-        fail(13, f"B-ROLL_ILLISIBLE : {e}")
+        raise BrollFaux(13, f"B-ROLL_ILLISIBLE : {e}")
     liste = [b for b in plan.get("brolls") or [] if b]
     if not liste:
-        fail(13, "B-ROLL_ILLISIBLE : aucun B-roll dans b-roll.json (retire plutôt la couche b-roll du rendu).")
-    fp = outil("ffprobe")
-    # morceau gardé de chaque mot : premier et dernier mot de chaque morceau (edl.json « words »)
-    ouvre = {int(s["words"][0]): int(s["outInF"]) for s in segs if s.get("words")}
-    ferme = {int(s["words"][-1]): int(s["outOutF"]) for s in segs if s.get("words")}
+        raise BrollFaux(13, "B-ROLL_ILLISIBLE : aucun B-roll dans b-roll.json (retire plutôt la couche b-roll du rendu).")
+    fp = ffprobe or outil("ffprobe")
+    ouvre, ferme = bords_des_morceaux(segs, W)
 
     poses = []
     for n, b in enumerate(liste, 1):
         f = Path(str(b.get("fichier") or ""))
         if not f.is_file():
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, fichier introuvable : {f}")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, fichier introuvable : {f}")
         try:
             a = int(b["debut"])
         except Exception:
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, « debut » = numéro du premier mot couvert.")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, « debut » = numéro du premier mot couvert.")
         if not 0 <= a < len(W):
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, mot n°{a} inexistant (0 à {len(W) - 1}).")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, mot n°{a} inexistant (0 à {len(W) - 1}).")
         z = a
         if b.get("fin") is not None:
             z = int(b["fin"])
@@ -159,7 +187,7 @@ def cmd_preparer(w):
             while z < len(W) - 1 and not FIN_PHRASE.search(str(W[z]["text"]).strip()):
                 z += 1
         if z < a or z >= len(W):
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, mots {a} à {z} invalides (début avant fin).")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, mots {a} à {z} invalides (début avant fin).")
         coupes = b.get("coupes", True) is not False
         if coupes and a in ouvre:
             i0, cale0 = ouvre[a], "la coupe"
@@ -178,9 +206,9 @@ def cmd_preparer(w):
         L = duree(fp, f)
         jusqua = float(b["jusqua"]) if b.get("jusqua") is not None else L
         if depart < 0 or depart >= min(L, jusqua) - 0.3:
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, départ {num(depart)} s hors du clip ({num(round(L, 1))} s) ou après « jusqua ».")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, départ {num(depart)} s hors du clip ({num(round(L, 1))} s) ou après « jusqua ».")
         if jusqua > L + 0.05:
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, « jusqua » {num(jusqua)} s après la fin du clip ({num(round(L, 1))} s).")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, « jusqua » {num(jusqua)} s après la fin du clip ({num(round(L, 1))} s).")
         dispo = jusqua - depart
         v = b.get("vitesse", 1)
         if v == "ajuster":
@@ -189,23 +217,30 @@ def cmd_preparer(w):
             try:
                 k = float(v)
             except Exception:
-                fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, vitesse « {v} » : un nombre (1 = normale) ou « ajuster ».")
+                raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, vitesse « {v} » : un nombre (1 = normale) ou « ajuster ».")
         if not VITESSE_MIN - 1e-6 <= k <= VITESSE_MAX + 1e-6:
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, il faudrait passer le clip à la vitesse {k:.2f} pour couvrir le passage "
-                     f"({num(round(N / FPS, 2))} s pour {num(round(dispo, 2))} s de clip) : hors de {VITESSE_MIN} à {VITESSE_MAX}. "
-                     "Prends une autre partie du clip (depart, jusqua) ou un passage plus court.")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n}, il faudrait passer le clip à la vitesse {k:.2f} pour couvrir le passage "
+                                f"({num(round(N / FPS, 2))} s pour {num(round(dispo, 2))} s de clip) : hors de {VITESSE_MIN} à {VITESSE_MAX}. "
+                                "Prends une autre partie du clip (depart, jusqua) ou un passage plus court.")
         court = False
         if dispo / k < N / FPS - 1e-6:   # le clip finit avant le passage : on revient sur lui plus tôt
             N = int(math.floor(dispo / k * FPS + 1e-6)); court = True
         if N < FPS // 2:
-            fail(13, f"B-ROLL_ILLISIBLE : B-roll n°{n} trop court à l'écran (moins d'une demi-seconde).")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : B-roll n°{n} trop court à l'écran (moins d'une demi-seconde).")
         phrase = " ".join(str(W[i]["text"]) for i in range(a, z + 1)).strip()
         poses.append(dict(n=n, f=f, i0=i0, N=N, depart=depart, k=k, court=court, phrase=phrase,
                           cale=(cale0, "la fin du clip" if court else cale1)))
     poses.sort(key=lambda p: p["i0"])
     for x, y in zip(poses, poses[1:]):
         if y["i0"] < x["i0"] + x["N"]:
-            fail(13, f"B-ROLL_ILLISIBLE : les B-rolls n°{x['n']} et n°{y['n']} se chevauchent.")
+            raise BrollFaux(13, f"B-ROLL_ILLISIBLE : les B-rolls n°{x['n']} et n°{y['n']} se chevauchent.")
+    return poses
+
+
+def cmd_preparer(w):
+    w = Path(w).expanduser().resolve()
+    info = json.loads((w / "info.json").read_text(encoding="utf-8-sig"))
+    poses = poses_de(w)
 
     # La couche : un clip par entrée du rendu (entrées 1, 2… après la vidéo d'origine). Chaque clip : remis à sa vitesse,
     # à 30 i/s, recadré plein cadre, puis exactement N images (la dernière répétée si l'arrondi en manque une), posées
@@ -235,9 +270,13 @@ def cmd_preparer(w):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("vignettes", "texte", "preparer"):
-        fail(1, "Usage : b-roll.py vignettes <dossier des clips> | texte <dossier>-montage | preparer <dossier>-montage")
-    {"vignettes": cmd_vignettes, "texte": cmd_texte, "preparer": cmd_preparer}[sys.argv[1]](sys.argv[2])
+    try:
+        if len(sys.argv) < 3 or sys.argv[1] not in ("vignettes", "texte", "preparer"):
+            fail(1, "Usage : b-roll.py vignettes <dossier des clips> | texte <dossier>-montage | preparer <dossier>-montage")
+        {"vignettes": cmd_vignettes, "texte": cmd_texte, "preparer": cmd_preparer}[sys.argv[1]](sys.argv[2])
+    except BrollFaux as e:
+        print(e.message, flush=True)
+        sys.exit(e.code)
 
 
 if __name__ == "__main__":

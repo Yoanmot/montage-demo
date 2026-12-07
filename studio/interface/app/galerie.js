@@ -106,7 +106,7 @@ export function unites(liste) {
   }
   return r;
 }
-// La règle des 3 vidéos dite simplement (dernière vidéo postée qui l'a utilisé).
+// Où un plan est déjà passé, dit simplement (dernière vidéo postée qui l'a utilisé) : une information, jamais un refus.
 export function phraseEcart(e) {
   if (!e?.derniere) return null;
   const n = e.videos_postees;
@@ -175,7 +175,7 @@ export class AjoutGalerie {
       this.lignes.push({ f, etat: refus ? "refus" : "pret", message: refus, n: 0, son: g === "son" });
     }
     this.dessiner();
-    if (!this.envoi) this.envoyer();
+    if (!this.enCours) this.envoyer();
   }
   dessiner() {
     const a = this.racine;
@@ -204,27 +204,33 @@ export class AjoutGalerie {
     }
     a.append(pied);
   }
+  // Une seule boucle d'envoi à la fois. Elle reprend à chaque tour le prochain fichier « en attente » dans la liste
+  // ACTUELLE : des fichiers ajoutés pendant un envoi (la liste est alors refaite) partent à leur tour. Avant le
+  // 07/12/2026, elle parcourait l'ancienne liste et ceux-là restaient « En attente » pour toujours.
   async envoyer() {
+    if (this.enCours) return;
+    this.enCours = true;
     let arrete = false, faits = 0, sons = 0;
-    for (const l of this.lignes) {
-      if (l.etat !== "pret") continue;
-      if (arrete) { l.etat = "arrete"; l.message = "Pas envoyé."; continue; }
-      l.etat = "envoi"; l.n = 0;
-      const maj = (n) => {
-        l.n = n;
-        const li = this.racine.querySelector(`.ajout-ligne[data-i="${this.lignes.indexOf(l)}"]`);
-        const p = li?.querySelector("progress"); const t = li?.querySelector(".ajout-pct");
-        if (p) p.value = n;
-        if (t) t.textContent = n >= 100 ? "Je le garde..." : `${n} %`;
-      };
-      const tache = this.api.envoyerGalerie(l.f, { slug: this.slug, slide: this.slide, tournage: this.tournage }, maj);
-      this.envoi = { arreter: () => { arrete = true; tache.arreter(); } };
-      this.dessiner();
-      try { const r = await tache.fin; l.etat = "fait"; if (r?.doublon) l.doublon = true; else if (r?.type === "son") sons++; else faits++; }
-      catch (e) { l.etat = e.code === "ARRETE" ? "arrete" : "erreur"; l.message = e.code === "ARRETE" ? "Envoi arrêté : rien n'est gardé." : e.message; }
-      this.envoi = null;
-      this.dessiner();
-    }
+    try {
+      for (let l = this.lignes.find((x) => x.etat === "pret"); l; l = this.lignes.find((x) => x.etat === "pret")) {
+        if (arrete) { for (const x of this.lignes) if (x.etat === "pret") { x.etat = "arrete"; x.message = "Pas envoyé."; } break; }
+        l.etat = "envoi"; l.n = 0;
+        const maj = (n) => {
+          l.n = n;
+          const li = this.racine.querySelector(`.ajout-ligne[data-i="${this.lignes.indexOf(l)}"]`);
+          const p = li?.querySelector("progress"); const t = li?.querySelector(".ajout-pct");
+          if (p) p.value = n;
+          if (t) t.textContent = n >= 100 ? "Je le garde..." : `${n} %`;
+        };
+        const tache = this.api.envoyerGalerie(l.f, { slug: this.slug, slide: this.slide, tournage: this.tournage }, maj);
+        this.envoi = { arreter: () => { arrete = true; tache.arreter(); } };
+        this.dessiner();
+        try { const r = await tache.fin; l.etat = "fait"; if (r?.doublon) l.doublon = true; else if (r?.type === "son") sons++; else faits++; }
+        catch (e) { l.etat = e.code === "ARRETE" ? "arrete" : "erreur"; l.message = e.code === "ARRETE" ? "Envoi arrêté : rien n'est gardé." : e.message; }
+        this.envoi = null;
+        this.dessiner();
+      }
+    } finally { this.enCours = false; this.envoi = null; }
     const doublons = this.lignes.filter((l) => l.etat === "fait" && l.doublon).length;
     if (faits) annoncer(faits > 1 ? `${faits} fichiers dans ta Galerie : je les décris un par un.` : "C'est dans ta Galerie : je le décris.");
     else if (sons) annoncer(sons > 1 ? `${sons} sons dans ta Galerie, rangés dans « Sons ».` : "Ton son est dans ta Galerie, rangé dans « Sons ».");
@@ -256,7 +262,7 @@ export class Selecteur {
     try {
       const d = await this.api.galerie(this.pour);
       this.liste = d.fichiers.filter((f) => f.type === this.type);
-      if (d.brolls_partages && this.type !== "photo" && !this.noteFixee) this.note = "Un plan peut servir à plusieurs vidéos : je te dis seulement où il est déjà.";
+      if ((d.brolls_partages || d.sans_regle_3_videos) && this.type !== "photo" && !this.noteFixee) this.note = "Un plan peut servir à plusieurs vidéos : je te dis seulement où il est déjà.";
     } catch (e) { this.racine.replaceChildren(el("p", { class: "recap-erreur" }, e.message)); return; }
     this.dessiner();
   }
@@ -295,12 +301,16 @@ export class Selecteur {
 // tournage (celui de cette vidéo s'il y a des fichiers), plusieurs fichiers d'un coup (face caméra, écran, b-rolls,
 // photos), rien de coché d'avance : il sait ce qu'il vient de tourner. Un enregistrement caméra + écran se prend en une
 // fois. Ce qui est déjà dans cette vidéo reste visible, sans se reprendre. Le choix survit aux mises à jour de la page.
+// Options pour un autre usage (06/12/2026, « Ajouter un plan de ta Galerie » depuis le chat du monteur) : types (les
+// seuls genres proposés), envoyer(ids) (à la place de les poser dans la vidéo), libelle(n), invite (la phrase du pied),
+// avant (un élément posé au-dessus du pied, comme le champ « où le mettre »), tousLesTournages (ouvert sur tous les
+// tournages plutôt que sur le dernier).
 export class ChoixGalerie {
-  constructor({ api, studio, pour, tournage = null, apres, fermer }) {
-    Object.assign(this, { api, studio, pour, apres, fermer });
+  constructor({ api, studio, pour, tournage = null, apres, fermer, types = null, envoyer = null, libelle = null, invite = null, avant = null, tousLesTournages = false }) {
+    Object.assign(this, { api, studio, pour, apres, fermer, types, envoyer, libelle, invite, avant });
     this.prefere = tournage ? `plan:${tournage}` : null;
     this.choix = new Set();
-    this.filtre = { type: "tous", tournage: null, q: "", tri: triChoix() };
+    this.filtre = { type: "tous", tournage: tousLesTournages ? "tous" : null, q: "", tri: triChoix() };
     this.donnees = null;
     this.envoi = false;
     this.racine = el("div", { class: "gal-choisir gal-multi" });
@@ -310,7 +320,7 @@ export class ChoixGalerie {
     if (!this.donnees) this.racine.replaceChildren(el("p", { class: "vide-doux" }, "J'ouvre ta Galerie..."));
     let d;
     try { d = await this.api.galerie(this.pour); } catch (e) { this.racine.replaceChildren(el("p", { class: "recap-erreur" }, e.message)); return; }
-    this.donnees = { ...d, fichiers: d.fichiers.filter((f) => f.type !== "son") };
+    this.donnees = { ...d, fichiers: d.fichiers.filter((f) => (this.types ? this.types.includes(f.type) : f.type !== "son")) };
     const tg = d.tournages || [];
     if (this.filtre.tournage === null || (this.filtre.tournage !== "tous" && !tg.some((t) => t.cle === this.filtre.tournage))) {
       this.filtre.tournage = tg.some((t) => t.cle === this.prefere) ? this.prefere : tg[0]?.cle || "tous";
@@ -333,7 +343,8 @@ export class ChoixGalerie {
       ...(d.tournages || []).map((t) => el("option", { value: t.cle, selected: f.tournage === t.cle || null }, noms.get(t.cle))));
     tournage.addEventListener("change", () => { f.tournage = tournage.value; this.dessiner(); });
     const PLURIELS = [["tous", "Tout"], ["face", "Faces caméra"], ["ecran", "Écrans"], ["b-roll", "B-rolls"], ["exercice", "Exercices"], ["photo", "Photos"]]
-      .filter(([v]) => v === "tous" || (this.studio.config?.galerie_types || []).some((t) => t.id === v));
+      .filter(([v]) => v === "tous" || ((this.studio.config?.galerie_types || []).some((t) => t.id === v)
+        && (!this.types || this.types.includes(v) || (v === "exercice" && this.types.includes("b-roll")))));
     const seg = el("div", { class: "segment", role: "group", "aria-label": "Quoi montrer" }, ...PLURIELS.map(([v, t]) => {
       const b = el("button", { type: "button", "aria-pressed": String(f.type === v) }, t);
       b.addEventListener("click", () => { f.type = v; this.dessiner(); });
@@ -373,12 +384,15 @@ export class ChoixGalerie {
     }));
     const n = this.choix.size;
     const ok = el("button", { class: "bouton bouton-plein bouton-petit gal-prendre", type: "button", disabled: !n || this.envoi || null,
-      html: `${icone("coche")}<span>${n > 1 ? `Mettre les ${n} dans cette vidéo` : "Le mettre dans cette vidéo"}</span>` });
+      html: `${icone("coche")}<span>${this.libelle ? this.libelle(n) : n > 1 ? `Mettre les ${n} dans cette vidéo` : "Le mettre dans cette vidéo"}</span>` });
     ok.addEventListener("click", async () => {
       this.envoi = true; ok.disabled = true;
       try {
-        await this.api.choisirGalerie(this.pour, [...this.choix]);
-        annoncer(n > 1 ? `C'est fait : ${n} fichiers dans cette vidéo.` : "C'est fait : ce fichier est dans cette vidéo.");
+        if (this.envoyer) await this.envoyer([...this.choix]);
+        else {
+          await this.api.choisirGalerie(this.pour, [...this.choix]);
+          annoncer(n > 1 ? `C'est fait : ${n} fichiers dans cette vidéo.` : "C'est fait : ce fichier est dans cette vidéo.");
+        }
         this.choix.clear();
         this.envoi = false;
         this.apres?.();
@@ -389,13 +403,15 @@ export class ChoixGalerie {
     });
     const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Fermer");
     non.addEventListener("click", () => this.fermer?.());
-    const vide = !d.fichiers.length ? (dossierICloud(this.studio?.config) ? `Ta Galerie est vide : ${enregistreDans(this.studio.config)}, elles arrivent ici toutes seules.` : "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules.")
+    const vide = !d.fichiers.length && this.types ? "Pas encore de plan ni de photo dans ta Galerie."
+      : !d.fichiers.length ? (dossierICloud(this.studio?.config) ? `Ta Galerie est vide : ${enregistreDans(this.studio.config)}, elles arrivent ici toutes seules.` : "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules.")
       : !visibles.length ? (f.q ? "Rien ne correspond à ta recherche." : "Rien de ce genre dans ce tournage.") : null;
     this.racine.replaceChildren(
       el("div", { class: "gal-outils" }, el("label", { class: "gal-tri gal-tournage" }, "Tournage", tournage), el("label", { class: "gal-tri" }, "Trier", tri), seg),
       el("div", { class: "gal-outils" }, el("label", { class: "gal-recherche" }, el("span", { class: "visuel-cache" }, "Chercher"), el("span", { html: icone("chercher") }), champ)),
       vide ? el("p", { class: "vide-doux" }, vide) : grille,
-      el("div", { class: "gal-mini-pied" }, el("span", {}, n ? `${pluriel(n, "fichier choisi", "fichiers choisis")}` : `Coche ce qui va dans cette vidéo : ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""}, tes plans.`), non, ok));
+      this.avant || "",
+      el("div", { class: "gal-mini-pied" }, el("span", {}, n ? `${pluriel(n, "fichier choisi", "fichiers choisis")}` : this.invite || `Coche ce qui va dans cette vidéo : ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""}, tes plans.`), non, ok));
   }
   // La vidéo d'une carte en grand, par-dessus le choix : sa barre de lecture pour avancer, « Caméra » ou « Écran » pour
   // un enregistrement double (même moment gardé), et la prendre ou la retirer sans fermer. Rien n'est chargé avant le
@@ -754,6 +770,7 @@ export class VueGalerie {
       enregistreur_camera: "Ta caméra, enregistrée en même temps que ton écran.",
       enregistreur_ecran: "Ton écran, enregistré en même temps que ta caméra.",
       enregistrement_ecran: "Un enregistrement de ton écran.",
+      ecran_telephone: "Un enregistrement de l'écran de ton téléphone : un plan.",
       parole_sans_visage: "On t'entend, mais on ne voit pas ton visage : un plan.",
       visage_sans_parole: "On te voit, sans t'entendre : un plan.",
       ni_visage_ni_parole: "Ni ton visage ni ta voix : un plan.",

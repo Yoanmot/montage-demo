@@ -107,7 +107,8 @@ def camera(w, info, video, ff, C, biblio, total, sons, A, musique=None):
     changent, l'image jamais (copiée telle quelle)."""
     image, cle_i, neuve = image_camera(w, info, video, ff, C, total, A)
     sj = json.dumps(sons, sort_keys=True, ensure_ascii=False) + (json.dumps(musique, sort_keys=True, ensure_ascii=False) if musique else "")
-    cle = R.empreinte(cle_i, (w / "filtre.txt").read_text(encoding="utf-8-sig"), sj, json.dumps(C["SONS"], sort_keys=True), "son-1")[:12]
+    vx = [json.dumps(C["VOIX_EFFET"])] if C.get("VOIX_EFFET") else []   # effet sur sa voix (style-video.json)
+    cle = R.empreinte(cle_i, (w / "filtre.txt").read_text(encoding="utf-8-sig"), sj, json.dumps(C["SONS"], sort_keys=True), *vx, "son-1")[:12]
     out = A / f"camera-{cle}.mp4"
     if out.exists():
         return out, {}, neuve, False
@@ -297,7 +298,9 @@ def main():
     if any(c["couche"] == "derriere" for c in calques):
         dire(f"  masques : {sum(c['couche'] == 'derriere' for c in calques)} calque(s) derrière en {time.time() - t0:.0f} s")
 
-    decalages = [dict(debut=c["debut"], valeurs=[round(v, 2) for v in c["decalage"]]) for c in calques if c["decalage"]]
+    # axe « x » (demi-écran en 16:9) : le plan poussé de côté, px sur la largeur du cadre ; sans axe : vers le bas, comme avant
+    decalages = [dict(debut=c["debut"], valeurs=[round(v, 2) for v in c["decalage"]], **({"axe": "x"} if c.get("axe") == "x" else {}))
+                 for c in calques if c["decalage"]]
     flous = [dict(debut=c["debut"] + c["flou"]["debut"], fin=c["debut"] + c["flou"]["fin"], rayon=c["flou"]["rayon"],
                   assombrir=c["flou"]["assombrir"]) for c in calques if c["flou"]]
     d = dict(version=VERSION, fps=FPS, images=total, largeur=BW, hauteur=BH,

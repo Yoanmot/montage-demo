@@ -178,7 +178,7 @@ export class Media {
           this.galerie.sousVerrou(() => {
             const f = this.galerie.fiche(op.id);
             if (!f || (f.utilisations || []).some((u) => u.slug === op.slug)) return;
-            f.utilisations = [...(f.utilisations || []), { slug: op.slug, type: f.type, le: isoZurich(), source: 'toi', ...(op.slide ? { slide: op.slide } : {}) }];
+            f.utilisations = [...(f.utilisations || []), { slug: op.slug, type: op.type || f.type, le: isoZurich(), source: 'toi', ...(op.slide ? { slide: op.slide } : {}) }];
             this.galerie.ecrireFiche(f);
           });
         } else if (op.op === 'galerie_retrait' && this.galerie) {

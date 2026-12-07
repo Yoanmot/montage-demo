@@ -40,8 +40,8 @@ Dans les `params` d'un gabarit, un instant s'écrit `{"@": "ancre"}`.
 | `motion` | `gabarit`, `support`: `plein` \| `camera`, `de`, `a`, `params` |
 | `sur_mesure` | `calque`: `"calques/<id>"` (écrit avant, skill animations-yoan), `de`, `a`, `plein`? (faisceaux aux deux bouts), `perforer`? (derrière la tête) |
 | `faisceau` | `a` (une coupe à cacher, ou une transition) |
-| `cta` | `support`: `camera` \| `fond`, `mot` (le mot-clé dit, en MAJUSCULES), `consigne` (« COMMENTE »), `bas` (« ET JE T'AIDE EN DM »), `quand`: `{"consigne": ancre, "mot": ancre, "bas": ancre, "faisceau"?: ancre (fond)}`, `jusqua` (`@fin`) |
-| `son` | `son`: `whoosh` \| `clic` \| `pop` \| `glisse` \| `shimmer` \| `curseur` \| `tic` \| `cta` \| `cta_lignes`, `a` ; ou `fichier` (son propre au reel : chemin relatif au dossier de montage, ou chemin complet d'un son de sa Galerie, ligne `CHEMIN` de `poser`) + `sousVoix` (dB sous la voix, 20 pour un bruitage) ; un `fichier` peut aller hors d'une animation |
+| `cta` | `support`: `camera` \| `fond`, `mot` (en MAJUSCULES : le `mot` de la ressource reliée s'il existe, posé seul par la validation, sinon le mot-clé dit), `consigne` (« COMMENTE »), `bas` (« ET JE T'AIDE EN DM »), `quand`: `{"consigne": ancre, "mot": ancre, "bas": ancre, "faisceau"?: ancre (fond)}`, `jusqua` (`@fin`) |
+| `son` | `son`: `iphone-message` \| `notification` \| `whoosh-blow` \| `glisse` \| `shimmer` (par défaut, règles section 8) ; `whoosh` \| `clic` \| `pop` \| `curseur` (seulement s'il les demande) ; `tic` \| `cta` \| `cta_lignes`, `a` ; ou `fichier` (son propre au reel : chemin relatif au dossier de montage, ou chemin complet d'un son de sa Galerie, ligne `CHEMIN` de `poser`) + `sousVoix` (dB sous la voix, 20 pour un bruitage) ; un `fichier` peut aller hors d'une animation |
 
 Déduits seuls (ne pas les écrire) : un faisceau et son flash à chaque bout d'un plein écran, d'un `motion` plein, d'un
 `sur_mesure` plein, d'une bascule faisceau et d'un CTA sur fond ; le son du CTA et de ses lignes ; les sous-titres coupés
@@ -66,12 +66,18 @@ mot doré ou un accent fort, on les ajoute :
 - `forts` (sur demande) : l'accent fort : l'expression seule en grand (2 lignes de 840 px à 104 px au plus : 3 ou 4
   mots courts) ; pose un zoom éclair sur son PREMIER mot.
 - `depuis` / `jusqua` (facultatifs) : limiter à un passage.
+- `emojis` (facultatif) : un emoji qu'il dit à l'oral s'affiche en emoji, pas en mot :
+  `"emojis": [{"a": "emoji#1", "emoji": "🚀", "mots": 2}]` (« emoji fusée » : le premier mot devient 🚀, le suivant
+  disparaît). `mots` vaut 1 par défaut. Jamais dans un groupe qui a un doré ou un accent fort.
+- Posés seuls par la brique, sans rien écrire : les nombres dits en chiffres (« quatre étapes » -> « 4 étapes »,
+  « quinze euros » -> « 15 € ») et le mot à commenter (celui qui suit « commente », ou le `mot` du CTA dit près de
+  « commentaire ») en doré avec ses crochets.
 Explicite (`groupes`) seulement pour une coupure de ligne précise : chaque mot affiché consomme le mot suivant de la
 voix, dans l'ordre, sans en sauter.
 
 ## Positions dans les params (zone sûre et repères, en px de 1080 x 1920)
 x 91 à 990 à partir de y 237 ; à droite sous y 997 pas au-delà de x 899 ; en bas à gauche sous y 1479 pas avant x 366 ;
-rien sous y 1650. Sous-titres : y 256 à ~470. Tête au repos : cheveux vers y 620, menton vers y 1130 ; poitrine
+rien sous y 1650. Sous-titres : y 330 à ~410 sur une ligne, ~490 sur deux (depuis le 2026-12-06). Tête au repos : cheveux vers y 620, menton vers y 1130 ; poitrine
 y 1190 à 1480. Plein écran : contenu de y 560 à ~1500. **Demi-écran** : le fond descend sur la moitié haute (jusqu'à
 y 1080) et pousse le visage vers le bas ; son contenu va de y 500 à ~1000 (jamais plus haut : les sous-titres sont en
 haut), et il entre après la descente (0,7 s après `de`).
@@ -90,7 +96,7 @@ haut), et il entre après la descente (0,7 s après `de`).
               "reperes": [{"x": 160, "texte": "V1"}, {"x": 500, "texte": "V3"}, {"x": 840, "texte": "V6"}],
               "pin": {"t": {"@": "correction#1+0.04"}, "arrets": [{"x": 160, "texte": "V1"}, {"t": {"@": "de#10+0.04"}, "x": 840, "texte": "V6", "d": 0.6}]},
               "ellipse": {"t": {"@": "précis#2+0.1"}}}},
-  {"type": "son", "son": "whoosh", "a": "force#1-0.06"}, {"type": "son", "son": "curseur", "a": "de#10+0.04"},
+  {"type": "son", "son": "whoosh-blow", "a": "force#1-0.06"}, {"type": "son", "son": "iphone-message", "a": "de#10+0.04"},
   {"type": "cta", "support": "camera", "mot": "CONTEXTE", "consigne": "COMMENTE", "bas": "ET JE T'AIDE EN DM",
    "quand": {"consigne": "commente#1", "mot": "contexte#3", "bas": "et#11-0.02"}, "jusqua": "@fin"},
   {"type": "sous_titres", "auto": true, "dores": ["manière#1", {"a": "une#3", "mots": 3}], "forts": [{"a": "hyper#1", "mots": 2}]}
@@ -99,8 +105,28 @@ haut), et il entre après la descente (0,7 s après `de`).
 Un exemple complet écrit par le planificateur de Yoan : `exemple-demo.json` (ses ancres sont celles d'une autre vidéo).
 
 ## Vidéo YouTube (`format.json` dans le dossier : 1920 x 1080)
-Même format de plan. Ce qui change : pas de `hook`, `cta`, `demi_ecran`, `mot_derriere` ni `motion` (refusés par
-`valider`, dessinés pour le 9:16) ; les coupes peuvent rester visibles (aucun geste obligatoire dessus) ; `densite`
-`sobre`. Positions en px de 1920 x 1080 : sous-titres en bas (bloc de x 260 à 1660, bas à y 984), plein écran centré
-(lignes de 1400 px à 110 px : 18 caractères par ligne environ) ; une animation sur mesure prend toute la page 1920 x 1080.
+Même format de plan, tous les éléments permis (2026-12-07 : `hook`, `cta`, `demi_ecran`, `mot_derriere`, `motion`,
+`telephone` sont mis au cadre 16:9 par le moteur, détail dans le skill `animations-yoan`) ; les coupes peuvent rester
+visibles (aucun geste obligatoire dessus) ; `densite` `sobre` d'habitude. Positions en px de 1920 x 1080 : sous-titres
+en bas (bloc de x 260 à 1660, bas à y 984), plein écran centré (lignes de 1400 px à 110 px : 18 caractères par ligne
+environ) ; une animation sur mesure prend toute la page 1920 x 1080. Exception : les `params` d'un gabarit de `motion`
+ou du contenu d'un `demi_ecran` restent en px de la scène verticale (1080 x 1920, comme dans les README des gabarits) :
+le moteur met cette scène à l'échelle du cadre.
 
+
+## Coupes franches et plans filmés en plus (lot B1, 2026-12-06)
+- `"coupes": "franches"` dans l'en-tête : ses coupes restent visibles, voulues (montage simple qu'il demande) ; aucun
+  geste n'est exigé dessus et la densité n'a plus de plancher. Seulement s'il le demande ; sans ce réglage, chaque coupe
+  doit être cachée.
+- Un plan filmé en plus posé par la brique `b-roll` cache les coupes qu'il couvre : écris `b-roll.json` avant
+  `valider` (sinon ces coupes sont refusées). Un `b-roll.json` pas encore posable est signalé (`AVERTISSEMENT`).
+
+## Gestes ajoutés le 2026-12-06 (détail : skill `animations-yoan`, « Les gestes ajoutés le 2026-12-06 »)
+| Élément ou clé | Champs |
+|---|---|
+| `hook` | `lignes` : 2 ou 3 chaînes (3 : la dernière derrière sa tête) ; `secondaire` au texte natif d'Instagram par défaut, écrit comme une phrase (`"Utiliser l'IA dans ton contenu\|sans faire de la merde"`, 3 lignes de 34 caractères au plus, jamais en capitales) |
+| `sous_titres_hauteur` | `de`, `a` (ancres du passage), `top` : `"buste"` ou px (haut de la ligne) |
+| `sur_mesure` | `efface_sous_titres`?: `true` (les sous-titres s'arrêtent net pendant l'animation) |
+| `telephone` | `video` (plan de la Galerie, chemin relatif au dossier de montage), `de`, `a`, `vitesse`? (3, de 1 à 8), `debut`? (s), `support`? `camera` (caméra floutée, cache les coupes) ou `plein`, `flou`? |
+| `sous_titres` | `titres`?: `[{"a": "sauce#1", "mots"?: 1, "emoji"?: "🥫"}]` (mot en police de titre + emoji, en fin de son groupe) ; un groupe écrit : `["à notre sauce", "sauce", {"titre": true, "emoji": "🥫"}]` |
+| `coupes` (en tête du plan) | `"franches"` : les coupes se voient, aucun geste exigé dessus (montage simple) |

@@ -84,6 +84,8 @@ export function lireConfig(fichier) {
     // à plusieurs vidéos, même pas encore postées ou trop récentes ; les propositions gardent leur préférence pour un plan
     // neuf. Faux chez Romain : la règle des 3 vidéos bloque comme avant.
     reutiliserBrolls: CLIENT.reutiliser_brolls === true,
+    // regle3Videos (06/12/2026) : la règle des 3 vidéos, vraie par défaut (Romain) ; fausse chez Yoan, aucun plan écarté.
+    regle3Videos: CLIENT.regle_3_videos !== false,
     // galerieSons (studio de Yoan, 30/11/2026) : la Galerie garde aussi des sons (bruitages et musiques) pour le montage.
     // Faux chez Romain : un fichier audio y est refusé comme avant.
     galerieSons: CLIENT.galerie_sons === true,
@@ -96,6 +98,9 @@ export function lireConfig(fichier) {
     // un tournage, ou qu'il range lui-même dans une vidéo, s'écoute toujours.
     ecouteAjout: CLIENT.galerie_analyse?.ecoute_ajout !== false,
     typeParDescription: CLIENT.galerie_analyse?.type_par_description === true,
+    // Les types de la Galerie décrits par une session (06/12/2026, « galerie_decrire ») : b-roll et photo par défaut
+    // (Romain) ; Yoan y ajoute ecran (l'écran de son Mac).
+    decrireGalerie: Array.isArray(CLIENT.galerie_decrire) ? CLIENT.galerie_decrire : null,
     retardH: Number(CLIENT.rangement?.retard_h) > 0 ? Number(CLIENT.rangement.retard_h) : null,
     // La Corbeille du Mac (fin de montage, Galerie d'abord) : réglable pour un bac à sable.
     corbeille: deplier(c.corbeille || '~/.Trash'),
@@ -185,6 +190,10 @@ export function sonder(fichier) {
     duree_s: Math.round(duree * 10) / 10, duree,
     orientation: h > l ? 'portrait' : (h === l ? 'carre' : 'paysage'),
     son: (j.streams || []).some((s) => s.codec_type === 'audio'),
+    // Taille de l'image (après rotation) et l'appareil qui l'a filmée (« Apple iPhone 14 Pro ») : un enregistrement
+    // d'écran de l'iPhone n'a pas d'appareil et a la forme de l'écran (Galerie, 06/12/2026).
+    largeur: l, hauteur: h,
+    appareil: [tags['com.apple.quicktime.make'], tags['com.apple.quicktime.model']].filter(Boolean).join(' ') || null,
   };
 }
 

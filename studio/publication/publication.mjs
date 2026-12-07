@@ -47,6 +47,7 @@ import { contact, clientActif, VARIABLES_ECRITURE, variablesEcriture } from '../
 import { motAbsent } from '../interface/app/mot-absent.js';
 import { enRouteEntree } from './plateformes.mjs';
 import { ressourceDuContenu } from '../serveur/liaisons.mjs';
+import { dossierMontage } from '../serveur/outils.mjs';
 export { motAbsent };
 
 export const RECAP_MINUTES = 30;
@@ -305,6 +306,8 @@ const BLOQUES = [
   [/^un carrousel TikTok a 35 images au plus \((\d+)/, (m) => `Un carrousel TikTok a 35 images au plus (il en a ${m[1]}).`],
   [/^images trop lourdes pour TikTok/, () => "Des images du carrousel sont trop lourdes pour TikTok (20 Mo au plus chacune) : refais la mise en page."],
   [/^déjà (programmé|publié) sur TikTok le (.+?) \(zernio_post/, (m) => `Ce contenu est déjà ${m[1]} sur TikTok (${dateCourte(m[2])}). Pour le décaler : « Changer la date » dans son dossier.`],
+  // Mot dit dans la vidéo différent du mot de la ressource (zernio.py message_mot_different, 06/12/2026).
+  [/^mot différent : (.+?) dit (\S+), ta ressource attend (\S+)\./, (m) => `${m[1].charAt(0).toUpperCase()}${m[1].slice(1)} dit ${m[2]}, mais ta ressource gratuite attend ${m[3]} : ceux qui écriraient ${m[2]} ne recevraient rien. Demande à ton head of content d'ajouter ${m[2]} aux mots de ta ressource pour ce post, puis reviens ici.`],
   [/^ressource \S+ : le mot en commentaire passe par Instagram/, () => "La ressource gratuite passe par Instagram : coche Instagram, ou choisis « Aucune ressource »."],
   [/^slug invalide/, () => `Ce contenu a un nom que je ne reconnais pas : préviens ${contact()}.`],
   [/^légende : .*introuvable|^légende : pas de section|^légende : aucun texte de carrousel/,
@@ -418,7 +421,8 @@ function titreDe(slug, depot) {
 
 // La vidéo montée la plus récente : MEDIA/<slug>/face/*-monte*.mp4 (la dernière retouche gagne).
 export function videoMontee(slug, config) {
-  const dossier = path.join(chemins(config).media, slug, 'face');
+  // face/, ou b-roll/ quand le montage est parti d'un plan rangé là (même règle que la lecture, 2026-12-05).
+  const dossier = dossierMontage(chemins(config).media, slug);
   let noms;
   try { noms = fs.readdirSync(dossier); } catch { return null; }
   const vus = noms.filter((n) => MONTE.test(n)).map((n) => {
@@ -577,11 +581,17 @@ function argsEssai(el, plats) {
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // La légende annonce-t-elle un mot à commenter ? Ce que dit zernio.py (« semble demander un mot »), ou
-// un mot d'une ressource en ligne écrit tel quel dans la légende.
-function annonceUnMot(legende, attention, pretes) {
+// un mot d'une ressource en ligne présenté comme un mot à commenter : écrit en capitales, entre guillemets,
+// ou juste après « commente ». Le même mot employé comme un mot ordinaire (« un monteur, j'avais pas les
+// moyens », ressource MONTEUR) n'annonce rien : il bloquait la publication à tort (Yoan, 06/12/2026).
+export function annonceUnMot(legende, attention, pretes) {
   if (attention.some((a) => /^la légende semble demander un mot en commentaire/.test(a))) return true;
-  const t = sansAccents(legende).toUpperCase();
-  return (pretes || []).some((r) => r.mot && new RegExp(`(^|[^A-Z0-9])${r.mot}([^A-Z0-9]|$)`).test(t));
+  const brut = sansAccents(legende);
+  const t = brut.toUpperCase();
+  return (pretes || []).some((r) => r.mot && (
+    new RegExp(`(^|[^A-Za-z0-9])${r.mot}([^A-Za-z0-9]|$)`).test(brut)
+    || new RegExp(`COMMENT[A-Z]*[^\\n]{0,40}(^|[^A-Z0-9])${r.mot}([^A-Z0-9]|$)`).test(t)
+    || new RegExp(`«\\s*${r.mot}\\s*»`).test(t)));
 }
 
 export const PHRASE_MOT_SANS_RESSOURCE = 'Ta légende demande de commenter un mot : choisis la ressource que recevront ceux qui commentent. Sans elle, personne ne recevrait rien.';

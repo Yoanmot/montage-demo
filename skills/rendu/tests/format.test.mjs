@@ -59,7 +59,8 @@ for w in (${JSON.stringify(w)},):
   const et2 = py('-c', `import sys; from pathlib import Path; sys.path.insert(0, ${JSON.stringify(SCRIPTS)})
 import rendu as R
 R.regler_definition(${JSON.stringify(w)}); print(R.constantes(R.trouve_node(), R.bibliotheque(), Path(${JSON.stringify(w)}))["ETALONNAGE"])`);
-  assert.match(et2.stdout, /y0=h\*0\.42/, 'reel : étalonnage du style inchangé');
+  const styleYoan = JSON.parse(fs.readFileSync(path.join(SK, 'animations', 'bibliotheque', 'styles', 'yoan', 'style.json'), 'utf8')).ETALONNAGE;
+  assert.equal(et2.stdout.trim(), styleYoan, 'reel : étalonnage du style inchangé');
   fs.writeFileSync(path.join(w, 'format.json'), JSON.stringify({ format: 'carre' }));
   const x = definitions(w);
   assert.equal(x.status, 3);
@@ -93,4 +94,19 @@ test('rendu en 16:9 : vidéo 1920 x 1080 avec ses sous-titres ; un calque 1080 x
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stdout, /CALQUE_MAUVAIS_FORMAT st00 : 1080x1920 pour une vidéo 1920x1080/);
   fin();
+});
+
+test('demi-écran en 16:9 : decalage_x pousse le plan de côté (overlay en x), decalage_y reste vers le bas', () => {
+  const code = `import sys; sys.path.insert(0, ${JSON.stringify(SCRIPTS)})
+import rendu as R
+info = {"largeur": 1920, "hauteur": 1080}
+for axe in ("x", "y"):
+    c = dict(debut=10, images=3, decalage=[0.0, 120.0, 480.0], **({"axe": "x"} if axe == "x" else {}))
+    L = []; R.BASE_W, R.BASE_H = 1920, 1080
+    R.geometrie(L, "v", info, 1920, 1080, None, [c], None); print(L[-1])`;
+  const r = py('-c', code);
+  assert.equal(r.status, 0, r.stderr);
+  const [x, y] = r.stdout.trim().split('\n');
+  assert.match(x, /overlay=x='if\(between\(round\(t\*30\),10,12\),.*480.*:y=0:eval=frame/);
+  assert.match(y, /overlay=x=0:y='if\(between\(round\(t\*30\),10,12\)/);
 });

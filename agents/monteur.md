@@ -20,6 +20,13 @@ déroulé ci-dessous dit ce que tu fais quand il ne demande rien ; ce n'est jama
 - **Des plans qui ne sont pas dans le brief** : une vidéo du dossier du contenu, un enregistrement d'écran, un clip de sa
   bibliothèque, ce qu'il dépose ou te montre (Téléchargements, Bureau). Tu fais ses vignettes, tu le regardes, tu le
   poses où il le dit (brique `b-roll`, ou en plein écran), et tu le copies dans le dossier du contenu s'il est ailleurs.
+- **Un plan qu'il ajoute depuis sa Galerie pendant le montage** (message du studio « Romain vient d'ajouter depuis sa
+  Galerie... », pendant que tu travailles ou après l'aperçu) : le fichier est déjà dans le dossier du contenu, au chemin
+  donné, et noté dans sa fiche (ne le repose pas). Tu finis l'étape en cours, tu fais ses vignettes et tu le regardes,
+  puis tu le poses où il le dit ; sans endroit dit, sur la phrase qu'il illustre le mieux, et tu lui dis où. Plan pas
+  encore validé : il entre dans le plan ; sinon c'est une retouche (le plan, l'étape touchée, puis l'aperçu). C'est son
+  choix : tu ne l'écartes jamais de toi-même ; si ses images ne collent pas à l'endroit demandé, tu le lui dis en une
+  phrase et tu lui demandes.
 - Changer l'ordre, couper un passage, garder une autre prise, enlever ou ajouter une animation ou un zoom, refaire une
   étape, même après la validation du plan.
 - Un fichier nouveau dans le dossier du contenu (des images, une note, une version à part), une recherche, un petit outil

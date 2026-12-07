@@ -315,7 +315,8 @@ export class Pont extends EventEmitter {
 
   // texte : ce que voit Romain (noté dans l'historique si `romain`) ; envoi : ce qui part au modèle ; joints : les
   // fichiers joints à son message ({ nom, fichier, genre, taille }), montrés sous sa bulle.
-  envoyer(chatId, { texte, envoi, romain = true, parFile = false, besoin = {}, joints = [], discret = false }) {
+  // fabrication : le message vient de « Fabrique la vidéo » (avancement du montage : le tour va jusqu'à la vidéo finale).
+  envoyer(chatId, { texte, envoi, romain = true, parFile = false, besoin = {}, joints = [], discret = false, fabrication = false }) {
     if (!typeDeChat(chatId)) throw new Error(`chat inconnu : ${chatId}`);
     const le = isoZurich();
     // Un message du client pendant un tour discret : le tour devient visible, comme s'il l'avait lancé lui-même.
@@ -341,7 +342,7 @@ export class Pont extends EventEmitter {
     if (this.vivants.has(chatId)) {
       // Le processus d'avant n'est pas fini (il sort, ou il rend une vidéo en arrière-plan) : le message part
       // quand il a fini, sur la même conversation. Jamais deux processus sur un même chat.
-      this.differes.set(chatId, { lignes: [ligne], opts: { parFile, besoin, sansEtat: true }, minuterie: null });
+      this.differes.set(chatId, { lignes: [ligne], opts: { parFile, besoin, sansEtat: true, fabrication }, minuterie: null });
       this.noter(chatId, { n: this.prochainN(chatId), le, role: "studio", type: "etat", etat: "en_cours" });
       this.journal("message_differe", { chat_id: chatId });
       this.emit("actives", this.actives());
@@ -350,14 +351,14 @@ export class Pont extends EventEmitter {
     if (!parFile && !this.placeLibre(chatId)) {
       // Deux montages tournent déjà (celui de la file et une correction) : celui-ci attend qu'une place se libère,
       // jamais trois rendus à la fois sur le Mac. Il part tout seul ensuite, dans l'ordre d'arrivée.
-      this.differes.set(chatId, { lignes: [ligne], opts: { parFile, besoin, sansEtat: true }, minuterie: null, place: true });
+      this.differes.set(chatId, { lignes: [ligne], opts: { parFile, besoin, sansEtat: true, fabrication }, minuterie: null, place: true });
       this.noter(chatId, { n: this.prochainN(chatId), le, role: "studio", type: "etat", etat: "en_cours" });
       this.noter(chatId, { n: this.prochainN(chatId), le, role: "studio", type: "activite", texte: "J'attends qu'un autre montage se termine, puis je m'y mets." });
       this.journal("message_attend_place", { chat_id: chatId });
       this.emit("actives", this.actives());
       return { nouveau: false, attend: true };
     }
-    this.lancer(chatId, [ligne], { parFile, besoin, discret });
+    this.lancer(chatId, [ligne], { parFile, besoin, discret, fabrication });
     return { nouveau: true };
   }
 
@@ -369,6 +370,23 @@ export class Pont extends EventEmitter {
     if (d?.opts) d.opts.discret = false;
     if (p || d) this.noter(chatId, { n: this.prochainN(chatId), le, role: "studio", type: "etat", etat: "en_cours" });
     this.emit("actives", this.actives());
+  }
+
+  // Les tours du monteur en cours, par contenu, pour l'avancement du montage (06/12/2026) :
+  //   { [slug]: { debut (ms) | null, fabrication, attente: "place" | "autre" | null } }
+  // Un tour discret n'en est pas un (rien ne se montre) ; un message qui attend son lancement n'a pas encore de début.
+  toursMonteur() {
+    const r = {};
+    for (const chatId of this.actives()) {
+      const t = typeDeChat(chatId);
+      if (t?.genre !== "monteur") continue;
+      const p = this.processus.get(chatId) || (this.vivants.get(chatId)?.suite ? this.vivants.get(chatId) : null);
+      const d = this.differes.get(chatId);
+      if (p) r[t.slug] = { debut: p.opts?.debutTour || null, fabrication: Boolean(p.opts?.fabrication), attente: null };
+      // Un réessai qui attend son délai continue le même tour.
+      else if (d) r[t.slug] = { debut: d.opts?.debutTour || null, fabrication: Boolean(d.opts?.fabrication), attente: d.opts?.debutTour ? null : d.place ? "place" : "autre" };
+    }
+    return r;
   }
 
   // Les chats qui occupent une session de Claude ou en attendent une (tour, processus encore vivant, message en attente).
@@ -394,8 +412,10 @@ export class Pont extends EventEmitter {
     this.lancer(chatId, d.lignes, d.opts);
   }
 
-  lancer(chatId, lignes, { parFile = false, besoin = {}, essais = 0, sansEtat = false, neuve = false, discret = false } = {}) {
-    const opts = { parFile, besoin, essais, sansEtat, neuve, discret };
+  // debutTour : l'heure du premier lancement du tour (un réessai ou une conversation neuve gardent le même tour) ; les
+  // fichiers du montage écrits depuis disent où il en est (avancement.mjs).
+  lancer(chatId, lignes, { parFile = false, besoin = {}, essais = 0, sansEtat = false, neuve = false, discret = false, fabrication = false, debutTour = Date.now() } = {}) {
+    const opts = { parFile, besoin, essais, sansEtat, neuve, discret, fabrication, debutTour };
     const r = reglagesChat(chatId, this.config, { besoin });
     const args = [...r.args];
     const consignes = consignesActuelles(r, this.envBase);
@@ -489,7 +509,8 @@ export class Pont extends EventEmitter {
       } else if (!p.fini) {
         if (p.arret) this.finir(chatId, p, null, "arrete");
         else if (p.enAttente > 0) this.coupure(chatId, p);
-        else this.finir(chatId, p, null, null);
+        // Sorti sans reparler après son travail en arrière-plan : le tour finit ici, avec son état de fin.
+        else this.finir(chatId, p, null, p.attendFond ? undefined : null);
       }
       // Un message arrivé pendant que ce processus finissait part maintenant.
       if (this.differes.get(chatId) && !this.differes.get(chatId).minuterie) this.lancerDifferes(chatId);
@@ -574,6 +595,19 @@ export class Pont extends EventEmitter {
           if (PASSAGERES.has(el.motif) && !p.arret && p.opts.essais < this.delaisReessai.length) {
             // Erreur passagère : réessayée quand ce processus est sorti, rien n'est dit tout de suite.
             p.reessai = true;
+            continue;
+          }
+          // Un travail lancé en arrière-plan tourne encore (vu le 2026-12-06 : le rendu final basculé en fond au
+          // bout de 10 min, le monteur finit son tour « je la vérifie dès qu'elle est finie ») : le tour n'est pas
+          // fini. Le chat et la carte restent « en cours », l'action aussi ; la session reparle à la fin du travail
+          // et son résultat finit le tour, ou elle sort sans reparler et sa sortie le finit. Un tour discret garde
+          // son comportement (la suite après la fin).
+          if (el.enFond > 0 && !el.erreur && !p.discret && !p.arret) {
+            if (!p.attendFond) {
+              this.journal("attente_tache_de_fond", { chat_id: chatId, taches: el.enFond });
+              this.noter(chatId, { n: this.prochainN(chatId), le: isoZurich(), role: "studio", type: "activite", texte: "je termine ce que j'ai lancé, je reviens dès que c'est fini" });
+            }
+            p.attendFond = true;
             continue;
           }
           // La phrase dépend de qui a lancé le tour : un travail de la file repart tout seul, un message se redemande.

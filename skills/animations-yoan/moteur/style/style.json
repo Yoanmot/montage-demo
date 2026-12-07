@@ -101,7 +101,8 @@
   "_casse": "« minuscules » (tout le texte en minuscules), « capitales » (tout en capitales, l'ancien style) ou « texte » (comme la transcription)",
   "taille": 70,
   "interligne": 1.12,
-  "top": 242,
+  "top": 330,
+  "_top": "330 depuis le 2026-12-06 (242 avant) : sur 5 vidéos du 01/12 au 06/12, Yoan les a fait descendre (« presque à toucher les trucs d'Instagram », « trop hautes ») et a gardé 330 trois fois (340 et 400 une fois chacune). Une ligne va de y 330 à ~410, deux lignes à ~490 : le contenu d'un demi-écran (à partir de y 500) reste dessous",
   "gauche": 100,
   "largeur": 880,
   "espace": 0.13,
@@ -118,6 +119,13 @@
   },
   "motsMax": 4,
   "ligneMax": 860,
+  "chiffres": true,
+  "_chiffres": "2026-12-06 : les nombres dits s'affichent en chiffres (« 4 étapes », « 15 € »), mot pour mot (sous-titres-yoan/scripts/affichage.py) ; jamais « un », « une », ni « neuf » seul. false pour une vidéo où il veut les nombres en lettres",
+  "motCta": {
+   "dore": true,
+   "crochets": true,
+   "_source": "2026-11-30, ses mots : « c'est le mot à commenter, stylise-le comme d'habitude en doré avec les crochets » : le mot qui suit « commente » (ou le mot du CTA du plan dit près de « commentaire ») est doré avec ses crochets dans les sous-titres, même quand les crochets sont coupés ailleurs"
+  },
   "deuxLignes": null,
   "_deuxLignes": "null : le groupe reste sur une ligne tant qu'elle tient dans ligneMax (860 px, le bloc fait 880), sinon deux lignes équilibrées ; un nombre : deux lignes au-delà de ce nombre de caractères (ancien style : 14, avec ligneMax 700)",
   "crochets": {
@@ -135,12 +143,26 @@
    "_source": "retours de Yoan du 2026-10-23 : une expression de plusieurs mots s'accentue en entier (« UNE SEULE FOIS », « HYPER GÉNÉRALISTES »)",
    "crochets": "les crochets entourent toute l'expression (bord gauche de l'encre du premier mot, bord droit du dernier, hauteur des capitales la plus haute), ils se resserrent à l'entrée du dernier mot de l'expression, quand elle est complète"
   },
+  "titre": {
+   "_source": "2026-12-06 : le mot en police de titre avec un emoji dans les sous-titres (« à notre SAUCE », « tu te demandes 🤔 »), validé par Yoan sur ses montages du 05 et 06/12 ; à petite dose, sur les vrais temps forts",
+   "police": "anton",
+   "tailleMax": 128,
+   "largeur": 820,
+   "chasse": 0.47,
+   "marge": 1.15,
+   "petit": 0.83,
+   "emoji": 0.82,
+   "ecart": 18,
+   "dessous": 6,
+   "ombre": "0 0 18px rgba(242,181,68,0.45), 0 3px 14px rgba(20,10,4,0.55)",
+   "_note": "taille du titre = min(tailleMax, largeur / (caractères x chasse + marge)) ; petit : corps des mots d'avant (part de la taille des sous-titres) ; emoji : part de la taille du titre"
+  },
   "accentFort": {
    "_source": "retours de Yoan du 2026-10-23 sur HYPER GÉNÉRALISTES : « le texte plus gros, un peu comme sur le CTA mais sans le prolongement du quadrillage »",
    "taille": 104,
    "interligne": 1.0,
    "interlettrage": -0.005,
-   "top": 250,
+   "top": 338,
    "largeurMax": 900,
    "plus": {
     "marge": {
@@ -294,6 +316,26 @@
   },
   "secondaire": {
    "_source": "retours de Yoan sur la démo (2026-10-23) : remplace l'étiquette « IA POUR COACHS » ; un second hook visuel dans un rectangle noir à coins arrondis, contour doré lumineux",
+   "forme": "instagram",
+   "_forme": "2026-12-06, retours de Yoan (7 vidéos) : « instagram » (défaut) = le texte natif d'Instagram, noir sur surlignage blanc arrondi ligne par ligne, sans trou entre les lignes, police du système (SF Pro), pas de majuscules forcées ; « neon » = l'ancien rectangle noir au contour doré lumineux (réglages ci-dessous, centreY à apresTitre)",
+   "instagram": {
+    "_source": "rendu validé par Yoan dans « Tu as écrit commente GUIDE » (05/12) et « POV : ta vidéo s'est montée pendant » (30/11), fait en sur mesure (sm-hook-ig)",
+    "famille": "-apple-system,'SF Pro Display',system-ui",
+    "repli": "inter",
+    "poids": 600,
+    "taille": 50,
+    "interligne": 70,
+    "interlettrage": -0.3,
+    "couleur": "#000000",
+    "fond": "#FFFFFF",
+    "padding": [6, 20, 8],
+    "rayon": 13,
+    "largeur": 900,
+    "centreY": 1400,
+    "lignesMax": 3,
+    "caracteresMax": 34,
+    "_note": "une ligne = un surlignage (box-decoration-break: clone) ; interligne 70 px et padding 6/8 : chaque bloc fait environ 74 px, ils se touchent et se fondent ; centreY 1400 = haut d'un bloc de deux lignes à y 1330 (sa poitrine), comme dans ses montages ; repli : Inter 600 si la police du système manque"
+   },
    "centreY": 1390,
    "largeurMax": 860,
    "lignesMax": 2,
@@ -349,6 +391,23 @@
    "apresTitre": 0.12,
    "_variante": "choix de Yoan du 2026-10-23 : le fondu depuis un flou (« flou ») est validé comme entrée, puis « présent dès la première image » demandé : variante presente"
   }
+ },
+ "telephone": {
+  "_source": "2026-12-06, retours de Yoan : un plan d'écran de téléphone (scroll Instagram de sa Galerie) se met dans un mockup d'iPhone réaliste, accéléré, sur sa caméra floutée ; rendu validé dans « Les coachs qui postent le plus avec l'IA » (sm-phone)",
+  "mockup": "mockups/iphone-16-pro.png",
+  "mockupTaille": [1406, 2822],
+  "ecran": [102, 101, 1206, 2620],
+  "rayonEcran": 170,
+  "camera": { "hauteur": 1180, "haut": 520 },
+  "plein": { "hauteur": 1380, "haut": 270 },
+  "ombre": "drop-shadow(0 40px 60px rgba(0,0,0,0.55))",
+  "flou": { "rayon": 38, "assombrir": 0.42 },
+  "entree": { "y": 900, "rotation": -6, "duree": 0.55, "courbe": "expo.out" },
+  "derive": 2,
+  "sortie": { "y": 1100, "rotation": 8, "duree": 0.22, "courbe": "power3.in" },
+  "vitesse": 3,
+  "vitesseMax": 8,
+  "_note": "hauteur et haut : taille et position du cadre (px), sur la caméra ou sur le fond plein écran ; le téléphone monte du bas en tournant (expo.out), dérive doucement de 2 degrés, puis repart vers le bas en accélérant ; vitesse : accélération du plan par défaut (3 fois), réglable de 1 à vitesseMax"
  },
  "motDerriere": {
   "police": "anton",
@@ -709,9 +768,10 @@
   "attaqueAvance": 0.04
  },
  "etalonnage": {
-  "nom": "P20",
-  "ffmpeg": "colortemperature=temperature=5020:mix=0.640,curves=all='0/0.0020 0.2/0.1836 0.5/0.4680 0.8/0.7340 1/0.9040',colorbalance=rs=0.0480:gs=0.0040:bs=-0.0560:rm=0.0440:bm=-0.0440:rh=0.0100:bh=-0.0120,huesaturation=saturation=-0.4200:colors=b+c,eq=contrast=1.0120:saturation=1.0100,vignette=angle=0.6488:x0=w/2:y0=h*0.42,noise=c0s=1:c0f=t",
-  "_source": "style/etalonnage/grades.sh (GRADE_P20), recette.txt"
+  "nom": "leger-2026-12",
+  "ffmpeg": "colortemperature=temperature=5300:mix=0.280,curves=all='0/0.0015 0.2/0.1920 0.5/0.4845 0.8/0.7675 1/0.9510',colorbalance=rs=0.0240:gs=0.0020:bs=-0.0280:rm=0.0220:bm=-0.0220:rh=0.0050:bh=-0.0060,huesaturation=saturation=-0.1650:colors=b+c,eq=contrast=1.0080:saturation=0.9800,vignette=angle=0.4500:x0=w/2:y0=h/2,noise=c0s=1:c0f=t",
+  "_source": "recette.txt : moyenne des étalonnages que Yoan a validés sur 6 vidéos du 19/11 au 06/12 (le P20 d'avant, mix 0,64, était « trop sombre, trop orangé, trop jaune » à chaque fois). Structure du P20 allégée telle que validée sur « tu-as-ecrit-commente-guide-maintenant » et « chaque-matin-les-videos-de-coachs » (05/12), sans noir et blanc ; vignette centrée (centrée plus haut, elle noircissait les coins du bas : le « filtre rond » qu'il a fait retirer le 05/12)",
+  "_ancien": "P20 jusqu'au 2026-12-06 : colortemperature=temperature=5020:mix=0.640,curves=all='0/0.0020 0.2/0.1836 0.5/0.4680 0.8/0.7340 1/0.9040',colorbalance=rs=0.0480:gs=0.0040:bs=-0.0560:rm=0.0440:bm=-0.0440:rh=0.0100:bh=-0.0120,huesaturation=saturation=-0.4200:colors=b+c,eq=contrast=1.0120:saturation=1.0100,vignette=angle=0.6488:x0=w/2:y0=h*0.42,noise=c0s=1:c0f=t"
  },
  "son": {
   "voix": {
@@ -822,6 +882,22 @@
     "rmsSousVoix": 20,
     "_note": "un curseur numérique qui se déplace (ticks et petite glisse électronique), coupé à la durée du déplacement"
    },
+   "iphone-message": {
+    "fichier": "sons/iphone-message.wav",
+    "rmsSousVoix": 15,
+    "_note": "le son de message de l'iPhone : un élément d'interface ou un graphique qui arrive (ligne de liste, carte, tuile, graphique, logo qui apparaît). Validé par Yoan le 06/12 (« sur l'arrivée des graphiques mets le son iPhone message », puis « augmente un tout petit peu ») : 15 dB sous la voix. Le son par défaut à la place de clic et pop"
+   },
+   "notification": {
+    "fichier": "sons/notification.wav",
+    "rmsSousVoix": 25,
+    "_note": "la notification iOS : sur chaque notification affichée (bannière Instagram, message qui tombe). Discret : 25 dB sous la voix, validé le 06/12 (« un peu moins fort quand même pour pas que ce soit trop chiant », puis « diminue encore un tout petit peu »)"
+   },
+   "whoosh-blow": {
+    "fichier": "sons/whoosh-blow.wav",
+    "rmsSousVoix": 11,
+    "_note": "« Whoosh Blow » : un titre ou une liste en titre qui entre, un panneau qui arrive. Assez fort pour s'entendre : 11 dB sous la voix, validé le 06/12 (« les bruits des whoosh un petit peu plus forts parce qu'on les entend pas trop »). Le son par défaut à la place de whoosh"
+   },
+   "_defauts": "2026-12-06 (montage « les coachs qui postent le plus avec l'IA ») : Yoan a refusé les sons « secs, feutrés, trop digitaux » sur l'arrivée des graphiques et des titres (clic, pop, whoosh de cette famille). Par défaut : élément d'interface = iphone-message, notification = notification, titre ou liste = whoosh-blow ; glisse et shimmer restent ; clic, pop, curseur et whoosh seulement s'il les demande. Sources : sons/SOURCES.md",
    "_niveaux": "1er rendu du 3e passage : clic et pop à 22 dB sous la voix noyés sous la parole (émergence -35 à -4 dB dans leur bande), whoosh et glisse à 24 dB (-11 à 0 dB) ; relevés à 18 (clic, pop, comme le tic du style) et 21 dB (whoosh, glisse) ; shimmer (22) et curseur (20) ressortaient déjà (+8 à +17 dB)"
   }
  },
@@ -847,7 +923,7 @@
   "_etatConseille": "plus court état demi ou plein du reel 4 (plein écran 4,77 -> 7,17 s ; demi-écran 54,03 -> 56,57 s, 2,53 s) : avertissement en dessous."
  },
  "youtube": {
-  "_source": "2026-12-04 : la DA de Yoan déclinée pour une vidéo YouTube horizontale (1920 x 1080), appliquée par-dessus le style quand le dossier de montage a format.json (format.py youtube, brique rendu). Mêmes polices, couleurs, sons et étalonnage ; ce qui change : le cadre, les sous-titres en bas (plus petits, lus sur un ordinateur), les zooms plus doux, le plein écran et le faisceau mis au cadre 16:9. Le hook derrière la tête, le CTA au-dessus de la tête, les demi-écrans, le mot derrière la tête et les gabarits de motion (dessinés pour le 9:16) ne sont pas posés en YouTube (refus de yoan.py valider).",
+  "_source": "2026-12-04 : la DA de Yoan déclinée pour une vidéo YouTube horizontale (1920 x 1080), appliquée par-dessus le style quand le dossier de montage a format.json (format.py youtube, brique rendu). Mêmes polices, couleurs, sons et étalonnage ; ce qui change : le cadre, les sous-titres en bas (plus petits, lus sur un ordinateur), les zooms plus doux, le plein écran et le faisceau mis au cadre 16:9. 2026-12-07 (« ce n'est pas parce que je fais un format en vertical que je ne peux pas le faire en format YouTube ; on ne met aucune limitation ») : tous les gestes du vertical existent aussi en 16:9, mis au cadre au lieu d'être refusés : hook et mot derrière la tête (la tête mesurée sur l'image, tailles et bornes ci-dessous), CTA au-dessus de la tête (à côté d'elle quand la place manque au-dessus), demi-écran en panneau sur une moitié gauche ou droite (lui poussé de l'autre côté), gabarits de motion composés dans leur scène 9:16 mise à l'échelle et centrée, téléphone, écran partagé (son écran plein cadre, sa caméra en vignette dans un coin).",
   "format": { "largeur": 1920, "hauteur": 1080, "ips": 30 },
   "sousTitres": {
    "_source": "en bas, centrés, dans la zone sûre (96 px du bord bas : au-dessus de la barre de lecture de YouTube) ; 56 px sur 1080 de haut, lisible sur un ordinateur sans couvrir le visage ; une ligne de 4 mots tient toujours (ligneMax 1380 dans un bloc de 1400)",
@@ -868,6 +944,59 @@
    "_source": "zooms plus doux en YouTube : échelles passées à la brique zooms par yoan.py zooms (éclair 108 %, rapprochement 106 %)",
    "eclair": { "echelle": 1.08 },
    "adouci": { "echelle": 1.06 }
+  },
+  "hook": {
+   "_source": "2026-12-07 : le titre derrière la tête en 16:9 : Anton 150 px (145 en vertical), deux lignes en haut du cadre ; la tête mesurée à la première image pose le titre (haut des cheveux vers y 345, au tiers de la 2e ligne, comme en vertical) ; bornes du déplacement : la 1re ligne jamais au-dessus de y 30, la 2e jamais sur les sous-titres. Hook secondaire sur sa poitrine (y 800), au-dessus des sous-titres.",
+   "titre": { "taille": 150, "tops": [140, 295] },
+   "camera": { "cheveuxY": 345, "bornes": [-110, 300] },
+   "secondaire": { "centreY": 790, "instagram": { "centreY": 800 } }
+  },
+  "motDerriere": {
+   "_source": "2026-12-07 : le mot derrière la tête en 16:9 : Anton 240 px (300 en vertical), bas des lettres 72 px derrière le haut des cheveux ; s'il n'a pas la place au-dessus de sa tête (cheveux près du haut du cadre), le mot se pose à 30 px du bord haut, assez large pour déborder de sa tête des deux côtés (entre 150 et 380 px)",
+   "taille": 240,
+   "profondeur": 72,
+   "margeHaut": 30,
+   "tailleMin": 150,
+   "tailleMax": 380
+  },
+  "cta": {
+   "_source": "2026-12-07 : le CTA sur la caméra en 16:9 : un peu plus petit, centré sur sa tête ; s'il ne tient pas au-dessus de sa tête (moins de margeHaut px au-dessus de la consigne), il se pose à côté d'elle, du côté où il y a le plus de place, à hauteur de son visage, jamais sur les sous-titres (bas du bloc au-dessus de basMax)",
+   "mot": { "taille": 112 },
+   "consigne": { "taille": 34 },
+   "bas": { "taille": 28 },
+   "consigneAuDessus": 110,
+   "basSous": 22,
+   "camera": { "cote": { "margeHaut": 30, "ecart": 70, "bord": 70, "basMax": 860, "centreY": 0.42, "largeurMax": 760 } }
+  },
+  "demiEcran": {
+   "_source": "2026-12-07 : le demi-écran en 16:9 : le fond arrive par le côté sur une moitié (960 px, frontière en fondu de 260 px) et pousse son visage de l'autre côté (480 px, même courbe qu'en vertical) ; le côté du panneau est celui opposé à sa tête (mesurée à l'entrée). Le contenu (composé pour la moitié haute du vertical, 1080 x 1080) est mis à l'échelle dans la moitié et centré en hauteur. Bascule « pousse » : le fond prend tout le cadre, le contenu passe au centre.",
+   "axe": "x",
+   "largeur": 960,
+   "decalage": 480,
+   "contenu": { "largeur": 1080, "hauteur": 1080 }
+  },
+  "motion": {
+   "_source": "2026-12-07 : les gabarits de motion sont composés dans leur scène verticale 1080 x 1920 (leurs paramètres x, y restent en px de cette scène), mise à l'échelle du cadre (1080 / 1920) et centrée : c'est la bande verticale du milieu de l'image 16:9, là où il se tient ; rien ne sort du cadre",
+   "scene": { "largeur": 1080, "hauteur": 1920 }
+  },
+  "telephone": {
+   "_source": "2026-12-07 : le téléphone mis au cadre 16:9 (même mockup, plus petit) : sur la caméra 760 px de haut depuis y 220, en plein écran 900 px depuis y 90 ; il monte et repart d'une hauteur de cadre",
+   "camera": { "hauteur": 760, "haut": 220 },
+   "plein": { "hauteur": 900, "haut": 90 },
+   "entree": { "y": 700 },
+   "sortie": { "y": 800 }
+  },
+  "ecranPartage": {
+   "_source": "2026-12-07 : l'écran partagé en 16:9 (brique ecran-partage, qui lit cette clé) : son écran prend tout le cadre (recadré s'il ne perd presque rien, sinon ajusté sur un fond de la couleur de ses bords), sa caméra recadrée sur son visage dans une vignette 9:8 à coins arrondis (432 x 384, à 40 px des bords), bordure crème discrète et ombre douce ; le coin est celui où son écran est le plus vide (à détail presque égal : l'ordre de « coins », les coins du haut d'abord : en bas, la vignette resserre les sous-titres). Une vignette en bas resserre les sous-titres de son côté (ecart px avant elle).",
+   "camera": { "largeur": 432, "hauteur": 384, "marge": 40, "forme": "arrondi", "rayon": 28, "bordure": 3, "couleurBordure": [244, 239, 228, 150],
+               "ombre": { "flou": 16, "opacite": 0.5, "decalage": 8 } },
+   "coins": ["haut-droite", "haut-gauche", "bas-droite", "bas-gauche"],
+   "egalite": 0.25,
+   "sousTitres": { "ecart": 40, "bord": 100 },
+   "style": {
+    "_source": "réglages des animations quand la vidéo est un écran partagé 16:9 : son écran est souvent clair (tableau blanc), les sous-titres blancs y gardent une ombre sombre plus large pour rester lisibles",
+    "sousTitres": { "ombre": "0 2px 3px rgba(0,0,0,0.8), 0 0 16px rgba(0,0,0,0.75), 0 0 34px rgba(0,0,0,0.55)" }
+   }
   }
  }
 }

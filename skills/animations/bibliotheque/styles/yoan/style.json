@@ -33,5 +33,5 @@
    "pose": { "fichier": "pop.wav", "ecartRmsDb": 18 },
    "_note": "Famille de Yoan (motion premium) : niveaux en dB RMS sous la voix parlée, la même mesure des deux côtés. Faisceau et arrivée gardent leur niveau en LU de Romain (Yoan règle le flash à la crête) : à écouter. Coches, montée, Vine boom, frappes et touche Entrée : pas d'équivalent chez Yoan, ceux de Romain restent. glisse, shimmer, curseur et cta-apparition sont dans sons/ pour les sons sur mesure."
  },
- "ETALONNAGE": "colortemperature=temperature=5020:mix=0.640,curves=all='0/0.0020 0.2/0.1836 0.5/0.4680 0.8/0.7340 1/0.9040',colorbalance=rs=0.0480:gs=0.0040:bs=-0.0560:rm=0.0440:bm=-0.0440:rh=0.0100:bh=-0.0120,huesaturation=saturation=-0.4200:colors=b+c,eq=contrast=1.0120:saturation=1.0100,vignette=angle=0.6488:x0=w/2:y0=h*0.42,noise=c0s=1:c0f=t"
+ "ETALONNAGE": "colortemperature=temperature=5300:mix=0.280,curves=all='0/0.0015 0.2/0.1920 0.5/0.4845 0.8/0.7675 1/0.9510',colorbalance=rs=0.0240:gs=0.0020:bs=-0.0280:rm=0.0220:bm=-0.0220:rh=0.0050:bh=-0.0060,huesaturation=saturation=-0.1650:colors=b+c,eq=contrast=1.0080:saturation=0.9800,vignette=angle=0.4500:x0=w/2:y0=h/2,noise=c0s=1:c0f=t"
 }

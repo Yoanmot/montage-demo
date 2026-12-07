@@ -23,6 +23,16 @@ function progression(c) {
     ...Array.from({ length: n }, (_, k) => el("i", { class: k <= i ? "fait" : null })));
 }
 
+// Le monteur travaille et le studio sait où il en est (06/12/2026) : une barre continue à la place des étapes.
+function avancementConnu(c) {
+  return c.activite === "en_cours" && Number.isFinite(c.avancement?.pourcentage) ? c.avancement : null;
+}
+function barreMontage(a) {
+  const nom = a.detail ? `${a.libelle}, ${a.detail}` : a.libelle;
+  return el("span", { class: "barre-montage", role: "img", "aria-label": `Montage : ${nom}, ${a.pourcentage} %` },
+    el("i", { style: `width: ${a.pourcentage}%` }));
+}
+
 // Ce que dit un fichier à côté de son nom, selon le stade du dossier.
 function etatFichier(c, f, etatsRessources = null) {
   const s = c.stade;
@@ -161,7 +171,7 @@ export class Arbre {
     const ligne = el("div", {
       class: `ligne dossier f-${c.format} p-${plateformeDe(c)}${nouveau ? " nouveau" : ""}${recent ? " recent" : ""}`, role: "treeitem", tabindex: "0",
       "aria-expanded": String(ouvert), "aria-selected": String(choisiDossier && !ouvert), dataset: { nav: `d:${k}` },
-      "aria-label": `${c.titre}, ${fmt.un}, ${c.a_toi ? "attend ta réponse" : c.libelle}`,
+      "aria-label": `${c.titre}, ${fmt.un}, ${c.a_toi ? "attend ta réponse" : avancementConnu(c) ? `montage en cours, ${avancementConnu(c).pourcentage} %` : c.libelle}`,
     });
     const chevron = el("button", { class: "chevron", type: "button", tabindex: "-1", "aria-label": ouvert ? "Fermer le dossier" : "Ouvrir le dossier", html: icone("fleche") });
     chevron.addEventListener("click", (e) => { e.stopPropagation(); this.basculer(k); });
@@ -172,7 +182,7 @@ export class Arbre {
     const tags = this.etiquettes(c, avecTags, avecQuand);
     parts.push(el("span", { class: "ligne-corps" }, el("span", { class: "ligne-titre" }, c.titre),
       tags.length ? el("span", { class: "ligne-meta" }, ...tags) : null,
-      avecTags ? progression(c) : null));
+      avancementConnu(c) ? barreMontage(avancementConnu(c)) : avecTags ? progression(c) : null));
     ligne.append(...parts);
     ligne.addEventListener("click", () => {
       if (choisiDossier && ouvert && s.sel.fichier === fichierParDefaut(c)) { this.basculer(k); return; }
@@ -203,7 +213,11 @@ export class Arbre {
   etiquettes(c, avecStade = false, avecQuand = false) {
     const r = [];
     if (c.a_toi) r.push(el("span", { class: "tag tag-a-toi" }, el("span", { class: "rond", "aria-hidden": "true" }), "attend ta réponse"));
-    else if (c.activite === "en_cours") r.push(el("span", { class: "tag tag-cours" }, "en cours"));
+    else if (c.activite === "en_cours") {
+      // Pendant un montage : son pourcentage (l'étape est dans la barre et dans le chat du monteur).
+      const a = avancementConnu(c);
+      r.push(el("span", { class: "tag tag-cours", ...(a ? { title: a.detail ? `${a.libelle}, ${a.detail}` : a.libelle } : {}) }, a ? `montage ${a.pourcentage} %` : "en cours"));
+    }
     else if (c.activite === "en_file") r.push(el("span", { class: "tag tag-file" }, "en attente"));
     else if (c.activite === "erreur") r.push(el("span", { class: "tag tag-erreur", title: c.erreur_message || "" }, "souci"));
     if (avecStade) r.push(el("span", { class: "tag tag-stade" }, c.libelle));

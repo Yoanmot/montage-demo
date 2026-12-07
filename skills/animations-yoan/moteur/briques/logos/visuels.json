@@ -1,0 +1,19 @@
+{
+ "_quoi": "Visuels qui reviennent dans les vidéos de Yoan (logos complets, mascotte, icônes de macOS), avec leurs mots pour les trouver : lu par scripts/chercher.py (commande local). Un visuel « mac » n'est pas copié ici (icône d'Apple) : chercher.py icone le sort du Mac en PNG au moment de s'en servir. Sources : SOURCES.md.",
+ "visuels": [
+  {"fichier": "claude-horizontal.svg", "nom": "logo Claude horizontal (symbole orange et mot Claude)", "mots": ["claude", "logo", "horizontal", "anthropic", "complet", "wordmark"], "note": "mot noir #0f0f0d : sur fond sombre, remplacer cette couleur par la crème du style"},
+  {"fichier": "claude.svg", "nom": "symbole de Claude seul (étoile orange)", "mots": ["claude", "symbole", "etoile", "anthropic", "logo"], "note": "logo de marque du moteur (M.logo('claude'))"},
+  {"fichier": "clawd.png", "nom": "Clawd, la mascotte de Claude (crabe orange en pixels)", "mots": ["clawd", "mascotte", "claude", "crabe", "claude code", "pixel"], "note": "fond transparent"},
+  {"fichier": "wisprflow-horizontal.svg", "nom": "logo Wispr Flow (barres et mot Flow)", "mots": ["wispr", "flow", "wisprflow", "dictee", "logo"], "note": "noir #1A1A1A : sur fond sombre, remplacer cette couleur par la crème du style"},
+  {"fichier": "instagram-app.svg", "nom": "icône de l'appli Instagram (dégradé)", "mots": ["instagram", "insta", "appli", "app", "icone", "logo"], "note": "le logo plat d'une couleur est instagram.svg (M.logo('instagram'))"},
+  {"fichier": "openai.svg", "nom": "logo ChatGPT / OpenAI (fleur)", "mots": ["chatgpt", "openai", "gpt", "logo"], "note": "logo de marque du moteur (M.logo('openai'))"},
+  {"mac": "GenericFolderIcon", "nom": "icône de dossier de macOS (bleu)", "mots": ["dossier", "folder", "apple", "mac", "macos", "finder"]},
+  {"mac": "GenericDocumentIcon", "nom": "icône de fichier de macOS (feuille blanche)", "mots": ["fichier", "document", "feuille", "apple", "mac", "macos", "finder"]},
+  {"mac": "OpenFolderIcon", "nom": "icône de dossier ouvert de macOS", "mots": ["dossier", "ouvert", "folder", "apple", "mac"]},
+  {"mac": "DownloadsFolder", "nom": "icône du dossier Téléchargements de macOS", "mots": ["telechargements", "downloads", "dossier", "apple", "mac"]},
+  {"mac": "DesktopFolderIcon", "nom": "icône du dossier Bureau de macOS", "mots": ["bureau", "desktop", "dossier", "apple", "mac"]},
+  {"mac": "DocumentsFolderIcon", "nom": "icône du dossier Documents de macOS", "mots": ["documents", "dossier", "apple", "mac"]},
+  {"mac": "FullTrashIcon", "nom": "icône de la corbeille pleine de macOS", "mots": ["corbeille", "poubelle", "trash", "pleine", "apple", "mac"]},
+  {"mac": "TrashIcon", "nom": "icône de la corbeille vide de macOS", "mots": ["corbeille", "poubelle", "trash", "vide", "apple", "mac"]}
+ ]
+}

@@ -36,6 +36,7 @@
   "message_lien_en_clair": true,
   "reponses_modifiables": true,
   "reutiliser_brolls": true,
+  "regle_3_videos": true,
   "galerie_sons": true,
   "actions_directes": true,
   "galerie_d_abord": true,
@@ -53,6 +54,8 @@
     { "id": "son", "nom": "Son" }
   ],
   "galerie_analyse": { "ecoute_ajout": false, "type_par_description": true, "envoi_min": 10, "apres_montage": "garder" },
+  "galerie_decrire": null,
+  "galerie_description_souci": true,
   "rangement": {
     "ecoute_s": null,
     "couverture": false,

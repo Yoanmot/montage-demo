@@ -10,11 +10,13 @@
 //   { k: 'hookSecondaire', lignes, t, fin, variante, tAllume }
 //   { k: 'motDerriere', mot, t, hautCheveux, xCentre }     { k: 'broll', duree, instants }
 //   { k: 'cta', ...options de cta() }                      { k: 'gabarit', gab, plein?: { T1, T2 } }
+//   { k: 'telephone', clip, support: 'camera'|'plein', T1?, T2? }
 // gab = { gabarit: 'liste-cascade', params: {...} } ; un objet { gabarit, params } dans les params devient une part.
 import fs from 'node:fs';
 import { page, ecrireCalque, groupes, sousTitres, faisceaux, pleinEcranMots, demiEcran, champChat, hookTitre, etiquetteHook,
   motDerriere, broll, visuelDossier, cta, pleinEcran, champSaisie, reglePin, objetSignature, demiEcranGabarit, panneau, listeCascade,
-  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite } from '../calques/index.mjs';
+  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite,
+  telephone, STYLE, F, f3 } from '../calques/index.mjs';
 import path from 'node:path';
 
 const GABARITS = {
@@ -33,6 +35,18 @@ function gabarit(g) {
   return f(prefixe(), inst(g.params ?? {}));
 }
 
+// Vidéo 16:9 (clé youtube.motion.scene) : un gabarit de motion est composé dans sa scène verticale (1080 x 1920, ses
+// paramètres x, y restent en px de cette scène), mise à l'échelle du cadre et centrée : la bande verticale du milieu de
+// l'image, là où il se tient ; rien ne sort du cadre. Sans scene (vertical) : le gabarit tel quel.
+const SCENE = STYLE.motion?.scene;
+function enScene(g) {
+  if (!SCENE) return g;
+  const id = `sc${prefixe()}`, k = Math.min(F.largeur / SCENE.largeur, F.hauteur / SCENE.hauteur);
+  const x = (F.largeur - SCENE.largeur * k) / 2, y = (F.hauteur - SCENE.hauteur * k) / 2;
+  const css = `\n#${id}{position:absolute;left:${f3(x)}px;top:${f3(y)}px;width:${SCENE.largeur}px;height:${SCENE.hauteur}px;transform:scale(${+k.toFixed(5)});transform-origin:0 0;}` + g.css;
+  return { ...g, css, html: `<div id="${id}">${g.html}</div>` };
+}
+
 function part(x, D) {
   switch (x.k) {
     case 'sousTitres': {
@@ -43,11 +57,13 @@ function part(x, D) {
     }
     case 'faisceaux': return faisceaux(x.T);
     case 'pleinMots': return pleinEcranMots('p', { lignes: x.lignes, T1: x.T1, T2: x.T2, variante: x.variante });
-    case 'demi': return demiEcran('d', { t0: x.t0, t1: x.t1, contenu: gabarit(x.contenu), bascule: x.bascule ?? undefined, sortie: x.sortie });
+    case 'demi': return demiEcran('d', { t0: x.t0, t1: x.t1, contenu: gabarit(x.contenu), bascule: x.bascule ?? undefined, sortie: x.sortie,
+      ...(x.cote ? { cote: x.cote } : {}) });
     case 'hookTitre': return hookTitre('h', { lignes: x.lignes });
     case 'hookOuverture': return hookOuverture('o', { groupes: x.groupes });
     case 'hookSecondaire': return hookSecondaire('e', { lignes: x.lignes, t: x.t, fin: x.fin, variante: x.variante, tAllume: x.tAllume });
-    case 'motDerriere': return motDerriere('g', { mot: x.mot, t: x.t, hautCheveux: x.hautCheveux, xCentre: x.xCentre });
+    case 'motDerriere': return motDerriere('g', { mot: x.mot, t: x.t, hautCheveux: x.hautCheveux, xCentre: x.xCentre,
+      ...(x.demiLargeur ? { demiLargeur: x.demiLargeur } : {}) });
     case 'broll': {
       const [a, v, tr] = x.instants, ten = x.tenue;
       const vis = visuelDossier('b', { anciens: a, finAnciens: a + ten, vocaux: v, finVocaux: v + ten, transcription: tr, finTranscription: tr + ten });
@@ -55,8 +71,12 @@ function part(x, D) {
     }
     case 'cta': return cta('k', x);
     case 'gabarit': {
-      const g = gabarit(x.gab);
+      const g = enScene(gabarit(x.gab));
       return x.plein ? { ...pleinEcran('pf', x.plein.T1, x.plein.T2, g), fichiers: g.fichiers } : g;
+    }
+    case 'telephone': {   // plan filmé dans un téléphone, sur la caméra floutée ou sur le fond plein écran
+      const tp = telephone('t', { duree: D, clip: x.clip, support: x.support, T1: x.T1, T2: x.T2 });
+      return x.support === 'plein' ? { ...pleinEcran('pf', x.T1, x.T2, tp), fichiers: tp.fichiers } : tp;
     }
     default: throw new Error(`part inconnue : ${x.k}`);
   }
@@ -66,6 +86,8 @@ const L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 for (const c of L) {
   n = 0;
   const parts = c.parts.map((x) => part(x, c.duree));
+  // polices qu'une part demande en plus (mot en police de titre dans les sous-titres)
+  c.polices = [...new Set([...c.polices, ...parts.flatMap((p) => p.polices ?? [])])];
   const fondPage = c.fondPage ?? parts.find((p) => p.fondPage)?.fondPage ?? 'transparent';
   fs.rmSync(c.dossier, { recursive: true, force: true });
   ecrireCalque(c.dossier, page(c.duree, parts, c.polices, fondPage), c.polices, c.grain);

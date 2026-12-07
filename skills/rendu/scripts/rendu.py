@@ -25,6 +25,10 @@ Les calques (suites de PNG RGBA sans perte), les masques et la bande son sont de
 <dossier>/rendu-cache/ (réutilisés tant que leur source ne change pas, le reste est retiré après un rendu réussi) ;
 l'image caméra n'est encodée qu'une fois.
 
+Avancement (06/12/2026, lu par le studio pour sa barre de progression) : <dossier>/rendu-avancement.json, réécrit à
+chaque étape (phase, calques à rendre et déjà rendus en images, détourages, fichier de progression de l'encodage
+écrit par ffmpeg -progress dans rendu-cache/encodage.txt). Rien d'autre ne le lit ; il ne change pas le rendu.
+
 Usage : python3 rendu.py <dossier>-montage <couches>     ex. : coupes,zooms,b-roll,animations,sous-titres,sons
 Codes de sortie : 0 ok · 2 couche ou fichier manquant · 3 fichier d'une brique illisible · 4 calque impossible à rendre
                   5 rendu raté · 6 mix saturé · 7 outil manquant ou trop ancien
@@ -44,14 +48,13 @@ import format as FMT  # noqa: E402  (format.py, même dossier : la seule source 
 def regler_definition(w):
     """Format du dossier de montage (format.json, écrit par format.py) : pose BASE_W, BASE_H (définition des calques et
     de la vidéo montée) et FORMAT. Sans format.json : 1080 x 1920, comme toujours. À appeler en tête de main() (rendu,
-    aperçu, planche), avant tout calcul. Écran partagé et 16:9 ensemble : refusé (l'écran partagé reste vertical)."""
+    aperçu, planche), avant tout calcul. Écran partagé en 16:9 : son écran plein cadre et sa caméra dans un coin (brique
+    ecran-partage, qui lit le même format.json)."""
     global BASE_W, BASE_H, FORMAT
     try:
         FORMAT, BASE_W, BASE_H = FMT.lire(w)
     except FMT.FormatFaux as e:
         echec(3, str(e))
-    if FORMAT != FMT.DEFAUT and ecran_partage(w):
-        echec(3, "FORMAT_IMPOSSIBLE : l'écran partagé reste vertical ; retire format.json (format.py reel) ou ecran-partage.json.")
     return BASE_W, BASE_H
 HYPERFRAMES = "hyperframes@0.7.55"
 
@@ -104,7 +107,31 @@ def dire(m=""):
 
 def echec(code, m):
     print(m, flush=True)
+    avance(phase="echec")
     sys.exit(code)
+
+
+# L'avancement du rendu en cours (rendu-avancement.json du dossier de montage), posé par main() seulement : l'aperçu et la
+# planche, qui prennent leurs outils ici, n'en écrivent pas.
+AVANCEMENT = {"fichier": None, "etat": {}}
+
+
+def avance(**champs):
+    f = AVANCEMENT["fichier"]
+    if not f:
+        return
+    e = AVANCEMENT["etat"]
+    if "phase" in champs and champs["phase"] != e.get("phase"):
+        e.setdefault("temps", {})[champs["phase"]] = round(time.time(), 1)   # début de chaque phase (s epoch) : vitesse réelle
+    for k, v in champs.items():
+        e[k] = {**e.get(k, {}), **v} if isinstance(v, dict) else v
+    e["maj"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    try:
+        tmp = f.with_name(f.name + f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(e, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(f)
+    except OSError:
+        pass   # l'avancement n'est qu'un affichage : il n'arrête jamais un rendu
 
 
 def lit_json(p, code_err, nom):
@@ -178,6 +205,9 @@ def constantes(node, biblio, w=None):
     C = json.loads(r.stdout)
     if w is not None:
         etalonnage_video(C, w)
+        vx = voix_video(w)
+        if vx:   # effet sur sa voix (clé « voix » de style-video.json) : absent sans ce réglage, rien ne change
+            C["VOIX_EFFET"] = vx
         if FORMAT == "youtube":
             C["ETALONNAGE"] = vignette_centree(C["ETALONNAGE"])
         if ecran_partage(w):
@@ -215,9 +245,9 @@ def lit_style_video(w):
         echec(3, f"STYLE_VIDEO_ILLISIBLE : {p} ({e})")
     if not isinstance(d, dict):
         echec(3, f"STYLE_VIDEO_ILLISIBLE : {p} (un objet JSON attendu)")
-    inconnues = [k for k in d if k not in ("pourquoi", "etalonnage", "etalonnage_en_plus", "style") and not k.startswith("_")]
+    inconnues = [k for k in d if k not in ("pourquoi", "etalonnage", "etalonnage_en_plus", "style", "voix") and not k.startswith("_")]
     if inconnues:
-        echec(3, f"STYLE_VIDEO_CLE_INCONNUE {', '.join(inconnues)} dans {p} (clés : pourquoi, etalonnage, etalonnage_en_plus, style)")
+        echec(3, f"STYLE_VIDEO_CLE_INCONNUE {', '.join(inconnues)} dans {p} (clés : pourquoi, etalonnage, etalonnage_en_plus, style, voix)")
     return d
 
 
@@ -236,6 +266,81 @@ def etalonnage_video(C, w):
         essaie_etalonnage(C["ETALONNAGE"], Path(w) / STYLE_VIDEO)
         C["ETALONNAGE_STYLE"] = base
     return C
+
+
+# Effet sur sa voix (2026-12-06 : voix aiguë de « POV : ChatGPT... », « voix dans ma tête » de « C'est dommage... »,
+# faits jusque-là par des scripts maison qui retouchaient filtre.txt après chaque compilation). style-video.json :
+#   "voix": { "effet": "aigue" | "tete", "debut": s?, "fin": s? }   (ou une liste de ces passages ; « filtre » : une
+#   chaîne de filtres audio ffmpeg à la place d'un effet nommé). debut et fin en secondes de la vidéo coupée ; sans eux,
+# toute la vidéo. Appliqué dans voix_coupee, donc pareil dans l'aperçu, le rendu et l'écoute ; la durée ne change pas.
+EFFETS_VOIX = {
+    # voix d'hélium : +8 demi-tons environ, même durée, léger chevrotement (version validée par Yoan le 05/12). Le filtre
+    # vibrato de ffmpeg sort parfois des valeurs folles sur ses 5 premières ms (mémoire pas encore remplie : 1 fois sur
+    # 10, la sonie mesurée devenait fausse) : 20 ms de silence devant, retirées après lui.
+    "aigue": (f"asetrate={round(SR * 1.62)},aresample={SR},atempo={1 / 1.62:.5f},highpass=f=120,"
+              f"adelay=delays=20:all=1,vibrato=f=6.5:d=0.18,atrim=start_sample={SR // 50},asetpts=PTS-STARTPTS"),
+    # « voix dans ma tête » : plus proche et feutrée, double écho court et une queue (version du 01/12)
+    "tete": "highpass=f=120,lowpass=f=6000,aecho=0.9:0.85:60|120:0.22|0.11,aecho=0.9:0.8:320:0.12",
+}
+
+
+def voix_video(w):
+    """Les passages de la clé « voix » de style-video.json : [[debut, fin ou None, chaîne ffmpeg]], triés ; [] sans."""
+    d = lit_style_video(w)
+    v = (d or {}).get("voix")
+    if not v:
+        return []
+    source = Path(w) / STYLE_VIDEO
+    faux = lambda m: echec(3, f"STYLE_VIDEO_VOIX_FAUSSE : {source} : {m}")
+    out = []
+    for x in (v if isinstance(v, list) else [v]):
+        if not isinstance(x, dict):
+            faux("« voix » = {\"effet\": ..., \"debut\"?: s, \"fin\"?: s} ou une liste de passages")
+        inconnues = sorted(set(x) - {"effet", "filtre", "debut", "fin", "pourquoi"})
+        if inconnues:
+            faux(f"clés inconnues {', '.join(inconnues)} (effet ou filtre, debut, fin)")
+        if ("effet" in x) == ("filtre" in x):
+            faux(f"un « effet » ({', '.join(EFFETS_VOIX)}) ou un « filtre » (chaîne ffmpeg), un seul")
+        if "effet" in x and x["effet"] not in EFFETS_VOIX:
+            faux(f"effet « {x['effet']} » inconnu ({', '.join(EFFETS_VOIX)}, ou « filtre »)")
+        chaine = EFFETS_VOIX[x["effet"]] if "effet" in x else str(x["filtre"]).strip()
+        a, b = x.get("debut", 0), x.get("fin")
+        if not isinstance(a, (int, float)) or a < 0 or (b is not None and (not isinstance(b, (int, float)) or b <= a)):
+            faux("« debut » et « fin » en secondes de la vidéo coupée, debut avant fin")
+        out.append([float(a), None if b is None else float(b), chaine])
+    out.sort(key=lambda p: p[0])
+    for p, q in zip(out, out[1:]):
+        if p[1] is None or q[0] < p[1]:
+            faux("deux passages se chevauchent")
+    ff = trouve_ffmpeg()
+    for c in {c for _, _, c in out}:
+        r = subprocess.run([ff, "-v", "error", "-f", "lavfi", "-i", f"sine=f=220:r={SR}:d=0.5", "-af",
+                            f"aformat=channel_layouts=mono,{c}", "-f", "null", "-"], capture_output=True, text=True)
+        if r.returncode != 0:
+            faux(f"ffmpeg refuse l'effet « {c} » : {r.stderr.strip()[-300:]}")
+    return out
+
+
+def graphe_voix(passages, entree, sortie):
+    """Graphe ffmpeg : la voix [entree] (mono, SR) avec l'effet sur chaque passage, en [sortie]. Les morceaux sans effet
+    passent tels quels ; un effet qui change la vitesse (aigue) rend la même durée."""
+    coupes = []   # (debut, fin, chaine ou None) qui couvrent toute la voix
+    t = 0.0
+    for a, b, c in passages:
+        if a > t + 1e-6:
+            coupes.append((t, a, None))
+        coupes.append((a, b, c)); t = b if b is not None else float("inf")
+    if t != float("inf"):
+        coupes.append((t, None, None))
+    n = len(coupes)
+    if n == 1:
+        return f"[{entree}]{coupes[0][2]}[{sortie}]"
+    lignes = [f"[{entree}]asplit={n}" + "".join(f"[vx{k}]" for k in range(n))]
+    for k, (a, b, c) in enumerate(coupes):
+        bornes = f"start={a:.6f}" + (f":end={b:.6f}" if b is not None else "")
+        lignes.append(f"[vx{k}]atrim={bornes},asetpts=PTS-STARTPTS" + (f",{c}" if c else "") + f"[vy{k}]")
+    lignes.append("".join(f"[vy{k}]" for k in range(n)) + f"concat=n={n}:v=0:a=1[{sortie}]")
+    return ";\n".join(lignes)
 
 
 def essaie_etalonnage(chaine, source):
@@ -291,18 +396,23 @@ def calques_demandes(w, sources, total):
             echec(3, f"CALQUES_ILLISIBLE : calque {cid}, couche « {couche} » inconnue (devant ou derriere).")
         plan = c.get("plan") or {}
         for k in plan:
-            if k not in ("flou", "decalage_y", "detoure"):
-                echec(3, f"CALQUES_ILLISIBLE : calque {cid}, effet de plan « {k} » inconnu (flou, decalage_y, detoure).")
+            if k not in ("flou", "decalage_y", "decalage_x", "detoure"):
+                echec(3, f"CALQUES_ILLISIBLE : calque {cid}, effet de plan « {k} » inconnu (flou, decalage_y, decalage_x, detoure).")
         if plan.get("detoure") and couche != "derriere":
             echec(3, f"CALQUES_ILLISIBLE : calque {cid}, « detoure » demande la couche derriere.")
-        decal = None
-        if "decalage_y" in plan:
-            fp = Path(plan["decalage_y"]); fp = fp if fp.is_absolute() else w / fp
+        decal, axe = None, "y"
+        if "decalage_y" in plan and "decalage_x" in plan:
+            echec(3, f"CALQUES_ILLISIBLE : calque {cid}, un seul décalage par calque (decalage_y ou decalage_x).")
+        # decalage_x (vidéo 16:9, demi-écran de Yoan) : le plan est poussé de côté au lieu de vers le bas
+        cle_dec = "decalage_x" if "decalage_x" in plan else "decalage_y"
+        if cle_dec in plan:
+            axe = cle_dec[-1]
+            fp = Path(plan[cle_dec]); fp = fp if fp.is_absolute() else w / fp
             if not fp.exists():
-                fp2 = d / plan["decalage_y"]
+                fp2 = d / plan[cle_dec]
                 fp = fp2 if fp2.exists() else fp
             if not fp.exists():
-                echec(2, f"CALQUE_INTROUVABLE {cid} : fichier de décalage {plan['decalage_y']} absent.")
+                echec(2, f"CALQUE_INTROUVABLE {cid} : fichier de décalage {plan[cle_dec]} absent.")
             decal = lit_json(fp, 3, "CALQUES")
             decal = decal.get("decalage", decal) if isinstance(decal, dict) else decal
             if not isinstance(decal, list) or not decal:
@@ -316,7 +426,8 @@ def calques_demandes(w, sources, total):
             except Exception:
                 echec(3, f"CALQUES_ILLISIBLE : calque {cid}, flou = {{ \"rayon\": px, \"assombrir\": 0..1 }}.")
         retenus.append(dict(id=cid, source=c["source"], dossier=d, debut=debut, images=images, couche=couche,
-                            ordre=float(c.get("ordre", 50)), flou=flou, decalage=decal, detoure=bool(plan.get("detoure"))))
+                            ordre=float(c.get("ordre", 50)), flou=flou, decalage=decal, detoure=bool(plan.get("detoure")),
+                            **({"axe": "x"} if axe == "x" else {})))
     if "sous-titres" in sources:
         # les sous-titres retirent leurs groupes pendant les calques qui portent leur propre ligne (masque_sous_titres) :
         # s'ils ont été préparés avant ces calques (ou avant qu'ils bougent), on aurait deux lignes l'une sur l'autre.
@@ -348,7 +459,7 @@ def rend_calque(c, cache, ff):
     """Rend le projet HyperFrames du calque en suite de PNG RGBA (-w 1), une fois par contenu du dossier.
     PNG plutôt que mov ProRes 4444 : sans perte (ce que le navigateur a dessiné, à l'octet), 3 à 11 fois plus léger
     sur les calques du monteur, aussi rapide à rendre et à relire (mesures du 2026-11-11 dans SKILL.md)."""
-    out = cache / "calques" / f"{c['id']}-{empreinte_dossier(c['dossier'])}"
+    out = c.get("cache_png") or cache / "calques" / f"{c['id']}-{empreinte_dossier(c['dossier'])}"
     if (out / "frame_000001.png").exists():
         return out, False
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -401,7 +512,7 @@ def nettoie_cache(cache, ids_connus, gardes):
             if p.suffix == ".mov" or p.name.endswith((".tmp", ".log", "-graphe.txt")) or i not in ids_connus \
                     or any(id_cache(g) == i and g.parent == d for g in gardes):
                 retire(p)
-    for p in (cache / "audio.wav", cache / "rendu-erreur.log"):
+    for p in (cache / "audio.wav", cache / "rendu-erreur.log", cache / "encodage.txt"):
         if p.exists():
             retire(p)
     return round(libere / 1e6)
@@ -489,7 +600,29 @@ def filtre_coupes(w, video, ff, cache, etalonnage_camera=None):
             return EP.substituer(f, w, sdr, etalonnage_camera)
         except EP.Refus as e:
             echec(e.sortie, e.message)
-    return f.replace("[0:v]", f"[0:v]{sdr},", 1) if sdr else f
+    cad = cadre_camera(w)   # recadrage de toute la vidéo (cadre.json, monteur de Yoan) : avant les coupes et les zooms
+    tete = ",".join(x for x in (sdr, cad) if x)
+    return f.replace("[0:v]", f"[0:v]{tete},", 1) if tete else f
+
+
+def cadre_camera(w):
+    """cadre.json (monteur de Yoan, 2026-12-06 : il est décalé dans son cadre) : léger zoom constant et décalage de toute
+    la vidéo, posé sur l'original avant les coupes ; les zooms, les masques, l'aperçu, la planche et le rendu le voient
+    donc tous. {"echelle": 1.08, "x": 0.04, "y": -0.03} : x, y = déplacement de l'image en part de la largeur et de la
+    hauteur (x > 0 vers la droite, y > 0 vers le bas). Sans fichier : chaîne vide, rien ne change."""
+    p = Path(w) / "cadre.json"
+    if not p.exists():
+        return ""
+    c = lit_json(p, 3, "CADRE")
+    s, x, y = float(c.get("echelle", 1)), float(c.get("x", 0)), float(c.get("y", 0))
+    if not 1 <= s <= 1.5 or abs(x) > 0.3 or abs(y) > 0.3:
+        echec(3, f"CADRE_ILLISIBLE : {p} (echelle de 1 à 1,5 ; x et y de -0,3 à 0,3)")
+    info = lit_json(Path(w) / "info.json", 3, "INFO")
+    W0, H0 = int(info["largeur"]), int(info["hauteur"])
+    cw, ch = int(W0 / s) // 2 * 2, int(H0 / s) // 2 * 2
+    cx = min(max(0, round((W0 - cw) / 2 - x * cw)), W0 - cw)
+    cy = min(max(0, round((H0 - ch) / 2 - y * ch)), H0 - ch)
+    return f"crop={cw}:{ch}:{cx}:{cy},scale={W0}:{H0}:flags=lanczos,setsar=1"
 
 
 def ecran_partage(w):
@@ -563,7 +696,8 @@ def geometrie(lignes, src, info, OW, OH, zooms, calques, w):
         lignes.append(f"[{cur}]scale={OW}:{OH}:force_original_aspect_ratio=increase:flags=lanczos,crop={OW}:{OH},setsar=1[ge0]")
         cur = "ge0"
     for i, c in enumerate(x for x in calques if x["decalage"]):
-        k = OH / BASE_H
+        horiz = c.get("axe") == "x"   # demi-écran en 16:9 : le plan poussé de côté (px sur la largeur du cadre)
+        k = OW / BASE_W if horiz else OH / BASE_H
         vals = [int(round(v * k)) for v in c["decalage"]]
         a, b = c["debut"], c["debut"] + c["images"]
         # Sur le plan entier, image par image (pas de split + trim : la branche découpée ferait attendre le plan
@@ -571,7 +705,8 @@ def geometrie(lignes, src, info, OW, OH, zooms, calques, w):
         # 0 px hors du calque.
         expr = f"if(between(round(t*{FPS}),{a},{b - 1}),{arbre_si(vals, f'(round(t*{FPS})-{a})')},0)"
         lignes.append(f"color=black:s={OW}x{OH}:r={FPS},setsar=1[gd{i}n];"
-                      f"[gd{i}n][{cur}]overlay=x=0:y='{expr}':eval=frame:shortest=1[gd{i}]")
+                      + (f"[gd{i}n][{cur}]overlay=x='{expr}':y=0:eval=frame:shortest=1[gd{i}]" if horiz else
+                         f"[gd{i}n][{cur}]overlay=x=0:y='{expr}':eval=frame:shortest=1[gd{i}]"))
         cur = f"gd{i}"
     return cur
 
@@ -680,7 +815,8 @@ def calcule_masques(c, ff, w, info, OW, OH, zooms, calques_geo, cache):
     images du calque. Écrit un mkv gris sans perte (FFV1) à 1080 x 1920. Recalculé seulement si le plan change."""
     video = video_de(w, info)
     filtre = filtre_coupes(w, video, ff, cache)
-    cle = empreinte(filtre, zooms or "", json.dumps([[x["debut"], x["images"], x["decalage"]] for x in calques_geo]),
+    cle = empreinte(filtre, zooms or "", json.dumps([[x["debut"], x["images"], x["decalage"]] + (["x"] if x.get("axe") == "x" else [])
+                                                     for x in calques_geo]),
                     c["debut"], c["images"], OW, OH, "tete-1")
     out = cache / "masques" / f"{c['id']}-{cle}.mkv"
     if out.exists():
@@ -776,8 +912,14 @@ def voix_coupee(ff, w, info, total, C, cache):
     gp = Path(cache) / "voix-graphe.txt"
     video = video_de(w, info)
 
+    vx = C.get("VOIX_EFFET")
+
     def voix(chaine, sortie):
-        gp.write_text(filtre + ";\n[v]nullsink;\n[a]aresample=48000,aformat=channel_layouts=mono," + chaine + "[ao]")
+        if vx:   # effet sur sa voix avant la sonie (la normalisation mesure la voix telle qu'on l'entendra)
+            gp.write_text(filtre + ";\n[v]nullsink;\n[a]aresample=48000,aformat=channel_layouts=mono[vm];\n"
+                          + graphe_voix(vx, "vm", "ve") + ";\n[ve]" + chaine + "[ao]")
+        else:
+            gp.write_text(filtre + ";\n[v]nullsink;\n[a]aresample=48000,aformat=channel_layouts=mono," + chaine + "[ao]")
         return subprocess.run([ff, "-nostdin", "-hide_banner", "-nostats", "-i", str(video), "-/filter_complex", str(gp),
                                "-map", "[ao]", *sortie], capture_output=True, cwd=w)
 
@@ -961,6 +1103,8 @@ def main():
     if not re.search(rf"fps={FPS}\b", (w / "filtre.txt").read_text(encoding="utf-8-sig").split(";")[0]):
         echec(2, "COUCHE_MANQUANTE coupes : filtre.txt n'est pas à 30 images/s ; relance la compilation des coupes (couper-silences compiler).")
     t_debut = time.time()
+    AVANCEMENT["fichier"] = w / "rendu-avancement.json"
+    avance(version=1, pid=os.getpid(), debut=time.strftime("%Y-%m-%dT%H:%M:%S%z"), phase="preparation")
     regler_definition(w)
     ff = trouve_ffmpeg()
     node = trouve_node()
@@ -997,10 +1141,19 @@ def main():
         musique = sj.get("musique") or None
 
     dire(f"Fabrication de la vidéo ({OW}x{OH}, {total} images, {total / FPS:.1f} s), couches : {', '.join(c for c in COUCHES if c in demande)}")
-    # 1. calques HyperFrames
-    t0 = time.time(); nouveaux = 0
+    # 1. calques HyperFrames (l'avancement compte les images des calques à rendre, ceux déjà en cache ne coûtent rien)
+    for c in calques:
+        c["cache_png"] = cache / "calques" / f"{c['id']}-{empreinte_dossier(c['dossier'])}"
+    a_rendre = [c for c in calques if not (c["cache_png"] / "frame_000001.png").exists()]
+    derriere = [c for c in calques if c["couche"] == "derriere"]
+    avance(images=total, phase="calques", calques={"nombre": len(a_rendre), "faits": 0, "a_rendre": sum(c["images"] for c in a_rendre), "rendues": 0},
+           detourage={"nombre": len(derriere), "faits": 0})
+    t0 = time.time(); nouveaux = 0; rendues = 0
     for c in calques:
         c["png"], neuf = rend_calque(c, cache, ff); nouveaux += neuf
+        if neuf:
+            rendues += c["images"]
+            avance(calques={"faits": nouveaux, "rendues": rendues})
         n = images_de(ff, c["png"])
         if n < c["images"]:
             dire(f"  attention : calque {c['id']} rendu sur {n} images pour {c['images']} demandées (data-duration du calque ?).")
@@ -1008,13 +1161,15 @@ def main():
         dire(f"  calques : {len(calques)} ({nouveaux} rendus, {len(calques) - nouveaux} déjà prêts) en {time.time() - t0:.0f} s")
     # 2. masques de Romain pour les calques derrière lui
     t0 = time.time(); geo = [c for c in calques if c["decalage"]]
-    for c in calques:
-        if c["couche"] == "derriere":
-            c["masque"] = calcule_masques(c, ff, w, info, OW, OH, zooms, geo, cache)
+    avance(phase="detourage")
+    for k, c in enumerate(derriere, 1):
+        c["masque"] = calcule_masques(c, ff, w, info, OW, OH, zooms, geo, cache)
+        avance(detourage={"faits": k})
     if any(c["couche"] == "derriere" for c in calques):
         dire(f"  détourage : {sum(c['couche'] == 'derriere' for c in calques)} calque(s) derrière lui en {time.time() - t0:.0f} s")
     # 3. bande son
     t0 = time.time()
+    avance(phase="son", sons=len(sons or []))
     audio, mesures = bande_son(ff, w, info, total, sons or [], C, biblio, cache, musique)
     dire(f"  son : voix {mesures['voix_lufs_mono']} LUFS, {len(mesures['sons'])} son(s), crête {mesures['crete_mix_dbfs']} dBFS en {time.time() - t0:.0f} s")
 
@@ -1089,7 +1244,11 @@ def main():
         plafond_mo = float("inf")
     kbps = int(min(float(C["RENDU"]["fullMaxMbps"]) * 1000,
                    (plafond_mo * 8e3 * 0.94) / (total / FPS) - 192))
-    cmd = [ff, "-nostdin", "-v", "error", "-y", *entrees, "-/filter_complex", graphe.name, "-map", "[vout]", "-map", f"{ia}:a",
+    progression = cache / "encodage.txt"
+    progression.unlink(missing_ok=True)
+    avance(phase="encodage", encodage=str(progression.relative_to(w)))
+    cmd = [ff, "-nostdin", "-v", "error", "-progress", str(progression), "-stats_period", "2",
+           "-y", *entrees, "-/filter_complex", graphe.name, "-map", "[vout]", "-map", f"{ia}:a",
            "-frames:v", str(total), "-r", str(FPS),
            "-c:v", "libx264", "-preset", "slow", "-crf", str(C["RENDU"]["crf"]), "-maxrate", f"{kbps}k", "-bufsize", f"{kbps}k",
            "-profile:v", "high",
@@ -1107,6 +1266,7 @@ def main():
         (cache / "rendu-erreur.log").write_text(r.stderr)
         echec(5, f"RENDU_RATÉ (ffmpeg code {r.returncode}) : {r.stderr.strip()[-500:]}")
     # Contrôle obligatoire avant PRÊT : un graphe interrompu peut finir sans erreur sur une vidéo tronquée.
+    avance(phase="controle")
     ffprobe = str(Path(ff).with_name("ffprobe"))
     def sonde(*args):
         return subprocess.run([ffprobe, "-v", "error", *args, "-of", "csv=p=0", str(tmp)], capture_output=True, text=True).stdout.strip()
@@ -1137,6 +1297,7 @@ def main():
                    cache_mo=poids, cache_libere_mo=libere,
                    **({"etalonnage_video": C["ETALONNAGE"]} if C.get("ETALONNAGE_STYLE") else {}))
     (w / "rendu.json").write_text(json.dumps(rapport, ensure_ascii=False, indent=1), encoding="utf-8")
+    avance(phase="fini")
     dire(f"PRÊT {out} ({poids_mo:.1f} Mo, rendu en {time.time() - t_debut:.0f} s, dont encodage {t_enc:.0f} s)")
 
 

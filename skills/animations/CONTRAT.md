@@ -94,6 +94,9 @@ seconde, image 0 = début de la vidéo coupée. Toute position s'exprime en **im
 - `plan` (facultatif) : ce que l'effet fait subir à l'image caméra pendant le calque.
   - `{ "flou": { "rayon": px, "assombrir": 0..1 } }` : plein écran sur sa vidéo floutée.
   - `{ "decalage_y": "<fichier json : un décalage en px par image du calque>" }` : demi-écran qui pousse le visage.
+  - `{ "decalage_x": "<même fichier>" }` (2026-12-07, vidéo 16:9 du monteur de Yoan) : le plan poussé de côté, px sur la
+    largeur du cadre (positif vers la droite) ; un seul des deux par calque. `apercu.json` : l'entrée de `decalages`
+    porte alors `"axe": "x"` (sans axe : vers le bas, comme avant).
   - `{ "detoure": true }` : fond vert, le calque est le fond complet et Romain détouré est posé dessus (couche
     `derriere` obligatoire).
 

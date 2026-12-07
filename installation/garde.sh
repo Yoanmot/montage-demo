@@ -305,8 +305,15 @@ PYEOF
   fi
 
   # 3. Redémarrage demandé : au repos, ou forcé après FORCE_H heures d'attente
+  # L'attente appartient au repère en cours, reconnu à son numéro de fichier (une mise à jour qui le réécrit le garde,
+  # un repère retiré puis reposé en change) : une attente laissée par un repère d'avant, retiré sans elle, repart de
+  # maintenant au lieu de forcer un redémarrage en pleine session (06/12/2026 : attente de la veille, session coupée).
   if [ -f "$REPERE" ]; then
-    [ -f "$M/attente-depuis" ] || : > "$M/attente-depuis"
+    local id_repere; id_repere="$(stat -f %i "$REPERE" 2>/dev/null)"
+    if [ ! -f "$M/attente-depuis" ] || [ "$( { tr -d '[:space:]' < "$M/attente-depuis"; } 2>/dev/null)" != "$id_repere" ]; then
+      [ -f "$M/attente-depuis" ] && journal "ATTENTE_PERIMEE posée le $(date -r "$M/attente-depuis" '+%Y-%m-%d %H:%M:%S') pour un repère d'avant : elle repart de maintenant"
+      ecrire "$M/attente-depuis" "$id_repere"; oublier_rare attente
+    fi
     if au_repos; then
       redemarrer "code du studio changé"
     elif [ -n "$(find "$M/attente-depuis" -mmin +"$((FORCE_H * 60))" 2>/dev/null)" ]; then
@@ -317,6 +324,8 @@ PYEOF
     else
       journal_rare attente "ATTEND le studio travaille : redémarrage sur $(court "$(tete)") dès qu'il a fini"
     fi
+  elif [ -f "$M/attente-depuis" ]; then
+    rm -f "$M/attente-depuis"; oublier_rare attente   # plus de repère : plus d'attente
   fi
 
   # 4. Santé

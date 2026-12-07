@@ -13,6 +13,9 @@
 //                         | surcharge (« API Error: 529 ... overloaded », texte <synthetic> et résultat en erreur)
 //                         | perdue (--resume d'une conversation effacée : « No conversation found » puis sortie 1)
 //                         | intermediaire (textes entre deux outils, dont un en anglais, puis une question finale)
+//                         | fond (le flux réel du 06/12/2026 : une commande passe en arrière-plan, task_started, le tour
+//                           finit ; FAUX_CLAUDE_ATTENTE ms plus tard, task_updated + task_notification, puis l'agent reparle ;
+//                           FAUX_CLAUDE_FOND=muet : il sort sans reparler ; =premier-plan : la tâche finit avant le résultat)
 //                         | rendu (faux monteur : un faux rendu par message, limite possible en plein rendu ; voir rendu() ;
 //                           les descriptions de la Galerie y sont répondues comme en normal)
 //   FAUX_CLAUDE_ECHECS    fichier : nombre d'échecs restants pour limite et surcharge (décompté ; à 0, réponse normale)
@@ -137,6 +140,7 @@ async function repondre(message) {
     return;
   }
   if (scenario === "rendu") return rendu(texte);
+  if (scenario === "fond") return fond();
   if (scenario === "intermediaire") {
     if (premier) ecrire(modele.find((e) => e.type === "system" && e.subtype === "init"));
     premier = false;
@@ -248,6 +252,34 @@ async function rendu(texte) {
   fin("Ta vidéo est prête.");
 }
 
+// Scénario fond : événements copiés d'un vrai `claude -p` (2.1.335, sonde du 06/12/2026, commande Bash en arrière-plan).
+const TACHE = "bfaux0001";
+function fond() {
+  if (premier) ecrire(modele.find((e) => e.type === "system" && e.subtype === "init"));
+  premier = false;
+  const base = { session_id: session, parent_tool_use_id: null };
+  const premierPlan = process.env.FAUX_CLAUDE_FOND === "premier-plan";
+  ecrire({ type: "assistant", message: { id: "msg_f1", model: "claude-opus-5-5", role: "assistant", type: "message", content: [{ type: "tool_use", id: "toolu_f1", name: "Bash", input: { command: "python3 rendu.py --final", description: "Fabriquer la vidéo", ...(premierPlan ? {} : { run_in_background: true }) } }] }, ...base });
+  ecrire({ type: "system", subtype: "task_started", task_id: TACHE, tool_use_id: "toolu_f1", description: "Fabriquer la vidéo", task_type: "local_bash", is_backgrounded: !premierPlan, ...base });
+  if (premierPlan) ecrire({ type: "system", subtype: "task_notification", task_id: TACHE, tool_use_id: "toolu_f1", status: "completed", output_file: "", summary: "", ...base });
+  ecrire({ type: "user", message: { role: "user", content: [{ tool_use_id: "toolu_f1", type: "tool_result", content: premierPlan ? "PRÊT" : "Command running in background with ID: bfaux0001." }] }, ...base });
+  const t = premierPlan ? "Ta vidéo est prête." : "La vidéo est en cours de fabrication. Je la vérifie dès qu'elle est finie.";
+  ecrire({ type: "assistant", message: { id: "msg_f2", model: "claude-opus-5-5", role: "assistant", type: "message", content: [{ type: "text", text: t }] }, ...base });
+  ecrire({ type: "result", subtype: "success", is_error: false, result: t, ...base });
+}
+
+async function finDuFond() {
+  await pause(Number(process.env.FAUX_CLAUDE_ATTENTE || 300));
+  const base = { session_id: session };
+  ecrire({ type: "system", subtype: "task_updated", task_id: TACHE, patch: { status: "completed", end_time: Date.now() }, ...base });
+  ecrire({ type: "system", subtype: "task_notification", task_id: TACHE, tool_use_id: "toolu_f1", status: "completed", output_file: "", summary: "", ...base });
+  if (process.env.FAUX_CLAUDE_FOND === "muet") return;
+  ecrire({ ...modele.find((e) => e.type === "system" && e.subtype === "init") });
+  const t = "Ta vidéo est prête et vérifiée.";
+  ecrire({ type: "assistant", message: { id: "msg_f3", model: "claude-opus-5-5", role: "assistant", type: "message", content: [{ type: "text", text: t }] }, ...base, parent_tool_use_id: null });
+  ecrire({ type: "result", subtype: "success", is_error: false, result: t, ...base });
+}
+
 const rl = readline.createInterface({ input: process.stdin });
 let chaine = Promise.resolve();
 rl.on("line", (l) => {
@@ -264,6 +296,7 @@ rl.on("close", () => {
       await pause(Number(process.env.FAUX_CLAUDE_ATTENTE || 300));
       await repondre({ content: "(notification de tâche de fond)" });
     }
+    if (scenario === "fond" && process.env.FAUX_CLAUDE_FOND !== "premier-plan") await finDuFond();
     noter({ evenement: "fin" });
     process.exit(0);
   });

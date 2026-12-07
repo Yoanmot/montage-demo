@@ -86,6 +86,20 @@ export function lister(dossier) {
   }
 }
 
+// Le sous-dossier d'un contenu où vit son montage (dossiers <rush>-montage/ du monteur, vidéos -monte.mp4) : face/, celui
+// de la vidéo principale. Filet (2026-12-05) : un montage parti d'une vidéo rangée en plan en plus (b-roll/) écrit à côté
+// d'elle ; si face/ n'a aucune trace de montage et que b-roll/ en a une, c'est là qu'on lit l'aperçu et la vidéo
+// fabriquée, pour qu'un aperçu fait ne soit jamais invisible.
+export const SOUS_MONTAGE = ["face", "b-roll"];
+const traceMontage = (e) => (e.isDirectory() ? e.name.endsWith("-montage") : /-monte(-\d+)?\.mp4$/i.test(e.name));
+export function sousDossierMontage(media, slug) {
+  const traces = (sous) => lister(path.join(media, slug, sous)).some(traceMontage);
+  return !traces("face") && traces("b-roll") ? "b-roll" : "face";
+}
+export function dossierMontage(media, slug) {
+  return path.join(media, slug, sousDossierMontage(media, slug));
+}
+
 // Vrai si `enfant` est `parent` ou dedans (chemins déjà résolus).
 export function dedans(parent, enfant) {
   const rel = path.relative(parent, enfant);

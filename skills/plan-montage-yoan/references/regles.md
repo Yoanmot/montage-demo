@@ -48,7 +48,20 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
   bien ») : Inter 800 en minuscules, la ligne entière qui arrive d'un coup, 4 mots au plus, **sans mot doré, sans
   crochets, sans accent fort**. Tout ce qui suit sur le doré, les crochets et l'accent fort ne vaut que quand Yoan le
   demande (pour une vidéo : `style-video.json` et `dores` / `forts` du plan).
-- Partout, en haut, sauf pendant le titre du hook, un plein écran à mots et le CTA. Une ligne par groupe (deux seulement
+- **Posé seul par la brique `sous-titres-yoan`, sans rien écrire au plan** (2026-12-06) : les nombres dits en chiffres
+  (« 4 étapes », « 15 € ») et le mot à commenter (celui qui suit « commente ») en doré avec ses crochets. Jamais deux
+  phrases sur la même ligne (le groupe se ferme sur un point). **Un emoji qu'il dit à l'oral s'affiche en emoji**
+  (« emoji fusée » = 🚀), jamais en mot : le plan écrit ce groupe à la main (`groupes`, le mot remplacé par l'emoji) ou
+  le pose dans le sous-titre enrichi ci-dessous.
+- **Le mot en police de titre avec un emoji** (validé par Yoan le 2026-12-06 : « à notre SAUCE », « c'est fini ❌ »,
+  « tu te demandes 🤔 ») : le sous-titre passe un instant sur sa police de titre pour le mot qu'il appuie, avec un emoji
+  qui dit l'émotion. Un effet de sous-titres à part entière, **à petite dose** : seulement sur les vrais temps forts
+  (une chute, une émotion, le mot qu'il appuie à la voix), **jamais deux de suite, et 10 à 15 s au moins entre deux**
+  (sur la vidéo du 06/12, trop rapprochés vers 40 s, « ça ressortait trop »). Aujourd'hui une animation sur mesure à la
+  place du groupe (`sur_mesure`, les sous-titres coupés juste autour avec `jusqua` / `depuis`) : les mots dits, dans
+  l'ordre, à la même hauteur que les sous-titres, le mot fort en Anton, l'emoji à côté.
+- Partout, en haut (vers y 330, sous les boutons d'Instagram), sauf pendant le titre du hook, un plein écran à mots et
+  le CTA. Une ligne par groupe (deux seulement
   si la ligne ne tient pas), coupée là où la voix respire. Chaque mot affiché est un mot dit, dans l'ordre : jamais un mot non
   dit (Yoan avait écrit « mais », la voix dit « c'est juste » : refusé), jamais une phrase amputée (« PAS L'IA EN
   ELLE-MÊME », pas « PAS L'IA »).
@@ -69,6 +82,10 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
   de la phrase suivante (relance), dézoom lent sur toute la phrase suivante (pose).
 - **Zoom adouci** : marquer un moment sans le frapper. **Zoom lent continu** : une phrase qui se déroule, jamais pour
   accentuer un mot. Pas de punch-in sec (coupe directe à 115 %).
+- **Dosage des zooms** (Yoan, 2026-12-06) : pas de zooms rapprochés (deux zooms à quelques secondes l'un de l'autre font
+  trop de mouvement de caméra), un zoom pile sur le mot (jamais en retard), et aucun dézoom parasite juste avant ou juste
+  après un plan filmé. Le zoom qui suit sa tête marche bien ponctuellement, bien placé, jamais partout : à poser quand le
+  plan le permet (aujourd'hui le validateur refuse `suivi`, cadre fixe : un rapprochement à la place).
 - **Ici, ce que la caméra du moteur sait faire** : le zoom éclair (115 % en 0,13 s, flou de mouvement) et le
   rapprochement (110 % en 1 s, pour `adouci` et `lent`) tiennent tous les deux **jusqu'à la coupe de prise qui suit**
   (ou la fin de la phrase s'il n'y en a pas dans les 4 s) : leur seule sortie est `coupe`. Pas de dézoom éclair, de
@@ -81,10 +98,21 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 - **Chaque coupe de montage est cachée** (le validateur refuse sinon) : dézoom éclair, coupe sèche depuis un zoom tenu,
   faisceau, demi-écran qui entre dessus, plein écran ou B-roll qui la couvre. Plus il y a de coupes, plus il faut de
   gestes : en tenir compte dès le choix des prises.
+- **Le flash (faisceau) seulement sur un vrai changement de plan** (Yoan, 2026-12-06) : de son visage à un écran (plein
+  écran, plan filmé) et retour. Pas sur chaque coupe : une coupe dans la caméra se cache d'abord par un zoom éclair qui
+  tient jusqu'à elle, ou par une animation qui entre dessus.
 
 ## 5. Changements de monde : caméra, demi-écran, plein écran
 
-- **Dosage du reel 4** (la référence) : 18 animations, 4 sur la caméra, 3 en demi-écran (2 passages), 11 en plein écran
+- **Ce que Yoan veut maintenant** (2026-12-06, retours de ses 17 premiers montages du studio) : **rester sur la caméra
+  et poser des animations à l'écran plutôt que basculer en plein écran ou en demi-écran** (« reste sur la cam et fais des
+  animations à l'écran »). Un plein ou un demi-écran se garde pour ce qui ne tient vraiment pas sur la caméra ; **jamais
+  deux pleins écrans proches** (moins de 10 s entre eux) ni deux qui se ressemblent, pas de demi-écran hors sujet. **Un
+  plein écran de sous-titres** (une phrase forte à lire en grand) est bien, **avec une petite animation qui illustre**
+  (un logo, une icône, l'objet dont il parle), jamais le texte seul sur le fond. **Un plan filmé d'écran de
+  téléphone** se pose dans un mockup d'iPhone réaliste, accéléré, pas en plein écran ; **le passage pris d'un plan
+  filmé** est celui où il se passe quelque chose (il scrolle, il tape), pas le début du fichier.
+- **Dosage du reel 4** (référence d'origine, à lire avec le point au-dessus qui passe devant) : 18 animations, 4 sur la caméra, 3 en demi-écran (2 passages), 11 en plein écran
   (3 passages). En temps : plein 49 %, demi 19 %, objet sur la caméra 11 %, caméra seule 21 %. Les pleins écrans sont
   longs (2,4 à 17 s) et changent de contenu à l'intérieur ; les gestes sur la caméra sont courts et fréquents (zooms par
   paires, objets à la poitrine). **Jamais une seule animation sur la caméra dans toute la vidéo** (démo v1 refusée).
@@ -115,14 +143,28 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 - **Moment drôle possible** (un par reel au plus) : une image qui dit la phrase avec humour (`image-plein`, enchaînée
   dans un plein écran, sous-titres en haut) et un son comique calé sur la première image visible de la photo (entrée +
   1 image). L'image et le son sont fournis pour le reel (Yoan, ou recherche avec droits), jamais rangés dans le style.
-- **Médias externes** : ce que la voix montre et que la rush n'a pas (« les vidéos que tu vois là », une capture, une
-  photo) se demande à Yoan dans ton message de fin, avec ce qu'il faut exactement (nombre, format, durée). En attendant,
-  pose un geste du catalogue qui illustre la phrase ; jamais une fausse capture.
+- **Médias externes** : ce que la voix montre et que la rush n'a pas se cherche d'abord (consigne du monteur, « Chercher
+  avant de demander » : sa Galerie, ses fichiers, la banque, son Mac, le web, une capture). Ne se demande à Yoan dans ton
+  message de fin que ce que lui seul a (une vidéo de son téléphone, une photo de lui, un écran privé), avec ce qu'il faut
+  exactement (nombre, format, durée) et ce que tu as déjà essayé. En attendant, pose un geste du catalogue qui illustre la
+  phrase.
+- **Le réel avant l'inventé** (Yoan, 2026-12-06 : « un bon monteur récupère des sons, des logos, des trucs, il crée
+  très rarement de zéro ») : pour illustrer, d'abord ses plans de la Galerie et les fichiers du contenu, puis de vraies
+  captures (prises par le monteur, brique `capture-ecran`), les vrais logos et des mockups qui existent, des
+  reproductions fidèles d'interfaces connues faites en suivant les vraies (notification iOS Instagram en thème sombre,
+  dossier et fichier Apple, chrono de l'iPhone, champ de ChatGPT ou dictaphone de Claude), et seulement en dernier un
+  dessin à toi. Une animation basique inventée de zéro le déçoit à chaque fois. Fermé : de faux chiffres présentés comme
+  les siens, son visage ou sa voix fabriqués, des plans pris sur internet (« c'est de la merde », sauf s'il le demande).
 
 ## 7. Le CTA
 
 - Une fois, sur la phrase du mot-clé à commenter : consigne au-dessus (« COMMENTE »), le mot en doré, la ligne du bas
-  (« ET JE T'AIDE EN DM »), chacun calé sur sa voix ; le mot est le mot-clé dit (CONTEXTE, MONTEUR...).
+  (« ET JE T'AIDE EN DM »), chacun calé sur sa voix. **Le mot** : celui de la ressource reliée au contenu quand elle en
+  a un (`$STUDIO_DEPOT/contenus/<slug>/ressource-liee.json`, champ `mot`, tel quel : c'est le mot que l'envoi automatique
+  attend sous le post) ; sinon le mot-clé dit (CONTEXTE, MONTEUR...). La validation le pose seule sur le CTA et les
+  sous-titres l'écrivent ainsi (avertissement `MOT_RELIE` si ton plan disait autre chose, ou si Yoan dit un autre mot à
+  l'oral) : jamais une question à Yoan, une phrase dans ton message suffit (06/12 : « DICTER ou DICTEE ? » laissé sans
+  réponse, la vidéo est partie avec DICTER alors que l'envoi attendait DICTEE).
 - Sur la caméra, **au-dessus de la tête sans la chevaucher** (« il faut juste que ce soit au-dessus de ma tête pour que
   les 2 ne se superposent pas »), aucun sous-titre pendant. Sur fond uni : avec faisceau et quadrillage.
 - Jamais en mot seul très grand, en faux champ de commentaire, ou avec le mot derrière la tête.
@@ -130,11 +172,18 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 ## 8. Son
 
 - **Le son va sur les animations et les transitions** : chaque faisceau (déduit), l'apparition du CTA (déduit), et
-  **chaque événement visuel d'une animation de motion**, dans le registre « motion design premium de SaaS explainer »
-  (« des sound design pas hyper forts mais qui font la différence ») : whoosh (un panneau, un document, une règle qui
-  entre, posé au début de l'entrée), pop (un petit objet qui éclot), clic (un élément d'interface qui s'ajoute, les « + »
-  de l'accent fort), glisse (un objet qui glisse, se réduit, se verse), shimmer (un état qui passe au doré), curseur (un
-  curseur qui se déplace, `duree` = son déplacement). Tu les écris (éléments `son`) aux instants des paramètres.
+  **chaque événement visuel d'une animation de motion**. Tu les écris (éléments `son`) aux instants des paramètres.
+- **Ses sons validés d'abord** (2026-12-06, montage « les coachs qui postent le plus avec l'IA », 8 retours sur le son) :
+  **éléments d'interface = sons iOS familiers, titres = whoosh, jamais un son sec et feutré « digital » sur une
+  animation** (« trop des sons secs, feutrés »). Par défaut :
+  - `iphone-message` : un élément d'interface ou un graphique qui arrive (ligne de liste, carte, tuile, graphique, logo
+    qui apparaît, un « + » de l'accent fort) ;
+  - `notification` : chaque notification affichée (bannière Instagram, message qui tombe), discret ;
+  - `whoosh-blow` : un titre ou une liste en titre qui entre, un panneau ou un document qui arrive, posé au début de
+    l'entrée ;
+  - `glisse` (un objet qui glisse, se réduit, se verse) et `shimmer` (un état qui passe au doré) restent.
+  `clic`, `pop`, `curseur` et `whoosh` (l'ancienne famille, sèche et feutrée) ne se posent plus de toi-même : seulement
+  s'il les demande. Les niveaux sont ceux qu'il a validés (skill animations-yoan, `style.json`) : tu n'en écris aucun.
 - **Jamais de son** sur un zoom, le suivi, les sous-titres, le mot doré, les crochets, le hook secondaire, le glissement
   du demi-écran, la frappe. Un son du style hors de toute fenêtre d'animation est refusé (un son à lui, demandé, passe).
 - Le minuteur se présente comme le CTA : `cta` à son entrée, `cta_lignes` 0,25 s après.
@@ -150,10 +199,22 @@ Un geste = un événement visible (faisceau, zoom ou dézoom rapide, coupe avec 
 écran, incrustation ou demi-écran qui apparaît, CTA). Deux régimes : **sobre** (un geste marquant toutes les 4 à 5 s,
 plus un zoom lent continu) ou **dense** (6 à 7 gestes par 10 s comme le reel 4 ; la démo validée : 4,9 par 10 s).
 
+**Densité et variété** (Yoan, 2026-12-06 : « léger » a donné « trop vide, plus de matière », puis « trop de mots en titre
+avec emoji autour de 40 s ») :
+- **Repère sur un montage complet : un enrichissement toutes les 4 à 6 s** (animation sur la caméra, mot en police de
+  titre avec emoji, plein écran de sous-titres avec son animation, zoom bien placé, plan filmé). « Léger » veut dire moins
+  de pleins écrans et d'effets appuyés, jamais vide.
+- **Jamais le même type d'enrichissement plus de 2 fois de suite** : on alterne les types.
+- **Pas deux pleins écrans proches** (moins de 10 s entre eux), pas deux animations qui se ressemblent ; l'animation sur
+  la caméra passe avant le plein écran et le demi-écran.
+- Le mot en police de titre avec emoji : jamais deux de suite, 10 à 15 s au moins entre deux (section 3).
+
 ## 10. Ce qu'on ne pose jamais
 
 Un mot doré qui n'est pas le mot appuyé ; une expression dorée coupée ; un hook secondaire en catégorie ; un hook sans
 ouverture quand la phrase commence avant le titre ; un demi-écran sans rôle ou collé à un mouvement de caméra ; une
 chaîne demi -> plein -> caméra qui ne tient pas ; un retour à la caméra sans transition ; une animation en haut de
 l'image pendant les sous-titres ; un CTA qui chevauche la tête ; un zoom lent pour accentuer ; un dézoom immédiat après
-un zoom éclair ; un fichier en héros en demi-écran ; une fausse capture d'interface ou un logo hors tuile ; du vert vif.
+un zoom éclair ; un fichier en héros en demi-écran ; une interface inventée là où une vraie capture ou une reproduction
+fidèle de la vraie existe ; de faux chiffres présentés comme les siens ; un plan pris sur internet qu'il n'a pas demandé ;
+un son sec et feutré sur une animation ; deux pleins écrans proches ; du vert vif.

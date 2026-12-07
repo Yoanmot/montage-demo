@@ -170,6 +170,11 @@ print(json.dumps(out))`;
   const p = planA({ zooms, decalages: [{ debut: 10, valeurs: [0, 5, 9] }], flous: [{ debut: 11, fin: 13, rayon: 20, assombrir: 0.6 }] }, 12);
   assert.equal(p.dy, 9);
   assert.deepEqual(p.flou, { debut: 11, fin: 13, rayon: 20, assombrir: 0.6 });
+  assert.equal(p.dx, 0);
+  // demi-écran d'une vidéo 16:9 (axe « x ») : le plan est poussé de côté, jamais vers le bas
+  const q = planA({ zooms: [], decalages: [{ debut: 10, valeurs: [0, 120, 480], axe: "x" }] }, 12);
+  assert.equal(q.dx, 480);
+  assert.equal(q.dy, 0);
 });
 
 // Zoom qui suit sa tête (lot 14) : l'aperçu décale le cadre exactement comme le rendu. Référence : l'expression que

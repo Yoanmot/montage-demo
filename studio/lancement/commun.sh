@@ -91,14 +91,21 @@ studio_attendre() {
   return 1
 }
 
+# Retire le repère de redémarrage avec l'attente que le garde lui rattache (<racine>/maj/attente-depuis et sa ligne
+# de journal) : laissée seule, l'attente d'hier fait forcer le prochain redémarrage en pleine session (06/12/2026).
+# Tout retrait du repère passe par ici.
+studio_retirer_repere() {
+  rm -f "$STUDIO_REPERE_REDEMARRAGE" "$STUDIO_RACINE/maj/attente-depuis" "$STUDIO_RACINE/maj/.vu-attente"
+}
+
 # Redémarre le service si un redémarrage est demandé (code du studio changé) et qu'il est au repos.
 # Rend : REDEMARRE, ATTEND (occupé, repère gardé), RIEN (pas demandé ou service absent).
 studio_redemarrer_si_demande() {
   [ -f "$STUDIO_REPERE_REDEMARRAGE" ] || { echo RIEN; return 0; }
-  if ! studio_charge; then rm -f "$STUDIO_REPERE_REDEMARRAGE"; echo RIEN; return 0; fi
+  if ! studio_charge; then studio_retirer_repere; echo RIEN; return 0; fi
   if studio_au_repos; then
     launchctl kickstart -k "$STUDIO_DOMAINE/$STUDIO_LABEL" >/dev/null 2>&1 || true
-    rm -f "$STUDIO_REPERE_REDEMARRAGE"
+    studio_retirer_repere
     echo REDEMARRE
   else
     echo ATTEND

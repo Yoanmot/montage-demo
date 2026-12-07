@@ -228,7 +228,8 @@ def image_source(ff, info, segs, f, sortie):
     """Image f de la vidéo coupée, prise dans l'original."""
     seg = next((s for s in segs if s["outInF"] <= f < s["outOutF"]), segs[-1])
     t = (seg["srcInF"] + min(f, seg["outOutF"] - 1) - seg["outInF"]) / FPS_ATTENDU
-    subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-ss", f"{t:.4f}", "-i", str(info["video"]), "-frames:v", "1", str(sortie)], check=True)
+    vf = ["-vf", info["_cadre"]] if info.get("_cadre") else []   # recadrage de toute la vidéo (cadre.json, brique rendu)
+    subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-ss", f"{t:.4f}", "-i", str(info["video"]), *vf, "-frames:v", "1", str(sortie)], check=True)
 
 
 # ---------------------------------------------------------------- preparer
@@ -240,6 +241,10 @@ def cmd_preparer(w):
     if voisine.is_file(): info["video"] = str(voisine)
     if not Path(info["video"]).exists(): fail(2, f"VIDÉO_INTROUVABLE : {info['video']} (la vidéo d'origine a été déplacée ?)")
     if not (w / "edl.json").exists(): fail(2, "COUPES_INTROUVABLES : lance d'abord couper-silences (compiler) sur cette vidéo.")
+    if (w / "cadre.json").exists():   # la vidéo est recadrée avant les zooms : le point fixe se mesure sur l'image recadrée
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rendu" / "scripts"))
+        import rendu as _R
+        info["_cadre"] = _R.cadre_camera(w)
     ws = mots(w)
     fps = FPS_ATTENDU; W, H = int(info["largeur"]), int(info["hauteur"])   # coupes toujours à 30 i/s
     segs = lire_json(w / "edl.json")["segments"]

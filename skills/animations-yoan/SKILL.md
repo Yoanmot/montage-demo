@@ -19,9 +19,14 @@ partagé avec Romain (briques `zooms` et `rendu`), sans changement. Le script `s
 Si tu parles à Yoan : français, tutoiement, jamais de commande, de fichier ni de nom d'outil.
 
 ## Ce qu'il y a dans ce dossier
-- `scripts/yoan.py` : `texte`, `regarder`, `valider`, `zooms`, `calques`, `sons` (aide : `python3 scripts/yoan.py`).
+- `scripts/yoan.py` : `texte`, `regarder`, `valider`, `zooms`, `calques`, `sons`, `simple` (aide : `python3 scripts/yoan.py`).
 - `scripts/plan.py` : la résolution du plan (validateur du pipeline de Yoan + contraintes du moteur, sous-titres auto).
 - `scripts/sur-mesure.mjs` : écrire une animation sur mesure avec les briques du style.
+- `scripts/chercher.py` : trouver soi-même un visuel, une icône, un son ou une police avant de le demander à Yoan
+  (`local`, `icone`, `logo-web`, `son-web`, `police-web`, `youtube` ; aide en tête du fichier, ordre dans la consigne du
+  monteur, « Chercher avant de demander »). Les visuels qui reviennent (logo Claude horizontal, mascotte Clawd, logo
+  Wispr Flow, icône de l'appli Instagram, icônes de macOS) sont dans `moteur/briques/logos/` avec leurs mots
+  (`visuels.json`) et leur source (`SOURCES.md`).
 - `moteur/executeur/calques/` (gestes : `commun.mjs`, `gestes.mjs`), `moteur/briques/gabarits/<nom>/` (17 gabarits et
   leur README), `moteur/briques/encre/`, `moteur/briques/logos/`, `moteur/style/` (style.json, polices, grain, musiques),
   `moteur/executeur/valider_timeline.py` et `CONTRAT-TIMELINE.md` (le contrat d'origine du plan).
@@ -43,12 +48,13 @@ Toutes les commandes : `STUDIO_CLIENT=yoan`, dossier = `<nom>-montage`, `Y` = `s
    | Calque | Couche, ordre | Ce que c'est |
    |---|---|---|
    | `hook-titre` | derrière, 10 | ouverture puis titre Anton, troués par la tête ; suit le dézoom d'ouverture, posé sur la tête mesurée (haut des cheveux au tiers de la 2e ligne) |
-   | `hook-secondaire` | devant, 31 | le second hook dans son cadre doré, là dès la première image |
+   | `hook-secondaire` | devant, 31 | le second hook au texte natif d'Instagram (ou néon), là dès la première image |
    | `md<i>` | derrière, 12 | mot derrière la tête (Anton doré), sur les cheveux mesurés |
    | `de<i>` | devant, 20 | demi-écran (fond granuleux + gabarit), visage poussé (`plan.decalage_y`) |
    | `mo<i>` | devant, 22 ou 40 | gabarit de motion sur la caméra, ou plein écran (fond + gabarit) |
    | `pe<i>` | devant, 40 | plein écran à mots |
    | `sm<id>` | devant 45 (derrière s'il est troué) | animation sur mesure |
+   | `tel<i>` | devant, 45 (40 en plein écran) | plan filmé dans un téléphone (caméra floutée par le calque) |
    | `cta<i>` | devant, 60 | CTA au-dessus de la tête (cheveux mesurés sur toute sa durée) ou sur fond |
    | `fx<i>` | devant, 90 | faisceau (la seule transition flash) |
 4. **Sous-titres** : skill `sous-titres-yoan` (après les calques).
@@ -95,17 +101,90 @@ phrase), tu l'écris toi-même pour ce montage. Il ne rentre jamais dans la banq
    qu'à l'image.
 Règles (constructeur de Yoan) : un accent par intention (sur un reel de 30 s, le geste qui porte, pas les quatre qui
 l'entourent) ; la courbe n'est jamais un paramètre ; un geste qui traverse les sous-titres (haut de l'image) se pose sur
-le torse ; logos seulement dans une tuile, jamais de fausse capture d'interface ; toutes les couleurs et polices viennent
-du style (doré #F2B544 avec halo, crème, fond granuleux ; Satoshi, Inter, JetBrains Mono, Anton) ; pas de `will-change`,
-pas d'échelle sur une surface à texte (translation), bascules en `display`.
+le torse ; pas de `will-change`, pas d'échelle sur une surface à texte (translation), bascules en `display`.
+**Le réel avant l'inventé** (Yoan, 06/12 : « un bon monteur récupère des sons, des logos, des trucs, il crée très
+rarement de zéro ») : ce qui illustre se prend dans ce qui existe, dans cet ordre : ses plans de la Galerie et les
+fichiers du contenu ; de vraies captures (brique `capture-ecran`, recadrées, floutées là où c'est privé) ; les vrais
+logos (`moteur/briques/logos/`, sinon `scripts/chercher.py logo-web`), les icônes de son Mac (`chercher.py icone
+dossier`, `icone Claude`) et les mockups existants (`telephone` : le vrai cadre d'iPhone) ; des reproductions
+fidèles d'interfaces connues (iOS, Instagram, Apple, ChatGPT : le texte natif d'Instagram `M.texteInstagram`, une
+notification iOS en thème sombre), qu'on reconnaît au premier coup d'œil ; en dernier, un dessin à toi aux couleurs et
+polices du style (doré #F2B544 avec halo, crème, fond granuleux ; Satoshi, Inter, JetBrains Mono, Anton). Jamais de faux
+chiffres présentés comme les siens, jamais son visage ni sa voix fabriqués, jamais un mot affiché qu'il n'a pas dit.
+
+## Les gestes ajoutés le 2026-12-06 (retours de Yoan sur 17 montages)
+Tous se posent depuis le plan (skill `plan-montage-yoan`), sans outil maison dans le dossier de montage.
+- **Hook secondaire au texte natif d'Instagram** (défaut) : `"secondaire": "Utiliser l'IA dans ton contenu|sans faire de
+  la merde"`, écrit comme une phrase (jamais en capitales), 3 lignes de 34 caractères au plus. Texte noir dans la police
+  du système (SF Pro), surlignage blanc arrondi par ligne, les lignes se touchent ; centré sur sa poitrine (y 1400), là
+  dès la première image. L'ancien rectangle au néon doré : `style-video.json` `{"style": {"hook": {"secondaire":
+  {"forme": "neon"}}}}` (alors en capitales, 2 lignes de 18). Dans une animation sur mesure : `M.texteInstagram('x',
+  { lignes: [...], haut | centreY })` rend la même brique (apparition à poser sur `#xig`).
+- **Titre du hook sur trois lignes** : `"lignes": ["C'EST PAS L'IA", "QUI REND TON", "CONTENU MAUVAIS"]` ; les lignes
+  s'alignent par le bas, la dernière reste derrière sa tête, la première monte d'un pas (y 91, 236, 381).
+- **Sous-titres à une autre hauteur sur un passage** : `{"type": "sous_titres_hauteur", "de": ancre, "a": ancre, "top":
+  "buste"}` (y 1260, sur sa poitrine) ou un nombre de px (haut de la ligne). Chaque groupe qui commence dans le passage
+  s'y pose, même dessin ; l'accent fort garde sa place.
+- **Animation sur mesure qui efface les sous-titres** : `"efface_sous_titres": true` sur l'élément `sur_mesure` (une
+  phrase stylisée, des sous-titres refaits dans l'animation) : les sous-titres s'arrêtent net à son entrée et reprennent
+  après elle, comme pour le CTA.
+- **Plan filmé dans un téléphone** : `{"type": "telephone", "video": "../<plan de la Galerie>.mp4", "de": ancre, "a":
+  ancre, "vitesse": 3, "debut": 0, "support": "camera"}`. Le vrai cadre de l'iPhone 16 Pro (`moteur/style/mockups/`),
+  la vidéo jouée dans l'écran, accélérée `vitesse` fois (1 à 8) depuis `debut` s ; sur sa caméra floutée (`camera`,
+  défaut ; elle cache les coupes, sans faisceau ; `"flou": false` la laisse nette et ne cache plus rien) ou sur le fond
+  plein écran entre deux faisceaux (`plein`). Calque `tel<i>`. `valider` refuse s'il manque de la vidéo (la durée du
+  passage fois la vitesse). Un `son` (whoosh) à son entrée.
+- **Mot en police de titre + emoji dans les sous-titres** (« à notre SAUCE », « tu te demandes 🤔 ») : dans les
+  sous-titres automatiques `"titres": [{"a": "sauce#1", "mots": 1, "emoji": "🥫"}]` ; écrit à la main, le groupe
+  `["à notre sauce", "sauce", {"titre": true, "emoji": "🥫"}]` (le titre termine son groupe). Les mots d'avant restent
+  en petit au-dessus, le mot passe en Anton dorée sur sa voix, l'emoji saute juste après ; c'est un groupe de
+  sous-titres, il s'arrête net quand le suivant arrive. À petite dose : les vrais temps forts, jamais deux de suite.
+- **Recadrer toute la vidéo** (il est décalé dans son cadre) : `python3 "$Y" cadre <dossier> centrer` mesure sa tête et
+  pose le léger zoom (1,08 à 1,15) qui le remet au centre, tête et épaules plus haut ; `cadre <dossier> 1.1 0.04 -0.03`
+  pose un cadre donné (x, y : déplacement de l'image en part de la largeur et de la hauteur) ; `cadre <dossier>
+  retirer`. `cadre.json` est posé par la brique rendu sur l'original, avant les coupes : zooms, aperçu, planche, rendu et
+  mesures de la tête le voient tous, les zooms du plan s'y ajoutent. Ensuite : `zooms` (et la brique zooms), `calques`,
+  sous-titres, aperçu. En écran partagé, le cadre de la caméra se règle dans `ecran-partage.json`.
+- **Coupes franches** : `"coupes": "franches"` en tête du plan : les coupes se voient, aucun geste n'est exigé dessus.
+- **Montage simple** (« simple », « juste les cuts », « captions classiques ») : `python3 "$Y" simple <dossier>` (après
+  couper-silences ; `--ecran <enregistrement>` si l'écran n'est pas le seul fichier du dossier `ecran/` du contenu).
+  Un seul réglage pose tout : sous-titres classiques dans `style-video.json` (minuscules, Inter 800, 4 mots, la ligne
+  entière d'un coup, crochets à l'encre ; le reste du fichier gardé), le plan `{"montage": "simple", "coupes":
+  "franches"}` avec les seuls sous-titres (un plan d'avant est gardé dans `plan-montage.avant-simple.json`), et l'écran
+  partagé caméra en bas s'il y a un enregistrement d'écran. Puis `valider`, `calques`, sous-titres, aperçu (pas de
+  zooms). « Garder tout sauf le début et la fin » se règle dans couper-silences.
 
 ## Vidéo YouTube (`format.json` dans le dossier)
 `format.py youtube` (brique `rendu`) pose la clé `youtube` de `moteur/style/style.json` par-dessus le style, avant
 `style-video.json` : 1920 x 1080, sous-titres en bas (`sousTitres.bas`), plein écran et faisceau au cadre 16:9, zooms
 plus doux (`camera.eclair` et `camera.adouci`, passés à la brique zooms par `yoan.py zooms`). `valider` permet les
-coupes franches et refuse ce qui est dessiné pour le 9:16 : hook, CTA, demi-écran, mot derrière la tête, gabarits de
-motion. Une animation sur mesure se dessine sur la page du montage : `scripts/sur-mesure.mjs` lit le format du
-dossier de montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur`).
+coupes franches. Aucun geste n'est refusé (2026-12-07, Yoan : « on ne met aucune limitation ») : chacun est mis au cadre
+16:9, géométries dans la même clé `youtube` :
+- **hook** : titre Anton 150 px en haut du cadre, posé sur la tête mesurée (cheveux vers y 345, bornes pour rester dans
+  le cadre) ; hook secondaire sur sa poitrine (y 800) ;
+- **mot derrière la tête** : Anton 240 px ; s'il n'a pas de place au-dessus de sa tête, le mot se pose à 30 px du haut,
+  assez large pour déborder de sa tête (`AVERTISSEMENT` : regarde l'aperçu) ;
+- **CTA sur la caméra** : un peu plus petit, centré sur sa tête ; sans place au-dessus, à côté d'elle (côté le plus
+  large), jamais sur les sous-titres ;
+- **demi-écran** : le panneau arrive par le côté sur une moitié (960 px), du côté opposé à sa tête mesurée, et le pousse
+  de l'autre côté juste assez pour que son visage soit au milieu de la moitié libre (`plan.decalage_x`, rendu et aperçu
+  le suivent). Le contenu garde ses paramètres du vertical (moitié haute 1080 x 1080), mis à l'échelle dans le panneau ;
+- **gabarits de motion** : composés dans leur scène verticale 1080 x 1920 (paramètres x, y inchangés, en px de cette
+  scène), mise à l'échelle du cadre et centrée : la bande du milieu, là où il se tient ;
+- **téléphone** : même mockup, plus petit (760 px de haut sur la caméra, 900 en plein écran) ;
+- **écran partagé** : voir le skill `ecran-partage` (son écran plein cadre, sa caméra en vignette dans un coin ; les
+  sous-titres restent en bas, resserrés si la vignette est dans un coin du bas). Hook, mot derrière la tête et CTA sur
+  la caméra y sont permis mais avertis : sa tête est dans la vignette, un CTA sur le fond se lit mieux.
+Une animation sur mesure se dessine sur la page du montage : `scripts/sur-mesure.mjs` lit le format du dossier de
+montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur`).
+
+## Un son propre au reel, généré (ElevenLabs)
+Quand il veut un son que sa bibliothèque n'a pas, ou trouve ceux du style trop feutrés sur une animation :
+`python3 scripts/effet-sonore.py "<ce qu'on entend, en anglais>" <dossier> <nom> [--duree 1]` écrit
+`<dossier>/sons/<nom>.wav` (`PRÊT son=...`), puis pose-le dans le plan comme un son propre au reel (la ligne donnée par
+l'outil : `fichier`, `sousVoix`, `a`) et relance `yoan.py sons`. Une description précise et sèche (« a single dry card
+slap on a wooden table, no reverb ») ; la même description ne recoûte rien (`CACHE`). `CLE_MANQUANTE` : dis-lui en une
+phrase que la clé des sons n'est pas posée dans le studio, et prends un son de sa bibliothèque en attendant.
 
 ## Les erreurs
 - `PLAN_REFUSÉ` / `FAUTE ...` : le plan est faux, corrige-le (skill plan-montage-yoan).
@@ -115,4 +194,5 @@ dossier de montage qui contient le script (`M.STYLE.format.largeur` et `.hauteur
 
 ## Dépendances
 Python 3 (numpy, scipy, Pillow, pyobjc Vision), Node 20+, ffmpeg 7+, la bibliothèque du style `yoan` du skill
-`animations` (sons avec leur fiche d'attaque, Satoshi posée à l'installation, GSAP). Rien ne part sur un serveur.
+`animations` (sons avec leur fiche d'attaque, Satoshi posée à l'installation, GSAP). Rien ne part sur un serveur, sauf
+la description d'un son généré par `effet-sonore.py` (ElevenLabs).

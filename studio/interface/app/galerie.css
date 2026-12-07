@@ -284,6 +284,15 @@
 .prise-envoi .gal-ajout { margin: 10px 0 0; }
 .prise-envoi.ajout-survol { outline: 2px dashed var(--encre); outline-offset: 2px; }
 
+/* « Ajouter un plan de ta Galerie » depuis le chat du monteur (06/12/2026) : la Galerie dans une boîte, et où le mettre. */
+.gal-boite-montage { width: min(980px, calc(100vw - 32px)); }
+.gal-boite-corps { min-height: 0; overflow: auto; padding: 12px; }
+.gal-boite-corps .gal-choisir { background: transparent; padding: 0; }
+.gal-ou-champ { display: grid; gap: 6px; }
+.gal-ou-titre { font-size: 14px; font-weight: 650; color: var(--encre); }
+.gal-ou-aide { font-weight: 400; color: var(--encre-3); }
+.gal-ou { width: 100%; min-height: 64px; resize: vertical; font: inherit; }
+
 /* Choix dans la Galerie : le moment filmé sous le titre, et « Regarder » en bas à droite de la vignette (zone posée sur
    l'image au même format 9:16, qui laisse passer les clics ailleurs vers la carte). */
 .gal-mini-date { font-size: 11px; color: var(--encre-2); font-variant-numeric: tabular-nums; }

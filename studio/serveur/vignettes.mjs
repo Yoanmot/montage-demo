@@ -8,7 +8,7 @@ import http from "node:http";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
-import { existe } from "./outils.mjs";
+import { existe, dossierMontage } from "./outils.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
 
 const MONTE = /-monte(-\d+)?\.mp4$/i;
@@ -17,7 +17,7 @@ const enCours = new Map(); // fichier de sortie -> promesse (deux demandes de la
 
 // La vidéo montée la plus récente d'un contenu (même règle que la publication et la lecture).
 export function videoMonteeDe(config, slug) {
-  const dossier = path.join(config.media, slug, "face");
+  const dossier = dossierMontage(config.media, slug);
   let noms;
   try { noms = fs.readdirSync(dossier, { withFileTypes: true }); } catch { return null; }
   let r = null;

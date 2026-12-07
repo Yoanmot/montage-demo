@@ -50,6 +50,19 @@ claire, plus contrastée...), le monteur l'écrit dans `<nom>-montage/style-vide
 - Sans fichier (ou sans ces clés) : l'étalonnage du style, rien ne change. La clé `style` du même fichier est pour les
   sous-titres et les animations (voir leurs SKILL.md).
 
+### L'effet sur sa voix (clé `voix`)
+Quand il demande sa voix transformée sur un passage ou toute la vidéo, même fichier :
+```json
+{ "pourquoi": "05/12, ses mots : « fais la voix aiguë comme dans la ref »",
+  "voix": { "effet": "aigue", "debut": 0, "fin": 3.2 } }
+```
+- `effet` : `aigue` (voix d'hélium, environ 8 demi-tons plus haut, même durée) ou `tete` (« voix dans ma tête » :
+  feutrée, double écho court). `debut` et `fin` : secondes de la vidéo coupée (sans eux : toute la vidéo). Plusieurs
+  passages : une liste de ces objets. À la place d'un effet nommé, `"filtre"` : une chaîne de filtres audio ffmpeg.
+- Appliqué à la voix de l'aperçu, du rendu et de l'écoute (avant la mise à niveau de la voix) ; rien à refaire après
+  une nouvelle compilation des coupes. Un réglage faux est refusé tout de suite (`STYLE_VIDEO_VOIX_FAUSSE`, code 3).
+- Plus jamais de retouche de `filtre.txt` à la main pour un effet de voix.
+
 ## Le format de la vidéo (`format.json`, `scripts/format.py`)
 Sans rien : un reel, 1080 x 1920 (le monteur de Romain ne pose jamais de format). Pour une vidéo YouTube horizontale,
 le monteur de Yoan lance une fois, juste après les coupes :
@@ -59,7 +72,9 @@ et de la vidéo, vidéo légère 1280 x 720, masques 384 x 216, vignettes 16:9) 
 `sous-titres-yoan` (son style décliné en horizontal). En YouTube : un calque d'une autre définition est refusé
 (`CALQUE_MAUVAIS_FORMAT`, code 4), pas de plafond de poids (seulement le débit maximal du style), et le vignettage de
 l'étalonnage est recentré en hauteur (sinon ses coins du bas sortent noirs en 16:9). `format.py reel` revient au
-vertical ; l'écran partagé reste vertical (`FORMAT_IMPOSSIBLE`, code 3).
+vertical. Un écran partagé suit le format (2026-12-07) : en YouTube, son écran plein cadre et sa caméra en vignette
+dans un coin (brique `ecran-partage`, qui choisit le coin au passage en YouTube). Un calque peut pousser le plan de côté
+au lieu de vers le bas (`plan.decalage_x`, demi-écran d'une vidéo 16:9), dans le rendu, la planche et l'aperçu.
 
 ## Ce qu'elle fait, dans l'ordre
 0. **Vidéo d'origine** : celle qui est à côté du dossier de montage (`<nom>.<ext>` à côté de `<nom>-montage`), sinon le

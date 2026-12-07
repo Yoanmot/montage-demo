@@ -12,7 +12,10 @@ avant (le monteur de Romain ne l'écrit jamais).
   format.py lire <dossier>-montage       affiche le format du dossier
 
 format.json : { "format": "youtube", "largeur": 1920, "hauteur": 1080 }.
-Codes : 0 ok, 2 dossier introuvable, 3 format inconnu ou impossible (écran partagé : toujours vertical).
+Écran partagé (ecran-partage.json) : il suit le format, rien n'est refusé ; en YouTube, son écran prend tout le cadre et
+sa caméra se pose dans un coin (brique ecran-partage). Au passage en YouTube, le coin de la caméra est choisi là où son
+écran est le plus vide (ecran-partage.json, « camera_coin »), sauf s'il a déjà été choisi.
+Codes : 0 ok, 2 dossier introuvable, 3 format inconnu.
 """
 import json, sys
 from pathlib import Path
@@ -54,15 +57,31 @@ def ecrire(w, nom):
     w = Path(w)
     if nom not in FORMATS:
         raise FormatFaux(f"FORMAT_INCONNU : {nom} ({', '.join(FORMATS)})")
-    if nom != DEFAUT and (w / "ecran-partage.json").exists():
-        raise FormatFaux("FORMAT_IMPOSSIBLE : l'écran partagé (caméra en haut, écran en bas) reste vertical.")
     p = w / FICHIER
     if nom == DEFAUT:
         p.unlink(missing_ok=True)
     else:
         L, H = FORMATS[nom]
         p.write_text(json.dumps({"format": nom, "largeur": L, "hauteur": H}, ensure_ascii=False) + "\n", encoding="utf-8")
+        if (w / "ecran-partage.json").exists():
+            coin_ecran_partage(w)
     return lire(w)
+
+
+def coin_ecran_partage(w):
+    """Écran partagé passé en YouTube : le coin de sa caméra (brique ecran-partage), choisi une fois. Sans la brique : le
+    coin par défaut du style, au moment de composer."""
+    d = Path(__file__).resolve().parents[2] / "ecran-partage" / "scripts"
+    if not (d / "ecran_partage.py").exists():
+        return None
+    if str(d) not in sys.path:
+        sys.path.insert(0, str(d))
+    import ecran_partage as EP
+    try:
+        return EP.choisir_coin(w)
+    except EP.Refus as e:
+        print(f"AVERTISSEMENT {e.message}", flush=True)
+        return None
 
 
 def main():
