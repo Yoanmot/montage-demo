@@ -167,7 +167,7 @@ export class AjoutGalerie {
       this.lignes.push({ f, etat: refus ? "refus" : "pret", message: refus, n: 0, son: g === "son" });
     }
     this.dessiner();
-    if (!this.envoi) this.envoyer();
+    if (!this.enCours) this.envoyer();
   }
   dessiner() {
     const a = this.racine;
@@ -196,27 +196,33 @@ export class AjoutGalerie {
     }
     a.append(pied);
   }
+  // Une seule boucle d'envoi à la fois. Elle reprend à chaque tour le prochain fichier « en attente » dans la liste
+  // ACTUELLE : des fichiers ajoutés pendant un envoi (la liste est alors refaite) partent à leur tour. Avant le
+  // 07/12/2026, elle parcourait l'ancienne liste et ceux-là restaient « En attente » pour toujours.
   async envoyer() {
+    if (this.enCours) return;
+    this.enCours = true;
     let arrete = false, faits = 0, sons = 0;
-    for (const l of this.lignes) {
-      if (l.etat !== "pret") continue;
-      if (arrete) { l.etat = "arrete"; l.message = "Pas envoyé."; continue; }
-      l.etat = "envoi"; l.n = 0;
-      const maj = (n) => {
-        l.n = n;
-        const li = this.racine.querySelector(`.ajout-ligne[data-i="${this.lignes.indexOf(l)}"]`);
-        const p = li?.querySelector("progress"); const t = li?.querySelector(".ajout-pct");
-        if (p) p.value = n;
-        if (t) t.textContent = n >= 100 ? "Je le garde..." : `${n} %`;
-      };
-      const tache = this.api.envoyerGalerie(l.f, { slug: this.slug, slide: this.slide, tournage: this.tournage }, maj);
-      this.envoi = { arreter: () => { arrete = true; tache.arreter(); } };
-      this.dessiner();
-      try { const r = await tache.fin; l.etat = "fait"; if (r?.doublon) l.doublon = true; else if (r?.type === "son") sons++; else faits++; }
-      catch (e) { l.etat = e.code === "ARRETE" ? "arrete" : "erreur"; l.message = e.code === "ARRETE" ? "Envoi arrêté : rien n'est gardé." : e.message; }
-      this.envoi = null;
-      this.dessiner();
-    }
+    try {
+      for (let l = this.lignes.find((x) => x.etat === "pret"); l; l = this.lignes.find((x) => x.etat === "pret")) {
+        if (arrete) { for (const x of this.lignes) if (x.etat === "pret") { x.etat = "arrete"; x.message = "Pas envoyé."; } break; }
+        l.etat = "envoi"; l.n = 0;
+        const maj = (n) => {
+          l.n = n;
+          const li = this.racine.querySelector(`.ajout-ligne[data-i="${this.lignes.indexOf(l)}"]`);
+          const p = li?.querySelector("progress"); const t = li?.querySelector(".ajout-pct");
+          if (p) p.value = n;
+          if (t) t.textContent = n >= 100 ? "Je le garde..." : `${n} %`;
+        };
+        const tache = this.api.envoyerGalerie(l.f, { slug: this.slug, slide: this.slide, tournage: this.tournage }, maj);
+        this.envoi = { arreter: () => { arrete = true; tache.arreter(); } };
+        this.dessiner();
+        try { const r = await tache.fin; l.etat = "fait"; if (r?.doublon) l.doublon = true; else if (r?.type === "son") sons++; else faits++; }
+        catch (e) { l.etat = e.code === "ARRETE" ? "arrete" : "erreur"; l.message = e.code === "ARRETE" ? "Envoi arrêté : rien n'est gardé." : e.message; }
+        this.envoi = null;
+        this.dessiner();
+      }
+    } finally { this.enCours = false; this.envoi = null; }
     const doublons = this.lignes.filter((l) => l.etat === "fait" && l.doublon).length;
     if (faits) annoncer(faits > 1 ? `${faits} fichiers dans ta Galerie : je les décris un par un.` : "C'est dans ta Galerie : je le décris.");
     else if (sons) annoncer(sons > 1 ? `${sons} sons dans ta Galerie, rangés dans « Sons ».` : "Ton son est dans ta Galerie, rangé dans « Sons ».");
