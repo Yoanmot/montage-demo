@@ -105,6 +105,7 @@ test("Romain : son site rattrape une configuration écrite avant (apercu_ressour
   // Compteur de visites de son site depuis le 08/12/2026 : clé de lecture dans sa racine (ressources.env).
   assert.equal(s.config.stats.visitesRessources?.url, `${SITE}/api/visites/`);
   assert.equal(s.config.stats.visitesRessources?.debut, "2026-12-08");
+  assert.equal(s.config.stats.visitesRessources?.publique, true, "lu sans clé : rien à poser sur son Mac");
   assert.equal(s.config.stats.visitesRessources?.cleFichier, path.join(path.dirname(m.home), "maison", ".montage-yoan", "ressources.env"));
   const e = (await requete("/api/etat")).json;
   assert.equal(e.config.ressources, true);

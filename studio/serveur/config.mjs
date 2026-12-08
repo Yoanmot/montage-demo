@@ -39,6 +39,8 @@ export function defautsDuClient(client) {
           ...(client.ressources.compteur_message_depuis ? { debut_message: client.ressources.compteur_message_depuis } : {}),
           cle_fichier: `${r}/ressources.env`,
           cle_variable: "VISITES_RESSOURCES_CLE",
+          // Compteur lisible sans clé (« compteur_public », Romain depuis le 08/12/2026) : rien à poser sur le Mac.
+          ...(client.ressources.compteur_public ? { publique: true } : {}),
         },
       },
     } : {}),
@@ -162,6 +164,7 @@ export function chargerConfig({ home = studioHome(), env = process.env } = {}) {
         debutMessage: /^\d{4}-\d{2}-\d{2}$/.test(brut.stats.visites_ressources.debut_message || "") ? brut.stats.visites_ressources.debut_message : null,
         cleFichier: brut.stats.visites_ressources.cle_fichier ? etendre(brut.stats.visites_ressources.cle_fichier, maison) : null,
         cleVariable: brut.stats.visites_ressources.cle_variable || null,
+        publique: brut.stats.visites_ressources.publique === true,
       } : null,
     },
     maison,

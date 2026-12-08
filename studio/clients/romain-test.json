@@ -27,7 +27,8 @@
     "site": "https://ressources.fitavecromain.com",
     "mot": "serveur",
     "compteur_depuis": "2026-12-08",
-    "compteur_message_depuis": "2026-12-08"
+    "compteur_message_depuis": "2026-12-08",
+    "compteur_public": true
   },
   "skill_carrousel": "carrousel",
   "reels_essai": true,

@@ -104,10 +104,10 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   assert.deepEqual(d.claude, { modele: "opus", modele_sous_agents: "opus" });
   // Ressources gratuites de Romain : son site, le mot posé par son serveur, et le compteur de visites depuis le 08/12/2026.
   assert.equal(d.apercu_ressources, "https://ressources.fitavecromain.com");
-  assert.deepEqual(r.ressources, { site: "https://ressources.fitavecromain.com", mot: "serveur", compteur_depuis: "2026-12-08", compteur_message_depuis: "2026-12-08" });
+  assert.deepEqual(r.ressources, { site: "https://ressources.fitavecromain.com", mot: "serveur", compteur_depuis: "2026-12-08", compteur_message_depuis: "2026-12-08", compteur_public: true });
   assert.deepEqual(d.stats, { visites_ressources: {
     url: "https://ressources.fitavecromain.com/api/visites/", debut: "2026-12-08", debut_message: "2026-12-08",
-    cle_fichier: "~/.montage-yoan/ressources.env", cle_variable: "VISITES_RESSOURCES_CLE",
+    cle_fichier: "~/.montage-yoan/ressources.env", cle_variable: "VISITES_RESSOURCES_CLE", publique: true,
   } });
   assert.equal(r.racine, "~/.montage-yoan");
   assert.equal(r.config_claude, null);

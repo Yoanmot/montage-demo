@@ -128,6 +128,10 @@ test("compteur des visites : réponse lue, clé en Bearer depuis le fichier, 401
       // La variable d'environnement passe avant le fichier.
       await assert.rejects(lireVisites(v, "2026-11-09", { env: { VISITES_RESSOURCES_CLE: "mauvaise" } }), (e) => e.code === "CLE");
       assert.deepEqual(await lireVisites({ ...v, cleFichier: path.join(m.racine, "absent.env") }, "2026-11-09", { env: {} }), { etat: "pas_mesure" });
+      // Compteur public (Romain, 08/12/2026) : sans clé, la lecture part quand même, sans en-tête d'autorisation.
+      const n = f.requetes.length;
+      await assert.rejects(lireVisites({ ...v, cleFichier: path.join(m.racine, "absent.env"), publique: true }, "2026-11-09", { env: {} }), (e) => e.code === "CLE");
+      assert.equal(f.requetes[n].auth, undefined);
       await assert.rejects(lireVisites({ ...v, url: "http://exemple.com/api/visites/" }, "2026-11-09", { env: {} }), (e) => e.code === "ADRESSE");
     } finally { f.fermer(); }
     const h = await fauxCompteur([503, { erreur: "stockage pas branché" }]);
@@ -212,7 +216,7 @@ test("visites : Romain compté depuis le 08/12 ; Yoan sans clé = pas encore mes
   // Compteur posé sur le site de Romain le 08/12/2026 (clé de lecture dans sa racine, comme chez Yoan).
   assert.deepEqual(defautsDuClient(romain).stats.visites_ressources, {
     url: "https://ressources.fitavecromain.com/api/visites/", debut: "2026-12-08", debut_message: "2026-12-08",
-    cle_fichier: "~/.montage-yoan/ressources.env", cle_variable: "VISITES_RESSOURCES_CLE",
+    cle_fichier: "~/.montage-yoan/ressources.env", cle_variable: "VISITES_RESSOURCES_CLE", publique: true,
   });
   const yoan = chargerClient({ id: "yoan" });
   assert.deepEqual(defautsDuClient(yoan).stats.visites_ressources, {

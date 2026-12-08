@@ -127,12 +127,13 @@ function cleVisites(v, env = process.env) {
 export async function lireVisites(v, depuis, { env = process.env, fetchFn = globalThis.fetch } = {}) {
   if (!/^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(v.url || "")) throw Object.assign(new Error("adresse du compteur refusée"), { code: "ADRESSE" });
   const cle = cleVisites(v, env);
-  if (!cle) return { etat: "pas_mesure" };
+  // Compteur public (site de Romain, 08/12/2026) : lu sans clé ; sinon, sans clé, rien n'est encore mesuré.
+  if (!cle && !v.publique) return { etat: "pas_mesure" };
   const u = new URL(v.url);
   u.searchParams.set("depuis", depuis);
   let r;
   try {
-    r = await fetchFn(u, { headers: { Authorization: `Bearer ${cle}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(20000) });
+    r = await fetchFn(u, { headers: { ...(cle ? { Authorization: `Bearer ${cle}` } : {}), Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(20000) });
   } catch (e) { throw Object.assign(new Error(`compteur injoignable : ${String(e.message || e).slice(0, 120)}`), { code: "RESEAU" }); }
   // 503 : le compteur répond mais ne compte pas encore (stockage pas branché) : pas encore mesuré, pas une panne.
   if (r.status === 503) return { etat: "pas_mesure" };
