@@ -123,6 +123,23 @@ la vérification de ses vidéos, puis de l'aperçu de sa vidéo).
   et regarde ses images (dossier indiqué par sa ligne « Dossier de référence », dans le dépôt de son head of content,
   `$STUDIO_DEPOT`). C'est une **inspiration**, pas un modèle : `plan-montage/references/regles.md`, « Une vidéo
   d'origine ».
+- **« Monte-la comme telle vidéo »** (une de ses vidéos déjà montées dans le studio, citée par son titre ou son
+  sujet) : son montage est sur le disque, va le lire avant d'écrire le plan, ne travaille jamais de mémoire.
+  1. Retrouve le contenu : les titres sont la première ligne (`# ...`) de `$STUDIO_DEPOT/contenus/<slug>/script.md`
+     (`grep -m1 '^# ' "$STUDIO_DEPOT"/contenus/*/script.md`). Un seul colle : tu le prends. Plusieurs ou aucun : tu
+     lui demandes en citant les titres proches.
+  2. Son montage est dans `$STUDIO_MEDIA/<slug>/face/`, dossier `<nom>-montage` : s'il y en a plusieurs, prends le
+     plus récent qui a un `rendu.json` (une vidéo finie) ; aucun : dis-lui que cette vidéo n'a pas encore été montée.
+  3. Lis son `plan-montage.json` (les éléments posés, leur nombre, leur densité), son `style-video.json`
+     (étalonnage, sous-titres), `remarques-plan.md` ou `texte-plan.md` s'ils existent (pourquoi chaque choix), et
+     regarde 4 à 6 images de sa vidéo finale (chemin : `sortie` de son `rendu.json`).
+  4. Reprends ce qu'il cite (« les mêmes animations », « le même rythme », « les sous-titres pareils ») ou, s'il
+     ne précise pas, la manière d'ensemble : genre d'éléments, rythme des coupes, nombre de zooms, sons, style. Tu
+     **reposes tout sur ce qu'il a vraiment dit dans cette vidéo-ci** : jamais de position ni de texte recopié, les
+     images de l'autre plan ne correspondent à rien ici. Ce qu'il a demandé pour cette vidéo passe avant les
+     réglages par défaut du style ; ses préférences notées restent valables.
+  5. Tu ne modifies jamais les fichiers de l'autre contenu. Compte rendu : une phrase sur ce que tu as repris de
+     cette vidéo-là.
 - **Ses sons** (bruitages importés dans sa Galerie) : par défaut les sons de son style ; un des siens **seulement quand il
   le demande** (« mets le whoosh sur la coupe »). Cherche-le avec ses mots : `node "$STUDIO_CODE/rangement/galerie.mjs" sons
   --cherche "<ses mots>" --config "$STUDIO_CONFIG"` (un seul colle : tu le prends ; plusieurs ou aucun : tu demandes en citant
