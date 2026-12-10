@@ -12,6 +12,9 @@ la traduit en couches du moteur de Romain, que les briques partagées posent ens
   yoan.py calques <dossier>   calques/<id>/ et calques.json (source « animations ») : hook, ouverture et hook secondaire,
                               faisceaux, pleins écrans, demi-écrans, gabarits de motion, mot derrière la tête, CTA, sur
                               mesure ; mesures de la tête par Apple Vision quand le geste en dépend
+  yoan.py zone    <dossier>   zone sûre d'Instagram : chaque texte de chaque calque (animations, sous-titres, sur mesure),
+                              image par image ; un texte dehors est une FAUTE ZONE (code 3). Lancé aussi par « calques »
+                              et par les sous-titres sur ce qu'ils écrivent
   yoan.py sons    <dossier>   sons.json : flash de chaque faisceau, CTA et ses lignes, effets du motion du plan, sons
                               propres au reel ; musique de l'ambiance du plan (piste préparée une fois, sous la voix)
   yoan.py cadre   <dossier> centrer [échelle] | <échelle> <x> <y> | retirer
@@ -587,26 +590,86 @@ class Calques:
             if not cible: echec(3, f"PLAN_REFUSÉ son « {e['son']} » à {e['de']:.2f} s : hors de toute animation")
             cible["sons_suggeres"].append(s)
 
-    def ecrire(self):
+    def ecrire_pages(self, ids=None):
+        """Écrit les pages des calques (pilote) et leurs fichiers (calque.json, décalage, suivi du dézoom, sur mesure) ;
+        ids : seulement ces calques (réécrits après un bornage dans la zone sûre)."""
         d = self.w / "calques"; d.mkdir(exist_ok=True)
-        L = [c for c in self.L if c["parts"] is not None]
-        lf = self.w / "animations-yoan" / "calques-pilote.json"; lf.parent.mkdir(exist_ok=True)
+        L = [c for c in self.L if c["parts"] is not None and (ids is None or Path(c["dossier"]).name in ids)]
+        lf = self.w / "animations-yoan" / ("calques-pilote.json" if ids is None else "calques-pilote-zone.json"); lf.parent.mkdir(exist_ok=True)
         ecrit(lf, L)
-        r = subprocess.run(["node", str(PILOTE), str(lf)], capture_output=True, text=True)
-        if r.returncode != 0: echec(5, f"CALQUES_RATÉS : {r.stderr[-2500:]}")
+        if L:
+            r = subprocess.run(["node", str(PILOTE), str(lf)], capture_output=True, text=True)
+            if r.returncode != 0: echec(5, f"CALQUES_RATÉS : {r.stderr[-2500:]}")
+            for a in P.avis_pilote(r.stdout): dire(f"AVERTISSEMENT zone sûre, {a}")
         for f in self.fiches:
+            if ids is not None and f["id"] not in ids: continue
             dc = self.w / f["dossier"]
             if f.get("_sur_mesure"):
-                src = Path(f.pop("_sur_mesure"))
+                src = Path(f["_sur_mesure"])
                 if src.resolve() != dc.resolve():
                     shutil.rmtree(dc, ignore_errors=True); shutil.copytree(src, dc)
             if "_decalage" in f:
-                (dc / "decalage.json").write_text(json.dumps(f.pop("_decalage")))
-            suivi = f.pop("_suivi", None)
-            if suivi is not None: suivre_ouverture(self.w, dc, suivi["dy"])
+                (dc / "decalage.json").write_text(json.dumps(f["_decalage"]))
+            if f.get("_suivi") is not None: suivre_ouverture(self.w, dc, f["_suivi"]["dy"])
             f["ecrit_le"] = __import__("datetime").date.today().isoformat()
-            fiche = dict(f, attendus=[], a_fournir=[], params=None)
+            fiche = dict({k: v for k, v in f.items() if not k.startswith("_")}, attendus=[], a_fournir=[], params=None)
             (dc / "calque.json").write_text(json.dumps(fiche, ensure_ascii=False, indent=1) + "\n")
+
+    def borner(self):
+        """Zone sûre d'Instagram (style.json « zoneSure », celle de Romain) : le titre du hook (et son ouverture) et le mot
+        derrière la tête dépendent de sa tête et de leurs lettres ; leur encre est mesurée dans le navigateur (zone.mjs) puis
+        ramenée dedans : corps réduit s'ils sont trop larges, titre déplacé (haut ou bas), mot recentré ou réduit par le
+        haut (sa base reste derrière les cheveux). Chaque changement est dit (AVERTISSEMENT). 16:9 : rien."""
+        Z = STYLE.get("zoneSure")
+        cibles = [f["id"] for f in self.fiches if f["id"] == "hook-titre" or (f["id"].startswith("md") and f["id"][2:].isdigit())]
+        if not Z or not cibles: return
+        lmax, hmax = Z["x1"] - Z["x0"] - 2, Z["y1"] - Z["y0"] - 2
+        bilan = {}   # ident -> {quoi, taille: (avant, après), dy, dx}
+        for _ in range(4):
+            try: r = P.zone(self.w, cibles)
+            except P.PlanFaux as e: echec(5, str(e))
+            refaire = []
+            for ident in cibles:
+                b = (r.get("boites") or {}).get(ident)
+                if not b: continue
+                x0, y0, x1, y1 = b
+                c = next(c for c in self.L if Path(c["dossier"]).name == ident)
+                f = next(f for f in self.fiches if f["id"] == ident)
+                hook = ident == "hook-titre"
+                pts = [p for p in c["parts"] if p["k"] in (("hookTitre", "hookOuverture") if hook else ("motDerriere",))]
+                t = pts[0].get("taille") or (STYLE["hook"]["titre"]["taille"] if hook else STYLE["motDerriere"]["taille"])
+                B = bilan.setdefault(ident, dict(quoi="le titre du hook" if hook else f"le mot derrière la tête « {pts[0]['mot']} »",
+                                                 t0=t, t=t, dy=0, dx=0, pourquoi=set()))
+                if x1 - x0 > lmax or y1 - y0 > hmax:
+                    B["t"] = math.floor(t * min(lmax / (x1 - x0), hmax / (y1 - y0)) * 100) / 100
+                    for p in pts: p["taille"] = B["t"]
+                    B["pourquoi"].add("trop large"); refaire.append(ident); continue
+                if hook:
+                    dy = math.ceil(Z["y0"] - y0) if y0 < Z["y0"] else -math.ceil(y1 - Z["y1"]) if y1 > Z["y1"] else 0
+                    if dy:
+                        f["_suivi"]["dy"] = round(f["_suivi"]["dy"] + dy, 1); B["dy"] += dy; refaire.append(ident)
+                    continue
+                p = pts[0]
+                dx = math.ceil(Z["x0"] - x0) if x0 < Z["x0"] else -math.ceil(x1 - Z["x1"]) if x1 > Z["x1"] else 0
+                if dx:
+                    p["xCentre"] = round(p["xCentre"] + dx, 1); B["dx"] += dx; refaire.append(ident)
+                if y0 < Z["y0"]:   # trop haut : plus petit, la base reste derrière ses cheveux
+                    B["t"] = p["taille"] = math.floor(t * (y1 - Z["y0"] - 1) / (y1 - y0) * 100) / 100
+                    B["pourquoi"].add("sa tête est haute")
+                    if ident not in refaire: refaire.append(ident)
+            if not refaire: break
+            self.ecrire_pages(refaire)
+        for B in bilan.values():
+            ce = []
+            if B["t"] != B["t0"]: ce.append(f"corps réduit à {B['t']:g} px au lieu de {B['t0']:g} ({', '.join(sorted(B['pourquoi']))})")
+            if B["dy"]: ce.append(f"{'descendu' if B['dy'] > 0 else 'remonté'} de {abs(B['dy'])} px")
+            if B["dx"]: ce.append(f"décalé de {B['dx']:+d} px")
+            if ce: dire(f"AVERTISSEMENT zone sûre : {B['quoi']} {', '.join(ce)}, pour rester dans la zone sûre d'Instagram ; regarde l'aperçu")
+
+    def ecrire(self):
+        self.ecrire_pages()
+        self.borner()
+        d = self.w / "calques"
         # calques.json : nos entrées (source « animations ») remplacent les anciennes, celles des autres briques restent
         cj = self.w / "calques.json"
         ex = lit(cj, {"calques": []})
@@ -681,10 +744,33 @@ def cmd_calques(w):
     C = Calques(w, res, tl)
     C.construire()
     miens = C.ecrire()
+    fautes = controle_zone(w, [c["id"] for c in miens])
     for c in miens:
         dire(f"   {c['id']:<16} {c['couche']:<8} ordre {c['ordre']:>3}  images {c['debut']}-{c['debut'] + c['images'] - 1}"
              f"{' (visage poussé)' if (c.get('plan') or {}).get('decalage_y') else ''}{' (caméra floutée)' if (c.get('plan') or {}).get('flou') else ''}{', %d son(s)' % len(c['sons_suggeres']) if c['sons_suggeres'] else ''}")
+    if fautes:
+        echec(3, f"PLAN_REFUSÉ {fautes} texte(s) hors de la zone sûre d'Instagram (FAUTE ZONE ci-dessus) : corrige leur place ou leur taille "
+                 "dans le plan (ou l'animation sur mesure), puis relance")
     dire(f"PRÊT calques.json : {len(miens)} calque(s) d'animation ; lance maintenant les sous-titres (sous-titres-yoan)")
+
+
+def controle_zone(w, ids=None):
+    """Contrôle de la zone sûre d'Instagram sur ces calques (zone.mjs) : dit chaque texte dehors (FAUTE ZONE) ; rend leur
+    nombre. 16:9 : rien n'est contrôlé."""
+    try:
+        r = P.zone(w, ids)
+    except P.PlanFaux as e:
+        echec(5, str(e))
+    for ph in r.get("phrases", []): dire(f"FAUTE ZONE {ph}")
+    return len(r.get("fautes", []))
+
+
+def cmd_zone(w):
+    """Tous les calques du dossier (animations, sous-titres, sur mesure) contre la zone sûre d'Instagram, image par image."""
+    n = controle_zone(w)
+    if n: echec(3, f"ZONE_REFUSÉE {n} texte(s) hors de la zone sûre d'Instagram (FAUTE ZONE ci-dessus)")
+    dire("PRÊT zone sûre : tous les textes sont dans la zone sûre d'Instagram" if STYLE.get("zoneSure")
+         else "PRÊT zone sûre : vidéo 16:9, non contrôlée (le format a sa propre règle)")
 
 
 # ------------------------------------------------------------------------------------------------ sons et musique
@@ -860,13 +946,13 @@ def main():
             i = a.index("--ecran"); ecran = Path(a[i + 1]).expanduser() if i + 1 < len(a) else None
             if ecran is None or not ecran.is_file(): echec(2, f"ECRAN_INTROUVABLE : {ecran}")
         return cmd_simple(w, ecran)
-    if len(sys.argv) < 3 or sys.argv[1] not in ("texte", "valider", "zooms", "calques", "sons"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("texte", "valider", "zooms", "calques", "sons", "zone"):
         echec(2, __doc__)
     w = P.dossier_de(sys.argv[2])
     if not (w / "words.cut.json").exists(): echec(2, f"DOSSIER_INCONNU : {w} (couper-silences d'abord)")
     try:
         regler_style(w)   # réglages de CETTE vidéo ; 1920 x 1080 en YouTube (format.json)
-        {"texte": cmd_texte, "valider": cmd_valider, "zooms": cmd_zooms, "calques": cmd_calques, "sons": cmd_sons}[sys.argv[1]](w)
+        {"texte": cmd_texte, "valider": cmd_valider, "zooms": cmd_zooms, "calques": cmd_calques, "sons": cmd_sons, "zone": cmd_zone}[sys.argv[1]](w)
     except P.PlanFaux as e:
         echec(3, str(e))
     except VT.Faute as e:

@@ -4,7 +4,7 @@
 // ligne puis glissent de ligne en ligne (0,22 s, power2.inOut) ; la puce de la ligne active passe au doré avec halo, les
 // lignes déjà dites restent, plus discrètes. Pas de panneau autour : chaque ligne est une bande de verre sombre (verre sur
 // caméra, filet crème 1,5 px, rayon du champ), posée sur le buste, sous le menton, loin des sous-titres. Muet par défaut.
-import { S, f3, ent, sortie, crochetsCss, crochetsHtml, crochetsEntree, crochetsVers, esc, RGB_D } from '../commun.mjs';
+import { S, f3, ent, sortie, crochetsCss, crochetsHtml, crochetsEntree, crochetsVers, esc, RGB_D, STYLE } from '../commun.mjs';
 
 // o = {
 //   x = 296, y = 1190            coin haut gauche de la première ligne (image 1080 x 1920)
@@ -16,7 +16,10 @@ import { S, f3, ent, sortie, crochetsCss, crochetsHtml, crochetsEntree, crochets
 //   sortie                       disparition vers un flou (sinon coupée par le calque, ou par un faisceau)
 // }
 export function listeTorse(p, o) {
-  const x = o.x ?? 296, y = o.y ?? 1190, w = o.w ?? 600, h = o.h ?? 84, pas = o.pas ?? 100, taille = o.taille ?? 40, mono = o.police === 'jetbrains';
+  const x = o.x ?? 296, w = o.w ?? 600, h = o.h ?? 84, pas = o.pas ?? 100, taille = o.taille ?? 40, mono = o.police === 'jetbrains';
+  // zone sûre d'Instagram (style.json « zoneSure ») : la dernière ligne finit au plus à y 1479 ; la liste remonte sinon
+  const Z = STYLE.zoneSure, y0 = o.y ?? 1190, yMax = Z ? Z.y1 - ((o.items.length - 1) * pas + h) : Infinity;
+  const y = Math.min(y0, Math.floor(yMax)), avis = y < y0 ? [`liste sur le torse remontée à y ${y} (au lieu de ${y0}) pour rester dans la zone sûre d'Instagram`] : [];
   const actif = o.actif ?? o.items.map((it, i) => ({ t: it.t + 0.04, i }));
   const boite = (i) => ({ x: x - 12, y: y + i * pas - 12, w: w + 24, h: h + 24 });
   const css = `
@@ -40,5 +43,5 @@ ${crochetsCss(`${p}cr`)}`;
     }
   });
   if (o.sortie !== undefined) js += sortie(o.items.map((_, i) => `#${p}r${i}`).join(', ') + `, #${p}c`, o.sortie);
-  return { css, html, js, boites: o.items.map((_, i) => boite(i)) };
+  return { css, html, js, boites: o.items.map((_, i) => boite(i)), avis };
 }

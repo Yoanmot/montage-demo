@@ -57,6 +57,8 @@ un `grep` ciblé dans `references/exemple-demo.json` pour voir ses paramètres �
    son du CTA sont déduits. Musique : `hiphop` par défaut. **Ses sons à lui** (sa Galerie : bruitages, musiques) :
    seulement s'il les demande, jamais de toi-même ; posés par le chemin des sons propres au reel (règles, section 8).
 7. **Écris `<nom>-montage/plan-montage.json`** (format.md), sous-titres en mode `auto` (sans `dores` ni `forts`, sauf demande).
+   Toute position en params tient dans la **zone sûre de Romain** (catalogue, « Zone sûre » : texte dans x 91 à 990, y 237
+   à 1479) ; un texte dehors fait refuser les calques (`FAUTE ZONE`).
 8. **Relis ton plan** avant de valider, en monteur : deux enrichissements du même type d'affilée ? deux pleins écrans à
    moins de 10 s ? deux animations qui se ressemblent ? deux zooms rapprochés, ou un dézoom collé à un plan filmé ? un
    flash sur une coupe qui ne change pas de plan ? un trou de plus de 6 s sans rien sur un montage complet ? Corrige.

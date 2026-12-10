@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encre, boiteCrochets } from '../../briques/encre/encre.mjs';
-import { STYLE, C, F, f3, rgbs, RGB_D, halo, POLICES, fichierStyle } from './style.mjs';
+import { STYLE, C, F, f3, rgbs, RGB_D, halo, POLICES, fichierStyle, ZS, topDansZone } from './style.mjs';
 import { fondC, faisceauJs, faisceaux, FAISCEAU, resserreJs, groupes, sousTitres, esc } from './commun.mjs';
 
 export { groupes, sousTitres, faisceaux, faisceauJs, FAISCEAU, fondC };
@@ -235,7 +235,7 @@ export function hookTitre(p, o) {
   const T = HK.titre, E = STYLE.entrees.hook;
   const css = `
 .${p}l{position:absolute;left:0;width:${W}px;text-align:center;white-space:pre;
-  font-family:'${fam(T.police)}';font-weight:400;font-size:${T.taille}px;line-height:1;color:${C.blanc};
+  font-family:'${fam(T.police)}';font-weight:400;font-size:${o.taille ?? T.taille}px;line-height:1;color:${C.blanc};
   text-shadow:${T.ombre};}
 .${p}w{display:inline-block;opacity:0;}
 .${p}k{color:${C.dore};text-shadow:${halo()};}`;
@@ -279,7 +279,7 @@ export function hookOuverture(p, o) {
   const css = `
 .${p}og{position:absolute;left:0;top:0;width:${W}px;opacity:0;}
 .${p}ol{position:absolute;left:0;width:${W}px;text-align:center;white-space:pre;
-  font-family:'${fam(O.police)}';font-weight:400;font-size:${T.taille}px;line-height:1;color:${C.blanc};
+  font-family:'${fam(O.police)}';font-weight:400;font-size:${o.taille ?? T.taille}px;line-height:1;color:${C.blanc};
   text-shadow:${T.ombre};}
 .${p}ow{display:inline-block;opacity:0;}
 .${p}ok{color:${C.dore};text-shadow:${halo()};}`;
@@ -312,9 +312,13 @@ export function hookOuverture(p, o) {
 export function texteInstagram(p, o = {}) {
   const I = { ...HK.secondaire.instagram, ...o };
   const n = o.lignes.length, hBloc = n * I.interligne;
-  const top = o.haut ?? Math.round(I.centreY - hBloc / 2);
-  const x = (o.x ?? W / 2) - I.largeur / 2;
   const [pt, px, pb] = I.padding;
+  const avis = [];
+  // zone sûre d'Instagram : le bloc (surlignage compris) tient entre y 237 et 1479, et sa largeur dans x 91 à 990
+  const top = Math.round(topDansZone(o.haut ?? Math.round(I.centreY - hBloc / 2), hBloc, 'texte natif', avis, [pt, pb]));
+  if (ZS && I.largeur > ZS.x1 - ZS.x0 + 2) { I.largeur = ZS.x1 - ZS.x0; avis.push(`texte natif : largeur ramenée à ${I.largeur} px (zone sûre)`); }
+  let x = (o.x ?? W / 2) - I.largeur / 2;
+  if (ZS) { const xb = Math.max(ZS.x0 - 1, Math.min(ZS.x1 + 1 - I.largeur, x)); if (Math.abs(xb - x) > 0.5) { avis.push(`texte natif : décalé de ${Math.round(xb - x)} px pour rester dans la zone sûre`); x = xb; } }
   const repli = I.repli && POLICES[I.repli] ? `,'${POLICES[I.repli].family}'` : '';
   const css = `
 #${p}ig{position:absolute;left:${x}px;width:${I.largeur}px;top:${top}px;text-align:center;font-family:${I.famille}${repli},sans-serif;
@@ -322,7 +326,7 @@ export function texteInstagram(p, o = {}) {
   color:${I.couleur};text-transform:none;z-index:${HK.secondaire.z};}
 #${p}ig span{background:${I.fond};padding:${pt}px ${px}px ${pb}px;border-radius:${I.rayon}px;-webkit-box-decoration-break:clone;box-decoration-break:clone;}`;
   const html = `  <div id="${p}ig" data-natif>${o.lignes.map((l) => `<span>${esc(l)}</span>`).join('<br>')}</div>\n`;
-  return { css, html, js: '', hauteur: hBloc, top };
+  return { css, html, js: '', hauteur: hBloc, top, avis };
 }
 
 export function hookSecondaire(p, o) {
@@ -336,8 +340,11 @@ export function hookSecondaire(p, o) {
     return b;
   }
   const glow = s.glow.map(([r, a]) => `0 0 ${r}px rgba(${RGB_D},${a})`).join(',') + `,inset 0 0 ${s.glowInterieur[0]}px rgba(${RGB_D},${s.glowInterieur[1]})`;
+  // zone sûre : le rectangle (centré sur centreY) tient entre y 237 et 1479
+  const avis = [], hR = o.lignes.length * s.taille * s.interligne + 2 * s.padY + 2 * s.bord;
+  const centreY = topDansZone(s.centreY - hR / 2, hR, 'hook secondaire', avis) + hR / 2;
   const css = `
-#${p}sq{position:absolute;left:0;top:${s.centreY}px;width:${W}px;height:0;display:flex;justify-content:center;align-items:center;z-index:${s.z};}
+#${p}sq{position:absolute;left:0;top:${centreY}px;width:${W}px;height:0;display:flex;justify-content:center;align-items:center;z-index:${s.z};}
 #${p}sb{position:relative;flex:none;max-width:${s.largeurMax}px;box-sizing:border-box;padding:${s.padY}px ${s.padX}px;border-radius:${s.rayon}px;
   background:${s.fond};border:${s.bord}px solid ${v === 'allume' ? s.allume.bordRepos : 'transparent'};opacity:0;}
 #${p}sg{position:absolute;left:${-s.bord}px;top:${-s.bord}px;right:${-s.bord}px;bottom:${-s.bord}px;border-radius:${s.rayon}px;
@@ -355,7 +362,7 @@ export function hookSecondaire(p, o) {
     js += `tl.to('#${p}sb', { borderColor: 'rgba(${RGB_D},0)', duration: ${s.allume.duree}, ease: '${s.allume.courbe}' }, ${f3(ta)});\n`;
   }
   if (o.fin != null) js += `tl.set('#${p}sq', { opacity: 0 }, ${f3(o.fin - 0.001)});\n`;
-  return { css, html, js };
+  return { css, html, js, avis };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -369,7 +376,7 @@ export function motDerriere(p, o) {
   // margeHaut (16:9, clé youtube.motDerriere) : sans place au-dessus de sa tête (cheveux près du haut du cadre), le mot se
   // pose à margeHaut px du bord haut, assez large pour déborder de sa tête des deux côtés (3 demi-largeurs de visage,
   // Anton ~0,55 em par lettre), entre tailleMin et tailleMax ; sans margeHaut (vertical) : la taille du style, toujours
-  let taille = MD.taille;
+  let taille = o.taille ?? MD.taille;   // o.taille : corps réduit par yoan.py pour tenir dans la zone sûre (mesuré)
   let top = Math.round(capBas - MD.capitale * taille - MD.hautCapitale * taille);
   if (MD.margeHaut != null && top < MD.margeHaut) {
     const n = Math.max(1, [...o.mot].length), dl = o.demiLargeur ?? W * 0.1;
@@ -498,7 +505,13 @@ function boiteEncre(mot, taille, ls, gx = 90, bw = 900) {
 const GLY = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'briques', 'encre', 'satoshi-glyphes.json'), 'utf8'));
 export const largeurMot = (mot, taille, ls) => [...mot].reduce((a, c) => a + GLY.chars[c].adv * taille / GLY.upm + ls * taille, 0);
 export function cta(p, o) {
-  const fondU = o.support === 'fond', taille = CT.mot.taille;
+  const fondU = o.support === 'fond', avis = [];
+  // zone sûre : le mot tient dans la largeur x 91 à 990 (taille réduite sinon)
+  let taille = CT.mot.taille;
+  if (ZS) {
+    const larg = largeurMot(o.mot, taille, CT.mot.interlettrage), lmax = ZS.x1 - ZS.x0;
+    if (larg > lmax) { taille = Math.floor(taille * lmax / larg); avis.push(`CTA : le mot « ${o.mot} » passe à ${taille} px (au lieu de ${CT.mot.taille}) pour tenir dans la zone sûre d'Instagram`); }
+  }
   // 16:9 (clé youtube.cta, camera.cote) : le bloc se centre sur sa tête (xCentre), et se pose à côté d'elle quand il ne
   // tient pas au-dessus ; sans camera.cote (vertical) : le bloc de 900 px centré dans le cadre, toujours au-dessus
   const CC = fondU ? null : CT.camera.cote;
@@ -521,6 +534,11 @@ export function cta(p, o) {
     const sous = B.bas + CT.marge.y + CT.basSous + CT.bas.taille;   // du haut du mot au bas de la ligne du bas
     motTop = Math.round(CC.centreY * H - (CT.consigneAuDessus + sous) / 2 + CT.consigneAuDessus);
     motTop = Math.max(CC.margeHaut + CT.consigneAuDessus, Math.min(CC.basMax - sous, motTop));
+  }
+  if (ZS) {   // zone sûre : de la consigne (au-dessus) à la ligne du bas, le bloc tient entre y 237 et 1479
+    const haut = motTop - CT.consigneAuDessus, h = B.bas + CT.marge.y + CT.basSous + CT.bas.taille + CT.consigneAuDessus;
+    const hb = topDansZone(haut, h, 'CTA', avis);
+    if (hb !== haut) { motTop = Math.round(hb + CT.consigneAuDessus); if (!fondU) avis.push('CTA descendu dans la zone sûre : il peut toucher le haut de sa tête, regarde l\'aperçu'); }
   }
   const ex0 = B.gauche, ex1 = B.droite, ey0 = motTop + B.haut, ey1 = motTop + B.bas;
   const cx0 = ex0 - CT.marge.x, cx1 = ex1 + CT.marge.x, cy0 = ey0 - CT.marge.y, cy1 = ey1 + CT.marge.y;
@@ -566,7 +584,7 @@ export function cta(p, o) {
   js += ent(`#${p}motw`, o.tMot) + ent(`#${p}consigne`, o.tConsigne) + ent(`#${p}bas`, o.tBas);
   const html = `  <div id="${p}fs">${f ? f.html : ''}${deco}<div class="${p}ct" id="${p}consigne">${o.consigne}</div><div class="${p}ct" id="${p}motw"><span id="${p}mot">${o.mot}</span></div>`
     + `<div class="${p}ct" id="${p}bas">${o.bas}</div></div>\n`;
-  return { css, html, js, motTop, encre: B, instants: { mot: o.tMot, lignes }, flashs: fondU ? [o.T] : [], ...(cote ? { cote } : {}) };
+  return { css, html, js, motTop, encre: B, instants: { mot: o.tMot, lignes }, flashs: fondU ? [o.T] : [], ...(cote ? { cote } : {}), avis };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

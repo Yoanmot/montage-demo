@@ -11,7 +11,7 @@ import { boiteCrochets, encre } from '../../briques/encre/encre.mjs';
 const GLYPHES = JSON.parse(fs.readFileSync(process.env.ENCRE_GLYPHES || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'briques', 'encre', 'satoshi-glyphes.json'), 'utf8'));
 // largeur d'un mot en Satoshi Black (avance des glyphes + interlettrage après chaque lettre, comme Chrome)
 export const largeurSatoshi = (mot, taille, ls = 0) => [...mot].reduce((a, c) => a + GLYPHES.chars[c].adv * taille / GLYPHES.upm + ls * taille, 0);
-import { STYLE, C, F, f3, rgbs, RGB_D, halo, haloTrait, page, POLICES, GRAIN } from './style.mjs';
+import { STYLE, C, F, f3, rgbs, RGB_D, halo, haloTrait, page, POLICES, GRAIN, topDansZone } from './style.mjs';
 
 export { f3, rgbs, RGB_D, halo, haloTrait, page, POLICES, GRAIN, STYLE };
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -231,10 +231,21 @@ export function sousTitres(gs, p = 's', o = {}) {
 .stcoin{position:absolute;left:0;top:0;right:0;bottom:0;}`;
   let html = '', js = '';
   const esp = STS.espace * ST.taille;
+  // zone sûre d'Instagram : chaque groupe tient entre y 237 et 1479 (hauteur demandée par le plan comprise) ; un groupe
+  // ramené est dit une fois par hauteur demandée (avis rendus au pilote)
+  const ramenes = new Map();
+  const borne = (top, h, g) => {
+    const b = topDansZone(top, h, 'x', []);
+    if (Math.abs(b - top) > 0.5) {
+      const cle = `${Math.round(top)}>${Math.round(b)}`, r = ramenes.get(cle) ?? { de: Math.round(top), a: Math.round(b), n: 0, ex: g.mots.filter(([x]) => x !== '|').map(([x]) => x).join(' ') };
+      r.n++; ramenes.set(cle, r);
+    }
+    return b;
+  };
   gs.forEach((g, gi) => {
     const id = `${p}g${gi}`;
     if (g.accent === 'fort') { const f = sousTitresFort(g, id); css += f.css; html += f.html; js += f.js; return; }
-    if (g.titre) { const f = sousTitresTitre(g, id, E); css += f.css; html += f.html; js += f.js; return; }
+    if (g.titre) { const f = sousTitresTitre(g, id, E, borne); css += f.css; html += f.html; js += f.js; return; }
     // expression dorée : les mots de l'expression dans une enveloppe, les crochets autour de l'enveloppe entière
     const ex = g.expression && avecCrochets ? g.mots.filter((m) => m[4] !== undefined && m[3] !== false) : [];
     let exHtml = null;
@@ -250,7 +261,9 @@ export function sousTitres(gs, p = 's', o = {}) {
       exHtml = `<span class="stcr" id="${id}cr">` + ['tl', 'tr', 'bl', 'bd'].map((c) => `<span class="stcoin" id="${id}cr-${c}"><i class="${c} h"></i><i class="${c} v"></i></span>`).join('') + '</span>';
     }
     // hauteur d'un passage (élément sous_titres_hauteur du plan, 2026-12-06) : le groupe se pose ailleurs, même dessin
-    html += `  <div class="grp" id="${id}"${g.top != null ? ` style="top:${g.top}px;bottom:auto"` : ''}>` + g.mots.map(([w0, , k, cr, xi, xn], wi) => {
+    const top0 = g.top ?? (STS.bas != null ? null : ST.top);
+    const topB = top0 == null ? null : borne(top0, (g.mots.filter(([x]) => x === '|').length + 1) * ST.taille * ST.lh, g);
+    html += `  <div class="grp" id="${id}"${g.top != null || (topB != null && topB !== top0) ? ` style="top:${topB}px;bottom:auto"` : ''}>` + g.mots.map(([w0, , k, cr, xi, xn], wi) => {
       if (w0 === '|') return `<span class="saut" id="${id}m${wi}"></span>`;
       if (exHtml && xi !== undefined && cr !== false) {
         const sp = `<span class="m k" id="${id}m${wi}">${xi === xn - 1 ? w0.replace(/[.,;:!?]+$/, '') : w0}</span>`;
@@ -288,7 +301,8 @@ export function sousTitres(gs, p = 's', o = {}) {
     });
     js += `tl.set('#${id}', { opacity: 0 }, ${f3(g.end)});\n`;
   });
-  return { css, html, js, polices: gs.some((g) => g.titre) ? [STS.titre.police] : [] };
+  const avis = [...ramenes.values()].map((r) => `sous-titres demandés à y ${r.de} : posés à y ${r.a} pour rester dans la zone sûre d'Instagram (${r.n} groupe${r.n > 1 ? 's' : ''}, dont « ${r.ex} »)`);
+  return { css, html, js, polices: gs.some((g) => g.titre) ? [STS.titre.police] : [], avis };
 }
 
 // Mot en police de titre + emoji (retours de Yoan du 2026-12-06, validé sur « Les coachs qui postent le plus avec
@@ -297,12 +311,16 @@ export function sousTitres(gs, p = 's', o = {}) {
 // police de titre (Anton dorée avec halo) sur sa voix, l'emoji saute juste après. C'est un groupe de sous-titres : il
 // s'arrête net quand le suivant arrive, jamais deux lignes l'une sur l'autre.
 const TI = STS.titre;
-function sousTitresTitre(g, id, E) {
+function sousTitresTitre(g, id, E, borne = (t) => t) {
   const ms = g.mots.filter(([w]) => w !== '|'), n = g.titre.split(/\s+/).length;
   const petits = ms.slice(0, ms.length - n), titre = ms.slice(ms.length - n);
   const txt = titre.map(([w]) => w).join(' ').replace(/[.,;:!?…]+$/, '');
   const taille = Math.min(TI.tailleMax, Math.floor(TI.largeur / (txt.length * TI.chasse + TI.marge)));
-  const top = g.top ?? ST.top, tE = Math.round(taille * TI.emoji);
+  const tE = Math.round(taille * TI.emoji);
+  // hauteur du bloc (zone sûre) : ligne des petits mots, écart, ligne du titre (1,05 x la taille ; l'encre du titre et de
+  // l'emoji y tient, mesuré dans le navigateur sur ses vidéos du 09/12)
+  const hBloc = (petits.length ? Math.round(ST.taille * TI.petit) * 1.1 : 0) + TI.dessous + 1.05 * Math.max(taille, tE);
+  const top = g.top == null && STS.bas != null ? null : borne(g.top ?? ST.top, hBloc, g);
   // 16:9 (sousTitres.bas, clé youtube) : posé par le bas comme les autres groupes, sauf hauteur demandée par le plan
   const place = g.top == null && STS.bas != null ? `bottom:${STS.bas}px` : `top:${top}px`;
   const css = `

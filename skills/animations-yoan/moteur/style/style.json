@@ -6,6 +6,14 @@
   "hauteur": 1920,
   "ips": 30
  },
+ "zoneSure": {
+  "_source": "2026-12-10, décision de Yoan (« chez Romain je ne touche rien ; chez moi, la safe zone comme pour lui ») après des retours sur des textes passés derrière l'interface d'Instagram : la zone de Romain telle quelle (ZONE_SURE de animations/bibliotheque/commun.mjs, mêmes valeurs, mêmes exceptions). Tout texte posé par le monteur tient dans x 91 à 990, y 237 à 1479 ; à droite, sous y 997, la colonne des boutons d'Instagram : rien au-delà de x 990. Les positions calculées sont bornées (taille réduite ou texte déplacé, dit dans un AVERTISSEMENT) ; executeur/zone.mjs contrôle chaque image des calques (FAUTE ZONE). 9:16 seulement : youtube.zoneSure est nulle (le 16:9 a sa propre règle)",
+  "x0": 91,
+  "x1": 990,
+  "y0": 237,
+  "y1": 1479,
+  "boutons": { "x0": 990, "y0": 997 }
+ },
  "couleurs": {
   "dore": "#F2B544",
   "blanc": "#F2EEE6",
@@ -925,6 +933,7 @@
  "youtube": {
   "_source": "2026-12-04 : la DA de Yoan déclinée pour une vidéo YouTube horizontale (1920 x 1080), appliquée par-dessus le style quand le dossier de montage a format.json (format.py youtube, brique rendu). Mêmes polices, couleurs, sons et étalonnage ; ce qui change : le cadre, les sous-titres en bas (plus petits, lus sur un ordinateur), les zooms plus doux, le plein écran et le faisceau mis au cadre 16:9. 2026-12-07 (« ce n'est pas parce que je fais un format en vertical que je ne peux pas le faire en format YouTube ; on ne met aucune limitation ») : tous les gestes du vertical existent aussi en 16:9, mis au cadre au lieu d'être refusés : hook et mot derrière la tête (la tête mesurée sur l'image, tailles et bornes ci-dessous), CTA au-dessus de la tête (à côté d'elle quand la place manque au-dessus), demi-écran en panneau sur une moitié gauche ou droite (lui poussé de l'autre côté), gabarits de motion composés dans leur scène 9:16 mise à l'échelle et centrée, téléphone, écran partagé (son écran plein cadre, sa caméra en vignette dans un coin).",
   "format": { "largeur": 1920, "hauteur": 1080, "ips": 30 },
+  "zoneSure": null,
   "sousTitres": {
    "_source": "en bas, centrés, dans la zone sûre (96 px du bord bas : au-dessus de la barre de lecture de YouTube) ; 56 px sur 1080 de haut, lisible sur un ordinateur sans couvrir le visage ; une ligne de 4 mots tient toujours (ligneMax 1380 dans un bloc de 1400)",
    "taille": 56,

@@ -114,6 +114,27 @@ AF = ST["accentFort"]
 LARGEUR_FORT = AF["largeurMax"] - 2 * AF["plus"]["marge"]["x"]   # 840 px à 104 px (les « + » de chaque côté)
 
 
+# ------------------------------------------------------------------------------------------------ zone sûre d'Instagram
+ZONE_MJS = EXE / "zone.mjs"
+
+
+def zone(w, ids=None):
+    """Contrôle la zone sûre d'Instagram (style.json « zoneSure », celle de Romain) sur les calques de <w> (ids, ou tous) :
+    moteur/executeur/zone.mjs joue chaque calque image par image dans le Chrome du rendu et mesure l'encre de chaque mot.
+    Rend { controle, calques, fautes, phrases, boites } ; lève PlanFaux si le contrôle ne peut pas tourner."""
+    import subprocess
+    r = subprocess.run(["node", str(ZONE_MJS), str(w), *(ids or [])], capture_output=True, text=True)
+    ligne = next((l for l in r.stdout.splitlines() if l.startswith("ZONE_JSON ")), None)
+    if r.returncode not in (0, 3) or not ligne:
+        raise PlanFaux(f"ZONE_NON_CONTROLEE : {(r.stdout + r.stderr).strip()[-600:]}")
+    return json.loads(ligne[len("ZONE_JSON "):])
+
+
+def avis_pilote(sortie):
+    """Les avis du pilote des calques (texte ramené dans la zone sûre : taille réduite ou déplacé), à dire tels quels."""
+    return [l[5:] for l in sortie.splitlines() if l.startswith("AVIS ")]
+
+
 # ------------------------------------------------------------------------------------------------ style de la vidéo
 def style_video(w):
     """Le style de CETTE vidéo (<w>/style-video.json, clé « style ») appliqué au style de Yoan (moteur/executeur/style.py),

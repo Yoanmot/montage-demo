@@ -20,6 +20,8 @@ STUDIO_CLIENT=yoan python3 "<dossier de ce skill>/scripts/sous-titres.py" prepar
 Quelques secondes. Lit le plan (`plan-montage.json`, éléments `sous_titres`) et écrit un calque par passage sous-titré
 (`calques/st00`, `st01`... : entre deux moments sans sous-titres) dans `calques.json`, source « sous-titres », ordre 100
 (au-dessus de tout). Sortie : `PRÊT sous-titres : N passage(s), G groupes, D doré(s), F accent(s) fort(s)`.
+Zone sûre d'Instagram (celle de Romain, y 237 à 1479) : un groupe demandé plus bas (`sous_titres_hauteur`) ou plus haut
+est ramené dedans (`AVERTISSEMENT zone sûre`), puis chaque calque est contrôlé image par image (`FAUTE ZONE`, code 3).
 
 ## Le style par défaut (`animations-yoan/moteur/style/style.json`, clé `sousTitres`, depuis le 2026-11-30)
 Ses mots : « une police classique, Inter extra bold, en minuscule, c'est très bien » (redemandé sur ses trois vidéos

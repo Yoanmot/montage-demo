@@ -30,6 +30,17 @@ export const fichierStyle = (rel) => {
 export const GSAP = path.resolve(HERE, '..', '..', '..', '..', 'animations', 'bibliotheque', 'vendor', 'gsap.min.js');
 
 export const F = STYLE.format;
+// Zone sûre d'Instagram (style.json « zoneSure », la zone de Romain ; nulle en 16:9) : un bloc de texte de hauteur h posé à
+// « top » est ramené dedans (rend le top borné) ; avis reçoit la phrase à dire quand il a bougé. Sans zone : top tel quel.
+export const ZS = STYLE.zoneSure ?? null;
+export function topDansZone(top, h, quoi, avis, marges = [0, 0]) {
+  if (!ZS) return top;
+  const [mh, mb] = marges;
+  const bas = Math.floor(ZS.y1 - mb - h), haut = Math.ceil(ZS.y0 + mh);   // px entiers : le texte reste net
+  const borne = top > bas ? Math.max(haut, bas) : top < haut ? haut : top;
+  if (Math.abs(borne - top) > 0.5 && avis) avis.push(`${quoi} : posé à y ${Math.round(borne)} au lieu de ${Math.round(top)} pour rester dans la zone sûre d'Instagram (y ${ZS.y0} à ${ZS.y1})`);
+  return borne;
+}
 export const C = STYLE.couleurs;
 export const f3 = (x) => (+x).toFixed(3);
 export const rgbs = (h) => { const n = parseInt(h.slice(1), 16); return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`; };

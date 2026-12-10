@@ -57,6 +57,11 @@ Toutes les commandes : `STUDIO_CLIENT=yoan`, dossier = `<nom>-montage`, `Y` = `s
    | `tel<i>` | devant, 45 (40 en plein écran) | plan filmé dans un téléphone (caméra floutée par le calque) |
    | `cta<i>` | devant, 60 | CTA au-dessus de la tête (cheveux mesurés sur toute sa durée) ou sur fond |
    | `fx<i>` | devant, 90 | faisceau (la seule transition flash) |
+   **Zone sûre d'Instagram** (celle de Romain, `zoneSure` du style : texte dans x 91 à 990, y 237 à 1479) : hook,
+   texte natif, CTA et mot derrière la tête y sont ramenés seuls (`AVERTISSEMENT zone sûre`, regarde l'aperçu) ; puis
+   chaque calque est contrôlé image par image (`moteur/executeur/zone.mjs`) : un texte dehors refuse (`FAUTE ZONE`,
+   code 3, avec l'élément, les images et l'encre) : corrige ses params ou le sur mesure. `yoan.py zone <dossier>` refait
+   le contrôle sur tout le dossier avant l'aperçu. 16:9 : non contrôlé (sa propre règle).
 4. **Sous-titres** : skill `sous-titres-yoan` (après les calques).
 5. **Sons et musique** : `python3 "$Y" sons <dossier>` écrit `sons.json` : flash sur chaque faisceau, son du CTA à
    l'entrée du mot et ses lignes 11 dB plus bas, chaque `son` du plan à son niveau du style (whoosh 21, clic et pop 18,
@@ -191,6 +196,7 @@ phrase que la clé des sons n'est pas posée dans le studio, et prends un son de
 - `MESURE_IMPOSSIBLE` : personne n'est vu à l'image d'un mot derrière la tête ou du CTA : déplace le geste.
 - `CALQUES_RATÉS` : un paramètre de gabarit illisible (lis son README) ou une erreur dans un sur mesure.
 - `SUR_MESURE_A_ECRIRE` : l'animation sur mesure n'est pas encore écrite.
+- `FAUTE ZONE` : un texte sort de la zone sûre d'Instagram (calque, texte, images, encre) : rentre-le (params, sur mesure).
 
 ## Dépendances
 Python 3 (numpy, scipy, Pillow, pyobjc Vision), Node 20+, ffmpeg 7+, la bibliothèque du style `yoan` du skill

@@ -6,9 +6,10 @@
 // Un calque : { dossier, duree, polices, grain, fondPage?, parts: [part...] }. Une part :
 //   { k: 'sousTitres', mots: [{w,t,fin}], specs: [[texte, doré, {crochets}]], coupures: [t...], crochets }
 //   { k: 'faisceaux', T: [t...] }            { k: 'pleinMots', lignes, T1, T2, variante }
-//   { k: 'demi', t0, t1, contenu: gab, bascule, sortie }   { k: 'hookTitre', lignes }   { k: 'hookOuverture', groupes }
+//   { k: 'demi', t0, t1, contenu: gab, bascule, sortie }   { k: 'hookTitre', lignes, taille? }   { k: 'hookOuverture', groupes, taille? }
 //   { k: 'hookSecondaire', lignes, t, fin, variante, tAllume }
-//   { k: 'motDerriere', mot, t, hautCheveux, xCentre }     { k: 'broll', duree, instants }
+//   { k: 'motDerriere', mot, t, hautCheveux, xCentre, taille? }   { k: 'broll', duree, instants }
+// (taille : corps réduit par yoan.py pour tenir dans la zone sûre d'Instagram, mesuré dans le navigateur)
 //   { k: 'cta', ...options de cta() }                      { k: 'gabarit', gab, plein?: { T1, T2 } }
 //   { k: 'telephone', clip, support: 'camera'|'plein', T1?, T2? }
 // gab = { gabarit: 'liste-cascade', params: {...} } ; un objet { gabarit, params } dans les params devient une part.
@@ -59,11 +60,11 @@ function part(x, D) {
     case 'pleinMots': return pleinEcranMots('p', { lignes: x.lignes, T1: x.T1, T2: x.T2, variante: x.variante });
     case 'demi': return demiEcran('d', { t0: x.t0, t1: x.t1, contenu: gabarit(x.contenu), bascule: x.bascule ?? undefined, sortie: x.sortie,
       ...(x.cote ? { cote: x.cote } : {}) });
-    case 'hookTitre': return hookTitre('h', { lignes: x.lignes });
-    case 'hookOuverture': return hookOuverture('o', { groupes: x.groupes });
+    case 'hookTitre': return hookTitre('h', { lignes: x.lignes, ...(x.taille ? { taille: x.taille } : {}) });
+    case 'hookOuverture': return hookOuverture('o', { groupes: x.groupes, ...(x.taille ? { taille: x.taille } : {}) });
     case 'hookSecondaire': return hookSecondaire('e', { lignes: x.lignes, t: x.t, fin: x.fin, variante: x.variante, tAllume: x.tAllume });
     case 'motDerriere': return motDerriere('g', { mot: x.mot, t: x.t, hautCheveux: x.hautCheveux, xCentre: x.xCentre,
-      ...(x.demiLargeur ? { demiLargeur: x.demiLargeur } : {}) });
+      ...(x.demiLargeur ? { demiLargeur: x.demiLargeur } : {}), ...(x.taille ? { taille: x.taille } : {}) });
     case 'broll': {
       const [a, v, tr] = x.instants, ten = x.tenue;
       const vis = visuelDossier('b', { anciens: a, finAnciens: a + ten, vocaux: v, finVocaux: v + ten, transcription: tr, finTranscription: tr + ten });
@@ -86,6 +87,8 @@ const L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 for (const c of L) {
   n = 0;
   const parts = c.parts.map((x) => part(x, c.duree));
+  // texte ramené dans la zone sûre d'Instagram (taille réduite ou déplacé) : dit au script qui a demandé le calque
+  for (const pt of parts) for (const a of pt.avis ?? []) console.log(`AVIS ${path.basename(c.dossier)} : ${a}`);
   // polices qu'une part demande en plus (mot en police de titre dans les sous-titres)
   c.polices = [...new Set([...c.polices, ...parts.flatMap((p) => p.polices ?? [])])];
   const fondPage = c.fondPage ?? parts.find((p) => p.fondPage)?.fondPage ?? 'transparent';

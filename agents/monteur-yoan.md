@@ -392,6 +392,9 @@ ordre :
    derrière la tête, CTA, sur mesure ; mesures de la tête faites seules).
 4. **Sous-titres** : `python3 "$SK/sous-titres-yoan/scripts/sous-titres.py" preparer "<nom>-montage"`. À relancer
    après tout changement du plan ou des animations.
+   **Zone sûre d'Instagram** (celle de Romain : tout texte dans x 91 à 990, y 237 à 1479) : `calques` et les sous-titres
+   ramènent dedans ce qu'ils calculent et contrôlent chaque image ; un `FAUTE ZONE` = un texte derrière l'interface
+   d'Instagram, corrige le plan ou le sur mesure. Avant l'aperçu : `python3 "$Y" zone "<nom>-montage"` doit finir par `PRÊT`.
 5. **Plans filmés en plus** (`b-roll`), s'il y en a : posés sur leurs phrases, calés sur les coupes.
 6. **Sons et musique** : `python3 "$Y" sons "<nom>-montage"` (un son par événement visuel du plan, flash sur chaque
    faisceau, CTA et ses lignes, musique de l'ambiance du plan sous la voix). Ses sons validés passent d'abord : sons iOS

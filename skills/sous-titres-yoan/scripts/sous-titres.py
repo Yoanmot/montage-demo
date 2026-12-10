@@ -12,7 +12,9 @@ disparaît net ; sur demande, mot ou expression dorée, crochets, accent fort). 
 
 Les entrées vont dans calques.json avec la source « sous-titres », ordre 100 (au-dessus de tout, contrat du monteur de
 Romain), `masques` vide (aucun calque de ce monteur ne porte sa propre ligne de sous-titre). À relancer après tout
-changement des animations ou du plan.
+changement des animations ou du plan. Zone sûre d'Instagram (style.json « zoneSure », celle de Romain) : un groupe demandé
+plus haut ou plus bas est ramené dedans (AVERTISSEMENT), puis chaque calque écrit est contrôlé image par image
+(FAUTE ZONE, code 3).
 Sortie : PRÊT ... ; codes : 2 fichier manquant, 3 plan refusé, 5 échec de l'écriture.
 """
 import json, shutil, subprocess, sys
@@ -182,6 +184,7 @@ def preparer(w):
     if L:
         rr = subprocess.run(["node", str(PILOTE), str(lf)], capture_output=True, text=True)
         if rr.returncode != 0: echec(5, f"SOUS-TITRES_RATÉS : {rr.stderr[-2500:]}")
+        for a in P.avis_pilote(rr.stdout): dire(f"AVERTISSEMENT zone sûre, {a}")
     for f in fiches:
         (w / f["dossier"] / "calque.json").write_text(json.dumps(dict(f, ecrit_le=date.today().isoformat()), ensure_ascii=False, indent=1) + "\n")
     autres = [c for c in ex.get("calques", []) if c.get("source") != "sous-titres"]
@@ -192,6 +195,15 @@ def preparer(w):
         dire(f"   {f['id']} images {f['debut']}-{f['debut'] + f['images'] - 1} : {f['groupes']} groupes"
              + (f", dorés {', '.join(f['dores'])}" if f["dores"] else "") + (f", accent fort {', '.join(f['accents_forts'])}" if f["accents_forts"] else ""))
     if sv: dire(f"   style de cette vidéo : {', '.join(sorted(sv.get('sousTitres', {}).keys()) or sorted(sv.keys()))}")
+    # zone sûre d'Instagram (celle de Romain) : chaque groupe, image par image, dans le navigateur du rendu
+    if fiches:
+        try:
+            z = P.zone(w, [f["id"] for f in fiches])
+        except P.PlanFaux as e:
+            echec(5, str(e))
+        for ph in z.get("phrases", []): dire(f"FAUTE ZONE {ph}")
+        if z.get("fautes"):
+            echec(3, f"PLAN_REFUSÉ {len(z['fautes'])} texte(s) des sous-titres hors de la zone sûre d'Instagram (FAUTE ZONE ci-dessus)")
     dire(f"PRÊT sous-titres : {len(fiches)} passage(s), {ng} groupes, {nd} doré(s), {na} accent(s) fort(s)")
 
 

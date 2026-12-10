@@ -76,9 +76,9 @@ Explicite (`groupes`) seulement pour une coupure de ligne précise : chaque mot 
 voix, dans l'ordre, sans en sauter.
 
 ## Positions dans les params (zone sûre et repères, en px de 1080 x 1920)
-x 91 à 990 à partir de y 237 ; à droite sous y 997 pas au-delà de x 899 ; en bas à gauche sous y 1479 pas avant x 366 ;
-rien sous y 1650. Sous-titres : y 330 à ~410 sur une ligne, ~490 sur deux (depuis le 2026-12-06). Tête au repos : cheveux vers y 620, menton vers y 1130 ; poitrine
-y 1190 à 1480. Plein écran : contenu de y 560 à ~1500. **Demi-écran** : le fond descend sur la moitié haute (jusqu'à
+Zone sûre de Romain (catalogue, « Zone sûre ») : tout texte dans x 91 à 990, y 237 à 1479, rien au-delà de x 990 ;
+contrôlée image par image (`FAUTE ZONE`). Sous-titres : y 330 à ~410 sur une ligne, ~490 sur deux (depuis le 2026-12-06). Tête au repos : cheveux vers y 620, menton vers y 1130 ; poitrine
+y 1190 à 1480. Plein écran : contenu de y 560 à 1479. **Demi-écran** : le fond descend sur la moitié haute (jusqu'à
 y 1080) et pousse le visage vers le bas ; son contenu va de y 500 à ~1000 (jamais plus haut : les sous-titres sont en
 haut), et il entre après la descente (0,7 s après `de`).
 

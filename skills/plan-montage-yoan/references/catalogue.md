@@ -68,6 +68,11 @@ musique à lui (`{"fichier": ...}`, sa Galerie, sur demande). Ses bruitages à l
 
 ## Zone sûre (pour les positions en params)
 
-x 91 à 990 à partir de y 237 ; à droite sous y 997 pas au-delà de x 899 ; en bas à gauche sous y 1479 pas avant
-x 366 ; rien sous y 1650. Sous-titres : haut du bloc à y 330 (depuis le 2026-12-06), ~y 410 sur une ligne, ~y 490 sur deux. Tête au repos : cheveux vers
-y 620, menton vers y 1130 ; poitrine vers y 1190 à 1480. Plein écran : contenu de y 560 à ~1500.
+La zone de Romain, telle quelle (Yoan, 2026-12-10, après des textes passés derrière l'interface d'Instagram ; style.json
+`zoneSure`) : **tout texte dans x 91 à 990, y 237 à 1479** ; à droite, sous y 997, la colonne des boutons d'Instagram :
+rien au-delà de x 990. Aucune tolérance plus bas (plus de « x 366 » ni de « y 1650 »). Le moteur ramène dedans ce qu'il
+calcule (hook, sous-titres et `sous_titres_hauteur`, texte natif, CTA, mot derrière la tête) et le dit ; le reste (params
+des gabarits, sur mesure) est contrôlé image par image : un texte dehors refuse les calques (`FAUTE ZONE`, avec l'élément,
+les images et l'encre). 16:9 : sa propre règle, non concernée. Sous-titres : haut du bloc à y 330 (depuis le 2026-12-06),
+~y 410 sur une ligne, ~y 490 sur deux ; sur le buste, `top` 1400 au plus pour une ligne (1320 pour deux). Tête au repos :
+cheveux vers y 620, menton vers y 1130 ; poitrine vers y 1190 à 1480. Plein écran : contenu de y 560 à 1479.
