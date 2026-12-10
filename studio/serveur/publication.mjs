@@ -6,6 +6,7 @@ import * as chg from "../publication/changements.mjs";
 import { construireCartes } from "./lecture.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { motParLeStudio, motParLeServeur } from "./ressources.mjs";
+import { SonsInstagram, choixSonActif, ErreurSon } from "../publication/sons-instagram.mjs";
 
 const STATUT_HTTP = { RESSOURCES_ABSENTES: 404, RIEN_A_POSER: 400, RIEN_A_REESSAYER: 400, PAS_DE_POST: 409, REFUS: 409, ARRET: 409, REESSAI_IMPOSSIBLE: 409, RIEN_A_PUBLIER: 409, DATE_ILLISIBLE: 400, RECAP_INCONNU: 409, RECAP_EXPIRE: 409, RECAP_DEJA_UTILISE: 409 };
 
@@ -118,10 +119,12 @@ export class Publication {
   // quands : { <slug>: "maintenant" | "AAAA-MM-JJ HH:MM" } choisis après la préparation (lot 10).
   // plateformes : { <slug>: ["instagram", "tiktok"] } cochées au clic (lot 13) ; tiktok : { <slug>: { commentaires,
   // duo, collage, consentement } }, les réglages et l'accord donnés par ce clic.
-  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}) {
+  // sons : { <slug>: { id, son_volume, voix_volume, titre } }, le son d'Instagram choisi au clic (client « choix_son »).
+  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}) {
     await this.pousser();
     try {
-      const r = await this.file.suivre("publication", {}, () => pub.confirmer(recapId, configBrute(this.config), { textes, quands, plateformes, tiktok }));
+      const r = await this.file.suivre("publication", {}, () => pub.confirmer(recapId, configBrute(this.config), { textes, quands, plateformes, tiktok,
+        sons: choixSonActif(this.config) ? sons : {} }));
       await this.tirer();
       this.journal("publication", { recap_id: recapId, simulation: Boolean(r.simulation), n: r.resultats?.length || 0,
         plateformes: (r.resultats || []).map((x) => `${x.slug}:${(x.plateformes_choisies || []).join("+") || "aucune"}:${x.statut}`) });
@@ -174,6 +177,21 @@ export class Publication {
       return { ...r, changements };
     } catch (e) {
       if (e instanceof pub.ErreurPublication) throw new ErreurStudio(e.code, e.message, e.code === "PAS_PROGRAMME" ? 409 : 400);
+      throw traduireErreur(e);
+    }
+  }
+
+  // Les sons d'Instagram (studio de Yoan, 10/12/2026) : lectures seulement (tendances, recherche, un son, son extrait).
+  // Null chez un client sans le réglage : les routes répondent « introuvable ».
+  sons() {
+    if (!choixSonActif(this.config)) return null;
+    this.sonsInstagram ||= new SonsInstagram({ config: configBrute(this.config), home: this.config.home, journal: this.journal });
+    return this.sonsInstagram;
+  }
+
+  async sonsAppel(f) {
+    try { return await f(); } catch (e) {
+      if (e instanceof ErreurSon) throw new ErreurStudio(e.code, e.message, e.statut);
       throw traduireErreur(e);
     }
   }

@@ -21,11 +21,17 @@
 // grisé avec sa raison s'il n'est pas relié ; la ressource gratuite grisée sans Instagram ; bouton inactif tant
 // qu'un contenu n'a pas de case ; en bas, où part chaque contenu et la phrase d'accord de TikTok (le clic la vaut).
 
+// Son d'Instagram (e.son présent : client qui l'a activé, reels seulement ; 10/12/2026) : dans le bloc Instagram, une
+// section « Son » : aucun son par défaut ; « Ajouter un son » ouvre les sons tendances (avec une recherche) ou un lien
+// collé ; une fois choisi, deux volumes et un aperçu qui lit la vidéo montée avec le son mélangé, comme sur Instagram.
+// Le choix ne revérifie rien : il part au clic (« sons »), le serveur relit le son juste avant.
+
 import { el, icone, annoncer, quandLisible, pluriel } from "./outils.js";
 import { motAbsent } from "./mot-absent.js";
 import { apercuPost } from "./carrousel-vue.js";
 import { pastillesBientot } from "./bientot.js";
 import { MODES_JOURS, appliquerLot, heureHabituelle, resumeLot, quandCourt } from "./calendrier.js";
+import { idDuLien, VOLUMES_DEFAUT, volume, duree, phraseDuree, brancherMelange } from "./son-instagram.js";
 
 const VERDICTS = {
   OK: { cls: "ok", texte: "Prêt à partir" },
@@ -38,6 +44,8 @@ const VERDICTS = {
 const retouchesDe = new WeakMap();
 // Le quand choisi pour chaque post (conteneur -> Map slug -> "maintenant" | "AAAA-MM-JJ HH:MM"), gardé aux revérifications.
 const quandsDe = new WeakMap();
+// Le son choisi pour chaque reel (conteneur -> Map slug -> { id, titre, artiste, compte, duree_ms, son_volume, voix_volume }).
+const sonsDe = new WeakMap();
 
 // opts.quands : Map slug -> quand proposé au départ ; opts.fermer : refermer la préparation sans rien envoyer.
 // opts.panneau (page « Poster » en calendrier, 04/12/2026) : le même récapitulatif, rangé pour le panneau de droite :
@@ -107,10 +115,13 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
     choix.set(e.slug, c);
   }
   const plats = (e) => ["instagram", "tiktok"].filter((p) => choix.get(e.slug)?.[p]);
+  // Le son qui partira avec ce reel : choisi, et Instagram coché.
+  const sonSur = (e) => (e.son?.propose && choix.get(e.slug)?.instagram ? ctx.sons.get(e.slug) || null : null);
   const modifs = new Map();
   const choixRessource = new Map(); // slug -> slug de ressource choisi (ou "" pour aucune), s'il a changé
   const choixEssai = new Map(); // slug -> "MANUAL" | "SS_PERFORMANCE" | null, s'il a changé
   const retires = new Set();
+  if (!sonsDe.has(conteneur)) sonsDe.set(conteneur, new Map());
   if (!retouchesDe.has(conteneur)) retouchesDe.set(conteneur, new Map());
   const retouches = retouchesDe.get(conteneur); // slug -> { legende?, legende_tiktok?, message?, bouton?, ressource? }
   const erreurs = new Map(); // "slug:champ" -> phrase
@@ -124,7 +135,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
     reponsesModifiables: Boolean(studio.config?.reponses_modifiables),
     // Les plateformes « bientôt » du client (05/12/2026, Romain : LinkedIn) : montrées grisées, jamais choisies ni envoyées.
     config: studio.config || {},
-    panneau, setQuand: new Map(), setPlat: new Map(), majTete: new Map(), lotQuands: new Map(), choixRessource };
+    panneau, setQuand: new Map(), setPlat: new Map(), majTete: new Map(), lotQuands: new Map(), choixRessource, sons: sonsDe.get(conteneur) };
   if (panneau) {
     // La page peut poser un quand de l'extérieur (un « nouveau » glissé sur un autre jour de la grille).
     panneau.poser = (slug, q) => ctx.setQuand.get(slug)?.(q);
@@ -171,7 +182,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       : `${pluriel(n, "publication", "publications")}. Rien ne part tant que tu n'as pas cliqué.`;
     // Le récapitulatif dit clairement où chaque contenu part.
     ouListe.replaceChildren(...restants.map((e) => el("li", {}, el("strong", {}, e.titre), " : ",
-      plats(e).length ? el("span", {}, `${ou(plats(e))}, ${quands.get(e.slug) === "maintenant" ? "tout de suite" : quandLisible(quands.get(e.slug))}`)
+      plats(e).length ? el("span", {}, `${ou(plats(e))}, ${quands.get(e.slug) === "maintenant" ? "tout de suite" : quandLisible(quands.get(e.slug))}${sonSur(e) ? `, avec le son « ${sonSur(e).titre} » sur Instagram` : ""}`)
         : el("span", { class: "rp-ou-vide" }, "pas encore choisi"))));
     ouListe.hidden = !restants.length;
     accord.hidden = !restants.some((e) => plats(e).includes("tiktok"));
@@ -218,8 +229,15 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       }
       const choisis = {};
       for (const e of restants) choisis[e.slug] = quands.get(e.slug);
-      const r = await studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok);
-      retouchesDe.delete(conteneur); quandsDe.delete(conteneur); choixDe.delete(conteneur);
+      // Le son de chaque reel où Instagram est coché : son identifiant, ses deux volumes, son titre (pour la phrase).
+      const sons = {};
+      for (const e of restants) {
+        const x = sonSur(e);
+        if (x) sons[e.slug] = { id: x.id, son_volume: x.son_volume, voix_volume: x.voix_volume, titre: x.titre };
+      }
+      ctx.arreterApercus?.();
+      const r = await studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok, sons);
+      retouchesDe.delete(conteneur); quandsDe.delete(conteneur); choixDe.delete(conteneur); sonsDe.delete(conteneur);
       resultats(studio, conteneur, r.resultats || [], els.map((e) => ({ ...e, quand: choisis[e.slug] || e.quand })), fermer);
       apres?.();
     } catch (e) { annoncer(e.message, "erreur"); majPied(); }
@@ -347,6 +365,7 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
     el("dl", { class: "recap-champs" },
       el("dt", {}, "Légende"), el("dd", {}, legende),
       ...(e.reel_essai ? champEssai(e, choixEssai, auChangement) : []),
+      ...(e.son?.propose ? champSon(e, ctx) : []),
       ...(Array.isArray(ressources) ? [] : e.mot_serveur ? champMotServeur(e, ctx)
         : [el("dt", {}, "Mot en commentaire"), el("dd", {}, e.mot ? el("strong", { class: "mot-com" }, e.mot) : el("span", { class: "doux" }, "Aucun : pas de message automatique"))])));
   if (tk.possible) blocTk.append(el("p", { class: "rp-bloc-titre" }, `TikTok${tk.nom ? ` (@${tk.nom})` : ""}`), messagesTiktok, champsTiktok(e, tk, c, ctx));
@@ -418,6 +437,7 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
       el("span", { class: "pc-mono" }, quandCourt(q)),
       el("span", {}, p.length ? ou(p) : "où il part : pas encore choisi"),
       mot ? el("span", {}, "mot ", el("strong", { class: "mot-com" }, mot)) : Array.isArray(ressources) ? el("span", {}, "sans ressource") : null,
+      e.son?.propose && c.instagram && ctx.sons.get(e.slug) ? el("span", {}, `son « ${ctx.sons.get(e.slug).titre} »`) : null,
       change ? el("span", { class: "pc-change" }, "changé ici") : null,
     ].filter(Boolean));
   });
@@ -600,6 +620,224 @@ function champEssai(e, choixEssai, auChangement) {
     el("label", { class: "recap-essai-case", for: id }, coche, el("span", {}, "Reel d'essai")),
     passage,
     el("p", { class: "recap-essai-note doux", id: `${id}-note` }, "Instagram doit avoir ouvert cette fonction sur ton compte. Sinon, il la refuse et rien ne part."))];
+}
+
+// ---------- Son d'Instagram (10/12/2026) ----------
+
+// Les sons tendances, lus une fois pour toute la page (dix minutes) : chaque reel ouvre la même liste.
+let tendances = null;
+function lireTendances(api) {
+  if (!tendances || Date.now() - tendances.le > 600e3) tendances = { le: Date.now(), p: api.sons("") };
+  tendances.p.catch(() => { tendances = null; });
+  return tendances.p;
+}
+// Un seul lecteur d'extrait pour toute la page : écouter un son arrête le précédent.
+let lecteurExtrait = null;
+let boutonExtrait = null;
+function ecouterExtrait(api, son, bouton) {
+  lecteurExtrait ||= new Audio();
+  const meme = boutonExtrait === bouton && !lecteurExtrait.paused;
+  lecteurExtrait.pause();
+  if (boutonExtrait) majBoutonExtrait(boutonExtrait, false);
+  if (meme) { boutonExtrait = null; return; }
+  boutonExtrait = bouton;
+  lecteurExtrait.src = api.extraitSon(son.id);
+  lecteurExtrait.onended = () => majBoutonExtrait(bouton, false);
+  lecteurExtrait.onerror = () => { majBoutonExtrait(bouton, false); annoncer("Je n'arrive pas à faire écouter ce son pour l'instant : réessaie dans un moment.", "erreur"); };
+  majBoutonExtrait(bouton, true);
+  lecteurExtrait.play().catch(() => majBoutonExtrait(bouton, false));
+}
+function majBoutonExtrait(b, enCours) {
+  b.innerHTML = icone(enCours ? "pause" : "lecture");
+  b.setAttribute("aria-pressed", String(enCours));
+}
+// L'extrait décodé pour le mélange de l'aperçu, gardé pour la page (un par son).
+const tampons = new Map();
+function tamponDe(api, actx, id) {
+  if (!tampons.has(id)) {
+    const p = fetch(api.extraitSon(id), { credentials: "same-origin" }).then(async (r) => {
+      if (!r.ok) throw new Error("extrait");
+      return actx.decodeAudioData(await r.arrayBuffer());
+    });
+    p.catch(() => tampons.delete(id));
+    tampons.set(id, p);
+  }
+  return tampons.get(id);
+}
+const quiEst = (x) => x.artiste || (x.compte ? `@${x.compte}` : null);
+
+let numeroSon = 0;
+function champSon(e, ctx) {
+  const id = `rson-${++numeroSon}`;
+  const etat = el("div", { class: "rson-etat" });
+  const choisir = el("div", { class: "rson-choisir", hidden: true });
+  const reglages = el("div", { class: "rson-reglages", hidden: true });
+  const erreur = el("p", { class: "recap-champ-erreur rson-erreur", role: "alert", hidden: true });
+  const dire = (t) => { erreur.textContent = t || ""; erreur.hidden = !t; };
+  const ajouter = el("button", { class: "bouton bouton-petit", type: "button", "aria-expanded": "false", "aria-controls": `${id}-choisir` }, "Ajouter un son");
+  choisir.id = `${id}-choisir`;
+  let melange = null;
+  let actx = null;
+  let voixNode = null;
+
+  // --- choisir : sons tendances (avec recherche) ou lien collé
+  const ongletT = el("button", { class: "rson-onglet", type: "button", role: "tab", "aria-selected": "true", id: `${id}-t` }, "Sons tendances");
+  const ongletL = el("button", { class: "rson-onglet", type: "button", role: "tab", "aria-selected": "false", id: `${id}-l` }, "Coller un lien");
+  const recherche = el("input", { type: "search", class: "champ rson-recherche", placeholder: "Chercher un titre, un artiste", "aria-label": "Chercher un son" });
+  const chercher = el("button", { class: "bouton bouton-petit", type: "submit" }, "Chercher");
+  const liste = el("ul", { class: "rson-liste", "aria-label": "Sons" });
+  const listeNote = el("p", { class: "doux rson-note", "aria-live": "polite" });
+  const panT = el("div", { class: "rson-panneau", role: "tabpanel", "aria-labelledby": ongletT.id },
+    el("form", { class: "rson-cherche" }, recherche, chercher), listeNote, liste);
+  const lien = el("input", { type: "url", class: "champ rson-lien", placeholder: "https://www.instagram.com/reels/audio/...", "aria-label": "Lien du son Instagram" });
+  const verifier = el("button", { class: "bouton bouton-petit", type: "submit" }, "Vérifier");
+  const lienNote = el("p", { class: "doux rson-note" }, "Sur Instagram, ouvre le son (sous un reel, touche son nom), puis « Copier le lien ».");
+  const panL = el("div", { class: "rson-panneau", role: "tabpanel", "aria-labelledby": ongletL.id, hidden: true },
+    el("form", { class: "rson-cherche" }, lien, verifier), lienNote);
+  choisir.append(el("div", { class: "rson-onglets", role: "tablist", "aria-label": "D'où vient le son" }, ongletT, ongletL), panT, panL);
+
+  const montrerListe = (sons, note) => {
+    listeNote.textContent = note;
+    liste.replaceChildren(...sons.map((x) => {
+      const ecoute = el("button", { class: "bouton bouton-petit rson-ecoute", type: "button", "aria-pressed": "false", "aria-label": `Écouter « ${x.titre} »`, html: icone("lecture") });
+      ecoute.addEventListener("click", () => ecouterExtrait(ctx.api, x, ecoute));
+      const prendre = el("button", { class: "bouton bouton-petit", type: "button" }, "Choisir");
+      prendre.addEventListener("click", () => poser(x));
+      return el("li", { class: "rson-item" },
+        x.pochette ? el("img", { class: "rson-pochette", src: x.pochette, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : null,
+        el("span", { class: "rson-textes" }, el("span", { class: "rson-titre" }, x.titre),
+          el("span", { class: "rson-qui doux" }, [quiEst(x), duree(x.duree_ms)].filter(Boolean).join(" · "))),
+        ecoute, prendre);
+    }));
+  };
+  const charger = async (q) => {
+    dire(""); listeNote.textContent = q ? "Je cherche…" : "Je lis les sons tendances…"; liste.replaceChildren();
+    try {
+      const r = q ? await ctx.api.sons(q) : await lireTendances(ctx.api);
+      montrerListe(r.sons || [], (r.sons || []).length ? (q ? `${pluriel(r.sons.length, "son trouvé", "sons trouvés")} pour « ${q} ».` : "Les sons qui montent sur Instagram en ce moment.")
+        : q ? `Aucun son pour « ${q} ». Essaie un autre mot, ou colle le lien du son.` : "Instagram ne donne aucun son tendance pour l'instant : cherche un titre, ou colle un lien.");
+    } catch (err) { listeNote.textContent = ""; dire(err.message); }
+  };
+  panT.querySelector("form").addEventListener("submit", (ev) => { ev.preventDefault(); charger(recherche.value.trim()); });
+  panL.querySelector("form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    dire("");
+    const i = idDuLien(lien.value);
+    if (!i) { dire("Je ne reconnais pas ce lien : colle le lien d'un son Instagram (il contient « /reels/audio/ »)."); return; }
+    verifier.disabled = true; verifier.textContent = "Je vérifie";
+    try { const r = await ctx.api.son(i); poser(r.son); lien.value = ""; }
+    catch (err) { dire(err.message); }
+    finally { verifier.disabled = false; verifier.textContent = "Vérifier"; }
+  });
+  const onglet = (lienOuvert) => {
+    ongletT.setAttribute("aria-selected", String(!lienOuvert)); ongletL.setAttribute("aria-selected", String(lienOuvert));
+    panT.hidden = lienOuvert; panL.hidden = !lienOuvert; dire("");
+    (lienOuvert ? lien : recherche).focus();
+  };
+  ongletT.addEventListener("click", () => onglet(false));
+  ongletL.addEventListener("click", () => onglet(true));
+  ajouter.addEventListener("click", () => {
+    const o = choisir.hidden;
+    choisir.hidden = !o; ajouter.setAttribute("aria-expanded", String(o));
+    ajouter.textContent = o ? "Fermer" : ctx.sons.get(e.slug) ? "Changer de son" : "Ajouter un son";
+    if (o && !liste.children.length && !panT.hidden) charger("");
+  });
+
+  // --- volumes et aperçu
+  const curseur = (nom, cle) => {
+    const i = el("input", { type: "range", min: "0", max: "100", step: "1", class: "rson-curseur", id: `${id}-${cle}`, "aria-describedby": `${id}-${cle}-v` });
+    const v = el("output", { class: "rson-valeur", id: `${id}-${cle}-v`, for: i.id });
+    i.addEventListener("input", () => {
+      const x = ctx.sons.get(e.slug);
+      if (!x) return;
+      x[cle] = volume(i.value, x[cle]);
+      v.textContent = String(x[cle]);
+      melange?.regler(x.son_volume, x.voix_volume);
+    });
+    return { i, v, ligne: el("label", { class: "rson-volume", for: i.id }, el("span", {}, nom), v, i) };
+  };
+  const vSon = curseur("Son en fond", "son_volume");
+  const vVoix = curseur("Ta voix", "voix_volume");
+  const video = e.video_url ? el("video", { class: "rson-video", src: e.video_url, preload: "metadata", playsinline: true, width: "96", height: "170" }) : null;
+  const ecouter = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("lecture")}<span>Écouter avec le son</span>` });
+  const temps = el("span", { class: "rson-temps doux", "aria-live": "off" });
+  const longueur = el("p", { class: "rson-longueur", role: "status" });
+  const titreChoisi = el("p", { class: "rson-choisi" });
+  const retirer = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Retirer le son");
+  const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  const arreter = () => {
+    melange?.arreter(); melange = null;
+    if (video && !video.paused) video.pause();
+    ecouter.innerHTML = `${icone("lecture")}<span>Écouter avec le son</span>`;
+  };
+  (ctx.arretsApercu ||= new Set()).add(arreter);
+  ctx.arreterApercus ||= () => { for (const f of ctx.arretsApercu) f(); };
+  const majLongueur = () => {
+    const x = ctx.sons.get(e.slug);
+    const p = x && video ? phraseDuree(x.duree_ms, video.duration) : null;
+    longueur.textContent = p || ""; longueur.hidden = !p;
+  };
+  if (video) {
+    video.addEventListener("loadedmetadata", majLongueur);
+    video.addEventListener("timeupdate", () => { temps.textContent = `${mm(video.currentTime)} / ${mm(video.duration || 0)}`; });
+    video.addEventListener("ended", arreter);
+    video.addEventListener("click", () => ecouter.click());
+  }
+  ecouter.addEventListener("click", async () => {
+    if (melange) { arreter(); return; }
+    const x = ctx.sons.get(e.slug);
+    if (!x || !video) return;
+    ctx.arreterApercus();
+    lecteurExtrait?.pause();
+    ecouter.disabled = true; ecouter.innerHTML = "<span>Je prépare le son</span>";
+    try {
+      actx ||= new AudioContext();
+      await actx.resume();
+      const tampon = await tamponDe(ctx.api, actx, x.id);
+      // La voix (le son de la vidéo) passe par le même mélange : branchée une fois pour toutes sur ce lecteur.
+      voixNode ||= actx.createMediaElementSource(video);
+      video.currentTime = 0;
+      await video.play();
+      // La vidéo et le son partent ensemble, du début, comme sur Instagram.
+      melange = brancherMelange(actx, { voix: voixNode, son: tampon, sonVolume: x.son_volume, voixVolume: x.voix_volume, depart: actx.currentTime });
+      ecouter.innerHTML = `${icone("pause")}<span>Arrêter</span>`;
+    } catch {
+      arreter();
+      dire("Je n'arrive pas à préparer l'aperçu pour l'instant : réessaie dans un moment. Le son reste choisi.");
+    } finally { ecouter.disabled = false; }
+  });
+  reglages.append(
+    el("div", { class: "rson-tete" }, titreChoisi, retirer),
+    el("div", { class: "rson-grille" },
+      video ? el("div", { class: "rson-lecteur" }, video) : null,
+      el("div", { class: "rson-cote" }, vSon.ligne, vVoix.ligne, el("div", { class: "rson-ecouter" }, ecouter, temps), longueur,
+        el("p", { class: "doux rson-note" }, "L'aperçu lit ta vidéo montée et le son ensemble, depuis le début, aux volumes choisis. Sur les téléphones, Instagram peut encore régler le niveau général."))));
+  retirer.addEventListener("click", () => { arreter(); ctx.sons.delete(e.slug); majEtat(); ctx.majTete.get(e.slug)?.(); ctx.maj(); });
+
+  function poser(x) {
+    const avant = ctx.sons.get(e.slug);
+    arreter();
+    ctx.sons.set(e.slug, { id: x.id, titre: x.titre, artiste: x.artiste || null, compte: x.compte || null, duree_ms: x.duree_ms ?? null,
+      son_volume: avant ? avant.son_volume : VOLUMES_DEFAUT.son, voix_volume: avant ? avant.voix_volume : VOLUMES_DEFAUT.voix });
+    choisir.hidden = true; ajouter.setAttribute("aria-expanded", "false");
+    lecteurExtrait?.pause(); if (boutonExtrait) majBoutonExtrait(boutonExtrait, false);
+    majEtat(); ctx.majTete.get(e.slug)?.(); ctx.maj();
+  }
+  function majEtat() {
+    const x = ctx.sons.get(e.slug);
+    reglages.hidden = !x;
+    ajouter.textContent = choisir.hidden ? (x ? "Changer de son" : "Ajouter un son") : "Fermer";
+    etat.replaceChildren(x ? el("span", { class: "doux" }, "Ce son part avec ta vidéo, sur Instagram seulement.")
+      : el("span", { class: "doux" }, "Aucun son : ta vidéo part avec son propre son."), ajouter);
+    if (!x) return;
+    titreChoisi.replaceChildren(el("strong", {}, x.titre), el("span", { class: "doux" }, [quiEst(x), duree(x.duree_ms)].filter(Boolean).map((t) => ` · ${t}`).join("")));
+    vSon.i.value = String(x.son_volume); vSon.v.textContent = String(x.son_volume);
+    vVoix.i.value = String(x.voix_volume); vVoix.v.textContent = String(x.voix_volume);
+    majLongueur();
+  }
+  majEtat();
+  // Sur toute la largeur du bloc (le titre au-dessus) : la liste et les réglages ont besoin de place.
+  return [el("dt", { class: "rson-dt" }, "Son"), el("dd", { class: "rson" }, etat, choisir, erreur, reglages)];
 }
 
 // Les contrôles de zernio.py sur ce qui part (mêmes phrases que le serveur, publication.mjs erreursTextes).
@@ -872,6 +1110,7 @@ function resultats(studio, conteneur, res, els, fermer) {
         ...(v.reel_essai ? [el("dt", {}, "Reel d'essai"), el("dd", {}, v.reel_essai === "SS_PERFORMANCE"
           ? "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal tout seul s'il marche."
           : "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal par toi depuis Instagram.")] : []),
+        ...(v.son ? [el("dt", {}, "Son sur Instagram"), el("dd", {}, `${v.son.titre ? `« ${v.son.titre} »` : "Le son choisi"} : son à ${v.son.son_volume}, ta voix à ${v.son.voix_volume}`)] : []),
         ...(typeof v.message === "string" ? [
           el("dt", {}, `Message à ceux qui commentent ${v.mot || ""}`.trim()), el("dd", {}, v.message),
           ...(v.bouton ? [el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])] : []),

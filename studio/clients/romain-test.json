@@ -32,6 +32,7 @@
   },
   "skill_carrousel": "carrousel",
   "reels_essai": true,
+  "choix_son": false,
   "formats": ["reel", "carrousel"],
   "ecran_partage": false,
   "planning_programmes": true,

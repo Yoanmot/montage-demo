@@ -27,6 +27,12 @@
 // 18/11/2026 : rien d'officiel) ; si Instagram le refuse, ESSAI_REFUSE donne la phrase claire. Sans le
 // réglage (Romain), rien ne change : `essai` est ignoré et aucune ligne n'apparaît.
 //
+// Son d'Instagram (client dont le fichier dit « choix_son » : true ; studio de Yoan, 10/12/2026, sons-instagram.mjs) :
+// un reel du récapitulatif porte `son: { propose: true }` ; le clic envoie, pour chaque reel, le son choisi
+// (opts.sons : { <slug>: { id, son_volume, voix_volume, titre } }). Le son est relu chez Zernio juste avant (un son
+// retiré ne part pas, simulation comprise), puis passé à `publier` (--son, --son-volume, --voix-volume), Instagram
+// seulement. Sans le réglage (Romain), opts.sons est ignoré et rien n'apparaît.
+//
 // Sécurité :
 //   - `--envoyer` n'est passé que par confirmer(), hors simulation, et ZERNIO_ECRITURE=<compte> (plus
 //     ZERNIO_ECRITURE_ROMAIN=oui chez Romain) n'est posé que sur cet appel-là (il est retiré de
@@ -48,6 +54,7 @@ import { motAbsent } from '../interface/app/mot-absent.js';
 import { enRouteEntree } from './plateformes.mjs';
 import { ressourceDuContenu } from '../serveur/liaisons.mjs';
 import { dossierMontage } from '../serveur/outils.mjs';
+import { choixSonActif, choixSon, SonsInstagram, PHRASE_SON_FACEBOOK, PHRASE_SON_INDISPONIBLE } from './sons-instagram.mjs';
 export { motAbsent };
 
 export const RECAP_MINUTES = 30;
@@ -333,6 +340,8 @@ const BLOQUES = [
   [/^ressource \S+ : mot invalide/, () => "Le mot à commenter doit être un seul mot sans accent, de 5 à 14 lettres."],
   [/^ressource \S+ : /, () => "Le message automatique de la ressource choisie n'est pas prêt : demande à ton head of content de le finir, ou choisis une autre ressource."],
   [/^reel d'essai : seulement pour un reel/, () => "Un carrousel ne peut pas partir en reel d'essai : décoche la case."],
+  [/^son : seulement pour un reel/, () => "Un son ne se pose que sur un reel : retire le son de ce carrousel."],
+  [/^son : /, () => "Le son choisi n'est pas lisible : choisis-le à nouveau."],
   [/^le mot du script \((\S+)\) n'est pas celui en attente \((\S+)\)/, (m) => `Le mot de ton script (${m[1]}) n'est pas celui qui attend (${m[2]}) : demande à ton head of content de remettre le bon mot en attente.`],
 ];
 
@@ -355,6 +364,8 @@ const ARRETS = [
   [/^CLE_ABSENTE|^CLE_REFUSEE|^DROITS|^COMPTE_ABSENT/, () => `Rien n'est parti : l'accès à ton compte Instagram ne marche pas de mon côté. Préviens ${contact()} avec le message ci-dessous.`],
   [/^HORS_LIGNE/, () => "Rien n'est parti : pas d'internet. Vérifie ta connexion et refais le récapitulatif."],
   [/^ESSAI_REFUSE/, () => "Instagram a refusé le reel d'essai, rien n'est parti. Le plus souvent, la fonction n'est pas encore ouverte sur ton compte (Instagram la donne aux comptes publics, petit à petit). Décoche « Reel d'essai » et revérifie pour le publier en reel normal."],
+  [/^SON_FACEBOOK/, () => `Rien n'est parti : ${PHRASE_SON_FACEBOOK.charAt(0).toLowerCase()}${PHRASE_SON_FACEBOOK.slice(1)} Ou poste sans son.`],
+  [/^SON_INDISPONIBLE/, () => `Rien n'est parti : ${PHRASE_SON_INDISPONIBLE.charAt(0).toLowerCase()}${PHRASE_SON_INDISPONIBLE.slice(1)}`],
   [/^ECHEC_PUBLICATION/, () => `Instagram a refusé la publication. Ne la relance pas : préviens ${contact()} avec le message ci-dessous.`],
   [/^ERREUR_ZERNIO/, () => `Il y a eu un souci pendant l'envoi : je ne sais pas si c'est parti. Ne relance pas, préviens ${contact()} avec le message ci-dessous.`],
 ];
@@ -378,7 +389,7 @@ export function phrase(genre, texte) {
 // La première ligne d'arrêt reconnue dans une sortie de `publier` (ou null).
 function arret(sortie) {
   for (const ligne of sortie.split('\n')) {
-    if (/^(QUAND_[A-Z]+|VERROU|CLE_ABSENTE|CLE_REFUSEE|DROITS|COMPTE_ABSENT|HORS_LIGNE|ESSAI_REFUSE|ECHEC_PUBLICATION|ERREUR_ZERNIO|PLATEFORMES_[A-Z]+|VALIDATION_REFUSEE)\b/.test(ligne)) return ligne.trim();
+    if (/^(QUAND_[A-Z]+|VERROU|CLE_ABSENTE|CLE_REFUSEE|DROITS|COMPTE_ABSENT|HORS_LIGNE|ESSAI_REFUSE|SON_[A-Z]+|ECHEC_PUBLICATION|ERREUR_ZERNIO|PLATEFORMES_[A-Z]+|VALIDATION_REFUSEE)\b/.test(ligne)) return ligne.trim();
   }
   return null;
 }
@@ -697,6 +708,8 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
       el.essai_propose = true;
       if (demande && ESSAIS.includes(demande.essai)) el.essai = demande.essai;
     }
+    // La section « Son » du récapitulatif (client qui l'a activée, reels seulement) : le choix se fait dans la page.
+    if (choixSonActif(config)) el.son_propose = true;
   } else {
     lierSlides(slug, config);
     el.slides_urls = slidesDe(slug, config).map((n) => urlSlide(slug, n, config));
@@ -804,6 +817,7 @@ function versApi(el) {
   o.legende_modifiable = el.legende !== null && (el.type === 'carrousel' || Boolean(el.script_empreinte));
   // La case « Reel d'essai » (client qui l'a activée, reels seulement) et le choix fait.
   if (el.essai_propose) o.reel_essai = { choix: el.essai || null };
+  if (el.son_propose) o.son = { propose: true };
   if (el.type === 'carrousel') o.slides_urls = el.slides_urls || [];
   else if (el.video_url) o.video_url = el.video_url;
   // Lot 13 : où ce contenu peut partir. Instagram toujours ; TikTok s'il est relié (sinon grisé, avec sa raison).
@@ -870,8 +884,11 @@ function argsPublier(el) {
     if (c.collage === false && el.type !== 'carrousel') tiktok.push('--tiktok-sans-collage');
     if (c.consentement === true) tiktok.push('--tiktok-consentement');
   }
+  // Le son d'Instagram choisi au clic : Instagram seulement.
+  const son = el.son && plats.includes('instagram')
+    ? ['--son', el.son.id, '--son-volume', String(el.son.son_volume), '--voix-volume', String(el.son.voix_volume)] : [];
   return ['publier', el.slug, ...media, ...quand, ...argsPlateformes(el, plats), ...argsRessource(el, plats), ...argsEssai(el, plats),
-    ...argsLegende(el, plats), ...message, ...tiktok];
+    ...son, ...argsLegende(el, plats), ...message, ...tiktok];
 }
 
 // Ce qui partirait, lu dans les requêtes que `publier` montre en simulation (3-post, 4-mot) : la légende,
@@ -901,6 +918,8 @@ export function textesSimules(sortie) {
   }
   const essai = ig?.platformSpecificData?.trialParams?.graduationStrategy;
   if (essai) o.reel_essai = essai;
+  const son = ig?.platformSpecificData?.audioConfiguration;
+  if (son) o.son = { id: son.audioId, son_volume: son.audioVolume, voix_volume: son.videoVolume };
   const regle = corps('4-mot');
   if (regle && typeof regle.dmMessage === 'string') {
     o.mot = (regle.keywords || [])[0] || null;
@@ -928,6 +947,13 @@ export function phraseEssai(el, futur) {
     ? `Instagram la ${futur ? 'passerait' : 'passera'} en reel normal toute seule si elle marche`
     : `tu la ${futur ? 'passerais' : 'passeras'} en reel normal toi-même depuis Instagram`;
   return ` En reel d'essai : elle ${qui} seulement aux gens qui ne te suivent pas, et ${passage}.`;
+}
+
+// « Avec le son « titre » (son 25, ta voix 100). », pour les résultats (Instagram seulement).
+export function phraseSon(el, futur) {
+  if (!el.son || !(el.choisies || ['instagram']).includes('instagram')) return '';
+  const titre = el.son.titre ? `le son « ${el.son.titre} »` : 'le son choisi';
+  return ` Sur Instagram, ${titre} ${futur ? 'serait' : 'est'} en fond (son à ${el.son.son_volume}, ta voix à ${el.son.voix_volume}).`;
 }
 
 export const NOMS = { instagram: 'Instagram', tiktok: 'TikTok' };
@@ -1009,6 +1035,8 @@ export async function confirmer(recapOuId, config, opts = {}) {
   const quands = opts.quands && typeof opts.quands === 'object' ? opts.quands : {};
   const choixPlateformes = opts.plateformes && typeof opts.plateformes === 'object' ? opts.plateformes : {};
   const choixTiktok = opts.tiktok && typeof opts.tiktok === 'object' ? opts.tiktok : {};
+  // Le son de chaque reel, choisi dans la page (client qui l'a activé) ; ignoré ailleurs.
+  const choixSons = opts.sons && typeof opts.sons === 'object' && !Array.isArray(opts.sons) ? opts.sons : {};
   const resultats = [];
   let stop = null;
   const temporaires = [];
@@ -1041,6 +1069,20 @@ export async function confirmer(recapOuId, config, opts = {}) {
       }
     }
 
+    el.son = null;
+    if (el.son_propose && el.choisies.includes('instagram') && Object.prototype.hasOwnProperty.call(choixSons, el.slug)) {
+      const s = choixSon(choixSons[el.slug]);
+      if (s?.erreur) { res('bloque', 'Pas programmé : ' + s.erreur); continue; }
+      if (s) {
+        // Relu chez Zernio juste avant, simulation comprise : un son retiré entre-temps ne part pas.
+        try {
+          const x = await new SonsInstagram({ config, executer }).lireBrut(s.id);
+          s.titre = x.titre || s.titre;
+        } catch (e) { res('bloque', 'Pas programmé : ' + (e.message || PHRASE_SON_INDISPONIBLE)); continue; }
+        el.son = s;
+      }
+    }
+
     const change = await encorePareil(el, config, executer);
     if (change) { res('bloque', 'Pas programmé : ' + change); continue; }
 
@@ -1055,8 +1097,8 @@ export async function confirmer(recapOuId, config, opts = {}) {
       if (/^SIMULATION_OK$/m.test(sortie)) {
         const envoi = textesSimules(sortie);
         resultats.push({ slug: el.slug, statut: 'simulation', plateformes_choisies: el.choisies,
-          message: `Simulation, rien n'est parti : en vrai, ${phraseQuand(el, true)}.${phraseEssai(el, true)}${phraseMot(el, true)}${phraseEcrits(el)}`,
-          ...(envoi ? { envoi } : {}) });
+          message: `Simulation, rien n'est parti : en vrai, ${phraseQuand(el, true)}.${phraseEssai(el, true)}${phraseSon(el, true)}${phraseMot(el, true)}${phraseEcrits(el)}`,
+          ...(envoi ? { envoi: envoi.son && el.son ? { ...envoi, son: { ...envoi.son, titre: el.son.titre } } : envoi } : {}) });
       } else {
         const a = arret(sortie);
         const v = lireVerifier(sortie);
@@ -1089,14 +1131,14 @@ export async function confirmer(recapOuId, config, opts = {}) {
       const statut = post ? post[2] : 'programmé';
       const lien = post && post[3] !== 'à' ? post[3] : null;
       const liens = plats.filter((x) => x.lien).map((x) => (plats.length > 1 ? `${NOMS[x.plateforme]} : ${x.lien}` : x.lien));
-      if (statut === 'publié') res('publié', `C'est en ligne sur ${ou(el.choisies)}.${phraseEssai(el, false)}${phraseMot(el, false)}${liens.length ? ' ' + liens.join(' ; ') : lien ? ' ' + lien : ''}`, null, extra);
+      if (statut === 'publié') res('publié', `C'est en ligne sur ${ou(el.choisies)}.${phraseEssai(el, false)}${phraseSon(el, false)}${phraseMot(el, false)}${liens.length ? ' ' + liens.join(' ; ') : lien ? ' ' + lien : ''}`, null, extra);
       // Publié tout de suite mais pas encore sorti : la plateforme traite la vidéo (quelques minutes pour
       // une vidéo longue, vu le 2026-11-19). Ne pas dire « en ligne » avant que ce soit vrai.
       else if (el.quand === 'maintenant') {
         const n = el.choisies.length;
-        res('programmé', `${el.type === 'carrousel' ? 'Ton carrousel est parti' : 'Ta vidéo est partie'} sur ${ou(el.choisies)} : ${ou(el.choisies)} ${el.type === 'carrousel' ? 'le' : 'la'} prépare${n > 1 ? 'nt' : ''}, ${el.type === 'carrousel' ? 'il' : 'elle'} apparaît sur ${n > 1 ? 'tes comptes' : 'ton compte'} d'ici quelques minutes.${phraseEssai(el, false)}${phraseMot(el, false)} Tu peux fermer ton Mac.`, null, extra);
+        res('programmé', `${el.type === 'carrousel' ? 'Ton carrousel est parti' : 'Ta vidéo est partie'} sur ${ou(el.choisies)} : ${ou(el.choisies)} ${el.type === 'carrousel' ? 'le' : 'la'} prépare${n > 1 ? 'nt' : ''}, ${el.type === 'carrousel' ? 'il' : 'elle'} apparaît sur ${n > 1 ? 'tes comptes' : 'ton compte'} d'ici quelques minutes.${phraseEssai(el, false)}${phraseSon(el, false)}${phraseMot(el, false)} Tu peux fermer ton Mac.`, null, extra);
       }
-      else res('programmé', majuscule(`${phraseQuand(el, false)}.${phraseEssai(el, false)}${phraseMot(el, false)} Tu peux fermer ton Mac, tout sort à l'heure.`), null, extra);
+      else res('programmé', majuscule(`${phraseQuand(el, false)}.${phraseEssai(el, false)}${phraseSon(el, false)}${phraseMot(el, false)} Tu peux fermer ton Mac, tout sort à l'heure.`), null, extra);
       continue;
     }
     // Le post est parti, mais pas la règle du mot (code 6) : on le dit, et on propose « Brancher le mot »
@@ -1118,6 +1160,8 @@ export async function confirmer(recapOuId, config, opts = {}) {
     if (!a && b) { res('bloque', 'Pas programmé : ' + phrase('BLOQUE', b)); continue; }
     // Reel d'essai refusé par Instagram (fonction pas ouverte sur le compte) : aucun post créé, on continue.
     if (a && /^ESSAI_REFUSE\b/.test(a)) { res('bloque', phrase('ARRET', a), a.slice(0, 300)); continue; }
+    // Son refusé (compte sans Facebook, son retiré) avant ou à la création du post : rien n'est parti.
+    if (a && /^SON_(FACEBOOK|INDISPONIBLE)\b/.test(a)) { res('bloque', phrase('ARRET', a), a.slice(0, 300)); continue; }
     // Refus avant l'envoi (validation) : rien n'est parti, on peut continuer avec les suivants.
     if (a && /^VALIDATION_REFUSEE\b/.test(a)) { res('bloque', phrase('ARRET', a), a.slice(0, 300)); continue; }
     // Une erreur pendant l'envoi : on ne sait pas toujours ce qui est parti. On s'arrête là, sans relance.

@@ -423,6 +423,45 @@ textarea.champ.recap-texte { font-size: 14px; line-height: 1.55; min-height: 0; 
 .recap-essai-passage legend { float: left; width: 100%; padding: 0; margin-bottom: 2px; font-size: 13px; font-weight: 700; color: var(--encre-2); }
 input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; margin: 0; flex: none; }
 .recap-essai-note { font-size: 12.5px; }
+/* Son d'Instagram au récapitulatif (préfixe rson-, 10/12/2026) : aucun son par défaut, la liste des sons tendances ou un
+   lien collé, puis deux volumes et l'aperçu (vidéo bornée à côté des réglages, jamais plus large que sa colonne). */
+.recap-champs > .rson-dt, .recap-champs > .rson { grid-column: 1 / -1; }
+.rson { display: grid; gap: 8px; min-width: 0; }
+.rson-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13.5px; }
+.rson-choisir { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--rayon-petit); background: var(--fond-2); min-width: 0; }
+.rson-onglets { display: flex; gap: 4px; flex-wrap: wrap; }
+.rson-onglet { min-height: 32px; padding: 4px 12px; border: 1px solid var(--trait); border-radius: 999px; background: var(--fond); color: var(--encre-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.rson-onglet[aria-selected="true"] { background: var(--encre); border-color: var(--encre); color: var(--fond); }
+.rson-onglet:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+.rson-panneau { display: grid; gap: 6px; min-width: 0; }
+.rson-cherche { display: flex; gap: 8px; margin: 0; min-width: 0; }
+.rson-cherche .champ { flex: 1 1 auto; min-width: 0; height: 34px; font-size: 14px; }
+.rson-note { margin: 0; font-size: 12.5px; }
+.rson-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+.rson-item { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: var(--rayon-petit); min-width: 0; }
+.rson-item:hover { background: var(--fond); }
+.rson-item > button { flex: none; }
+.rson-pochette { flex: none; width: 36px; height: 36px; border-radius: 6px; object-fit: cover; background: var(--fond); display: block; }
+.rson-textes { flex: 1 1 auto; display: grid; min-width: 0; }
+.rson-titre { font-size: 14px; font-weight: 600; color: var(--encre); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rson-qui { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rson-ecoute { width: 32px; padding: 0; justify-content: center; }
+.rson-ecoute .ico { width: 16px; height: 16px; }
+.rson-reglages { display: grid; gap: 8px; min-width: 0; }
+.rson-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.rson-choisi { margin: 0; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.rson-grille { display: grid; grid-template-columns: minmax(0, 96px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.rson-lecteur { min-width: 0; }
+.rson-video { width: 100%; max-width: 96px; height: auto; aspect-ratio: 9 / 16; border-radius: var(--rayon-petit); background: #000; display: block; cursor: pointer; }
+.rson-cote { display: grid; gap: 10px; min-width: 0; }
+/* Un volume : son nom et sa valeur sur une ligne, le curseur dessous, sur toute la largeur. */
+.rson-volume { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; font-size: 13px; font-weight: 600; color: var(--encre-2); }
+.rson-curseur { grid-column: 1 / -1; width: 100%; min-width: 0; accent-color: var(--encre); margin: 0; }
+.rson-valeur { font-variant-numeric: tabular-nums; text-align: right; color: var(--encre); }
+.rson-ecouter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rson-temps { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rson-longueur { margin: 0; padding: 8px 10px; border-radius: var(--rayon-petit); background: var(--fond-2); font-size: 13px; color: var(--encre); }
+.rson-longueur[hidden] { display: none; }
 /* Lot 13 : où part chaque contenu, Instagram et TikTok (préfixe rp-). Deux cases décochées d'office ; le bloc de
    chaque plateforme n'apparaît que coché ; TikTok grisé avec sa raison quand il n'est pas relié. */
 .verdict-neutre { background: var(--fond-2); color: var(--encre-2); font-weight: 650; }
@@ -742,6 +781,8 @@ input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; mar
   .bouton, .bouton-petit, .champ, .segment button, .file-bouton, .chat-envoyer, .chat-stop, .groupe-tete,
   .fichier, .entree, .ligne, .quand-champs .champ, .recap-ressource, .ranger-actions .champ { min-height: 44px; }
   .recap-essai-case, .recap-essai-option { min-height: 44px; }
+  .rson-onglet, .rson-ecoute { min-height: 44px; }
+  .rson-ecoute { width: 44px; }
   .bouton-icone { width: 44px; height: 44px; }
   .recap-slides { max-width: 220px; }
   .ligne .chevron { width: 32px; height: 44px; margin: -11px 0; }

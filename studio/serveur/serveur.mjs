@@ -1072,6 +1072,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           lien_en_clair: Boolean(config.client?.message_lien_en_clair),
           // Les réponses publiques sous le commentaire, retouchables (studio de Yoan, 02/12).
           reponses_modifiables: Boolean(config.client?.reponses_modifiables),
+          // Le son d'Instagram sous un reel, choisi au récapitulatif (studio de Yoan, 10/12). Faux (Romain) : aucune section.
+          choix_son: Boolean(config.client?.choix_son),
           // Les sons dans la Galerie (studio de Yoan, 30/11) : catégorie « Sons », import de fichiers audio.
           galerie_sons: Boolean(config.client?.galerie_sons),
           // La Galerie d'abord (studio de Yoan, 30/11) : tout arrive dans la Galerie, le client choisit les fichiers de
@@ -1910,6 +1912,19 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         try { await outilClic("etat.py", ["jour", c.slug, c.a.slice(0, 10)], "jour"); } catch { /* le registre dit la date */ }
       }
     }
+    // Les sons d'Instagram (studio de Yoan, 10/12/2026) : tendances ou recherche, un son (lien collé), son extrait
+    // d'écoute servi d'ici (même adresse que la page, pour le mélange de l'aperçu). Lectures seulement.
+    if (m === "GET" && p[0] === "sons") {
+      const sons = publication.sons();
+      if (!sons) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas cette page.", 404);
+      if (p.length === 1) return envoyerJson(res, 200, await publication.sonsAppel(() => sons.chercher(url.searchParams.get("q") || "")));
+      const id = p[1]; // des chiffres seulement (vérifié plus loin) : rien à décoder
+      if (p.length === 2) return envoyerJson(res, 200, await publication.sonsAppel(() => sons.lire(id)));
+      if (p.length === 3 && p[2] === "extrait") {
+        const f = await publication.sonsAppel(() => sons.extrait(id));
+        return servirFichier(req, res, f, { cache: "private, max-age=3600", entetes: { "Content-Type": "audio/mp4" } });
+      }
+    }
     if (m === "POST" && p[0] === "publication") {
       if (p[1] === "recap") return envoyerJson(res, 200, await publication.recap(corps.elements));
       if (p[1] === "poser-mot") {
@@ -1923,7 +1938,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const quands = corps.quands && typeof corps.quands === "object" && !Array.isArray(corps.quands) ? corps.quands : {};
         // Lot 13 : où chaque post part (cases cochées) et les réglages et l'accord TikTok de ce clic.
         const objet = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
-        const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok));
+        // Le son d'Instagram de chaque reel (client « choix_son ») : ignoré ailleurs.
+        const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok), objet(corps.sons));
         rafraichir();
         return envoyerJson(res, 200, r);
       }
