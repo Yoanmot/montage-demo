@@ -1118,3 +1118,26 @@ img.pj-vignette, .pj-msg-image img {
 .slide-coches li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: baseline; }
 .slide-coches li::before { content: ""; width: 13px; height: 13px; border: 1.5px solid var(--encre-3); border-radius: 50%; align-self: center; }
 .slide-action { font-weight: 700; color: var(--encre); }
+
+/* La miniature d'une vidéo YouTube (11/12/2026) : en grand, à la taille de la liste YouTube, versions. */
+.mini-images { display: grid; gap: 18px; margin-bottom: 26px; max-width: 760px; }
+.mini-images figure { margin: 0; }
+.mini-grande img, .mini-cadre img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--rayon-petit); background: var(--fond-2); }
+.mini-grande img { border: 1px solid var(--trait); }
+.mini-liste { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 12px 18px; align-items: center; }
+.mini-cadre { position: relative; width: 100%; max-width: 320px; }
+.mini-duree { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: var(--rayon-mini); background: rgba(0, 0, 0, 0.82); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.mini-liste figcaption { color: var(--encre-3); font-size: 13px; line-height: 1.45; }
+.mini-alerte { grid-column: 1 / -1; color: var(--rouge); font-size: 13px; }
+.mini-outils { display: flex; gap: 10px; flex-wrap: wrap; }
+.mini-demande { display: grid; gap: 10px; max-width: 70ch; }
+.mini-champ { height: auto; min-height: 76px; padding: 8px 10px; resize: vertical; font: inherit; line-height: 1.45; }
+.mini-versions { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.mini-version { display: grid; gap: 4px; padding: 6px; text-align: left; border: 1px solid var(--trait); border-radius: var(--rayon-petit); background: var(--surface); color: var(--encre); cursor: pointer; font: inherit; }
+.mini-version img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--rayon-mini); background: var(--fond-2); }
+.mini-version:hover:not(:disabled) { border-color: var(--trait-fort); }
+.mini-version:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mini-version.courante { border-color: var(--orange); cursor: default; }
+.mini-version-nom { font-size: 13px; font-weight: 600; }
+.mini-version-meta { font-size: 12px; color: var(--encre-3); }
+@media (max-width: 1100px) { .mini-liste { grid-template-columns: minmax(0, 1fr); } }

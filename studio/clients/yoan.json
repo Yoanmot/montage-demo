@@ -11,6 +11,7 @@
   "port": 4748,
   "theme": "yoan",
   "formats": ["reel", "carrousel", "youtube"],
+  "miniature": true,
   "head_of_content": {
     "depot": "git@github.com:Yoanmot/studio-hoc-yoan.git",
     "cle_ssh": "~/.ssh/studio_hoc_yoan",

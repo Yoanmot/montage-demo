@@ -48,6 +48,7 @@ import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGale
 import { ArriveesGalerie } from "./arrivees.mjs";
 import { JobDeclinaisons, declinaisonsActives, marquerVues } from "./declinaisons.mjs";
 import { posterCalendrierActif, plateformesBientot, lireFiltres, ecrireFiltres } from "./poster.mjs";
+import { VeilleMiniatures, miniatureActive, exigerMiniature, revenirVersion, refaireImage, ouvrirDansBlender } from "./miniature.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -328,6 +329,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   const stats = new Stats({ config, journal });
   // Les déclinaisons de la semaine (réglage « declinaisons » du client, studio de Yoan, 04/12) : lundi 7 h, ou à la
   // première ouverture après. L'outil écrit la semaine faite dans le dépôt (jamais retenue ici).
+  // La miniature d'une vidéo YouTube (11/12/2026) : enregistrée dans Blender, son image se refait seule.
+  const veilleMiniatures = new VeilleMiniatures({ config, journal, apres: () => rafraichir() });
   const jobDeclinaisons = new JobDeclinaisons({ config, file, journal,
     outil: (script, args) => outilClic(script, args, "declinaisons"),
     ...(env.STUDIO_MAINTENANT ? { maintenant: () => new Date(env.STUDIO_MAINTENANT) } : {}) });
@@ -349,6 +352,12 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       journal("lecture_impossible", { erreur: String(e.message || e) });
       return;
     }
+    // Une miniature que le studio refait en ce moment : « en fabrication » dès le départ (avant le verrou de l'outil).
+    for (const c of liste) {
+      if (!c.slug || !c.miniature) continue;
+      if (veilleMiniatures.occupe(c.slug)) c.miniature = "en_cours";
+      else if (c.miniature === "a_mettre_a_jour" && veilleMiniatures.echoue(c.slug)) c.miniature = "erreur";
+    }
     const nouvelles = new Map(liste.map((c) => [cleCarte(c), c]));
     for (const [cle, c] of nouvelles) {
       const avant = cartes.get(cle);
@@ -358,6 +367,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (!nouvelles.has(cle)) diffuser("carte_retiree", c.slug ? { slug: c.slug } : { proposition_id: c.proposition_id });
     }
     cartes = nouvelles;
+    try { veilleMiniatures.verifier(liste); } catch (e) { journal("miniature_illisible", { erreur: String(e.message || e) }); }
     // La liste des plans de tournage (lot 10) : un nouveau plan apparaît sans recharger la page.
     try {
       const tournages = listeTournages(config);
@@ -1128,7 +1138,31 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (!d) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce contenu.", 404);
         // Galerie d'abord : la fin de montage (garder ou supprimer chaque fichier), une fois la vidéo fabriquée.
         if (gda && d.format !== "carrousel") d.fin_montage = finDeMontage(config, slug, { actif: pont.actif(`${slug}:monteur`), actions: file.liste(), cartes: [...cartes.values()] });
+        if (d.miniature) {
+          if (veilleMiniatures.occupe(slug)) d.miniature.en_cours = true;
+          const er = veilleMiniatures.erreur(slug, d.miniature);
+          if (er && d.miniature.etat === "a_mettre_a_jour") d.miniature.erreur = er;
+        }
         return envoyerJson(res, 200, d);
+      }
+      // La miniature d'une vidéo YouTube (11/12/2026) : revenir à une version, l'ouvrir dans Blender, refaire l'image.
+      if (m === "POST" && p[2] === "miniature" && p.length === 4 && miniatureActive(config)) {
+        rafraichir();
+        exigerMiniature(config, cartes.get(slug));
+        if (p[3] === "version") {
+          await revenirVersion(config, slug, corps.version);
+          journal("miniature_version", { slug, version: Number(corps.version) });
+        } else if (p[3] === "blender") {
+          await ouvrirDansBlender(config, slug);
+          journal("miniature_blender", { slug });
+        } else if (p[3] === "rendre") {
+          await refaireImage(config, slug, "studio");
+          journal("miniature_rendue", { slug });
+        } else {
+          throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce que tu demandes.", 404);
+        }
+        rafraichir();
+        return envoyerJson(res, 200, {});
       }
       if (m === "POST" && p[2] === "telecharger" && p.length === 3) {
         const r = await telechargerVideo(config, slug, { montrer: process.env.STUDIO_SANS_FINDER !== "1" });

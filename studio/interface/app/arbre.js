@@ -48,6 +48,14 @@ function etatFichier(c, f, etatsRessources = null) {
     if (s === "rushs_recus") return c.activite === "en_cours" ? ["en cours", false] : c.activite === "en_file" ? ["en attente", false] : ["à vérifier", true];
     if (s === "planche") return c.activite === "en_cours" ? ["en cours", false] : ["aperçu à valider", true];
   }
+  // La miniature d'une vidéo YouTube (11/12/2026) : rien tant qu'elle n'existe pas.
+  if (f === "miniature") {
+    if (c.miniature === "en_cours") return ["en fabrication", false];
+    if (c.miniature === "a_mettre_a_jour") return ["se refait", false];
+    if (c.miniature === "erreur") return ["à mettre à jour", true];
+    if (c.miniature === "prete") return ["prête", false];
+    return null;
+  }
   if (f === "ressource") {
     if (c.ressource === "aucune") return ["aucune", false];
     if (c.ressource === "en_ligne") {

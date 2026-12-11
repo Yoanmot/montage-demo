@@ -55,6 +55,10 @@ export function creerApiServeur() {
     sauterPrise: (id, n, sautee, meme = null) => appel("POST", `/api/tournages/${enc(id)}/sauter`, { n, sautee, ...(meme != null ? { meme } : {}) }),
     validerTournage: (id) => appel("POST", `/api/tournages/${enc(id)}/valider`, {}),
     ouvrirLien: (url) => appel("POST", "/api/lien", { url }),
+    // La miniature d'une vidéo YouTube (11/12/2026).
+    miniatureVersion: (slug, version) => appel("POST", `/api/cartes/${enc(slug)}/miniature/version`, { version }),
+    miniatureBlender: (slug) => appel("POST", `/api/cartes/${enc(slug)}/miniature/blender`, {}),
+    miniatureRendre: (slug) => appel("POST", `/api/cartes/${enc(slug)}/miniature/rendre`, {}),
     valider: (slug) => appel("POST", `/api/cartes/${enc(slug)}/valider`, {}),
     jour: (slug, jour) => appel("POST", `/api/cartes/${enc(slug)}/jour`, { jour: jour || null }),
     abandonner: (slug, raison) => appel("POST", `/api/cartes/${enc(slug)}/abandonner`, raison ? { raison } : {}),
