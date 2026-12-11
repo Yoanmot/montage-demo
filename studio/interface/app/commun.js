@@ -19,8 +19,8 @@ export const NOMS_ACTION = {
   description: ["description", "descriptions"],
   declinaisons: ["déclinaisons de la semaine", "déclinaisons de la semaine"],
 };
-export const NOMS_FICHIERS = { idee: "Idée", brief: "Brief", montage: "Montage", video: "Vidéo montée", slides: "Images", ressource: "Ressource gratuite", autres: "Autres fichiers" };
-export const ICONES_FICHIERS = { idee: "idee", brief: "brief", montage: "ciseaux", video: "video", slides: "slides", ressource: "cadeau", autres: "dossier" };
+export const NOMS_FICHIERS = { idee: "Idée", brief: "Brief", montage: "Montage", video: "Vidéo montée", slides: "Images", miniature: "Miniature", ressource: "Ressource gratuite", autres: "Autres fichiers" };
+export const ICONES_FICHIERS = { idee: "idee", brief: "brief", montage: "ciseaux", video: "video", slides: "slides", miniature: "miniature", ressource: "cadeau", autres: "dossier" };
 
 export const cle = (c) => c.slug || `p:${c.proposition_id}`;
 export const libre = (c) => !["en_cours", "en_file"].includes(c.activite);

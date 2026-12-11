@@ -32,6 +32,7 @@
   "reels_essai": true,
   "choix_son": false,
   "formats": ["reel", "carrousel"],
+  "miniature": false,
   "ecran_partage": false,
   "planning_programmes": true,
   "changer_programmation": true,

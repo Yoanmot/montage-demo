@@ -14,6 +14,7 @@ import { estVideo } from "../interface/app/formats.js";
 import { ressourcesActives, dossiersDeContenus, ressourceDuDossier } from "./ressources.mjs";
 import { videoMonteeDe, versionVideo } from "./vignettes.mjs";
 import { autresFichiers } from "./autres.mjs";
+import { aUneMiniature, etatMiniature, etatCourt } from "./miniature.mjs";
 import { listePlateformes } from "../publication/plateformes.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, galerieDAbord } from "../rangement/lib/galerie.mjs";
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
@@ -358,6 +359,14 @@ function carteContenu(config, slug, depotLu, etatLocal) {
   // la demande, l'adresse change avec la vidéo), ou la première slide d'un carrousel mis en page.
   const vignette = vignetteDe(config, slug, contenu.format);
   if (vignette) carte.vignette = vignette;
+  // La miniature d'une vidéo YouTube (11/12/2026, réglage « miniature » du client) : toujours là pour une vidéo YouTube,
+  // pour la décrire avant qu'elle existe ; son état lu sur le disque (aucune, en_cours, a_mettre_a_jour, prete).
+  if (aUneMiniature(config, contenu.format)) {
+    const mi = etatMiniature(config, slug);
+    carte.fichiers.push("miniature");
+    carte.miniature = etatCourt(mi);
+    if (mi.maj) carte.miniature_maj = mi.maj;
+  }
   // Ressource gratuite (client qui a un site de ressources) : un fichier de plus dans le dossier, et
   // son état lu sur le disque (« fiche », « brouillon », « en_ligne »). Depuis le 22/11/2026, c'est la ressource
   // reliée au contenu (elle peut vivre ailleurs et servir plusieurs contenus), ou « aucune » : l'entrée reste,
@@ -591,6 +600,7 @@ export function detail(config, slug, etatLocal) {
   }
   const brief = briefDe(config, slug, carte.format);
   if (brief) r.brief = brief;
+  if (carte.fichiers.includes("miniature")) r.miniature = etatMiniature(config, slug);
   // Lot 15 : les plans du brief déjà en stock ou à tourner (stock.json du head of content, choix du client), et les
   // photos d'un carrousel choisies slide par slide dans la Galerie (avec les propositions de l'agent s'il y en a).
   try {

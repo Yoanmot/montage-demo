@@ -151,6 +151,7 @@ export async function copier(texte) {
 // ---------- Icônes (SVG maison, trait 1.75, coins arrondis) ----------
 const P = {
   coche: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',
+  miniature: '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M8.5 8l4 2-4 2z"/>',
   cadeau: '<rect x="3.5" y="8" width="13" height="8.5" rx="1.5"/><path d="M3 5.5h14V8H3zM10 5.5v11"/><path d="M10 5.5C8.6 3.3 6.2 3.2 6.4 4.6c.1.8 3.6.9 3.6.9zM10 5.5c1.4-2.2 3.8-2.3 3.6-.9-.1.8-3.6.9-3.6.9z"/>',
   croix: '<path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>',
   copier: '<rect x="7" y="7" width="9" height="10" rx="2"/><path d="M4 13V5a2 2 0 0 1 2-2h7"/>',

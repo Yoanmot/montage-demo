@@ -135,7 +135,7 @@ export class Vue {
     this.detail = d;
     const f = (d.fichiers || []).includes(sel.fichier) ? sel.fichier : fichierParDefaut(d);
     const corps = { idee: () => this.vueIdee(d), brief: () => this.vueBrief(d), montage: () => this.vueMontage(d),
-      video: () => this.vueVideo(d), slides: () => this.vueSlides(d), ressource: () => this.vueFichierRessource(d, jeton), autres: () => this.vueAutres(d) }[f]?.() || this.vueIdee(d);
+      video: () => this.vueVideo(d), slides: () => this.vueSlides(d), miniature: () => this.vueMiniature(d), ressource: () => this.vueFichierRessource(d, jeton), autres: () => this.vueAutres(d) }[f]?.() || this.vueIdee(d);
     this.poser(this.cadre(d, f, corps));
     if (meme) this.racine.scrollTop = garde;
     if (f === "montage") s.majChat();
@@ -1055,6 +1055,99 @@ export class Vue {
         width: d.format === "youtube" ? "640" : "340", height: d.format === "youtube" ? "360" : "604" }) : el("p", { class: "vide-doux" }, "Pas encore de vidéo montée."),
       m.video_montee ? this.telechargement(d) : null,
       this.finMontage(d));
+  }
+
+  // ---------- Miniature (vidéo YouTube, 11/12/2026) ----------
+  // L'image en grand et à la taille de la liste YouTube, la demande au head of content (description puis retouches dans
+  // le chat), les versions (un clic pour revenir à une), et Blender pour retoucher à la main : l'image se refait seule
+  // quand Yoan enregistre. Tout vient du serveur, qui le lit sur le disque.
+  vueMiniature(d) {
+    const mi = d.miniature || { etat: "aucune", versions: [], blender: true };
+    const chatId = `${d.slug}:hoc`;
+    const blocs = [];
+    const existe = mi.etat !== "aucune";
+    const refaire = el("button", { class: "bouton bouton-plein", type: "button", html: `${icone("synchro")}<span>Mettre à jour l'image</span>` });
+    refaire.addEventListener("click", async () => {
+      refaire.disabled = true;
+      try { await this.api.miniatureRendre(d.slug); annoncer("L'image est à jour."); }
+      catch (e) { annoncer(e.message, "erreur"); refaire.disabled = false; }
+    });
+    // 1. Où elle en est.
+    if (!mi.blender) {
+      blocs.push(this.etape("<strong>Blender n'est pas installé sur ce Mac.</strong> C'est lui qui fabrique tes miniatures : installe-le, puis reviens ici.", null, { aToi: true }));
+    } else if (mi.en_cours) {
+      blocs.push(this.etape(existe ? "<strong>Ta miniature se refait.</strong> La nouvelle image apparaît ici dans quelques secondes." : "<strong>Ta miniature se fabrique.</strong> Elle apparaît ici dans quelques secondes.", null, { cours: true }));
+    } else if (mi.etat === "a_mettre_a_jour") {
+      blocs.push(mi.erreur
+        ? this.etape(`<strong>L'image n'a pas pu se refaire avec ce que tu as changé dans Blender.</strong> ${mi.erreur}`, refaire, { aToi: true })
+        : this.etape("<strong>Tu l'as changée dans Blender : l'image se refait.</strong> Si elle ne bouge pas, mets-la à jour toi-même.", refaire, { cours: true }));
+    } else if (mi.etat === "prete") {
+      blocs.push(this.etape(`<strong>Ta miniature est prête.</strong> Demande une retouche ici ou dans le chat ${ouChat()}, ou retouche-la à la main dans Blender : l'image se refait dès que tu enregistres.`));
+    } else {
+      blocs.push(this.etape("<strong>Pas encore de miniature.</strong> Décris-la juste en dessous : ton head of content la fabrique avec une image de tes rushs, puis tu la retouches."));
+    }
+    // 2. L'image, en grand et telle qu'on la voit dans la liste de YouTube.
+    if (mi.image_url) {
+      const ouvrir = el("button", { class: "bouton", type: "button", disabled: !mi.blender || !mi.blend || null, html: `${icone("crayon")}<span>Ouvrir dans Blender</span>` });
+      ouvrir.addEventListener("click", async () => {
+        ouvrir.disabled = true;
+        try { await this.api.miniatureBlender(d.slug); annoncer("C'est ouvert dans Blender. Enregistre quand tu as fini : l'image se refait toute seule."); }
+        catch (e) { annoncer(e.message, "erreur"); }
+        ouvrir.disabled = false;
+      });
+      blocs.push(el("section", { class: "mini-images" },
+        el("figure", { class: "mini-grande" }, el("img", { src: mi.image_url, alt: "Ta miniature, en grand", width: "640", height: "360" })),
+        el("figure", { class: "mini-liste" },
+          el("div", { class: "mini-cadre" }, el("img", { src: mi.image_url, alt: "Ta miniature, à la taille de la liste YouTube", width: "320", height: "180" }),
+            el("span", { class: "mini-duree", "aria-hidden": "true" }, "12:34")),
+          el("figcaption", {}, "Dans la liste de YouTube. En bas à droite, YouTube affiche la durée : rien d'important dans ce coin."),
+          mi.trop_lourde ? el("p", { class: "mini-alerte" }, "Elle pèse plus de 2 Mo : YouTube la refusera. Demande un fond plus simple.") : null),
+        mi.blender ? el("div", { class: "mini-outils" }, ouvrir) : null));
+    }
+    // 3. La demande au head of content : la description, puis les retouches.
+    if (mi.blender) {
+      const champ = el("textarea", { class: "champ mini-champ", rows: "3", "aria-label": existe ? "La retouche à faire" : "Ta miniature",
+        placeholder: existe ? "Par exemple : le texte plus gros, moi à droite, le fond plus sombre" : "Par exemple : moi à droite l'air surpris, « 7 contenus en 3 h » en gros, fond sombre" });
+      const go = el("button", { class: "bouton bouton-plein", type: "button", html: `${icone("bulle")}<span>${existe ? "Demander la retouche" : "Fabriquer ma miniature"}</span>` });
+      const libere = () => { this.edition = null; if (this.aRecharger) { this.aRecharger = false; this.afficher(); } };
+      champ.addEventListener("input", () => { if (champ.value.trim()) this.edition = "miniature"; else libere(); });
+      go.addEventListener("click", async () => {
+        const texte = champ.value.trim();
+        if (!texte) { champ.focus(); annoncer(existe ? "Écris d'abord ce que tu veux changer." : "Décris d'abord ta miniature."); return; }
+        go.disabled = true;
+        try {
+          await this.api.envoyer(chatId, existe ? `Retouche la miniature de cette vidéo YouTube : ${texte}` : `Fabrique la miniature de cette vidéo YouTube : ${texte}`);
+          champ.value = "";
+          annoncer(`C'est demandé à ton head of content : sa réponse arrive dans le chat ${ouChat()}.`);
+          libere();
+        } catch (e) { annoncer(e.message, "erreur"); }
+        go.disabled = false;
+      });
+      blocs.push(this.bloc(existe ? "Demander une retouche" : "Décris ta miniature", el("div", { class: "mini-demande" },
+        el("p", { class: "vide-doux" }, existe ? "Elle part dans le chat de ce contenu ; ce que tu as retouché à la main dans Blender reste." : "Ce que tu veux voir : ta tête, ton texte, ton fond. Une idée vague suffit, tu corriges ensuite."),
+        champ, el("div", { class: "programmer-ligne" }, go))));
+    }
+    // 4. Les versions, de la plus récente à la plus ancienne : un clic pour la remettre.
+    if ((mi.versions || []).length > 1) {
+      const PAR = { chat: "par le chat", blender: "à la main", studio: "refaite" };
+      const liste = [...mi.versions].reverse().map((v) => {
+        const b = el("button", { class: `mini-version${v.courante ? " courante" : ""}`, type: "button", "aria-pressed": String(Boolean(v.courante)),
+          "aria-label": `Version ${v.version}${v.courante ? ", affichée" : ", la remettre"}` },
+          el("img", { src: v.url, alt: "", width: "160", height: "90", loading: "lazy" }),
+          el("span", { class: "mini-version-nom" }, `Version ${v.version}`),
+          el("span", { class: "mini-version-meta" }, [v.courante ? "affichée" : null, PAR[v.par] || null, v.le ? heure(v.le) : null].filter(Boolean).join(" · ")));
+        if (!v.courante) {
+          b.addEventListener("click", async () => {
+            b.disabled = true;
+            try { await this.api.miniatureVersion(d.slug, v.version); annoncer(`C'est la version ${v.version} qui est affichée.`); }
+            catch (e) { annoncer(e.message, "erreur"); b.disabled = false; }
+          });
+        }
+        return b;
+      });
+      blocs.push(this.bloc("Versions", el("div", { class: "mini-versions" }, ...liste), { aide: "un clic pour revenir à une version" }));
+    }
+    return el("div", { class: "mini" }, ...blocs);
   }
 
   // La fin de montage (Galerie d'abord, studio de Yoan) : la vidéo est fabriquée et vérifiée ; pour chaque fichier de la

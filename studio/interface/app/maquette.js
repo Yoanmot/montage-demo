@@ -496,6 +496,9 @@ export function creerApiMaquette() {
       return planDe(t);
     },
     async ouvrirLien() { await attendre(100); return {}; },
+    async miniatureVersion() { await attendre(100); return {}; },
+    async miniatureBlender() { await attendre(100); return {}; },
+    async miniatureRendre() { await attendre(100); return {}; },
     async garder(id, jour) {
       await attendre(300);
       const p = d.propositions.find((x) => x.proposition_id === id);
