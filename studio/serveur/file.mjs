@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { lireJson, ecrireJson, isoZurich, horodatage, lireTexte, existe, lister } from "./outils.mjs";
 import { attenduPresent, formatDuContenu } from "./attendus.mjs";
 import { dansLePlan } from "../rangement/lib/commun.mjs";
-import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu } from "./lecture.mjs";
+import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu, briefEcrit } from "./lecture.mjs";
 import { contact, clientActif } from "./client.mjs";
 import { messageDeclinaisons } from "./declinaisons.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
@@ -145,7 +145,7 @@ export function messageAction(a, config) {
       slug: a.slug, titre: titre.replace(/\*/g, ""),
       video: (video || "aucune") + (autres.length ? ` (autres prises : ${autres.join(", ")})` : ""),
       clips: clips.length ? clips.map((c) => `- ${c}`).join("\n") : "- aucun",
-      script: format === "youtube" && !existe(path.join(config.depot, "contenus", a.slug, "script.md"))
+      script: format === "youtube" && !briefEcrit(lireTexte(path.join(config.depot, "contenus", a.slug, "script.md"), ""))
         ? "aucun. Pas de brief : vidéo tournée au fil de l'eau. Monte à partir de ce qu'il dit dans ses rushs."
         : path.join(config.depot, "contenus", a.slug, "script.md"),
       format: format === "youtube" ? "\nCe contenu est une vidéo YouTube (horizontale) : monte-la en 1920 x 1080. Suis « Vidéo YouTube » de tes consignes." : "",

@@ -491,6 +491,15 @@ input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; mar
 .rp-bloc-titre { margin: 0; font-size: 12.5px; font-weight: 750; letter-spacing: .02em; text-transform: uppercase; color: var(--encre-2); }
 .rp-compteur { font-size: 12.5px; margin: 0; font-variant-numeric: tabular-nums; }
 .rp-compteur-trop { color: var(--rouge); font-weight: 650; }
+/* Une vidéo YouTube au récapitulatif (11/12/2026) : vidéo en 16:9, miniature en 16:9, choix de qui peut la voir. */
+.recap-ligne-youtube { grid-template-columns: 192px minmax(0, 1fr); }
+.recap-video.recap-video-large { width: 192px; aspect-ratio: 16 / 9; }
+.rp-miniature { display: block; width: 256px; max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--rayon-petit); border: 1px solid var(--trait); background: #000; }
+.rp-visibilite { max-width: 100%; }
+@media (max-width: 640px) {
+  .recap-ligne-youtube { grid-template-columns: minmax(0, 1fr); }
+  .recap-video.recap-video-large { width: 100%; }
+}
 .rp-note { font-size: 12.5px; margin: 0; }
 .rp-reglages { display: grid; gap: 2px; justify-items: start; }
 .rp-grise .recap-ressource, .rp-grise .recap-dm, .rp-grise .recap-mot { opacity: .5; }

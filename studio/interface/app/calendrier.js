@@ -196,21 +196,23 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
 
 // ---------------------------------------------------------------- programmer
 
-// Ce qui peut se poster d'ici : monté ou mis en page, et jamais une vidéo YouTube (elle ne part ni sur Instagram ni
-// sur TikTok depuis le studio).
+// Ce qui peut se poster d'ici : monté ou mis en page. Une vidéo YouTube part sur YouTube (11/12/2026), seulement chez
+// un client dont la chaîne est reliée (config.youtube, posé par relierYoutube au chargement de la configuration).
+let youtubeRelie = false;
+export function relierYoutube(v) { youtubeRelie = Boolean(v); }
 export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade);
-export const estProgrammable = (c) => estPret(c) && c.format !== "youtube";
-export const RAISON_YOUTUBE = "Ne part ni sur Instagram ni sur TikTok d'ici.";
+export const estProgrammable = (c, { youtube = youtubeRelie } = {}) => estPret(c) && (c.format !== "youtube" || Boolean(youtube));
+export const RAISON_YOUTUBE = "Ta chaîne YouTube n'est pas encore reliée au studio.";
 
 // L'heure habituelle d'un format (réglage du studio), sinon celle de toujours.
 export function heureHabituelle(format, heures = {}) {
   return (heures && heures[format]) || (format === "carrousel" ? "12:15" : "18:30");
 }
 
-// Lâcher un contenu sur un jour : ce jour, à l'heure habituelle de son format. null : pas posable là (vidéo YouTube,
-// jour déjà passé).
-export function quandDepose(c, jour, { heures = {}, auj = jourDe() } = {}) {
-  if (!estProgrammable(c) || !/^\d{4}-\d{2}-\d{2}$/.test(jour || "") || jour < auj) return null;
+// Lâcher un contenu sur un jour : ce jour, à l'heure habituelle de son format. null : pas posable là (vidéo YouTube sans
+// chaîne reliée, jour déjà passé).
+export function quandDepose(c, jour, { heures = {}, auj = jourDe(), youtube } = {}) {
+  if (!estProgrammable(c, youtube === undefined ? {} : { youtube }) || !/^\d{4}-\d{2}-\d{2}$/.test(jour || "") || jour < auj) return null;
   return `${jour} ${heureHabituelle(c.format, heures)}`;
 }
 

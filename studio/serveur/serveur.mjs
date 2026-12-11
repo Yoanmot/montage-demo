@@ -1074,6 +1074,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           reponses_modifiables: Boolean(config.client?.reponses_modifiables),
           // Le son d'Instagram sous un reel, choisi au récapitulatif (studio de Yoan, 10/12). Faux (Romain) : aucune section.
           choix_son: Boolean(config.client?.choix_son),
+          // La chaîne YouTube reliée (studio de Yoan, 11/12) : une vidéo YouTube montée se programme depuis Poster. Faux
+          // (Romain, et tant que zernio.youtube est vide) : elle ne part pas d'ici.
+          youtube: /^[0-9a-f]{24}$/.test(String(config.client?.zernio?.youtube || "")),
           // Les sons dans la Galerie (studio de Yoan, 30/11) : catégorie « Sons », import de fichiers audio.
           galerie_sons: Boolean(config.client?.galerie_sons),
           // La Galerie d'abord (studio de Yoan, 30/11) : tout arrive dans la Galerie, le client choisit les fichiers de
@@ -1165,7 +1168,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           || file.liste().some((a) => a.slug === slug && ["script", "mise_en_page"].includes(a.type) && ["en_cours", "en_file"].includes(a.statut));
         if (occupe) throw new ErreurStudio("OCCUPE", "Je travaille encore sur ce texte : attends que j'aie fini pour le retoucher.", 409);
         const entree = {};
-        for (const k of ["texte", "plans", "legende"]) {
+        // Vidéo YouTube (11/12) : son titre et sa description se retouchent comme la légende d'un reel.
+        for (const k of ["texte", "plans", "legende", "titre_youtube", "description_youtube"]) {
           if (corps[k] === undefined) continue;
           if (typeof corps[k] !== "string") throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
           entree[k] = corps[k].slice(0, 20000);
@@ -1939,7 +1943,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         // Lot 13 : où chaque post part (cases cochées) et les réglages et l'accord TikTok de ce clic.
         const objet = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
         // Le son d'Instagram de chaque reel (client « choix_son ») : ignoré ailleurs.
-        const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok), objet(corps.sons));
+        // YouTube (11/12) : la visibilité choisie au clic, { <slug>: { visibilite } }.
+        const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok), objet(corps.sons),
+          objet(corps.youtube));
         rafraichir();
         return envoyerJson(res, 200, r);
       }
@@ -1960,6 +1966,12 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         await poserJours(r);
         rafraichir();
         return envoyerJson(res, 200, { message: r.message, complet: r.complet, simulation: r.simulation });
+      }
+      // « Reposer la miniature » d'une vidéo déjà sortie sur YouTube (11/12) : au clic, une fois.
+      if (p[1] === "miniature") {
+        const r = await publication.reposerMiniature(String(corps.slug || ""));
+        rafraichir();
+        return envoyerJson(res, 200, r);
       }
       if (p[1] === "reessayer") {
         const r = await publication.reessayer(String(corps.slug || ""), String(corps.plateforme || ""));

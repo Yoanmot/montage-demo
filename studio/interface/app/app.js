@@ -10,6 +10,7 @@ import { Vue } from "./vue.js";
 import { Rangement } from "./rangement.js";
 import { NOMS_ACTION, cle, fichierParDefaut, ETROIT, ouArbre } from "./commun.js";
 import { formatsActifs, svgFormat, basculerFormat } from "./formats.js";
+import { relierYoutube } from "./calendrier.js";
 
 const params = new URLSearchParams(location.search);
 const MAQUETTE = params.get("maquette") === "1";
@@ -117,6 +118,8 @@ class Studio {
       this.a_ranger = e.a_ranger || []; this.file = e.file || []; this.sync = syncHonnete(e.sync); this.tournages = e.tournages || []; this.changements = e.changements || null;
       this.filePause = e.file_pause || null; this.alertes = e.alertes || []; this.conso = e.conso || null;
       if (e.config) this.config = { ...this.config, ...e.config };
+      // La chaîne YouTube reliée (11/12/2026) : une vidéo YouTube montée se programme depuis Poster.
+      relierYoutube(this.config.youtube);
       if (e.poster_filtres) this.posterFiltres = e.poster_filtres;
       // Le code du studio a changé (mise à jour, retour arrière) : la page se recharge pour parler au bon serveur.
       if (this.version && e.version && e.version !== this.version) { this.rechargerQuandLibre(); return; }

@@ -4,7 +4,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { monde } from "./aide.mjs";
-import { construireCartes } from "../lecture.mjs";
+import { construireCartes, briefDe, briefEcrit } from "../lecture.mjs";
 import { messageAction } from "../file.mjs";
 import { stade, libelle } from "../stades.mjs";
 import { pageAccueil } from "../serveur.mjs";
@@ -91,6 +91,31 @@ test("cartes : format lu dans etat.json (sinon dans l'idée), Montage dès l'id�
   assert.equal(par(cartes, "Mon vlog").stade, "rushs_recus");
 });
 
+test("titre et description YouTube : lus dans le brief ; seuls (vidéo sans brief), la carte reste « idée gardée » avec un fichier Brief", () => {
+  const m = monde();
+  mondes.push(m);
+  m.contenu("vlog", { format: "youtube", titre: "Mon vlog" });
+  m.ecrire("depot/contenus/vlog/script.md", "# Mon vlog\n\n- Format : youtube\n- Brief : aucun\n\n## Titre YouTube\n\n  Mon   vlog de la semaine\n\n## Description YouTube\n\nLa vie.\n");
+  const par = (cs, t) => cs.find((c) => c.titre === t);
+  const c = par(construireCartes(m.config, LOCAL), "Mon vlog");
+  assert.equal(c.stade, "gardee", "pas « brief à relire » : il n'y a rien à valider");
+  assert.equal(c.libelle, "idée gardée");
+  assert.deepEqual(c.fichiers, ["idee", "brief"]);
+  const b = briefDe(m.config, "vlog", "youtube");
+  assert.deepEqual([b.titre_youtube, b.description_youtube, b.description_repli, b.sans_brief], ["Mon vlog de la semaine", "La vie.", false, true]);
+  // Un ancien brief complet, qui n'a qu'une légende : elle sert de description, et c'est un vrai brief.
+  m.ecrire("depot/contenus/vlog/script.md", "# x\n\n## Texte complet\n\nBonjour.\n\n## Légende\n\nLa légende.\n");
+  const b2 = briefDe(m.config, "vlog", "youtube");
+  assert.deepEqual([b2.titre_youtube, b2.description_youtube, b2.description_repli, b2.sans_brief], [null, "La légende.", true, false]);
+  assert.equal(par(construireCartes(m.config, LOCAL), "Mon vlog").stade, "script_ecrit");
+  assert.equal(briefEcrit("## Texte à l'écran\nHAUT"), true);
+  assert.equal(briefEcrit("## Titre YouTube\nx"), false);
+  // Un reel ne gagne aucune clé YouTube.
+  m.contenu("reel");
+  m.ecrire("depot/contenus/reel/script.md", "# x\n\n## Texte complet\nBonjour.\n\n## Légende\n\nL.\n");
+  assert.ok(!("titre_youtube" in briefDe(m.config, "reel", "reel")));
+});
+
 test("monteur : le premier message dit 1920 x 1080 pour une vidéo YouTube, et l'absence de brief ; le reel ne change pas", () => {
   const m = monde();
   mondes.push(m);
@@ -106,6 +131,9 @@ test("monteur : le premier message dit 1920 x 1080 pour une vidéo YouTube, et l
   assert.doesNotMatch(reel, /YouTube|1920/);
   assert.match(reel, /^Monte la vidéo du contenu reel : « Titre reel » \(mode studio\)\.\n\nVidéo face caméra : /, "même début qu'avant");
   assert.match(reel, /Son script : \S+\/contenus\/reel\/script\.md/);
+  // Titre et description seuls (vidéo sans brief, 11/12/2026) : toujours « aucun brief ».
+  m.ecrire("depot/contenus/vlog/script.md", "# x\n\n- Format : youtube\n\n## Titre YouTube\n\nMon vlog\n\n## Description YouTube\n\nLa vie.\n");
+  assert.match(messageAction({ type: "montage", slug: "vlog" }, m.config), /Son script : aucun\. Pas de brief/);
   // Avec un brief, la vidéo YouTube donne son script comme un reel.
   m.ecrire("depot/contenus/vlog/script.md", "# x\n\n## Texte complet\nBonjour.\n");
   assert.match(messageAction({ type: "montage", slug: "vlog" }, m.config), /Son script : \S+\/contenus\/vlog\/script\.md/);
@@ -114,7 +142,7 @@ test("monteur : le premier message dit 1920 x 1080 pour une vidéo YouTube, et l
   assert.doesNotMatch(messageAction({ type: "script", slug: "reel" }, m.config), /YouTube/);
 });
 
-test("publication : une vidéo YouTube montée n'est jamais préparée pour Instagram", async () => {
+test("publication : une vidéo YouTube montée ne part ni sur Instagram ni sur TikTok, ni sur YouTube sans chaîne reliée", async () => {
   const m = monde();
   mondes.push(m);
   m.contenu("vlog", { format: "youtube", titre: "Mon vlog" });
@@ -126,6 +154,9 @@ test("publication : une vidéo YouTube montée n'est jamais préparée pour Inst
   const el = r.elements[0];
   assert.equal(el.type, "youtube");
   assert.equal(el.verdict, "BLOQUE");
-  assert.match(el.messages.join(" "), /ne part pas sur Instagram.*viendra plus tard/);
+  assert.equal(el.plateformes.instagram.possible, false);
+  assert.equal(el.plateformes.tiktok.possible, false);
+  assert.equal(el.plateformes.youtube.possible, false, "client sans chaîne YouTube reliée (11/12/2026)");
+  assert.match(el.messages.join(" "), /chaîne YouTube n'est pas encore reliée/);
   assert.equal(appels, 0, "aucun appel à l'outil de publication");
 });

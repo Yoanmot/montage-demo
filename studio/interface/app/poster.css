@@ -284,6 +284,9 @@
 .pc-item-tete .verdict { font-size: 11.5px; white-space: nowrap; }
 .pc-fond .pc-case-num span { display: none; }
 .pc-item.avec-post .pc-item-grille { grid-template-columns: minmax(0, 1fr); }
+/* Une vidéo YouTube (11/12/2026) : la vidéo en 16:9 au-dessus des réglages, pleine largeur. */
+.pc-item.recap-ligne-youtube .pc-item-grille { grid-template-columns: minmax(0, 1fr); }
+.pc-item .recap-video.recap-video-large { width: 100%; max-width: 320px; }
 .pc-item .rp-bloc { padding: 10px 12px; }
 .pc-avertir { margin: 6px 0 0; padding: 7px 10px; border-radius: var(--rayon-petit); background: var(--ambre-pale); color: var(--ambre); font-size: 12.5px; font-weight: 600; line-height: 1.4; }
 .pc-avertir[hidden] { display: none; }

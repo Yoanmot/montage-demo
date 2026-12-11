@@ -158,11 +158,16 @@ test("glisser sur un jour : ce jour, à l'heure habituelle du format ; jamais un
   assert.equal(C.quandDepose({ slug: "p", format: "reel", stade: "programme" }, "2026-12-08", { heures, auj: "2026-12-04" }), null, "déjà programmé : pas un prêt");
 });
 
-test("vidéo YouTube : prête mais jamais programmable d'ici, avec sa raison", () => {
-  assert.equal(C.estPret(CARTES.find((c) => c.slug === "pret-yt")), true);
-  assert.equal(C.estProgrammable(CARTES.find((c) => c.slug === "pret-yt")), false);
+test("vidéo YouTube : programmable seulement quand la chaîne est reliée, sinon avec sa raison", () => {
+  const yt = CARTES.find((c) => c.slug === "pret-yt");
+  assert.equal(C.estPret(yt), true);
+  assert.equal(C.estProgrammable(yt), false);
+  assert.equal(C.estProgrammable(yt, { youtube: true }), true);
   assert.equal(C.estProgrammable(CARTES.find((c) => c.slug === "pret-a")), true);
-  assert.match(C.RAISON_YOUTUBE, /ni sur Instagram ni sur TikTok/);
+  assert.match(C.RAISON_YOUTUBE, /chaîne YouTube n'est pas encore reliée/);
+  assert.equal(C.quandDepose(yt, "2026-12-08", { heures: {}, auj: "2026-12-04", youtube: true }), "2026-12-08 18:30");
+  C.relierYoutube(true);
+  try { assert.equal(C.estProgrammable(yt), true); } finally { C.relierYoutube(false); }
 });
 
 test("pour les N : jours habituels encore libres (jamais un jour déjà pris), un par jour, ou le jour de chacun ; heure par format", () => {

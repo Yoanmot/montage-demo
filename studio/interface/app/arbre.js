@@ -7,6 +7,7 @@ import { cle, NOMS_FICHIERS, ICONES_FICHIERS, fichierParDefaut } from "./commun.
 import { position } from "./etapes.js";
 import { groupesArbre, lireQuand } from "./programmes.js";
 import { infoFormat, plateformeDe, svgFormat } from "./formats.js";
+import { estProgrammable } from "./calendrier.js";
 
 // Du moins avancé au plus avancé (libellés : serveur/stades.mjs, LIBELLES).
 const AVANCEMENT = ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs_recus", "planche", "monte", "mis_en_page", "programme"];
@@ -17,8 +18,8 @@ const AVANCEMENT = ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs
 function progression(c) {
   const { i, n } = position(c);
   if (i < 0) return null;
-  // Une vidéo YouTube n'est pas postée depuis le studio (04/12/2026) : « prête », pas « prête à poster ».
-  const fin = c.format === "youtube" ? "prête" : "prêt à poster";
+  // Une vidéo YouTube se poste sur YouTube depuis Poster (11/12/2026) : « prête à poster », comme un reel.
+  const fin = c.format === "youtube" ? "prête à poster" : "prêt à poster";
   return el("span", { class: "progression", role: "img", "aria-label": i === n - 1 ? fin : `étape ${i + 1} sur ${n} avant d'être ${fin}` },
     ...Array.from({ length: n }, (_, k) => el("i", { class: k <= i ? "fait" : null })));
 }
@@ -63,7 +64,8 @@ function etatFichier(c, f, etatsRessources = null) {
   if (f === "video" || f === "slides") {
     if (s === "programme") return ["programmée", false];
     if (s === "publie") return ["publiée", false];
-    if (s === "monte" && c.format === "youtube") return ["prête", false];
+    // Une vidéo YouTube sans chaîne reliée ne part pas d'ici : « prête » seulement.
+    if (s === "monte" && c.format === "youtube" && !estProgrammable(c)) return ["prête", false];
     if (s === "monte" || s === "mis_en_page") return ["à poster", false];
   }
   return null;
@@ -145,7 +147,7 @@ export class Arbre {
     };
     const cs = [...s.cartes.values()];
     entree("accueil", "Vue d'ensemble", "maison");
-    entree("publier", "Poster", "envoi", cs.filter((c) => ["monte", "mis_en_page"].includes(c.stade) && c.format !== "youtube").length || null);
+    entree("publier", "Poster", "envoi", cs.filter((c) => estProgrammable(c)).length || null);
     entree("tournage", "Tournages", "camera", s.tournages.filter((t) => t.en_cours || t.a_finir).length || null);
     // Seulement pour un client qui a un site de ressources gratuites (studio de Yoan).
     if (s.config.ressources) entree("ressources", "Ressources gratuites", "cadeau");

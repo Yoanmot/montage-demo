@@ -26,6 +26,11 @@
 // collé ; une fois choisi, deux volumes et un aperçu qui lit la vidéo montée avec le son mélangé, comme sur Instagram.
 // Le choix ne revérifie rien : il part au clic (« sons »), le serveur relit le son juste avant.
 
+// YouTube (11/12/2026) : une vidéo au format youtube a une seule case, YouTube (jamais cochée d'office), et un bloc YouTube :
+// son titre (compteur 100) et sa description (compteur 5000), retouchables et enregistrés dans son brief au clic, qui peut
+// la voir (tout le monde, avec le lien, toi seul), sa miniature (ou la phrase qui dit que YouTube prend une image de la
+// vidéo), et l'avertissement des plus de 15 minutes. Ni ressource, ni mot, ni son.
+
 import { el, icone, annoncer, quandLisible, pluriel } from "./outils.js";
 import { motAbsent } from "./mot-absent.js";
 import { apercuPost } from "./carrousel-vue.js";
@@ -86,12 +91,18 @@ function erreurQuand(q) {
 // d'office, jamais, pas même le dernier choix : une nouvelle préparation repart de zéro. Une revérification de la
 // même préparation (date, ressource changées) garde ce qui vient d'être coché. (conteneur -> Map slug -> choix)
 const choixDe = new WeakMap();
-const NOMS = { instagram: "Instagram", tiktok: "TikTok" };
+const NOMS = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" };
+const PLATS = ["instagram", "tiktok", "youtube"];
+// Qui peut voir une vidéo YouTube (visibilités de Zernio).
+const VISIBILITES = [["public", "Tout le monde"], ["unlisted", "Les gens qui ont le lien (non répertoriée)"], ["private", "Toi seul (privée)"]];
+// La visibilité choisie pour chaque vidéo YouTube (conteneur -> Map slug -> visibilité), gardée aux revérifications.
+const visibilitesDe = new WeakMap();
 const ou = (plats) => (plats.length > 1 ? `${plats.slice(0, -1).map((p) => NOMS[p]).join(", ")} et ${NOMS[plats[plats.length - 1]]}` : NOMS[plats[0]]);
 // La phrase de TikTok : il exige, sur chaque post, que tu aies relu le post et que tu acceptes sa publication.
 export const PHRASE_ACCORD_TIKTOK = "En cliquant, tu confirmes avoir relu ce post et tu acceptes qu'il parte sur ton TikTok, visible par tout le monde, en suivant les règles de TikTok (dont celles sur la musique).";
 // Le champ d'une erreur -> la plateforme qu'il concerne (le reste vaut pour toutes).
-const CHAMP_PLATEFORME = { legende: "instagram", message: "instagram", bouton: "instagram", mot: "instagram", mot_serveur: "instagram", legende_tiktok: "tiktok" };
+const CHAMP_PLATEFORME = { legende: "instagram", message: "instagram", bouton: "instagram", mot: "instagram", mot_serveur: "instagram", legende_tiktok: "tiktok",
+  titre_youtube: "youtube", description_youtube: "youtube" };
 
 // Ce qui est ouvert dans le panneau (conteneur -> Set de slugs), gardé aux revérifications.
 const ouvertsDe = new WeakMap();
@@ -109,12 +120,14 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
   const choix = choixDe.get(conteneur);
   for (const e of els) {
     const it = e.plateformes?.tiktok?.interactions || {};
-    const c = choix.get(e.slug) || { instagram: false, tiktok: false,
+    const c = choix.get(e.slug) || { instagram: false, tiktok: false, youtube: false,
       reglages: { commentaires: it.commentaires !== false, duo: it.duo === null ? null : it.duo !== false, collage: it.collage === null ? null : it.collage !== false } };
     if (!e.plateformes?.tiktok?.possible) c.tiktok = false;
+    if (!e.plateformes?.youtube?.possible) c.youtube = false;
     choix.set(e.slug, c);
   }
-  const plats = (e) => ["instagram", "tiktok"].filter((p) => choix.get(e.slug)?.[p]);
+  const plats = (e) => PLATS.filter((p) => choix.get(e.slug)?.[p]);
+  if (!visibilitesDe.has(conteneur)) visibilitesDe.set(conteneur, new Map());
   // Le son qui partira avec ce reel : choisi, et Instagram coché.
   const sonSur = (e) => (e.son?.propose && choix.get(e.slug)?.instagram ? ctx.sons.get(e.slug) || null : null);
   const modifs = new Map();
@@ -135,7 +148,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
     reponsesModifiables: Boolean(studio.config?.reponses_modifiables),
     // Les plateformes « bientôt » du client (05/12/2026, Romain : LinkedIn) : montrées grisées, jamais choisies ni envoyées.
     config: studio.config || {},
-    panneau, setQuand: new Map(), setPlat: new Map(), majTete: new Map(), lotQuands: new Map(), choixRessource, sons: sonsDe.get(conteneur) };
+    panneau, setQuand: new Map(), setPlat: new Map(), majTete: new Map(), lotQuands: new Map(), choixRessource, sons: sonsDe.get(conteneur),
+    visibilites: visibilitesDe.get(conteneur) };
   if (panneau) {
     // La page peut poser un quand de l'extérieur (un « nouveau » glissé sur un autre jour de la grille).
     panneau.poser = (slug, q) => ctx.setQuand.get(slug)?.(q);
@@ -176,7 +190,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       for (const e of restants) ctx.majTete.get(e.slug)?.();
     }
     resume.textContent = change ? "Tu as changé quelque chose : je revérifie avant que tu confirmes."
-      : sansChoix.length ? (n > 1 ? "Coche où part chaque contenu : Instagram, TikTok, ou les deux. Rien n'est coché d'office." : "Coche où il part : Instagram, TikTok, ou les deux. Rien n'est coché d'office.")
+      : sansChoix.length ? (sansChoix.every((e) => e.type === "youtube") ? `Coche YouTube pour ${sansChoix.length > 1 ? "chaque vidéo" : "la poster"}. Rien n'est coché d'office.`
+        : n > 1 ? "Coche où part chaque contenu : Instagram, TikTok, ou les deux. Rien n'est coché d'office." : "Coche où il part : Instagram, TikTok, ou les deux. Rien n'est coché d'office.")
       : bloque ? "Une publication ne peut pas partir. Décoche l'endroit qui bloque, retire-la, ou corrige ce qui est dit, puis revérifie."
       : faux ? "Un point est à corriger (la raison est sous le champ) avant de poster."
       : `${pluriel(n, "publication", "publications")}. Rien ne part tant que tu n'as pas cliqué.`;
@@ -195,6 +210,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       const r = choixRessource.has(e.slug) ? choixRessource.get(e.slug) : e.ressource;
       const essai = choixEssai.has(e.slug) ? choixEssai.get(e.slug) : e.reel_essai?.choix || null;
       // « Aucune ressource » part en texte vide : sans rien, le serveur reprendrait la ressource reliée au contenu.
+      if (e.type === "youtube") return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, visibilite: ctx.visibilites.get(e.slug) || e.plateformes?.youtube?.visibilite || "public" };
       return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, ...(Array.isArray(recap.ressources) ? { ressource: r || "" } : r ? { ressource: r } : {}), ...(essai ? { essai } : {}) };
     });
     if (!elements.length) { conteneur.replaceChildren(); fermer?.(); return; }
@@ -209,9 +225,11 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       const textes = {};
       const plateformes = {};
       const tiktok = {};
+      const youtube = {};
       for (const e of restants) {
         const p = plats(e);
         plateformes[e.slug] = p;
+        if (p.includes("youtube")) youtube[e.slug] = { visibilite: ctx.visibilites.get(e.slug) || e.plateformes.youtube.visibilite || "public" };
         // Le clic vaut l'accord demandé par TikTok, pour les contenus où TikTok est coché, et seulement eux.
         if (p.includes("tiktok")) tiktok[e.slug] = { ...choix.get(e.slug).reglages, consentement: true };
         const t = retouches.get(e.slug);
@@ -219,6 +237,10 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
         const o = {};
         if (p.includes("instagram") && typeof t.legende === "string" && e.legende_modifiable) o.legende = t.legende;
         if (p.includes("tiktok") && typeof t.legende_tiktok === "string" && e.plateformes?.tiktok?.legende_modifiable) o.legende_tiktok = t.legende_tiktok;
+        if (p.includes("youtube") && e.plateformes?.youtube?.modifiable) {
+          if (typeof t.titre_youtube === "string") o.titre_youtube = t.titre_youtube;
+          if (typeof t.description_youtube === "string") o.description_youtube = t.description_youtube;
+        }
         if (p.includes("instagram") && e.message_dm && t.ressource === e.ressource) {
           if (typeof t.message === "string") o.message = t.message;
           if (typeof t.bouton === "string") o.bouton = t.bouton;
@@ -236,8 +258,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
         if (x) sons[e.slug] = { id: x.id, son_volume: x.son_volume, voix_volume: x.voix_volume, titre: x.titre };
       }
       ctx.arreterApercus?.();
-      const r = await studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok, sons);
-      retouchesDe.delete(conteneur); quandsDe.delete(conteneur); choixDe.delete(conteneur); sonsDe.delete(conteneur);
+      const r = await studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok, sons, youtube);
+      retouchesDe.delete(conteneur); quandsDe.delete(conteneur); choixDe.delete(conteneur); sonsDe.delete(conteneur); visibilitesDe.delete(conteneur);
       resultats(studio, conteneur, r.resultats || [], els.map((e) => ({ ...e, quand: choisis[e.slug] || e.quand })), fermer);
       apres?.();
     } catch (e) { annoncer(e.message, "erreur"); majPied(); }
@@ -266,6 +288,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
 
 function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx, choixEssai) {
   void modifs;
+  if (e.type === "youtube") return ligneYoutube(e, retires, auChangement, ctx);
   const c = ctx.choix.get(e.slug);
   const tk = e.plateformes?.tiktok || { possible: false, raison: "Ton TikTok n'est pas encore relié." };
   const retirer = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Retirer");
@@ -399,6 +422,103 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
   return n;
 }
 
+// Une vidéo YouTube au récapitulatif : une seule case (YouTube), puis son bloc.
+function ligneYoutube(e, retires, auChangement, ctx) {
+  const c = ctx.choix.get(e.slug);
+  const yt = e.plateformes?.youtube || { possible: false, raison: "Ta chaîne YouTube n'est pas encore reliée." };
+  const retirer = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Retirer");
+  const n = el("article", { class: "recap-ligne recap-ligne-youtube" });
+  retirer.addEventListener("click", () => {
+    const r = !retires.has(e.slug);
+    if (r) retires.add(e.slug); else retires.delete(e.slug);
+    n.classList.toggle("retiree", r); retirer.textContent = r ? "Remettre" : "Retirer"; auChangement();
+  });
+  const media = e.video_url ? el("video", { class: "recap-video recap-video-large", src: e.video_url, controls: true, preload: "metadata", width: "192", height: "108" }) : null;
+  if (!media) n.classList.add("sans-media");
+  const verdict = el("span", { class: "verdict" });
+  const messages = el("ul", { class: "recap-messages" }, ...(yt.messages || e.messages || []).map((m) => el("li", {}, m)));
+  messages.hidden = !messages.children.length;
+  // Le titre ou la description qui manquaient : dès qu'ils sont écrits ici, le verdict redevient celui du reste.
+  const verdictYt = () => {
+    if (!c.youtube) return null;
+    const t = ctx.retouches.get(e.slug) || {};
+    const reste = (yt.a_ecrire || []).filter((k) => typeof t[k] !== "string" || !t[k].trim());
+    return VERDICTS[yt.a_ecrire?.length && !reste.length ? yt.verdict_sinon : yt.verdict || e.verdict] || VERDICTS.ATTENTION;
+  };
+  ctx.verdicts.set(e.slug, () => verdictYt()?.cls || null);
+  const bloc = el("div", { class: "rp-bloc rp-bloc-youtube" });
+  const maj = () => {
+    const x = verdictYt();
+    verdict.className = `verdict verdict-${x ? x.cls : "neutre"}`;
+    verdict.replaceChildren(...(x ? [el("span", { html: icone(x.cls === "ok" ? "coche" : "attention") }), x.texte] : ["Où part-elle ?"]));
+    for (const k of ["ok", "attention", "bloque"]) n.classList.toggle(`v-${k}`, Boolean(x) && k === x.cls);
+    bloc.hidden = !c.youtube;
+    requestAnimationFrame(() => {
+      for (const z of n.querySelectorAll("textarea.recap-texte")) {
+        if (!z.offsetParent) continue;
+        z.style.height = "auto"; z.style.height = `${Math.min(z.scrollHeight + 2, 460)}px`;
+      }
+    });
+  };
+  (ctx.majMot ||= new Map()).set(e.slug, () => maj());
+  const caseYt = el("input", { type: "checkbox", id: `rp-yt-${e.slug}`, checked: c.youtube || null, disabled: yt.possible ? null : true,
+    "aria-describedby": yt.possible ? null : `rp-yt-raison-${e.slug}` });
+  const plateformes = el("fieldset", { class: "rp-plateformes" },
+    el("legend", { class: "visuel-cache" }, `Où part « ${e.titre} »`),
+    el("label", { class: `rp-case${yt.possible ? "" : " rp-case-grisee"}`, for: caseYt.id }, caseYt, el("span", {}, "YouTube")),
+    yt.possible ? null : el("p", { class: "rp-raison doux", id: `rp-yt-raison-${e.slug}` }, yt.raison));
+  caseYt.addEventListener("change", () => { c.youtube = caseYt.checked; maj(); ctx.majTete.get(e.slug)?.(); ctx.majLot?.(); ctx.maj(); });
+  ctx.setPlat.set(e.slug, (k, v) => {
+    if (k !== "youtube" || caseYt.disabled || caseYt.checked === v) return;
+    caseYt.checked = v; caseYt.dispatchEvent(new Event("change"));
+  });
+  if (yt.possible) bloc.append(el("p", { class: "rp-bloc-titre" }, "YouTube"), messages, champsYoutube(e, yt, ctx));
+  maj();
+  if (ctx.panneau) return lignePanneau(e, n, { media, verdict, plateformes, blocIg: bloc, blocTk: null, ressource: [], c, ctx, ressources: null });
+  n.append(
+    media ? el("div", { class: "recap-media" }, media) : null,
+    el("div", { class: "recap-infos" },
+      el("div", { class: "recap-ligne-tete" }, el("h4", {}, e.titre), verdict),
+      el("dl", { class: "recap-champs" }, el("dt", {}, "Où elle part"), el("dd", {}, plateformes)),
+      yt.possible ? null : messages,
+      bloc,
+      el("dl", { class: "recap-champs" }, el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
+      el("div", { class: "recap-ligne-pied" }, retirer)));
+  return n;
+}
+
+// Le bloc YouTube : titre et description avec leurs compteurs (retouchés ici, enregistrés dans le brief au clic), qui
+// peut la voir, la miniature.
+function champsYoutube(e, yt, ctx) {
+  const lim = yt.limites || { titre: 100, description: 5000 };
+  const compteur = (max) => {
+    const p = el("p", { class: "rp-compteur doux", "aria-live": "polite" });
+    return [p, (v) => {
+      const nb = Array.from(String(v ?? "").trim()).length;
+      p.textContent = `${nb} / ${max} caractères`;
+      p.classList.toggle("rp-compteur-trop", nb > max);
+    }];
+  };
+  const [cTitre, majTitre] = compteur(lim.titre);
+  const [cDesc, majDesc] = compteur(lim.description);
+  const suivre = (maj) => (v) => { maj(v); ctx.majMot?.get(e.slug)?.(); };
+  const titre = champTexte(e, ctx, "titre_youtube", yt.titre, { multi: false, label: `Titre YouTube de « ${e.titre} »`, aChaqueFrappe: suivre(majTitre), limite: lim.titre });
+  const desc = champTexte(e, ctx, "description_youtube", yt.description, { label: `Description YouTube de « ${e.titre} »`, aChaqueFrappe: suivre(majDesc), limite: lim.description });
+  const vis = el("select", { class: "champ rp-visibilite", "aria-label": `Qui peut voir « ${e.titre} »` },
+    ...VISIBILITES.map(([v, t]) => el("option", { value: v, selected: (ctx.visibilites.get(e.slug) || yt.visibilite || "public") === v ? true : null }, t)));
+  vis.addEventListener("change", () => { ctx.visibilites.set(e.slug, vis.value); ctx.majTete.get(e.slug)?.(); });
+  const miniature = yt.miniature_url
+    ? el("img", { class: "rp-miniature", src: yt.miniature_url, alt: `Miniature de « ${e.titre} »`, width: "256", height: "144", loading: "lazy" })
+    : el("p", { class: "doux rp-note" }, "Sans miniature, YouTube prend une image de la vidéo.");
+  return el("dl", { class: "recap-champs" },
+    el("dt", {}, "Titre"), el("dd", {}, el("div", { class: "recap-texte-bloc" }, titre.champ, cTitre, titre.erreur)),
+    el("dt", {}, "Description"), el("dd", {},
+      yt.description_repli ? el("p", { class: "doux rp-note" }, "Reprise de la légende de ton brief.") : null,
+      el("div", { class: "recap-texte-bloc" }, desc.champ, cDesc, desc.erreur)),
+    el("dt", {}, "Visible par"), el("dd", {}, vis),
+    el("dt", {}, "Miniature"), el("dd", {}, miniature));
+}
+
 // Un contenu dans le panneau (page « Poster » en calendrier) : une en-tête qui dit quand, où et quel mot, puis, déplié,
 // ses réglages à lui seul (date et heure, où il part, légende, reel d'essai, TikTok, ressource et message). Le retrait
 // passe par sa pastille en haut du panneau.
@@ -427,7 +547,7 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
   });
   ctx.majTete.set(e.slug, () => {
     const q = ctx.quands.get(e.slug);
-    const p = ["instagram", "tiktok"].filter((k) => c[k]);
+    const p = PLATS.filter((k) => c[k]);
     const rs = ctx.choixRessource.has(e.slug) ? ctx.choixRessource.get(e.slug) : e.ressource;
     const t = ctx.retouches.get(e.slug);
     const motRetouche = t && t.ressource === rs && typeof t.mot === "string" && t.mot.trim() ? t.mot.trim().toUpperCase() : null;
@@ -436,7 +556,8 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
     resume.replaceChildren(...[
       el("span", { class: "pc-mono" }, quandCourt(q)),
       el("span", {}, p.length ? ou(p) : "où il part : pas encore choisi"),
-      mot ? el("span", {}, "mot ", el("strong", { class: "mot-com" }, mot)) : Array.isArray(ressources) ? el("span", {}, "sans ressource") : null,
+      mot ? el("span", {}, "mot ", el("strong", { class: "mot-com" }, mot)) : Array.isArray(ressources) && e.type !== "youtube" ? el("span", {}, "sans ressource") : null,
+      e.type === "youtube" && c.youtube ? el("span", {}, VISIBILITES.find(([v]) => v === (ctx.visibilites.get(e.slug) || e.plateformes?.youtube?.visibilite || "public"))[1].split(" (")[0].toLowerCase()) : null,
       e.son?.propose && c.instagram && ctx.sons.get(e.slug) ? el("span", {}, `son « ${ctx.sons.get(e.slug).titre} »`) : null,
       change ? el("span", { class: "pc-change" }, "changé ici") : null,
     ].filter(Boolean));
@@ -452,8 +573,9 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
 // contenu, comme si tu l'avais fait à la main dans chacun (mêmes cases, mêmes champs, mêmes contrôles).
 function blocLot(els, ctx, p) {
   const n = els.length;
-  const possible = (e, k) => k === "instagram" || Boolean(e.plateformes?.tiktok?.possible);
-  const boutons = ["instagram", "tiktok"].map((k) => {
+  const possible = (e, k) => (k === "youtube" ? e.type === "youtube" && Boolean(e.plateformes?.youtube?.possible)
+    : e.type !== "youtube" && (k === "instagram" || Boolean(e.plateformes?.tiktok?.possible)));
+  const boutons = PLATS.filter((k) => k !== "youtube" || els.some((e) => e.type === "youtube")).map((k) => {
     const b = el("button", { type: "button", class: "pc-bascule", "aria-pressed": "false", disabled: els.some((e) => possible(e, k)) ? null : true },
       el("span", { class: "pc-coche", "aria-hidden": "true", html: icone("coche") }), NOMS[k]);
     b.addEventListener("click", () => {
@@ -850,6 +972,15 @@ function erreurTexte(champ, valeur, limites) {
     if (!v) return "Il faut un mot à commenter.";
     return /^[A-Z]{5,14}$/.test(v.toUpperCase()) ? null : "Le mot doit être un seul mot sans accent, de 5 à 14 lettres.";
   }
+  if (champ === "titre_youtube" || champ === "description_youtube") {
+    const quoi = champ === "titre_youtube" ? "Le titre" : "La description";
+    const t = champ === "titre_youtube" ? v.split(/\s+/).filter(Boolean).join(" ") : v;
+    if (!t) return champ === "titre_youtube" ? "Ta vidéo a besoin d'un titre." : "Ta vidéo a besoin d'une description.";
+    if (t.includes(TIRET_LONG)) return `${quoi} contient un tiret long : remplace-le par une virgule ou deux points.`;
+    const n = Array.from(t.replace(/[<>]/g, "")).length;
+    const max = limites[champ] || (champ === "titre_youtube" ? 100 : 5000);
+    return n > max ? `${quoi} est trop ${champ === "titre_youtube" ? "long" : "longue"} pour YouTube (${n} caractères, ${max} au plus).` : null;
+  }
   if (champ === "legende_tiktok") {
     if (!v) return `${nom} ne peut pas être vide.`;
     if (v.includes(TIRET_LONG)) return `${nom} contient un tiret long : remplace-le par une virgule ou deux points.`;
@@ -1093,6 +1224,8 @@ function resultats(studio, conteneur, res, els, fermer) {
       // Le post est parti, pas la règle du mot : un bouton pour la brancher, une fois.
       const brancher = r.poser_mot ? boutonUneFois("Brancher le mot", "Je branche le mot", () => studio.api.poserMot(r.poser_mot.slug, r.poser_mot.ressource)) : null;
       // Une plateforme a refusé, l'autre est partie : renvoyer seulement celle-là, au clic.
+      // YouTube : la vidéo est partie, sa miniature refusée : la reposer seule, au clic, une fois la chaîne vérifiée.
+      const miniature = r.miniature ? boutonUneFois("Reposer la miniature", "Je repose la miniature", () => studio.api.reposerMiniature(r.miniature.slug)) : null;
       const reessayer = r.reessayer ? boutonUneFois(`Réessayer sur ${NOMS[r.reessayer.plateforme]}`, `Je renvoie sur ${NOMS[r.reessayer.plateforme]}`,
         () => studio.api.reessayer(r.reessayer.slug, r.reessayer.plateforme)) : null;
       // Simulation : les textes exacts qui partiraient (lus dans les requêtes préparées, retouches comprises).
@@ -1101,6 +1234,10 @@ function resultats(studio, conteneur, res, els, fermer) {
         ...(v.plateformes?.length ? [el("dt", {}, "Où ça partirait"), el("dd", {}, ou(v.plateformes))] : []),
         ...(typeof v.legende === "string" ? [el("dt", {}, "Légende Instagram qui partirait"), el("dd", {}, v.legende)] : []),
         ...(typeof v.legende_tiktok === "string" ? [el("dt", {}, "Légende TikTok qui partirait"), el("dd", {}, v.legende_tiktok)] : []),
+        ...(v.youtube ? [el("dt", {}, "Titre qui partirait"), el("dd", {}, v.youtube.titre || ""),
+          el("dt", {}, "Description qui partirait"), el("dd", { class: "recap-envoi-long" }, v.youtube.description || ""),
+          el("dt", {}, "Visible par"), el("dd", {}, (VISIBILITES.find(([x]) => x === v.youtube.visibilite) || [null, "Tout le monde"])[1]),
+          el("dt", {}, "Miniature"), el("dd", {}, v.youtube.miniature ? "La tienne" : "Aucune : YouTube prend une image de la vidéo")] : []),
         ...(v.tiktok ? [el("dt", {}, "Sur TikTok"), el("dd", {}, [
           v.tiktok.public ? "visible par tout le monde" : null,
           v.tiktok.commentaires ? "commentaires ouverts" : "commentaires fermés",
@@ -1117,10 +1254,10 @@ function resultats(studio, conteneur, res, els, fermer) {
         ...(Array.isArray(v.reponses) && v.reponses.length ? [el("dt", {}, "Réponse sous leur commentaire (une au hasard)"),
           // Pas de liste ici : les « li » des résultats ont leur propre cadre (.recap-resultats li).
           el("dd", {}, el("div", { class: "recap-reponses" }, ...v.reponses.map((x) => el("p", {}, x))))] : [])) : null;
-      const partiel = r.statut === "partiel";
+      const partiel = r.statut === "partiel" || r.statut === "miniature_non_posee";
       return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
         el("div", {}, el("strong", {}, titre(r.slug)), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),
-          envoi, liensPlateformes(r.plateformes), reessayer, brancher));
+          envoi, liensPlateformes(r.plateformes), reessayer, miniature, brancher));
     })),
     toutDeSuite ? null : el("p", { class: "recap-note" }, "Tu peux fermer ton Mac : tout part à l'heure prévue."),
     fermer ? el("div", { class: "recap-boutons" }, (() => { const b = el("button", { class: "bouton", type: "button" }, "Revenir aux contenus prêts"); b.addEventListener("click", () => fermer()); return b; })()) : null));

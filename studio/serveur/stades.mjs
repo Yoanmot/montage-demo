@@ -54,7 +54,7 @@ export function libelle(stade, format, publication) {
   if (stade === "valide" && format === "carrousel") return "à mettre en page";
   // Une vidéo YouTube gardée n'attend pas forcément un brief (vlog tourné au fil de l'eau, 04/12/2026).
   if (stade === "gardee" && format === "youtube") return "idée gardée";
-  if (publication?.statut === "failed" && ["monte", "mis_en_page"].includes(stade)) return "refusé par Instagram";
+  if (publication?.statut === "failed" && ["monte", "mis_en_page"].includes(stade)) return `refusé par ${format === "youtube" ? "YouTube" : "Instagram"}`;
   if (stade === "programme" && sortieAConfirmer(publication)) return "sortie à confirmer";
   // Lot 13 : parti sur une plateforme, refusé sur l'autre ; la carte dit lequel et propose de réessayer.
   const pl = listePlateformes(publication);

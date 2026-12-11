@@ -120,11 +120,11 @@ export class Publication {
   // plateformes : { <slug>: ["instagram", "tiktok"] } cochées au clic (lot 13) ; tiktok : { <slug>: { commentaires,
   // duo, collage, consentement } }, les réglages et l'accord donnés par ce clic.
   // sons : { <slug>: { id, son_volume, voix_volume, titre } }, le son d'Instagram choisi au clic (client « choix_son »).
-  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}) {
+  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}, youtube = {}) {
     await this.pousser();
     try {
       const r = await this.file.suivre("publication", {}, () => pub.confirmer(recapId, configBrute(this.config), { textes, quands, plateformes, tiktok,
-        sons: choixSonActif(this.config) ? sons : {} }));
+        sons: choixSonActif(this.config) ? sons : {}, youtube }));
       await this.tirer();
       this.journal("publication", { recap_id: recapId, simulation: Boolean(r.simulation), n: r.resultats?.length || 0,
         plateformes: (r.resultats || []).map((x) => `${x.slug}:${(x.plateformes_choisies || []).join("+") || "aucune"}:${x.statut}`) });
@@ -141,6 +141,19 @@ export class Publication {
       const r = await this.file.suivre("publication", {}, () => pub.poserMot(slug, ressource, configBrute(this.config)));
       await this.tirer();
       this.journal("poser_mot", { slug, statut: r.statut });
+      return r;
+    } catch (e) {
+      throw traduireErreur(e);
+    }
+  }
+
+  // « Reposer la miniature » (YouTube, 11/12) : seulement la miniature d'une vidéo déjà sortie, au clic.
+  async reposerMiniature(slug) {
+    await this.pousser();
+    try {
+      const r = await this.file.suivre("publication", {}, () => pub.reposerMiniature(slug, configBrute(this.config)));
+      await this.tirer();
+      this.journal("miniature", { slug, statut: r.statut });
       return r;
     } catch (e) {
       throw traduireErreur(e);

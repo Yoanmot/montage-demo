@@ -18,6 +18,7 @@ import { AjoutVideos } from "./ajout.js";
 import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
 import { PageParametres } from "./parametres.js";
 import { PagePoster } from "./poster.js";
+import { estProgrammable } from "./calendrier.js";
 import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids, unites, media as mediaGalerie, titreDe as titreGalerie, nomType as typeGalerie, enAnalyse, dossierICloud } from "./galerie.js";
 
 // Réglages de cet écran retenus par ce Mac (la période du tableau de bord) : le navigateur seulement, rien d'écrit
@@ -520,12 +521,26 @@ export class Vue {
     }
     if (enCours(d)) r.push(this.etape("Je travaille sur ce texte en ce moment : tu pourras le retoucher quand j'aurai fini.", null, { cours: true }));
     if (reel) {
-      if (b.accroches?.length) r.push(this.accroches(d));
-      r.push(this.sectionModifiable(d, "texte", "Ton texte", b.texte, { aide: b.duree || null, classe: "bloc-texte", prose: "prose prose-texte", lignes: 14,
-        debut: b.accroche ? b.accroches.find((a) => a.n === b.accroche)?.texte : null }));
-      r.push(this.sectionModifiable(d, "plans", "Plans à tourner", b.plans, { aide: "en plus de ta vidéo face caméra", vide: "Rien à filmer en plus.", lignes: 6,
-        contenu: d.stock?.length ? this.plansStock(d) : this.plansListe(d) }));
-      r.push(this.sectionModifiable(d, "legende", "Légende", b.legende, { lignes: 8 }));
+      const yt = d.format === "youtube";
+      // Une vidéo YouTube tournée sans brief (11/12/2026) : son fichier n'a que son titre et sa description.
+      if (yt && b.sans_brief) r.push(this.etape("<strong>Pas de brief</strong> pour cette vidéo : tu la tournes au fil de l'eau. Ici, son titre et sa description pour YouTube."));
+      if (!(yt && b.sans_brief)) {
+        if (b.accroches?.length) r.push(this.accroches(d));
+        r.push(this.sectionModifiable(d, "texte", "Ton texte", b.texte, { aide: b.duree || null, classe: "bloc-texte", prose: "prose prose-texte", lignes: 14,
+          debut: b.accroche ? b.accroches.find((a) => a.n === b.accroche)?.texte : null }));
+        r.push(this.sectionModifiable(d, "plans", "Plans à tourner", b.plans, { aide: "en plus de ta vidéo face caméra", vide: "Rien à filmer en plus.", lignes: 6,
+          contenu: d.stock?.length ? this.plansStock(d) : this.plansListe(d) }));
+      }
+      if (yt) {
+        // Ce qui part sur YouTube avec la vidéo, à la place de la légende d'un reel.
+        r.push(this.sectionModifiable(d, "titre_youtube", "Titre de la vidéo", b.titre_youtube, { aide: "100 caractères au plus, lisible en entier sur 60",
+          vide: "Pas encore de titre : écris-le ici, ou demande-le dans le chat. Sans titre, la vidéo ne part pas.", lignes: 2 }));
+        r.push(this.sectionModifiable(d, "description_youtube", "Description", b.description_youtube, {
+          aide: b.description_repli ? "reprise de la légende de ton brief" : "les deux premières lignes se lisent avant « plus »",
+          vide: "Pas encore de description : écris-la ici, ou demande-la dans le chat.", lignes: 10 }));
+      } else {
+        r.push(this.sectionModifiable(d, "legende", "Légende", b.legende, { lignes: 8 }));
+      }
       if (b.message_auto) r.push(this.bloc("Mot en commentaire", el("div", { class: "prose", html: markdown(b.message_auto) })));
     } else {
       r.push(this.slides(d));
@@ -578,7 +593,7 @@ export class Vue {
       zone.value = valeur || "";
       const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button", html: `${icone("coche")}<span>Enregistrer</span>` });
       const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler");
-      const note = el("span", { class: "note" }, d.stade === "script_ecrit" ? "" : "Un texte validé puis retouché est à revalider.");
+      const note = el("span", { class: "note" }, d.stade === "script_ecrit" || d.brief?.sans_brief ? "" : "Un texte validé puis retouché est à revalider.");
       const fin = () => { this.edition = null; if (this.aRecharger) this.afficher(); };
       non.addEventListener("click", () => { fin(); this.afficher(); });
       ok.addEventListener("click", async () => {
@@ -1114,7 +1129,7 @@ export class Vue {
   telechargement(d) {
     const yt = d.format === "youtube";
     const b = el("button", { class: "bouton", type: "button", html: `${icone("telecharger")}<span>Télécharger la vidéo</span>` });
-    const info = el("p", { class: "vide-doux", role: "status" }, yt ? "Elle va dans Téléchargements : tu la mets toi-même sur ta chaîne YouTube." : "Pour la poster toi-même : elle va dans Téléchargements, puis tu l'envoies sur ton iPhone par AirDrop.");
+    const info = el("p", { class: "vide-doux", role: "status" }, yt ? (this.studio.config?.youtube ? "Pour la garder sur ton Mac : elle va dans Téléchargements." : "Elle va dans Téléchargements : tu la mets toi-même sur ta chaîne YouTube.") : "Pour la poster toi-même : elle va dans Téléchargements, puis tu l'envoies sur ton iPhone par AirDrop.");
     b.addEventListener("click", async () => {
       b.disabled = true;
       info.textContent = "Je la copie dans Téléchargements…";
@@ -1254,19 +1269,34 @@ export class Vue {
       ? ` Mais ${surQuoi(refusees)} l'a refusé : tu peux renvoyer seulement là, sans reposter ailleurs.` : "";
     const boutons = (...x) => { const n = x.filter(Boolean); return n.length ? el("div", { class: "rp-liens" }, ...n) : null; };
     const relance = parties.length ? refusees.map(reessayer) : [];
+    // YouTube (11/12/2026) : la vidéo est partie, sa miniature refusée (chaîne pas vérifiée) : la reposer seule, au clic.
+    if (pl.some((x) => x.plateforme === "youtube" && x.miniature_refusee) && ["programme", "publie"].includes(d.stade)) {
+      const b = el("button", { class: "bouton", type: "button", html: `${icone("synchro")}<span>Reposer la miniature</span>` });
+      b.addEventListener("click", async () => {
+        b.disabled = true; b.querySelector("span").textContent = "Je repose la miniature";
+        try { const r = await this.api.reposerMiniature(d.slug); annoncer(r.message); }
+        catch (err) { annoncer(err.message, "erreur"); b.disabled = false; b.querySelector("span").textContent = "Reposer la miniature"; }
+      });
+      relance.push(b);
+    }
     if (d.stade === "programme" && d.publication?.a_confirmer) return this.etape(`<strong>Prévu ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> J'attends la confirmation qu'il est en ligne : ça se met à jour tout seul. S'il n'apparaît pas d'ici une heure, ${previens()}.${echec}`, boutons(...relance));
     if (d.stade === "programme" && d.publication && this.studio.config?.changer_programmation) return this.etapeProgramme(d, `<strong>Programmé ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> Ça part tout seul, même Mac fermé.${echec}`, boutons(...relance));
     if (d.stade === "programme" && d.publication) return this.etape(`<strong>Programmé ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> Ça part tout seul, même Mac fermé.${echec}`, boutons(...relance));
     if (d.stade === "publie") return this.etape(`<strong>Publié${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong>${echec}`, boutons(liens, ...relance)
       || (d.publication?.lien ? el("a", { class: "bouton", href: d.publication.lien, target: "_blank", rel: "noopener", html: `${icone("lien")}<span>Voir la publication</span>` }) : null));
     if (["monte", "mis_en_page"].includes(d.stade) && d.publication?.refuse) {
-      return this.etape(`<strong>${pl.length > 1 ? surQuoi(refusees) : "Instagram"} ne l'a pas publié.</strong> Il était prévu ${quandLisible(d.publication.quand)}, mais il n'est pas en ligne. Tu peux le reprogrammer dans « Poster » ; si ça recommence, ${previens()}.`,
+      return this.etape(`<strong>${pl.length > 1 || refusees.some((x) => x.plateforme !== "instagram") ? surQuoi(refusees) : "Instagram"} ne l'a pas publié${d.format === "youtube" ? "e" : ""}.</strong> Il était prévu ${quandLisible(d.publication.quand)}, mais il n'est pas en ligne. Tu peux le reprogrammer dans « Poster » ; si ça recommence, ${previens()}.`,
         el("button", { class: "bouton", type: "button", html: `${icone("envoi")}<span>Ouvrir Poster</span>`,
           onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug }) }));
     }
-    // Une vidéo YouTube (04/12/2026) : rien ne la publie encore, pas de bouton qui ne mène à rien.
+    // Une vidéo YouTube (11/12/2026) : elle part sur YouTube depuis Poster, si ta chaîne est reliée au studio.
+    if (d.stade === "monte" && d.format === "youtube" && !this.studio.config?.youtube) {
+      return this.etape("<strong>Ta vidéo YouTube est prête.</strong> Ta chaîne n'est pas encore reliée au studio : télécharge-la ci-dessous pour la mettre toi-même sur ta chaîne.");
+    }
     if (d.stade === "monte" && d.format === "youtube") {
-      return this.etape("<strong>Ta vidéo YouTube est prête.</strong> Elle ne part pas sur Instagram, et le studio ne publie pas encore sur YouTube : télécharge-la ci-dessous pour la mettre toi-même sur ta chaîne. La publication sur YouTube depuis le studio viendra plus tard.");
+      return this.etape("<strong>Ta vidéo YouTube est prête.</strong> Programme-la depuis « Poster » : tu relis son titre et sa description, tu choisis qui peut la voir, puis quand elle part.",
+        el("button", { class: "bouton", type: "button", html: `${icone("envoi")}<span>Ouvrir Poster</span>`,
+          onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug }) }));
     }
     if (["monte", "mis_en_page"].includes(d.stade)) {
       return this.etape(`<strong>Prêt à poster.</strong> Tu le prépares dans « Poster » : tu choisis où il part (Instagram, TikTok ou les deux), tu relis sa légende et ce qu'il offre, puis tu choisis quand il part.`,
@@ -2301,8 +2331,8 @@ export class Vue {
   vuePublier() {
     const s = this.studio;
     const cs = [...s.cartes.values()];
-    // Une vidéo YouTube ne part pas sur Instagram (04/12/2026) : elle n'est pas ici, sa vidéo montée dit pourquoi.
-    const prets = cs.filter((c) => ["monte", "mis_en_page"].includes(c.stade) && c.format !== "youtube").sort((a, b) => (a.format === b.format ? 0 : a.format === "reel" ? -1 : 1) || a.titre.localeCompare(b.titre, "fr"));
+    // Une vidéo YouTube (11/12/2026) part sur YouTube : ici dès que sa chaîne est reliée au studio.
+    const prets = cs.filter((c) => estProgrammable(c)).sort((a, b) => (a.format === b.format ? 0 : a.format === "reel" ? -1 : 1) || a.titre.localeCompare(b.titre, "fr"));
     const programmes = cs.filter((c) => c.stade === "programme").sort((a, b) => String(a.publication_quand).localeCompare(String(b.publication_quand)));
     this.choixPublier ||= new Set();
     for (const k of [...this.choixPublier]) if (!prets.some((c) => c.slug === k)) this.choixPublier.delete(k);

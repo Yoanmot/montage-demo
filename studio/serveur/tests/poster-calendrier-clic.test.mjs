@@ -32,6 +32,32 @@ if outil == "ressource.py" and cmd == "lister":
     print(json.dumps({"version": 1, "site": "https://ressources.yoanmottier.com", "ressources": []}))
 elif outil == "zernio.py" and cmd == "ressources":
     print(json.dumps({"version": 1, "liaisons": 0, "ressources": []}))
+elif outil == "zernio.py" and cmd in ("verifier", "publier") and "youtube" in sys.argv:
+    # Une vidéo YouTube (11/12/2026) : le bloc YouTube de la vraie sortie.
+    slug = sys.argv[2]
+    t = "Mon système de contenu, de A à Z"
+    if "--titre-fichier" in sys.argv:
+        t = open(sys.argv[sys.argv.index("--titre-fichier") + 1], encoding="utf-8").read().strip()
+    d = "Ce que je fais chaque semaine.\nEt pourquoi ça tient."
+    vis = sys.argv[sys.argv.index("--visibilite") + 1] if "--visibilite" in sys.argv else "public"
+    print("CONTENU %s (youtube) sur @ia.yoan" % slug)
+    print("PLATEFORMES youtube")
+    print("YOUTUBE compte=6b1c54b1dd05d6b9f2a3ae4a nom=iayoan")
+    print("TITRE_YOUTUBE (contenus/%s/script.md, %d caractères) :" % (slug, len(t)))
+    print(t)
+    print("DESCRIPTION_YOUTUBE (contenus/%s/script.md, %d caractères) :" % (slug, len(d)))
+    print(d)
+    print("VISIBILITE %s" % vis)
+    print("MINIATURE aucune")
+    print("MOT aucun")
+    print("OK youtube")
+    if cmd == "verifier":
+        print("OK prêt")
+    else:
+        print("REQUETE 3-post POST x/v1/posts")
+        print(json.dumps({"content": d, "mediaItems": [{"type": "video", "url": "u"}], "platforms": [{"platform": "youtube",
+              "accountId": "6b1c54b1dd05d6b9f2a3ae4a", "platformSpecificData": {"title": t, "visibility": vis}}]}, ensure_ascii=False, indent=2))
+        print("SIMULATION_OK")
 elif outil == "zernio.py" and cmd in ("verifier", "publier"):
     slug = sys.argv[2]
     leg = "La légende de %s." % slug
@@ -141,21 +167,34 @@ async function ouvrirPoster() {
 }
 const dernierConfirmer = () => cdp.js(`return window.__requetes.filter((r) => r.url.endsWith("/api/publication/confirmer")).pop()?.corps || null`);
 
-test("tiroir : la vidéo YouTube est là, grisée, ni glissable ni cochable ; les reels sont glissables", { skip: SANS_CHROME && "pas de Chrome" }, async () => {
+test("tiroir : la vidéo YouTube se programme comme un reel (chaîne reliée) ; au clic, YouTube seul, avec sa visibilité", { skip: SANS_CHROME && "pas de Chrome" }, async () => {
   await ouvrirPoster();
   const t = await cdp.js(`return [...document.querySelectorAll(".pc-pret")].map((b) => ({ slug: b.dataset.slug, gris: b.getAttribute("aria-disabled"), glisse: b.draggable, texte: b.innerText }))`);
   const yt = t.find((x) => x.slug === "video-yt");
-  assert.equal(yt.gris, "true"); assert.equal(yt.glisse, false);
-  assert.match(yt.texte, /Ne part ni sur Instagram ni sur TikTok d'ici/);
-  assert.deepEqual(t.filter((x) => x.glisse).map((x) => x.slug).sort(), ["reel-a", "reel-b", "reel-c"]);
-  await cdp.js(`document.querySelector(".pc-poster").click(); return 1;`);
-  await cdp.attendre(`return document.querySelector(".pc-choix-liste")`);
-  const c = await cdp.js(`return [...document.querySelectorAll(".pc-choix input")].map((x) => ({ id: x.id, off: x.disabled }))`);
-  assert.deepEqual(c.filter((x) => x.off).map((x) => x.id), ["pc-choix-video-yt"]);
-  // Le serveur refuse aussi une vidéo YouTube, quoi qu'on lui envoie.
-  const r = await cdp.js(`const x = await fetch("/api/publication/recap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ elements: [{ slug: "video-yt", quand: "maintenant" }] }) }); return x.json();`);
-  assert.equal(r.elements[0].verdict, "BLOQUE");
-  assert.match(r.elements[0].messages[0], /YouTube/);
+  assert.equal(yt.gris, null); assert.equal(yt.glisse, true);
+  assert.match(yt.texte, /Vidéo YouTube montée/);
+  assert.deepEqual(t.filter((x) => x.glisse).map((x) => x.slug).sort(), ["reel-a", "reel-b", "reel-c", "video-yt"]);
+  // Un clic : le panneau, son bloc YouTube (une seule case, pas cochée), titre et description du brief.
+  await cdp.js(`document.querySelector('.pc-pret[data-slug="video-yt"]').click(); return 1;`);
+  await cdp.attendre(`return document.querySelector(".rp-bloc-youtube .recap-texte-titre_youtube")`);
+  const p = await cdp.js(`const n = document.querySelector(".recap-ligne-youtube"); return { cases: [...n.querySelectorAll(".rp-plateformes input")].map((x) => ({ id: x.id, coche: x.checked })),
+    titre: n.querySelector(".recap-texte-titre_youtube").value, miniature: n.querySelector(".rp-bloc-youtube").innerText, bouton: document.querySelector(".recap-boutons .bouton-accent").disabled }`);
+  assert.deepEqual(p.cases, [{ id: "rp-yt-video-yt", coche: false }], "une seule case, jamais cochée d'office");
+  assert.equal(p.titre, "Mon système de contenu, de A à Z");
+  assert.match(p.miniature, /Sans miniature, YouTube prend une image de la vidéo\./);
+  assert.equal(p.bouton, true, "rien de coché : rien ne part");
+  await cdp.js(`const x = document.getElementById("rp-yt-video-yt"); x.click(); const v = document.querySelector(".rp-visibilite"); v.value = "unlisted"; v.dispatchEvent(new Event("change")); return 1;`);
+  await cdp.attendre(`return !document.querySelector(".recap-boutons .bouton-accent").disabled`);
+  await cdp.js(`document.querySelector(".recap-boutons .bouton-accent").click(); return 1;`);
+  await cdp.attendre(`return document.querySelector(".recap-resultats")`);
+  const corps = await dernierConfirmer();
+  assert.deepEqual(corps.plateformes, { "video-yt": ["youtube"] });
+  assert.deepEqual(corps.youtube, { "video-yt": { visibilite: "unlisted" } });
+  const res = await cdp.js(`return document.querySelector(".recap-resultats").innerText`);
+  assert.match(res, /Simulation, rien n'est parti/);
+  assert.match(res, /Les gens qui ont le lien/);
+  const pub = appels().filter((a) => a.outil === "zernio.py" && a.argv[0] === "publier").pop();
+  assert.ok(pub.argv.includes("youtube") && !pub.argv.includes("--envoyer"));
 });
 
 test("lot : « pour les 2 » puis un réglé seul ; au clic, seuls les champs voulus partent, en simulation", { skip: SANS_CHROME && "pas de Chrome" }, async () => {

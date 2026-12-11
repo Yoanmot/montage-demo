@@ -33,6 +33,14 @@
 // retiré ne part pas, simulation comprise), puis passé à `publier` (--son, --son-volume, --voix-volume), Instagram
 // seulement. Sans le réglage (Romain), opts.sons est ignoré et rien n'apparaît.
 //
+// YouTube (client dont le fichier a `zernio.youtube` ; studio de Yoan, 11/12/2026) : une vidéo au format youtube part sur
+// YouTube seulement (--plateformes youtube --youtube-compte <id>), un reel ou un carrousel jamais. Le récapitulatif montre
+// son titre (100 caractères) et sa description (5000), retouchables et enregistrés au clic dans le brief (brief.py ecrire,
+// ou brief.py youtube pour une vidéo sans brief), sa visibilité (opts.youtube : { <slug>: { visibilite } }) et sa miniature,
+// lue à un chemin fixe : MEDIA/<slug>/miniature/miniature.png (--miniature). Miniature refusée après le départ de la
+// vidéo : « Reposer la miniature » (reposerMiniature, zernio.py miniature). Sans `zernio.youtube`, une vidéo YouTube ne
+// part pas d'ici (phrase claire).
+//
 // Sécurité :
 //   - `--envoyer` n'est passé que par confirmer(), hors simulation, et ZERNIO_ECRITURE=<compte> (plus
 //     ZERNIO_ECRITURE_ROMAIN=oui chez Romain) n'est posé que sur cet appel-là (il est retiré de
@@ -249,6 +257,9 @@ export function lancerZernio(config, args, { ecriture = false, timeoutMs = 12000
 // Lot 13 (TikTok), avec --plateformes : en plus PLATEFORMES, LEGENDE_TIKTOK (même forme que LEGENDE),
 // TIKTOK compte=... | TIKTOK_ABSENT | TIKTOK_INCONNU, BLOQUE_<PLATEFORME> / ATTENTION_<PLATEFORME> (ce qui ne
 // vaut que pour une plateforme ; BLOQUE / ATTENTION seuls valent pour toutes), « OK <plateforme> ».
+// YouTube (11/12/2026), avec --plateformes youtube : YOUTUBE compte=... nom=... | YOUTUBE_ABSENT | YOUTUBE_INCONNU,
+// TITRE_YOUTUBE et DESCRIPTION_YOUTUBE (même forme que LEGENDE), VISIBILITE <v>, MINIATURE <...> | MINIATURE aucune,
+// DUREE <s>, BLOQUE_YOUTUBE / ATTENTION_YOUTUBE, « OK youtube ».
 function texteCompte(sortie, etiquette) {
   const m = new RegExp(`^${etiquette} \\((.*), (\\d+) caractères\\) :\\n`, 'm').exec(sortie);
   if (!m) return null;
@@ -259,18 +270,33 @@ function texteCompte(sortie, etiquette) {
 export function lireVerifier(sortie) {
   const r = { legende: null, mot: null, attention: [], bloque: [], ok: false, medias: [],
     legende_tiktok: null, legende_tiktok_source: null, tiktok: null, ok_plateformes: [],
-    par_plateforme: { instagram: { bloque: [], attention: [] }, tiktok: { bloque: [], attention: [] } } };
+    titre_youtube: null, description_youtube: null, description_youtube_source: null, youtube: null, visibilite: null,
+    miniature: null, duree: null,
+    par_plateforme: { instagram: { bloque: [], attention: [] }, tiktok: { bloque: [], attention: [] }, youtube: { bloque: [], attention: [] } } };
   let reste = String(sortie || '');
   // Les textes comptés d'abord (ils peuvent contenir des lignes qui ressemblent à BLOQUE ...).
-  for (const [etiquette, cle] of [['LEGENDE_TIKTOK', 'legende_tiktok'], ['LEGENDE', 'legende']]) {
+  for (const [etiquette, cle] of [['TITRE_YOUTUBE', 'titre_youtube'], ['DESCRIPTION_YOUTUBE', 'description_youtube'],
+    ['LEGENDE_TIKTOK', 'legende_tiktok'], ['LEGENDE', 'legende']]) {
     const x = texteCompte(reste, etiquette);
     if (!x) continue;
     r[cle] = x.texte;
     if (cle === 'legende_tiktok') r.legende_tiktok_source = x.source;
+    if (cle === 'description_youtube') r.description_youtube_source = x.source;
     reste = reste.slice(0, x.debut) + '\n' + reste.slice(x.fin);
   }
   for (const ligne of reste.split('\n')) {
-    const p = /^(BLOQUE|ATTENTION)_(INSTAGRAM|TIKTOK) (.*)$/.exec(ligne);
+    if (ligne.startsWith('YOUTUBE ')) {
+      const o = { relie: true };
+      for (const [, k, v] of ligne.slice(8).matchAll(/(\w+)=(\S+)/g)) o[k] = v;
+      r.youtube = o;
+      continue;
+    }
+    if (ligne.startsWith('YOUTUBE_ABSENT')) { r.youtube = { relie: false }; continue; }
+    if (ligne.startsWith('YOUTUBE_INCONNU')) { r.youtube = { relie: null, raison: ligne.slice(16).trim() }; continue; }
+    if (ligne.startsWith('VISIBILITE ')) { r.visibilite = ligne.slice(11).trim(); continue; }
+    if (ligne.startsWith('MINIATURE ')) { const m = ligne.slice(10).trim(); r.miniature = m === 'aucune' ? null : m; continue; }
+    if (ligne.startsWith('DUREE ')) { r.duree = Number(ligne.slice(6)) || null; continue; }
+    const p = /^(BLOQUE|ATTENTION)_(INSTAGRAM|TIKTOK|YOUTUBE) (.*)$/.exec(ligne);
     if (p) { r.par_plateforme[p[2].toLowerCase()][p[1] === 'BLOQUE' ? 'bloque' : 'attention'].push(p[3].trim()); continue; }
     if (ligne.startsWith('ATTENTION ')) r.attention.push(ligne.slice(10).trim());
     else if (ligne.startsWith('BLOQUE ')) r.bloque.push(ligne.slice(7).trim());
@@ -279,7 +305,7 @@ export function lireVerifier(sortie) {
       const mot = ligne.slice(4).trim();
       r.mot = /^[A-Z]{2,}$/.test(mot) ? mot : null;
     } else if (ligne.trim() === 'OK prêt') r.ok = true;
-    else if (/^OK (instagram|tiktok)$/.test(ligne.trim())) r.ok_plateformes.push(ligne.trim().slice(3));
+    else if (/^OK (instagram|tiktok|youtube)$/.test(ligne.trim())) r.ok_plateformes.push(ligne.trim().slice(3));
     else if (ligne.startsWith('TIKTOK ')) {
       const o = { relie: true };
       for (const [, k, v] of ligne.slice(7).matchAll(/(\w+)=(\S+)/g)) o[k] = v;
@@ -296,6 +322,29 @@ export function lireVerifier(sortie) {
 // d'arrêt de cmd_publier / appel / main, traduit en une phrase claire. Les motifs suivent le texte
 // exact du script : un texte inconnu donne une phrase générique, jamais le message brut.
 const BLOQUES = [
+  // YouTube (11/12/2026) : avant les règles d'Instagram et de TikTok, dont certains motifs les prendraient.
+  [/^c'est une vidéo YouTube : elle part sur YouTube seulement/, () => 'Cette vidéo est pour YouTube : elle part sur YouTube seulement, ni sur Instagram ni sur TikTok.'],
+  [/^seule une vidéo YouTube part sur YouTube/, () => "Seule une vidéo YouTube part sur YouTube : ce contenu part sur Instagram ou TikTok."],
+  [/^une vidéo YouTube n'est pas un carrousel/, () => `Cette vidéo YouTube est vue comme un carrousel : préviens ${contact()}.`],
+  [/^youtube pas relié/, () => `Ta chaîne YouTube n'est pas reliée : préviens ${contact()}.`],
+  [/^youtube illisible/, () => "Je n'arrive pas à vérifier ta chaîne YouTube pour l'instant : revérifie dans un moment."],
+  [/^titre YouTube manquant/, () => "Ta vidéo n'a pas encore de titre : écris-le ici, ou demande-le à ton head of content dans sa carte."],
+  [/^titre YouTube provisoire/, () => "Le titre n'est qu'un texte d'attente : écris le vrai titre ici."],
+  [/^le titre YouTube contient un tiret long/, () => 'Le titre contient un tiret long : remplace-le par une virgule ou deux points.'],
+  [/^titre YouTube trop long : (\d+) caractères \(YouTube : (\d+)\)/, (m) => `Le titre est trop long pour YouTube (${m[1]} caractères, ${m[2]} au plus) : raccourcis-le ici.`],
+  [/^description YouTube manquante/, () => "Ta vidéo n'a pas encore de description : écris-la ici, ou demande-la à ton head of content dans sa carte."],
+  [/^description YouTube provisoire/, () => "La description n'est qu'un texte d'attente : écris la vraie description ici."],
+  [/^la description YouTube contient un tiret long/, () => 'La description contient un tiret long : remplace-le par une virgule ou deux points.'],
+  [/^description YouTube trop longue : (\d+) caractères \(YouTube : (\d+)\)/, (m) => `La description est trop longue pour YouTube (${m[1]} caractères, ${m[2]} au plus) : raccourcis-la ici.`],
+  [/^visibilité YouTube inconnue/, () => 'Choisis qui peut voir ta vidéo : tout le monde, avec le lien, ou toi seul.'],
+  [/^la vidéo doit être en \.mp4, \.mov ou \.webm pour YouTube/, () => "La vidéo n'est pas dans un format que YouTube accepte : refais le montage."],
+  [/^vidéo trop lourde pour YouTube : (\d+)/, (m) => `La vidéo est trop lourde pour YouTube (${m[1]} Mo, 5 Go au plus).`],
+  [/^miniature introuvable/, () => 'Je ne retrouve plus la miniature de cette vidéo : refais-la, ou programme sans.'],
+  [/^miniature illisible/, () => "La miniature n'est pas une image que YouTube accepte (PNG ou JPEG) : refais-la."],
+  [/^miniature pas en 16:9 : (\d+x\d+)/, (m) => `La miniature n'est pas au bon format (${m[1].replace('x', ' x ')}) : YouTube la veut en 16:9, 1280 x 720 de préférence. Refais-la.`],
+  [/^miniature trop petite : (\d+x\d+)/, (m) => `La miniature est trop petite (${m[1].replace('x', ' x ')}) : 1280 x 720 de préférence. Refais-la.`],
+  [/^miniature trop lourde/, () => "La miniature est trop lourde pour YouTube (2 Mo au plus) et je n'arrive pas à l'alléger : refais-la."],
+  [/^déjà (programmé|publié) sur YouTube le (.+?) \(zernio_post/, (m) => `Cette vidéo est déjà ${m[1]} sur YouTube (${dateCourte(m[2])}). Pour la décaler : « Changer la date » dans son dossier.`],
   // TikTok (lot 13) : avant les règles d'Instagram, dont certains motifs les prendraient.
   [/^tiktok pas relié/, () => "Ton TikTok n'est pas encore relié."],
   [/^tiktok illisible/, () => "Je n'arrive pas à vérifier ton TikTok pour l'instant : revérifie dans un moment."],
@@ -346,6 +395,9 @@ const BLOQUES = [
 ];
 
 const ATTENTIONS = [
+  [/^vidéo de (\d+) min : au-delà de 15 min/, (m) => `Ta vidéo dure ${m[1]} min : au-delà de 15 min, YouTube la refuse si ta chaîne n'est pas vérifiée. Vérifie-la avant sur youtube.com/verify (un code par SMS), une seule fois.`],
+  [/^titre YouTube : les signes < et > sont retirés/, () => 'Les signes < et > sont retirés du titre : YouTube les refuse.'],
+  [/^description YouTube : les signes < et > sont retirés/, () => 'Les signes < et > sont retirés de la description : YouTube les refuse.'],
   [/^tiktok (commentaires|duo|collage) fermés/, (m) => `${{ commentaires: 'Les commentaires', duo: 'Les duos', collage: 'Les collages' }[m[1]]} sont fermés dans ton appli TikTok : ils restent fermés sur ce post.`],
   [/^durée de la vidéo pas vérifiée pour TikTok/, () => "Je n'ai pas pu lire la durée de la vidéo : TikTok accepte de 3 secondes à 10 minutes."],
   [/^le fichier ne finit pas par -monte\.mp4/, () => "Cette vidéo ne porte pas le nom d'une vidéo montée : vérifie que c'est la bonne."],
@@ -356,7 +408,8 @@ const ATTENTIONS = [
 ];
 
 const ARRETS = [
-  [/^PLATEFORMES_VIDES|^PLATEFORMES_INCONNUES/, () => "Rien n'est parti : choisis où poster, Instagram, TikTok, ou les deux."],
+  [/^MINIATURE_REFUSEE/, () => "Rien n'est parti : YouTube refuse ta miniature. Le plus souvent, ta chaîne n'est pas encore vérifiée : va sur youtube.com/verify (un code par SMS), puis programme à nouveau. Ou programme sans miniature."],
+  [/^PLATEFORMES_VIDES|^PLATEFORMES_INCONNUES/, () => "Rien n'est parti : choisis où poster."],
   [/^VALIDATION_REFUSEE/, () => `Rien n'est parti : la vérification juste avant l'envoi a refusé ce post. Préviens ${contact()} avec le message ci-dessous.`],
   [/^QUAND_PASSE/, () => "L'heure choisie est déjà passée, ou dans moins de 10 minutes : choisis une heure plus tard."],
   [/^QUAND_ILLISIBLE|^QUAND_MANQUANT/, () => "Je n'ai pas compris la date choisie : choisis-la à nouveau."],
@@ -389,7 +442,7 @@ export function phrase(genre, texte) {
 // La première ligne d'arrêt reconnue dans une sortie de `publier` (ou null).
 function arret(sortie) {
   for (const ligne of sortie.split('\n')) {
-    if (/^(QUAND_[A-Z]+|VERROU|CLE_ABSENTE|CLE_REFUSEE|DROITS|COMPTE_ABSENT|HORS_LIGNE|ESSAI_REFUSE|SON_[A-Z]+|ECHEC_PUBLICATION|ERREUR_ZERNIO|PLATEFORMES_[A-Z]+|VALIDATION_REFUSEE)\b/.test(ligne)) return ligne.trim();
+    if (/^(QUAND_[A-Z]+|VERROU|CLE_ABSENTE|CLE_REFUSEE|DROITS|COMPTE_ABSENT|HORS_LIGNE|ESSAI_REFUSE|SON_[A-Z]+|ECHEC_PUBLICATION|ERREUR_ZERNIO|PLATEFORMES_[A-Z]+|VALIDATION_REFUSEE|MINIATURE_REFUSEE)\b/.test(ligne)) return ligne.trim();
   }
   return null;
 }
@@ -492,6 +545,13 @@ function argsPlateformes(el, plats) {
   if (!plats) return [];
   const a = ['--plateformes', plats.join(',')];
   if (plats.includes('tiktok') && el.tiktok_compte) a.push('--tiktok-compte', el.tiktok_compte);
+  if (plats.includes('youtube')) {
+    if (el.youtube_compte) a.push('--youtube-compte', el.youtube_compte);
+    if (el.miniature) a.push('--miniature', el.miniature.chemin);
+    if (el.visibilite) a.push('--visibilite', el.visibilite);
+    if (el.titre_fichier) a.push('--titre-fichier', el.titre_fichier);
+    if (el.description_fichier) a.push('--description-fichier', el.description_fichier);
+  }
   return a;
 }
 
@@ -541,7 +601,45 @@ export function reponsesPropres(v) {
 }
 // TikTok (lot 13) : légende d'une vidéo 2 200 caractères, d'un carrousel photo 4 000 (doc Zernio).
 export const LIMITES_TIKTOK = { reel: 2200, carrousel: 4000 };
-export const PLATEFORMES = ['instagram', 'tiktok'];
+export const PLATEFORMES = ['instagram', 'tiktok', 'youtube'];
+// YouTube (11/12/2026) : mêmes limites que zernio.py et brief.py ; visibilités de Zernio.
+export const LIMITES_YOUTUBE = { titre: 100, description: 5000 };
+export const VISIBILITES = ['public', 'unlisted', 'private'];
+// La miniature d'une vidéo YouTube : un chemin fixe dans son dossier média.
+export const MINIATURE = ['miniature', 'miniature.png'];
+
+// La chaîne YouTube du client (fichier du client, zernio.youtube), ou null : sans elle, une vidéo YouTube ne part pas d'ici.
+export function compteYoutube(config) {
+  const id = (config && config.client ? config.client : clientActif())?.zernio?.youtube;
+  return typeof id === 'string' && /^[0-9a-f]{24}$/.test(id) ? id : null;
+}
+
+// La miniature posée par le studio pour ce contenu, si elle existe : { chemin, nom, taille, mtimeMs }.
+export function miniatureDe(slug, config) {
+  const f = path.join(chemins(config).media, slug, ...MINIATURE);
+  try {
+    const st = fs.statSync(f);
+    return st.isFile() ? { chemin: f, nom: MINIATURE[1], taille: st.size, mtimeMs: st.mtimeMs } : null;
+  } catch { return null; }
+}
+
+// Ce qui empêche un titre ou une description retouchés de partir (mêmes contrôles que zernio.py et brief.py).
+export function erreursYoutube({ titre, description } = {}) {
+  const e = {};
+  if (titre !== undefined) {
+    const t = String(titre ?? '').split(/\s+/).filter(Boolean).join(' ').replace(/[<>]/g, '');
+    if (!t) e.titre_youtube = 'Ta vidéo a besoin d\'un titre.';
+    else if (t.includes(TIRET_LONG)) e.titre_youtube = 'Le titre contient un tiret long : remplace-le par une virgule ou deux points.';
+    else if (Array.from(t).length > LIMITES_YOUTUBE.titre) e.titre_youtube = `Le titre est trop long pour YouTube (${Array.from(t).length} caractères, ${LIMITES_YOUTUBE.titre} au plus).`;
+  }
+  if (description !== undefined) {
+    const d = legendePropre(description).replace(/[<>]/g, '');
+    if (!d) e.description_youtube = 'Ta vidéo a besoin d\'une description.';
+    else if (d.includes(TIRET_LONG)) e.description_youtube = 'La description contient un tiret long : remplace-le par une virgule ou deux points.';
+    else if (Array.from(d).length > LIMITES_YOUTUBE.description) e.description_youtube = `La description est trop longue pour YouTube (${Array.from(d).length} caractères, ${LIMITES_YOUTUBE.description} au plus).`;
+  }
+  return e;
+}
 const TIRET_LONG = '\u2014';
 
 // Ce qui empêche une retouche de partir, en phrases (le studio montre la même chose sous le champ).
@@ -679,11 +777,8 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
   }
   el.type = typeDe(slug, depot, media);
   el.titre = titreDe(slug, depot);
-  // Une vidéo YouTube (04/12/2026) ne part jamais sur Instagram ni TikTok ; la publication sur YouTube viendra plus tard.
-  if (el.type === 'youtube') {
-    bloquerTout("Cette vidéo est pour YouTube : elle ne part pas sur Instagram. La publication sur YouTube depuis le studio viendra plus tard.");
-    return el;
-  }
+  // Une vidéo YouTube (11/12/2026) part sur YouTube seulement, jamais sur Instagram ni TikTok.
+  if (el.type === 'youtube') return verifierYoutube(el, demande, config, maintenant, executer, bloquerTout);
   // Le texte d'où vient la légende d'un reel : son empreinte garde une retouche du récapitulatif d'écraser
   // un texte changé entre-temps (brief.py ecrire --empreinte).
   if (el.type === 'reel') el.script_empreinte = empreinteFichier(path.join(depot, 'contenus', slug, 'script.md'));
@@ -786,13 +881,104 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
   return el;
 }
 
+// Une vidéo YouTube au récapitulatif : sa vidéo montée, sa miniature (chemin fixe), sa visibilité, puis ce que dit
+// `zernio.py verifier --plateformes youtube` (titre et description du brief, chaîne, durée). Ni ressource, ni mot, ni son.
+async function verifierYoutube(el, demande, config, maintenant, executer, bloquerTout) {
+  const { depot } = chemins(config);
+  const slug = el.slug;
+  for (const k of ['ressource', 'ressource_titre', 'ressource_par_defaut', 'message_dm', 'liaisons', 'ressource_probleme']) delete el[k];
+  el.youtube = { titre: null, description: null, description_repli: false, messages: [], bloque: false, attention: false, duree: null,
+    // Le titre ou la description qui manquent : ils s'écrivent ici, au récapitulatif ; le clic les enregistre dans le brief.
+    manquants: {} };
+  el.script_empreinte = empreinteFichier(path.join(depot, 'contenus', slug, 'script.md'));
+  el.visibilite = demande && VISIBILITES.includes(demande.visibilite) ? demande.visibilite
+    : VISIBILITES.includes(clientDe(config)?.youtube?.visibilite) ? clientDe(config).youtube.visibilite : 'public';
+  if (el.quand !== 'maintenant') {
+    const d = dateZurich(el.quand);
+    if (!d) bloquerTout('Choisis une date et une heure pour ce contenu.');
+    else if (d.getTime() < maintenant.getTime() + 10 * 60 * 1000) bloquerTout("L'heure choisie est déjà passée, ou dans moins de 10 minutes : choisis une heure plus tard.");
+  }
+  el.youtube_compte = compteYoutube(config);
+  if (!el.youtube_compte) {
+    bloquerTout(`Ta chaîne YouTube n'est pas encore reliée au studio : préviens ${contact()}.`);
+    return el;
+  }
+  el.video = videoMontee(slug, config);
+  if (!el.video) {
+    bloquerTout('Je ne trouve pas encore de vidéo montée pour ce contenu.');
+    return el;
+  }
+  el.video_url = urlMedia(slug, path.basename(path.dirname(el.video.chemin)), el.video.nom);
+  el.miniature = miniatureDe(slug, config);
+  if (el.miniature) el.miniature.url = `${urlMedia(slug, ...MINIATURE)}?v=${Math.round(el.miniature.mtimeMs)}`;
+  el.verif_plateformes = ['youtube'];
+  const { code, sortie } = await executer(argsVerifier(el), { ecriture: false });
+  const v = lireVerifier(sortie);
+  el.youtube.titre = v.titre_youtube;
+  el.youtube.description = v.description_youtube;
+  el.youtube.description_repli = /^légende de /.test(v.description_youtube_source || '');
+  el.youtube.duree = v.duree;
+  if (code !== 0 && code !== 1 && !v.bloque.length && !v.par_plateforme.youtube.bloque.length) {
+    bloquerTout(`Je n'arrive pas à vérifier ce contenu : préviens ${contact()}.`);
+    el.detail = sortie.trim().split('\n').slice(-3).join(' / ');
+  }
+  for (const b of v.bloque) bloquerTout(phrase('BLOQUE', b));
+  for (const b of v.par_plateforme.youtube.bloque) {
+    const m = MANQUANT_YOUTUBE.exec(b);
+    if (m) { el.youtube.manquants[m[1] === 'titre' ? 'titre_youtube' : 'description_youtube'] = phrase('BLOQUE', b); continue; }
+    el.youtube.messages.push(phrase('BLOQUE', b)); el.youtube.bloque = true;
+  }
+  for (const a of [...v.attention, ...v.par_plateforme.youtube.attention]) {
+    if (/^le fichier ne finit pas par -monte\.mp4/.test(a) && MONTE.test(el.video.nom)) continue;
+    el.youtube.messages.push(phrase('ATTENTION', a)); el.youtube.attention = true;
+  }
+  // Ce qui bloque YouTube bloque ce contenu : il n'a pas d'autre endroit où partir.
+  if (el.youtube.bloque) { el.bloque = true; el.messages.push(...el.youtube.messages.filter((m) => !el.messages.includes(m))); }
+  if (code === 0 && !v.ok && !el.bloque) bloquerTout(`Je n'arrive pas à vérifier ce contenu : préviens ${contact()}.`);
+  return el;
+}
+
+// Ce qui manque et s'écrit au récapitulatif (pas un blocage tant que le champ est rempli au clic).
+const MANQUANT_YOUTUBE = /^(titre) YouTube manquant|^(?:la )?(description) YouTube manquante/;
+
+function clientDe(config) {
+  return config && config.client ? config.client : clientActif();
+}
+
 // Le verdict de TikTok pour ce contenu : ce qui bloque partout compte aussi pour lui.
 function verdictTiktok(el) {
   if (!el.tiktok?.possible) return null;
   return el.bloque_commun || el.tiktok.bloque ? 'BLOQUE' : el.tiktok.attention ? 'ATTENTION' : 'OK';
 }
 
+function versApiYoutube(el) {
+  const y = el.youtube || {};
+  // Le verdict sans ce qui manque (titre, description) : la page le reprend dès que les champs manquants sont remplis.
+  const manque = Object.keys(y.manquants || {});
+  const sinon = el.bloque ? 'BLOQUE' : y.attention ? 'ATTENTION' : 'OK';
+  const verdict = manque.length ? 'BLOQUE' : sinon;
+  const phrases = [...(y.messages || []), ...Object.values(y.manquants || {})];
+  return {
+    slug: el.slug, titre: el.titre, type: 'youtube', quand: el.quand, legende: null, mot: null, verdict,
+    messages: [...new Set([...el.messages, ...phrases])], legende_modifiable: false,
+    ...(el.video_url ? { video_url: el.video_url } : {}),
+    plateformes: {
+      instagram: { possible: false, raison: 'Une vidéo YouTube ne part pas sur Instagram.' },
+      tiktok: { possible: false, raison: 'Une vidéo YouTube ne part pas sur TikTok.' },
+      youtube: el.youtube_compte
+        ? { possible: true, verdict, verdict_sinon: sinon, a_ecrire: manque, manquants: y.manquants || {},
+          messages: [...new Set([...el.messages_commun, ...(y.messages || [])])],
+          titre: y.titre ?? null, description: y.description ?? null, description_repli: Boolean(y.description_repli),
+          // Retouchables ici, enregistrés au clic dans le brief (créé réduit à eux pour une vidéo sans brief).
+          modifiable: true, limites: LIMITES_YOUTUBE, visibilite: el.visibilite || 'public',
+          miniature_url: el.miniature?.url || null, duree: y.duree ?? null }
+        : { possible: false, raison: el.messages_commun[0] || "Ta chaîne YouTube n'est pas encore reliée." },
+    },
+  };
+}
+
 function versApi(el) {
+  if (el.type === 'youtube') return versApiYoutube(el);
   // L'avertissement du mot absent compte dans le verdict et les messages ; `mot_absent` dit lequel c'est et
   // quel verdict resterait sans lui, pour que l'interface le suive pendant une retouche de la légende.
   const sansMot = el.bloque ? 'BLOQUE' : el.attention ? 'ATTENTION' : 'OK';
@@ -849,6 +1035,7 @@ export async function recap(elements, config, opts = {}) {
   const minutes = opts.minutes || RECAP_MINUTES;
   recaps.set(id, { id, expire: maintenant.getTime() + minutes * 60 * 1000, utilise: false, elements: vus });
   const r = { recap_id: id, elements: vus.map(versApi), limites_tiktok: LIMITES_TIKTOK };
+  if (vus.some((x) => x.type === 'youtube')) r.limites_youtube = LIMITES_YOUTUBE;
   // La liste déroulante du récapitulatif : les ressources du site, offrables ou grisées avec leur raison.
   if (pretes) {
     r.ressources = pretes.map((x) => {
@@ -908,7 +1095,13 @@ export function textesSimules(sortie) {
   const plats = (post.platforms || []).map((x) => x && x.platform).filter(Boolean);
   const ig = (post.platforms || []).find((x) => x && x.platform === 'instagram');
   const tt = (post.platforms || []).find((x) => x && x.platform === 'tiktok');
+  const yt = (post.platforms || []).find((x) => x && x.platform === 'youtube');
   const o = { plateformes: plats };
+  if (yt) {
+    const d = yt.platformSpecificData || {};
+    o.youtube = { titre: d.title ?? null, description: post.content, visibilite: d.visibility || null,
+      miniature: Boolean((post.mediaItems || [])[0]?.thumbnail) };
+  }
   if (ig) o.legende = post.content;
   if (tt) {
     const s = post.tiktokSettings || {};
@@ -956,7 +1149,7 @@ export function phraseSon(el, futur) {
   return ` Sur Instagram, ${titre} ${futur ? 'serait' : 'est'} en fond (son à ${el.son.son_volume}, ta voix à ${el.son.voix_volume}).`;
 }
 
-export const NOMS = { instagram: 'Instagram', tiktok: 'TikTok' };
+export const NOMS = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
 // « Instagram et TikTok »
 export function ou(plats) {
   const n = (plats || ['instagram']).map((p) => NOMS[p] || p);
@@ -975,7 +1168,7 @@ function majuscule(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 // Ce qui a changé depuis le récapitulatif (vidéo, légendes, vérification), sur les plateformes cochées : rend une
 // phrase, ou null.
 async function encorePareil(el, config, executer) {
-  if (el.type === 'reel') {
+  if (el.type !== 'carrousel') {
     let st = null;
     try { st = fs.statSync(el.video.chemin); } catch { /* disparue */ }
     if (!st || st.size !== el.video.taille || st.mtimeMs !== el.video.mtimeMs) {
@@ -994,6 +1187,17 @@ async function encorePareil(el, config, executer) {
   const bloque = [...v.bloque, ...v.par_plateforme.instagram.bloque].filter((b) => !(el.message_dm && MESSAGE_PAS_VALIDE.test(b)));
   if (bloque.length) return phrase('BLOQUE', bloque[0]);
   if (v.par_plateforme.tiktok.bloque.length) return phrase('BLOQUE', v.par_plateforme.tiktok.bloque[0]);
+  if (el.type === 'youtube') {
+    const b = v.par_plateforme.youtube.bloque.filter((x) => !MANQUANT_YOUTUBE.test(x));
+    if (b.length) return phrase('BLOQUE', b[0]);
+    if (v.titre_youtube !== el.youtube.titre) return 'Le titre a changé depuis le récapitulatif : refais-le pour relire ce qui partira.';
+    if (v.description_youtube !== el.youtube.description) return 'La description a changé depuis le récapitulatif : refais-le pour relire ce qui partira.';
+    const m = miniatureDe(el.slug, config);
+    if (Boolean(m) !== Boolean(el.miniature) || (m && (m.taille !== el.miniature.taille || m.mtimeMs !== el.miniature.mtimeMs))) {
+      return 'La miniature a changé depuis le récapitulatif : refais-le pour revoir ce qui partira.';
+    }
+    return null;
+  }
   const ig = el.choisies.includes('instagram');
   if (ig && v.legende !== el.legende) return 'La légende a changé depuis le récapitulatif : refais-le pour relire ce qui partira.';
   if (ig && v.mot !== el.mot) return 'Le mot en commentaire a changé depuis le récapitulatif : refais-le pour revoir ce qui partira.';
@@ -1006,7 +1210,7 @@ async function encorePareil(el, config, executer) {
 // Les lignes « PLATEFORME <p> statut=<s> lien=<l> [erreur=...] » de publier ou reessayer.
 export function lirePlateformes(sortie) {
   const r = [];
-  for (const m of String(sortie || '').matchAll(/^PLATEFORME (instagram|tiktok) statut=(\S+) lien=(\S+)(?: venir)?(?: erreur=(.*))?$/gm)) {
+  for (const m of String(sortie || '').matchAll(/^PLATEFORME (instagram|tiktok|youtube) statut=(\S+) lien=(\S+)(?: venir)?(?: erreur=(.*))?$/gm)) {
     r.push({ plateforme: m[1], statut: m[2], lien: m[3] === 'à' ? null : m[3], ...(m[4] ? { erreur: m[4].trim() } : {}) });
   }
   return r;
@@ -1035,6 +1239,8 @@ export async function confirmer(recapOuId, config, opts = {}) {
   const quands = opts.quands && typeof opts.quands === 'object' ? opts.quands : {};
   const choixPlateformes = opts.plateformes && typeof opts.plateformes === 'object' ? opts.plateformes : {};
   const choixTiktok = opts.tiktok && typeof opts.tiktok === 'object' ? opts.tiktok : {};
+  // YouTube (11/12/2026) : la visibilité choisie au clic, { <slug>: { visibilite } }.
+  const choixYoutube = opts.youtube && typeof opts.youtube === 'object' && !Array.isArray(opts.youtube) ? opts.youtube : {};
   // Le son de chaque reel, choisi dans la page (client qui l'a activé) ; ignoré ailleurs.
   const choixSons = opts.sons && typeof opts.sons === 'object' && !Array.isArray(opts.sons) ? opts.sons : {};
   const resultats = [];
@@ -1052,6 +1258,18 @@ export async function confirmer(recapOuId, config, opts = {}) {
     // Où ça part : seulement ce qui a été coché, dans l'ordre fixe. Rien de coché : rien ne part.
     const coche = Array.isArray(choixPlateformes[el.slug]) ? choixPlateformes[el.slug].map(String) : [];
     el.choisies = PLATEFORMES.filter((p) => coche.includes(p));
+    // Un format = sa plateforme : une vidéo YouTube part sur YouTube seulement, et rien d'autre n'y part.
+    if (el.type === 'youtube') {
+      if (!el.choisies.length) { res('bloque', "Pas posté : coche YouTube pour la poster. Rien ne part sans ton choix."); continue; }
+      if (el.choisies.join(',') !== 'youtube') { res('bloque', 'Pas posté : une vidéo YouTube part sur YouTube seulement.'); continue; }
+      if (el.bloque) { res('bloque', 'Pas programmé : ' + (el.messages[0] || 'cette vidéo ne peut pas partir.')); continue; }
+      // Le titre ou la description qui manquaient : écrits au récapitulatif, sinon rien ne part.
+      const t = textes[el.slug] && typeof textes[el.slug] === 'object' ? textes[el.slug] : {};
+      const vide = Object.keys(el.youtube.manquants || {}).find((k) => typeof t[k] !== 'string' || !t[k].trim());
+      if (vide) { res('bloque', 'Pas programmé : ' + el.youtube.manquants[vide]); continue; }
+      const y = choixYoutube[el.slug];
+      if (y && typeof y === 'object' && VISIBILITES.includes(y.visibilite)) el.visibilite = y.visibilite;
+    } else if (el.choisies.includes('youtube')) { res('bloque', 'Pas posté : seule une vidéo YouTube part sur YouTube.'); continue; }
     if (!el.choisies.length) { res('bloque', "Pas posté : coche où il part (Instagram, TikTok, ou les deux). Rien ne part sans ton choix."); continue; }
     if (el.choisies.includes('tiktok') && !el.tiktok?.possible) { res('bloque', `Pas posté : ${el.tiktok?.raison || PHRASE_TIKTOK_ABSENT}`); continue; }
     if (el.choisies.includes('instagram') && el.bloque) { res('bloque', 'Pas programmé : ' + (el.messages[0] || 'ce contenu ne peut pas partir.')); continue; }
@@ -1141,6 +1359,15 @@ export async function confirmer(recapOuId, config, opts = {}) {
       else res('programmé', majuscule(`${phraseQuand(el, false)}.${phraseEssai(el, false)}${phraseSon(el, false)}${phraseMot(el, false)} Tu peux fermer ton Mac, tout sort à l'heure.`), null, extra);
       continue;
     }
+    // La vidéo est partie sur YouTube, sa miniature non (code 13, chaîne pas vérifiée) : on le dit, et « Reposer la
+    // miniature » la renvoie seule, une fois la chaîne vérifiée. Jamais un second envoi de la vidéo.
+    if (code === 13 && /^MINIATURE_NON_POSEE\b/m.test(sortie)) {
+      const quoi = el.quand === 'maintenant' ? 'Ta vidéo est partie sur YouTube' : majuscule(phraseQuand(el, false));
+      resultats.push({ slug: el.slug, statut: 'miniature_non_posee', ...extra,
+        message: `${quoi}, mais YouTube a refusé ta miniature : le plus souvent, ta chaîne n'est pas encore vérifiée. Vérifie-la sur youtube.com/verify (un code par SMS), puis clique sur « Reposer la miniature ».`,
+        detail: (/^MINIATURE_NON_POSEE.*$/m.exec(sortie) || [''])[0].slice(0, 300), miniature: { slug: el.slug } });
+      continue;
+    }
     // Le post est parti, mais pas la règle du mot (code 6) : on le dit, et on propose « Brancher le mot »
     // (poser-mot), jamais un second envoi du post.
     if (code === 6 && /^MOT_NON_POSE\b/m.test(sortie) && el.ressource) {
@@ -1164,6 +1391,8 @@ export async function confirmer(recapOuId, config, opts = {}) {
     if (a && /^SON_(FACEBOOK|INDISPONIBLE)\b/.test(a)) { res('bloque', phrase('ARRET', a), a.slice(0, 300)); continue; }
     // Refus avant l'envoi (validation) : rien n'est parti, on peut continuer avec les suivants.
     if (a && /^VALIDATION_REFUSEE\b/.test(a)) { res('bloque', phrase('ARRET', a), a.slice(0, 300)); continue; }
+    // Miniature refusée avant que la vidéo parte (chaîne YouTube pas vérifiée) : rien n'est parti.
+    if (a && /^MINIATURE_REFUSEE\b/.test(a)) { res('bloque', phrase('ARRET', a), a.slice(0, 300)); continue; }
     // Une erreur pendant l'envoi : on ne sait pas toujours ce qui est parti. On s'arrête là, sans relance.
     res('erreur', a ? phrase('ARRET', a) : `Il y a eu un souci pendant l'envoi : je ne sais pas si c'est parti. Ne relance pas, préviens ${contact()} avec le message ci-dessous.`,
       (a || sortie.trim().split('\n').slice(-2).join(' / ')).slice(0, 300));
@@ -1176,7 +1405,8 @@ export async function confirmer(recapOuId, config, opts = {}) {
 // Ce que le clic a enregistré (pour la phrase de simulation).
 function phraseEcrits(el) {
   const verbe = el.type === 'carrousel' ? 'partirait telle quelle' : 'serait enregistrée';
-  const quoi = [el.legende_retouchee ? `ta légende retouchée ${verbe}` : null,
+  const quoi = [el.titre_retouche ? 'ton titre retouché serait enregistré' : null,
+    el.description_retouchee ? 'ta description retouchée serait enregistrée' : null,el.legende_retouchee ? `ta légende retouchée ${verbe}` : null,
     el.legende_tiktok_retouchee ? `ta légende TikTok retouchée ${verbe}` : null,
     el.message_retouche ? 'ton message retouché serait enregistré et validé' : el.message_dm?.a_valider && el.choisies.includes('instagram') ? 'le message serait validé' : null].filter(Boolean);
   return quoi.length ? ` Et ${quoi.join(', ')}.` : '';
@@ -1212,6 +1442,7 @@ export function erreurLegendeTiktok(t, type) {
 // pas de légende TikTok.
 async function enregistrerTextes(el, t, config, executer, simulation, temporaires) {
   t = t && typeof t === 'object' ? t : {};
+  if (el.type === 'youtube') return enregistrerYoutube(el, t, executer, simulation, temporaires);
   const ig = el.choisies.includes('instagram');
   const tk = el.choisies.includes('tiktok');
   const retouches = {};
@@ -1310,6 +1541,50 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
   return null;
 }
 
+// Le titre et la description retouchés au récapitulatif : contrôlés, puis enregistrés dans le brief au clic (brief.py
+// ecrire avec l'empreinte du texte affiché, ou brief.py youtube qui crée un script.md réduit à eux pour une vidéo sans brief) ;
+// en simulation, rien d'écrit : zernio.py les lit dans des fichiers. Puis revérifiés : ce qui part est ce qui était affiché.
+async function enregistrerYoutube(el, t, executer, simulation, temporaires) {
+  const y = el.youtube;
+  const e = {};
+  if (typeof t.titre_youtube === 'string' && t.titre_youtube.split(/\s+/).filter(Boolean).join(' ') !== (y.titre || '')) e.titre_youtube = t.titre_youtube;
+  if (typeof t.description_youtube === 'string' && legendePropre(t.description_youtube) !== legendePropre(y.description)) e.description_youtube = t.description_youtube;
+  if (!Object.keys(e).length) return null;
+  const err = erreursYoutube({ titre: e.titre_youtube, description: e.description_youtube });
+  if (err.titre_youtube || err.description_youtube) return err.titre_youtube || err.description_youtube;
+  const propres = {};
+  if (e.titre_youtube !== undefined) propres.titre_youtube = e.titre_youtube.split(/\s+/).filter(Boolean).join(' ').replace(/[<>]/g, '');
+  if (e.description_youtube !== undefined) propres.description_youtube = legendePropre(e.description_youtube).replace(/[<>]/g, '');
+  el.titre_retouche = propres.titre_youtube !== undefined;
+  el.description_retouchee = propres.description_youtube !== undefined;
+  if (simulation) {
+    const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'studio-youtube-'));
+    temporaires.push(d);
+    if (el.titre_retouche) { el.titre_fichier = path.join(d, 'titre.txt'); fs.writeFileSync(el.titre_fichier, propres.titre_youtube + '\n'); }
+    if (el.description_retouchee) { el.description_fichier = path.join(d, 'description.txt'); fs.writeFileSync(el.description_fichier, propres.description_youtube + '\n'); }
+  } else {
+    const f = fichierEntree(temporaires, propres);
+    const args = el.script_empreinte ? ['ecrire', el.slug, '--depuis', f, '--empreinte', el.script_empreinte, '--pousser'] : ['youtube', el.slug, '--depuis', f, '--pousser'];
+    const { sortie } = await executer(args, { ecriture: false, dans: 'depot', script: 'brief.py', timeoutMs: 2 * 60 * 1000 });
+    if (!/^OK /m.test(sortie)) {
+      const b = blocageOutil(sortie);
+      return (b && PHRASES_ECRITURE[b.code]) || `Je n'ai pas pu enregistrer le titre et la description : rien n'est parti. Préviens ${contact()} si ça recommence.`;
+    }
+  }
+  if (propres.titre_youtube !== undefined) y.titre = propres.titre_youtube;
+  if (propres.description_youtube !== undefined) y.description = propres.description_youtube;
+  if (!simulation) {
+    const { sortie } = await executer(argsVerifier(el, ['youtube']), { ecriture: false });
+    const v = lireVerifier(sortie);
+    const b = v.bloque[0] || v.par_plateforme.youtube.bloque[0];
+    if (b) return phrase('BLOQUE', b);
+    if (v.titre_youtube !== y.titre || legendePropre(v.description_youtube) !== legendePropre(y.description)) {
+      return 'Le titre ou la description enregistrés ne sont pas ceux affichés : refais le récapitulatif.';
+    }
+  }
+  return null;
+}
+
 function fichierEntree(temporaires, objet) {
   const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'studio-textes-'));
   temporaires.push(d);
@@ -1382,6 +1657,36 @@ export async function reessayer(slug, plateforme, config, opts = {}) {
   throw new ErreurPublication('REESSAI_IMPOSSIBLE', `Je n'ai pas pu renvoyer sur ${nom}. Ne relance pas plusieurs fois : préviens ${contact()}.`);
 }
 
+// ------------------------------------------------------------------ reposer la miniature (YouTube, 11/12/2026)
+
+// « Reposer la miniature » : la miniature d'une vidéo déjà sortie sur YouTube, renvoyée seule (zernio.py miniature), au
+// clic, une fois sa chaîne vérifiée. En simulation : les requêtes sont montrées, rien ne part.
+export async function reposerMiniature(slug, config, opts = {}) {
+  if (!slugValide(slug)) throw new ErreurPublication('RIEN_A_REPOSER', 'Je ne retrouve pas cette vidéo.');
+  const m = miniatureDe(slug, config);
+  if (!m) throw new ErreurPublication('PAS_DE_MINIATURE', "Cette vidéo n'a pas de miniature : fais-la d'abord.");
+  const simulation = enSimulation(config);
+  const executer = opts.executer || ((args, o) => lancerZernio(config, args, o));
+  const args = ['miniature', slug, '--miniature', m.chemin];
+  const { code, sortie } = simulation
+    ? await executer(args, { ecriture: false })
+    : await executer([...args, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 5 * 60 * 1000 });
+  if (simulation && /^SIMULATION_OK$/m.test(sortie)) {
+    return { simulation, statut: 'simulation', message: "Simulation, rien n'est parti : en vrai, je reposerais la miniature sur ta vidéo YouTube." };
+  }
+  if (!simulation && code === 0 && /^MINIATURE_POSEE$/m.test(sortie)) return { simulation, statut: 'posee', message: 'La miniature est posée sur ta vidéo YouTube.' };
+  const a = arret(sortie);
+  if (a && /^MINIATURE_REFUSEE/.test(a)) {
+    throw new ErreurPublication('MINIATURE_REFUSEE', "YouTube refuse encore ta miniature : ta chaîne n'est sans doute pas encore vérifiée. Va sur youtube.com/verify (un code par SMS), puis réessaie.");
+  }
+  const b = lireVerifier(sortie).bloque[0];
+  if (b && /^aucun post YouTube/.test(b)) throw new ErreurPublication('PAS_DE_POST', "Cette vidéo n'est pas encore partie sur YouTube : sa miniature part avec elle.");
+  if (b && /n'est pas sortie sur YouTube/.test(b)) throw new ErreurPublication('PAS_SORTIE', "Cette vidéo n'est pas encore sortie sur YouTube : sa miniature part avec elle à l'heure prévue.");
+  if (b) throw new ErreurPublication('MINIATURE_BLOQUEE', phrase('BLOQUE', b));
+  if (a) throw new ErreurPublication('ARRET', phrase('ARRET', a));
+  throw new ErreurPublication('MINIATURE_NON_POSEE', `La miniature n'a pas pu être posée. Ne relance pas plusieurs fois : préviens ${contact()}.`);
+}
+
 // ------------------------------------------------------------------ semaine
 
 const INDICE = { lundi: 0, mardi: 1, mercredi: 2, jeudi: 3, vendredi: 4, samedi: 5, dimanche: 6 };
@@ -1401,7 +1706,7 @@ export async function semaine(lundi, config, cartes, opts = {}) {
   const debut = jourPlus(lundi, -((d.getUTCDay() + 6) % 7)); // le lundi de cette semaine
   const jours = [0, 1, 2, 3, 4, 5, 6].map((i) => jourPlus(debut, i));
   const pub = (config && config.publication) || {};
-  const heures = { reel: '18:30', carrousel: '12:15', ...(pub.heures_par_defaut || {}) };
+  const heures = { reel: '18:30', carrousel: '12:15', youtube: '18:30', ...(pub.heures_par_defaut || {}) };
   const parDefaut = (pub.jours_par_defaut || ['mardi', 'jeudi', 'dimanche']).map((j) => INDICE[j]).filter((i) => i !== undefined);
   const maintenant = opts.maintenant ? opts.maintenant() : new Date();
   const possible = (jour, format) => {
@@ -1410,7 +1715,9 @@ export async function semaine(lundi, config, cartes, opts = {}) {
   };
 
   const prets = (cartes || []).filter((c) => c && c.slug
-    && ((c.format === 'reel' && c.stade === 'monte') || (c.format === 'carrousel' && c.stade === 'mis_en_page')));
+    && ((c.format === 'reel' && c.stade === 'monte') || (c.format === 'carrousel' && c.stade === 'mis_en_page')
+      // Une vidéo YouTube montée, chez un client dont la chaîne est reliée (11/12/2026).
+      || (c.format === 'youtube' && c.stade === 'monte' && Boolean(compteYoutube(config)))));
   const dansSemaine = (c) => (c.jour_prevu && jours.includes(c.jour_prevu) ? 1 : 0);
   prets.sort((a, b) => (dansSemaine(b) - dansSemaine(a)) || String(a.jour_prevu || '9').localeCompare(String(b.jour_prevu || '9'))
     || String(a.maj || '').localeCompare(String(b.maj || '')));

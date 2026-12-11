@@ -218,10 +218,10 @@ export class PagePoster {
     const plateforme = infoFormat(c.format).plateforme;
     const image = c.vignette ? el("img", { class: `pc-vig pc-vig-${c.format}`, src: c.vignette, alt: "", loading: "lazy" }) : el("span", { class: `pc-vig pc-vig-${c.format} pc-vig-vide`, "aria-hidden": "true" });
     image.addEventListener?.("error", () => image.replaceWith(el("span", { class: `pc-vig pc-vig-${c.format} pc-vig-vide`, "aria-hidden": "true" })), { once: true });
-    const sous = c.format === "youtube" ? RAISON_YOUTUBE : c.format === "carrousel" ? "Carrousel mis en page" : "Reel monté";
+    const sous = c.format === "youtube" ? (ok ? "Vidéo YouTube montée" : RAISON_YOUTUBE) : c.format === "carrousel" ? "Carrousel mis en page" : "Reel monté";
     const b = el("button", { class: `pc-pret p-${plateforme}${ok ? "" : " pc-pret-grise"}`, type: "button", draggable: ok ? "true" : null,
       "aria-disabled": ok ? null : "true", dataset: { slug: c.slug },
-      "aria-label": ok ? `${c.titre}, ${nomFormatCourt(c.format).toLowerCase()} prêt : préparer pour le poster` : `${c.titre}, vidéo YouTube : ${RAISON_YOUTUBE}` },
+      "aria-label": ok ? `${c.titre}, ${c.format === "youtube" ? "vidéo YouTube prête" : `${nomFormatCourt(c.format).toLowerCase()} prêt`} : préparer pour ${c.format === "youtube" ? "la" : "le"} poster` : `${c.titre}, vidéo YouTube : ${RAISON_YOUTUBE}` },
     image, el("span", { class: "pc-pret-txt" }, el("b", {}, c.titre), el("small", {}, sous)),
     ok ? el("span", { class: "pc-poignee", "aria-hidden": "true", html: icone("poignee") }) : null);
     if (ok) {
@@ -235,7 +235,7 @@ export class PagePoster {
       });
       b.addEventListener("dragend", () => { this.glisse = null; b.classList.remove("pc-tire"); this.zoneGrille?.classList.remove("pc-en-glisse"); });
     } else {
-      b.addEventListener("click", () => annoncer(`Une vidéo YouTube ${RAISON_YOUTUBE.charAt(0).toLowerCase()}${RAISON_YOUTUBE.slice(1)} Tu la mets toi-même sur ta chaîne, depuis sa vidéo montée.`));
+      b.addEventListener("click", () => annoncer(`${RAISON_YOUTUBE} En attendant, tu la mets toi-même sur ta chaîne, depuis sa vidéo montée.`));
     }
     return b;
   }
@@ -418,7 +418,7 @@ export class PagePoster {
       return;
     }
     const q = quandDepose(c, jour, { heures: this.config().heures_par_defaut, auj: this.auj() });
-    if (!q) { annoncer(c.format === "youtube" ? `Une vidéo YouTube ${RAISON_YOUTUBE.charAt(0).toLowerCase()}${RAISON_YOUTUBE.slice(1)}` : "Ce jour est déjà passé : choisis-en un autre.", "erreur"); return; }
+    if (!q) { annoncer(c.format === "youtube" && !estProgrammable(c) ? RAISON_YOUTUBE : "Ce jour est déjà passé : choisis-en un autre.", "erreur"); return; }
     this.ouvrir([slug], new Map([[slug, q]]));
   }
 
@@ -677,7 +677,7 @@ export class PagePoster {
     const autres = this.prets().filter((c) => !p.liste.includes(c.slug));
     const ajouter = el("select", { class: "pc-ajouter", "aria-label": "Ajouter un contenu" },
       el("option", { value: "" }, "+ Ajouter un contenu"),
-      ...autres.map((c) => el("option", { value: c.slug, disabled: estProgrammable(c) ? null : true }, estProgrammable(c) ? c.titre : `${c.titre} (YouTube : ne part pas d'ici)`)));
+      ...autres.map((c) => el("option", { value: c.slug, disabled: estProgrammable(c) ? null : true }, estProgrammable(c) ? c.titre : `${c.titre} (YouTube : chaîne pas reliée)`)));
     ajouter.addEventListener("change", () => { if (ajouter.value) this.ouvrir([ajouter.value]); });
     return el("ul", { class: "pc-choisis", "aria-label": "Les contenus que tu postes" },
       ...p.liste.map((s) => {
@@ -713,7 +713,7 @@ export class PagePoster {
       return el("li", { class: `pc-choix p-${infoFormat(c.format).plateforme}${ok ? "" : " pc-choix-grise"}` },
         el("label", { for: id }, x, el("span", { class: `pc-f p-${infoFormat(c.format).plateforme}`, "aria-hidden": "true", html: svgFormat(c.format, 11) }),
           el("span", { class: "pc-choix-txt" }, el("b", {}, c.titre),
-            el("small", { id: `${id}-raison` }, ok ? (c.format === "carrousel" ? "Carrousel mis en page" : "Reel monté") : `Vidéo YouTube : ${RAISON_YOUTUBE.charAt(0).toLowerCase()}${RAISON_YOUTUBE.slice(1)}`))));
+            el("small", { id: `${id}-raison` }, ok ? (c.format === "carrousel" ? "Carrousel mis en page" : c.format === "youtube" ? "Vidéo YouTube montée" : "Reel monté") : `Vidéo YouTube : ${RAISON_YOUTUBE.charAt(0).toLowerCase()}${RAISON_YOUTUBE.slice(1)}`))));
     }));
     maj();
     return el("div", { class: "pc-choix-zone" },

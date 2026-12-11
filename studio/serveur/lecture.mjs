@@ -49,6 +49,8 @@ export function genreDuContenu(config, slug) {
 // Titres de sections de script.md (modèle du lot 9, contrat section 4) et des anciens scripts. Même
 // table que outils/brief.py du head of content (qui écrit ces sections quand Romain retouche son brief).
 const SECTIONS = [
+  ["titre youtube", "titre_youtube"],
+  ["description youtube", "description_youtube"],
   ["accroches", "accroches"],
   ["texte complet", "script"],
   ["texte a l'ecran", "script"],
@@ -95,6 +97,13 @@ export function decouperScript(texte) {
     if (plans) textes.plans = plans;
   }
   return textes;
+}
+
+// Un brief écrit = un script.md qui porte un texte. Une vidéo YouTube tournée sans brief peut avoir un script.md réduit à
+// son titre et sa description YouTube (brief.py youtube, 11/12/2026) : ce n'est pas un brief, la carte reste sur le
+// chemin « sans brief » (idée gardée, montage direct). Même règle que commun.brief_ecrit du head of content.
+export function briefEcrit(texte) {
+  return /^##\s+(texte complet|texte [aà] l['’ ]\s*[ée]cran|[aà] l['’]\s*[ée]cran)/im.test(String(texte || ""));
 }
 
 // La ligne « - Durée estimée : ≈50 s (40 à 60 s) · ... » de l'en-tête, sans le reste.
@@ -273,6 +282,7 @@ export function instantane(config, slug, depotLu) {
   const fichiers = {
     dossier: existe(dossier),
     script: empreinteFichier(path.join(dossier, "script.md")),
+    textes_youtube: false,
     brouillon: empreinteFichier(path.join(dossier, "carrousel.md")),
     a_rendre: empreinteFichier(path.join(d, "a-rendre", "carrousels", `${slug}.md`)),
     rendu: empreinteFichier(path.join(d, "rendus", "carrousels", `${slug}.md`)),
@@ -287,6 +297,12 @@ export function instantane(config, slug, depotLu) {
     tournage: depotLu.tournages.some((t) => dansLePlan(config, t, slug)),
   };
   const contenu = { slug, format: formatDe(etat, idee, fichiers), etat };
+  // Vidéo YouTube sans brief mais avec son titre et sa description : le fichier « Brief » les montre, la carte ne
+  // passe pas « brief à relire » pour autant (pas de texte à valider, montage direct).
+  if (contenu.format === "youtube" && fichiers.script && !briefEcrit(lireTexte(path.join(dossier, "script.md"), ""))) {
+    fichiers.script = null;
+    fichiers.textes_youtube = true;
+  }
   return { contenu, fichiers, etat, idee };
 }
 
@@ -441,7 +457,7 @@ function fichiersDuDossier(config, slug, format, f, { pret = false } = {}) {
     if (imagesDe(path.join(base, "slides")).some((n) => /^slide-\d+\.(png|jpe?g)$/i.test(n))) r.push("slides");
     return r;
   }
-  if (f.script) r.push("brief");
+  if (f.script || f.textes_youtube) r.push("brief");
   const rushs = (f.face || []).some(estOriginale) || clipsBroll(path.join(base, "b-roll")).length > 0
     || imagesDe(path.join(base, "photos")).length > 0 || videosEcran(config, slug).length > 0;
   // Une vidéo YouTube (04/12/2026) : le brief est facultatif (vlog tourné au fil de l'eau), le Montage est là dès l'idée gardée.
@@ -807,6 +823,14 @@ export function briefDe(config, slug, format) {
     accroches, accroche: dans ?? (accroches.some((a) => a.n === retenue) ? retenue : null),
     message_auto: textes.message_auto || null, a_verifier: textes.a_verifier || null,
     duree: dureeScript(texte),
+    // Vidéo YouTube (11/12/2026) : son titre et sa description, à la place de la légende ; un ancien brief n'a qu'une
+    // légende, elle sert de description (« description_repli »). « sans_brief » : le fichier n'a qu'eux (vlog).
+    ...(format === "youtube" ? {
+      titre_youtube: brut.titre_youtube ? brut.titre_youtube.split(/\s+/).filter(Boolean).join(" ") : null,
+      description_youtube: brut.description_youtube || (brut.legende || null),
+      description_repli: !brut.description_youtube && Boolean(brut.legende),
+      sans_brief: !briefEcrit(texte),
+    } : {}),
   };
 }
 

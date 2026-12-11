@@ -122,12 +122,13 @@ describe('récapitulatif : les deux cases', () => {
 describe('confirmer : rien ne part sur une plateforme pas cochée', () => {
   test('aucune case : refusé, publier n\'est jamais lancé', async () => {
     const r = await recap([{ slug: 'faim', quand: quand() }], config, { tiktok: ETAT_TIKTOK });
-    for (const plateformes of [undefined, {}, { faim: [] }, { faim: ['youtube'] }]) {
+    for (const plateformes of [undefined, {}, { faim: [] }, { faim: ['linkedin'] }, { faim: ['youtube'] }]) {
       oublierRecaps();
       const r2 = await recap([{ slug: 'faim', quand: quand() }], config, { tiktok: ETAT_TIKTOK });
       const c = await confirmer(r2.recap_id, config, { plateformes });
       assert.equal(c.resultats[0].statut, 'bloque');
-      assert.match(c.resultats[0].message, /coche où il part/);
+      // Un reel coché pour YouTube (11/12/2026) : refusé, seule une vidéo YouTube y part.
+      assert.match(c.resultats[0].message, plateformes?.faim?.[0] === 'youtube' ? /seule une vidéo YouTube part sur YouTube/ : /coche où il part/);
     }
     void r;
     assert.equal(publier().length, 0);
@@ -293,7 +294,7 @@ describe('pour de vrai (exécuteur injecté) : échec d\'une seule plateforme, p
     assert.deepEqual(vus[0].args, ['reessayer', 'faim', '--plateforme', 'tiktok']);
     assert.equal(vus[0].o.ecriture, false);
     assert.equal(r.statut, 'simulation');
-    await assert.rejects(() => reessayer('faim', 'youtube', config), /retrouve pas/);
+    await assert.rejects(() => reessayer('faim', 'linkedin', config), /retrouve pas/);
   });
 });
 

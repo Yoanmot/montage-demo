@@ -89,8 +89,9 @@ export function creerApiServeur() {
     placer: (fichier, slug, type, arrivee = false) => appel("POST", "/api/rangement/placer", { fichier, slug, type, ...(arrivee ? { arrivee: true } : {}) }),
     relancerRangement: () => appel("POST", "/api/rangement/relancer", {}),
     recap: (elements) => appel("POST", "/api/publication/recap", { elements }),
-    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
-      ...(plateformes ? { plateformes } : {}), ...(tiktok ? { tiktok } : {}), ...(sons && Object.keys(sons).length ? { sons } : {}) }),
+    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons, youtube) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
+      ...(plateformes ? { plateformes } : {}), ...(tiktok ? { tiktok } : {}), ...(sons && Object.keys(sons).length ? { sons } : {}),
+      ...(youtube && Object.keys(youtube).length ? { youtube } : {}) }),
     // Les sons d'Instagram (client « choix_son ») : tendances (sans mot) ou recherche, un son par son identifiant.
     sons: (q = "") => appel("GET", `/api/sons${q ? `?q=${encodeURIComponent(q)}` : ""}`),
     son: (id) => appel("GET", `/api/sons/${enc(id)}`),
@@ -99,6 +100,7 @@ export function creerApiServeur() {
     confirmerChangements: (id) => appel("POST", "/api/publication/changements/confirmer", { id }),
     refuserChangements: (id) => appel("POST", "/api/publication/changements/refuser", { id }),
     reessayer: (slug, plateforme) => appel("POST", "/api/publication/reessayer", { slug, plateforme }),
+    reposerMiniature: (slug) => appel("POST", "/api/publication/miniature", { slug }),
     poserMot: (slug, ressource) => appel("POST", "/api/publication/poser-mot", { slug, ressource }),
     ressources: () => appel("GET", "/api/ressources"),
     // Les filtres de la page « Poster » en calendrier, écrits par le serveur (relus avec l'état du studio).

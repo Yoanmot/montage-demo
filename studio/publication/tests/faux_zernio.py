@@ -80,6 +80,20 @@ if os.environ.get("FAUX_ZERNIO_SONS"):
         return _avant(methode, chemin, params, corps, entetes)
 
     z.appel = lecture_sons
+
+# YouTube (11/12/2026) : FAUX_ZERNIO_YOUTUBE (fichier JSON {"accounts": [...]}) donne la LECTURE des chaînes YouTube du
+# profil (GET /v1/accounts?platform=youtube) ; toute autre requête reste refusée comme avant.
+if os.environ.get("FAUX_ZERNIO_YOUTUBE"):
+    with open(os.environ["FAUX_ZERNIO_YOUTUBE"], encoding="utf-8") as f:
+        _yt = json.load(f)
+    _avant_yt = z.appel
+
+    def lecture_youtube(methode, chemin, params=None, corps=None, entetes=None):
+        if methode == "GET" and chemin == "/v1/accounts" and (params or {}).get("platform") == "youtube":
+            return {"accounts": _yt.get("accounts") or []}
+        return _avant_yt(methode, chemin, params, corps, entetes)
+
+    z.appel = lecture_youtube
 z.envoyer_fichier = interdit
 z.urllib.request.urlopen = interdit
 z.git = interdit
