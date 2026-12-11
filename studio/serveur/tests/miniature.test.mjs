@@ -167,7 +167,8 @@ test("Blender présent ou absent (réglable pour les tests), et le head of conte
   assert.equal(r.env.STUDIO_MEDIA, m.media);
   assert.equal(r.cwd, m.depot, "le dépôt du head of content : ses skills (.claude/skills/miniature) se chargent");
   const refus = refusCommuns(yoan.client, yoan);
-  assert.ok(!refus.some((x) => /blender|miniature/i.test(x)), "aucun refus ne vise Blender ni la miniature");
+  // Seul refus permis sur la miniature : la reposer sur YouTube (zernio.py miniature --envoyer), que seul un clic donne.
+  assert.ok(!refus.some((x) => /blender|miniature/i.test(x) && !/zernio\.py miniature\*--envoyer/.test(x)), "aucun refus ne vise Blender ni la fabrication de la miniature");
   assert.ok(refus.includes(`Edit(//${m.depot.replace(/^\/+/, "")}/outils/**)`), "l'outil de la miniature reste protégé");
 });
 
