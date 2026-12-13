@@ -1348,7 +1348,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       // Le head of content envoie au montage (studio, 13/12/2026 ; outil serveur/au-montage.mjs) : il ne monte jamais
       // lui-même. Pas encore monté : le chemin du bouton « Envoyer au montage » (mêmes contrôles, action « montage » de la
       // file, carte, barre), avec la demande du client pour le monteur. Déjà monté ou commencé : la demande part dans le
-      // chat Montage comme un message tapé là (le monteur seul décide du montage). Déjà en cours : refus.
+      // chat Montage comme un message tapé là (le monteur seul décide du montage). Déjà en cours : transmise aussi.
       if (m === "POST" && p[2] === "au-montage" && p.length === 3) {
         const demande = (texteCourt(corps.message, 4000) || "").trim() || null;
         const d = detail(config, slug, etatLocal());
@@ -1357,8 +1357,28 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (!estVideo(d.format)) throw new ErreurStudio("PAS_UNE_VIDEO", `« ${titre} » n'est pas une vidéo : il n'a pas de montage.`, 409);
         const chatId = `${slug}:monteur`;
         const montages = file.liste().filter((a) => a.slug === slug && a.type === "montage" && a.statut !== "efface");
-        if (pont.actif(chatId) || montages.some((a) => ["en_file", "en_cours"].includes(a.statut))) {
-          throw new ErreurStudio("DEJA_EN_COURS", `Le montage de « ${titre} » est déjà en cours : écris ta demande dans Montage de ce contenu, ton monteur la lira.`, 409);
+        // Déjà en cours (Yoan, 13/12/2026 : « fais suivre la demande au monteur directement ») : le monteur travaille, la
+        // demande entre dans sa session comme un message tapé dans Montage ; le montage attend son tour, elle s'ajoute à
+        // celle que porte l'action et lui arrive au départ. Jamais une deuxième action.
+        const enAttente = montages.find((a) => a.statut === "en_file");
+        if (pont.actif(chatId) || montages.some((a) => a.statut === "en_cours")) {
+          if (!demande) throw new ErreurStudio("VIDE", "Dis ce que tu veux changer au montage, je le transmets à ton monteur.", 400);
+          file.repriseParRomain(chatId);
+          const prenomEnCours = config.client?.prenom || config.prenom || "la personne";
+          pont.envoyer(chatId, { texte: bulleDemande(demande), romain: true, besoin: { slug },
+            envoi: messagePourModele(chatId, typeDeChat(chatId), `${prenomEnCours} a demandé ceci pour ce montage, pendant que tu y travailles, dans son chat avec son head of content, qui te le transmet : « ${demande} »`) });
+          journal("au_montage_hoc", { slug, chemin: "chat", en_cours: true });
+          rafraichir();
+          return envoyerJson(res, 200, { chemin: "chat", message: "C'est transmis à ton monteur, qui travaille déjà dessus : tu suis dans Montage de ce contenu." });
+        }
+        if (enAttente) {
+          // La vraie action de la file (liste() rend des copies).
+          const vraie = file.trouver(enAttente.id);
+          if (demande && vraie) { vraie.demande = vraie.demande ? `${vraie.demande} ; ${demande}` : demande; file.sauver(); }
+          journal("au_montage_hoc", { slug, chemin: "file", en_attente: true, demande: Boolean(demande) });
+          rafraichir();
+          return envoyerJson(res, 200, { chemin: "file", action: enAttente.id,
+            message: "Le montage attend son tour : ta demande part avec lui, tu suis dans Montage de ce contenu." });
         }
         const inst = instantane(config, slug, lireDepot(config.depot));
         const st = stadeDe(inst.contenu, inst.fichiers, etatLocal()).stade;

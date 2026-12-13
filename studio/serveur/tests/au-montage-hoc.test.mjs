@@ -87,11 +87,13 @@ test("pas encore monté : l'outil met le contenu au montage comme le bouton, la 
   assert.deepEqual(bulles(s, `${T}:monteur`), [`Transmis depuis ton chat : « ${demande} »`]);
   assert.equal(s.file.liste().find((x) => x.id === a[0].id).statut, "en_cours");
 
-  // Pendant le montage : refus clair, rien de plus dans la file.
+  // Pendant le montage : la demande suit au monteur (bulle dans Montage, message dans sa session), rien de plus dans la file.
   const r2 = await outil(m, s, [T, "--message", "Et mets des sous-titres jaunes."]);
-  assert.equal(r2.code, 2);
-  assert.match(r2.ligne, /^BLOQUE DEJA_EN_COURS Le montage de « Titre ouvre-ton-frigo » est déjà en cours : écris ta demande dans Montage de ce contenu/);
+  assert.equal(r2.code, 0, r2.ligne);
+  assert.match(r2.ligne, /^OK chat C'est transmis à ton monteur, qui travaille déjà dessus/);
   assert.equal(s.file.liste().filter((x) => x.type === "montage" && x.slug === T).length, 1);
+  await attendreQue(() => recus(m).some((x) => x.texte.includes("sous-titres jaunes")), { delaiMs: 15000 });
+  assert.ok(bulles(s, `${T}:monteur`).includes("Transmis depuis ton chat : « Et mets des sous-titres jaunes. »"));
   for (const l of [r.ligne, r2.ligne, premier, ...bulles(s, `${T}:monteur`)]) assert.ok(!l.includes(TIRET));
 });
 
@@ -156,4 +158,24 @@ test("Romain : la même route dans son studio (le même code) ; chaque session r
   for (const chat of ["general", `${T}:hoc`, `${T}:monteur`]) {
     assert.equal(reglagesChat(chat, s.config).env.STUDIO_ADRESSE, `http://127.0.0.1:${s.config.port}`);
   }
+});
+
+test("montage qui attend son tour : la demande s'ajoute à son action, aucune deuxième action", async () => {
+  const m = monde();
+  reel(m, "premier"); reel(m, "second");
+  const remettre = lentPendant();
+  nettoyages.push(remettre);
+  const s = await studio(m);
+  assert.equal((await outil(m, s, ["premier", "--message", "Coupe le début."])).code, 0);
+  await attendreQue(() => s.file.liste().some((x) => x.slug === "premier" && x.statut === "en_cours"), { delaiMs: 15000 });
+  const r1 = await outil(m, s, ["second", "--message", "Son de Noël."]);
+  assert.equal(r1.code, 0, r1.ligne);
+  const a = () => s.file.liste().filter((x) => x.type === "montage" && x.slug === "second");
+  if (a()[0].statut !== "en_file") return; // deux places libres sur cette machine : le cas « attend son tour » ne se produit pas
+  const r2 = await outil(m, s, ["second", "--message", "Et plus court."]);
+  assert.equal(r2.code, 0, r2.ligne);
+  assert.match(r2.ligne, /^OK file Le montage attend son tour : ta demande part avec lui/);
+  assert.equal(a().length, 1);
+  assert.equal(a()[0].demande, "Son de Noël. ; Et plus court.");
+  assert.ok(!r2.ligne.includes(TIRET));
 });

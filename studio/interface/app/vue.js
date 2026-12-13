@@ -7,7 +7,7 @@ import { NOMS_FICHIERS, ICONES_FICHIERS, ACTIONS_LOT, cle, libre, fichierParDefa
 import { recapDans, liensPlateformes, erreurReponses } from "./programmer.js";
 import { morceauxDuTexte } from "./morceaux.js";
 import { rangerParVideo } from "./plan-ordre.js";
-import { nomFormat, nomRole } from "./genres.js";
+import { nomFormat, nomRole, aCocher } from "./genres.js";
 import { Apercu } from "./apercu.js";
 import { barresSemaines, etapesFormat, nombreFr } from "./graphiques.js";
 import { PERIODES, periode, resumer } from "./tableau.js";
@@ -1013,7 +1013,7 @@ export class Vue {
       r.push(this.etape("<strong>Ta vidéo est montée.</strong>", this.aller(d, "video", "Voir la vidéo montée", "video")));
       if (gda) { const f = this.finMontage(d); if (f) r.push(f); }
     } else if (gda && !m.rushs.length) {
-      r.push(this.etape(`<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : coche ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""} et tes plans, puis envoie au montage.`, null, { aToi: true }));
+      r.push(this.etape(`<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : ${aCocher(d.genre, Boolean(this.studio.config?.ecran_partage))}, puis envoie au montage.`, null, { aToi: true }));
     }
     if (d.medias?.apercu && (d.stade === "planche" || retouche)) r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
     const grille = el("div", { class: `rushs-grille${d.format === "youtube" ? " rushs-large" : ""}` }, ...m.rushs.map((x) => this.rush(d, x, verifiable)));

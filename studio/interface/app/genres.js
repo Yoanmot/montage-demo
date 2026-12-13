@@ -15,3 +15,11 @@ export function nomRole(type, genre = null) {
   if (type === "face" && genre === "plans-voix") return "Ta voix";
   return { face: "Face caméra", "b-roll": "Plan en plus", photo: "Photo", ecran: "Écran" }[type] || "";
 }
+
+// Ce qu'on coche dans la Galerie avant le montage, selon la façon de tourner (Yoan, 13/12/2026 : un reel en plans avec
+// texte à l'écran n'a ni face caméra ni écran).
+export function aCocher(genre, ecran = false) {
+  if (genre === "plans-texte") return "coche tes plans et tes photos";
+  if (genre === "plans-voix") return "coche ta voix et tes plans";
+  return `coche ta face caméra${ecran ? ", ton écran" : ""} et tes plans`;
+}
