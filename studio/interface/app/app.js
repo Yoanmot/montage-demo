@@ -316,7 +316,9 @@ class Studio {
         invite: "Par exemple : fais-moi 10 idées", vide: `Ce que tu demandes ici arrive dans tes dossiers ${ouArbre()}.`,
         note: c ? "Cette idée n'a pas encore de dossier à elle : garde-la pour en parler seule. Ici, tu parles à tout ton studio." : null };
     }
-    if (this.sel.fichier === "montage") {
+    // La vidéo montée parle au monteur, comme Montage (Yoan, 13/12/2026) : c'est là qu'on regarde le rendu et qu'on
+    // demande de le refaire ; le head of content n'y pouvait rien.
+    if (this.sel.fichier === "montage" || this.sel.fichier === "video") {
       return { id: `${c.slug}:monteur`, portee: "Ton monteur", ico: "ciseaux", titre: c.titre, monteur: true,
         sous: "Ce qui va ou pas dans le montage de cette vidéo.", invite: "Par exemple : la 4 plus courte",
         vide: "Je monte ta vidéo quand tu cliques « Envoyer au montage ». Tu peux aussi me dire ici ce que tu veux avant." };

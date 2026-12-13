@@ -22,15 +22,12 @@ export function etiquettesDuFiltre(cartes) {
   return [...r].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
-// Même conduite que les formats (formats.js, basculerFormat) : vide = « Tout » ; depuis « Tout », un clic isole ; ensuite
-// chaque clic allume ou éteint ; tout éteint, ou tout allumé, revient à « Tout ». id null = « Tout » (une étiquette peut
-// s'écrire « tous », elle n'est jamais confondue avec le bouton).
-export function basculerEtiquette(choisis, id, toutes) {
-  if (id == null) return new Set();
-  const r = new Set(choisis);
-  if (!r.size) return new Set([id]);
-  if (r.has(id)) r.delete(id); else r.add(id);
-  return r.size === 0 || toutes.every((x) => r.has(x)) ? new Set() : r;
+// Une seule étiquette à la fois (Yoan, 13/12/2026 : avec deux étiquettes, la conduite des formats ramenait à « Tout » au
+// lieu de passer de l'une à l'autre). Un clic sur une autre étiquette passe dessus ; sur celle qui est choisie, ou sur
+// « Tout » (id null), revient à « Tout ». Une étiquette peut s'écrire « tous » : jamais confondue avec le bouton.
+export function basculerEtiquette(choisis, id) {
+  if (id == null || (choisis?.size === 1 && choisis.has(id))) return new Set();
+  return new Set([id]);
 }
 
 // Une étiquette choisie qui n'existe plus dans le filtre en sort d'elle-même (plus rien d'en cours ne la porte).

@@ -44,16 +44,14 @@ test("filtre : les étiquettes des contenus en cours seulement, publié et mis d
   assert.deepEqual(F.etiquettesDuFiltre([{ stade: "publie", etiquette: "x" }]), [], "rien d'en cours : pas de rangée");
 });
 
-test("filtre : mêmes clics que les formats, « tous » reste une étiquette comme une autre", () => {
-  const toutes = ["trend", "valeur", "tous"];
+test("filtre : une étiquette à la fois, on passe de l'une à l'autre, « tous » reste une étiquette", () => {
   const l = (s) => [...s].sort().join(",");
   let s = new Set();
-  s = F.basculerEtiquette(s, "valeur", toutes); assert.equal(l(s), "valeur", "depuis Tout, un clic isole");
-  s = F.basculerEtiquette(s, "tous", toutes); assert.equal(l(s), "tous,valeur", "« tous » n'est pas le bouton Tout");
-  s = F.basculerEtiquette(s, "valeur", toutes); assert.equal(l(s), "tous");
-  s = F.basculerEtiquette(s, "tous", toutes); assert.equal(s.size, 0, "tout éteint : Tout");
-  assert.equal(F.basculerEtiquette(new Set(["trend", "valeur"]), "tous", toutes).size, 0, "tout allumé : Tout");
-  assert.equal(F.basculerEtiquette(new Set(["trend"]), null, toutes).size, 0, "Tout");
+  s = F.basculerEtiquette(s, "valeur"); assert.equal(l(s), "valeur", "depuis Tout, un clic isole");
+  s = F.basculerEtiquette(s, "trend"); assert.equal(l(s), "trend", "une autre étiquette : on passe dessus, pas Tout");
+  s = F.basculerEtiquette(s, "tous"); assert.equal(l(s), "tous", "« tous » n'est pas le bouton Tout");
+  s = F.basculerEtiquette(s, "tous"); assert.equal(s.size, 0, "re-clic sur la choisie : Tout");
+  assert.equal(F.basculerEtiquette(new Set(["trend"]), null).size, 0, "Tout");
 });
 
 test("filtre : une étiquette qui disparaît sort du choix ; un contenu sans étiquette ne se voit qu'avec Tout", () => {
