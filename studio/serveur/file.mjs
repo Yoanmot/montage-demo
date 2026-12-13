@@ -154,7 +154,7 @@ export function messageAction(a, config) {
       stock: stockDuMontage(config, a.slug),
       sons: sonsDuMontage(config),
       ecran: ligneEcran(config, a.slug),
-    });
+    }) + demandeDuMontage(a, prenom);
   }
   if (a.type === "mise_en_page") {
     const texte = existe(path.join(config.depot, "a-rendre", "carrousels", `${a.slug}.md`))
@@ -171,6 +171,15 @@ export function messageAction(a, config) {
     });
   }
   return "";
+}
+
+// Ce que le client a demandé pour ce montage à son head of content, qui l'envoie au montage (13/12/2026) : ses mots
+// tels quels, à la fin du premier message ; la bulle du chat Montage les montre aussi (bulleDemande).
+function demandeDuMontage(a, prenom) {
+  return a.demande ? `\n\nCe que ${prenom} a demandé pour ce montage (dans son chat avec son head of content, qui te le transmet) : « ${a.demande} »\nTiens-en compte dans ce montage ; c'est toi qui décides du montage.` : "";
+}
+export function bulleDemande(demande) {
+  return `Transmis depuis ton chat : « ${demande} »`;
 }
 
 const REPRISES = {
@@ -406,10 +415,11 @@ export class File extends EventEmitter {
   }
 
   // Ajoute des actions (une par slug ; un seul tournage pour tous les slugs).
-  ajouter(type, slugs) {
+  // extra : champs en plus sur chaque action (la demande du client pour un montage envoyé par le head of content).
+  ajouter(type, slugs, extra = {}) {
     const lot = `l-${horodatage()}-${++this.compteur}`;
     const le = isoZurich();
-    const base = { lot, statut: "en_file", cree_le: le, debut: null, fin: null, session: null, erreur: null };
+    const base = { lot, statut: "en_file", cree_le: le, debut: null, fin: null, session: null, erreur: null, ...extra };
     const nouvelles = type === "tournage"
       ? [{ id: this.nouvelId("a"), type, slugs: [...slugs], ...base }]
       : slugs.map((slug) => ({ id: this.nouvelId("a"), type, slug, ...base }));
@@ -636,7 +646,9 @@ export class File extends EventEmitter {
     this.lancesParFile.add(a.id);
     this.sauver();
     this.journal("action_lancee", { id: a.id, type: a.type, chat_id: chat });
-    this.pont.envoyer(chat, { envoi, romain: false, parFile: true, besoin: { miseEnPage: a.type === "mise_en_page", slug: a.slug } });
+    // La demande du client (montage envoyé par le head of content) s'affiche dans le chat Montage au départ du travail.
+    const bulle = a.demande && !reprise ? { texte: bulleDemande(a.demande), romain: true } : { romain: false };
+    this.pont.envoyer(chat, { envoi, ...bulle, parFile: true, besoin: { miseEnPage: a.type === "mise_en_page", slug: a.slug } });
   }
 }
 

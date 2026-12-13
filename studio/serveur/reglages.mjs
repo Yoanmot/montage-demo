@@ -168,6 +168,8 @@ export function reglagesChat(chatId, config, { besoin = {} } = {}) {
   // Mac) : node "$STUDIO_CODE/rangement/galerie.mjs" <commande> --config "$STUDIO_CONFIG".
   env.STUDIO_CODE = CODE;
   if (config.fichier) env.STUDIO_CONFIG = config.fichier;
+  // L'adresse du serveur local, pour l'outil qui envoie au montage (serveur/au-montage.mjs, 13/12/2026).
+  if (config.port) env.STUDIO_ADRESSE = `http://127.0.0.1:${config.port}`;
   if (config.home) env.STUDIO_STATS = config.stats?.fichier || path.join(config.home, "stats", "cache.json");
   // Modèle des sous-agents (fichier du client, « claude.modele_sous_agents ») : sans lui, un sous-agent intégré
   // peut tourner sur un modèle plus petit que la session.

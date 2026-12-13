@@ -18,6 +18,7 @@ import {
 import { stade as stadeDe } from "./stades.mjs";
 import { typeDeChat } from "./reglages.mjs";
 import { attenduPresent } from "./attendus.mjs";
+import { bulleDemande } from "./file.mjs";
 import { lierSlides } from "../publication/carrousels.mjs";
 import { configBrute } from "./publication.mjs";
 import {
@@ -773,6 +774,19 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     const tard = stadeExact ? st !== "rushs_recus" : ["planche", "monte", "programme", "publie"].includes(st);
     return tard || montage;
   }
+  // « Envoyer au montage » (le bouton, et le head of content par son outil, 13/12/2026) : un seul chemin.
+  function exigerVideoTournee(slug, titre) {
+    if (!videoFace(config, slug)) throw new ErreurStudio("PAS_DE_VIDEO", `Il n'y a pas encore de vidéo tournée pour « ${titre || slug} ».`, 409);
+  }
+  // Lot 15 : avant le montage, les plans pris dans la Galerie (brief) sont posés dans le reel, pour que le monteur
+  // les trouve avec ses autres plans filmés en plus. extra : la demande du client transmise par le head of content.
+  async function ajouterAuMontage(slugs, extra = {}) {
+    for (const s of slugs) {
+      if (!existe(path.join(config.depot, "contenus", s, "stock.json"))) continue;
+      try { await outilGalerie(config, ["relier-stock", s]); } catch (e) { journal("galerie_stock_impossible", { slug: s, code: e.code || null }); }
+    }
+    return file.ajouter("montage", slugs, extra);
+  }
   function exigerMontageLibre(slug, opts = {}) {
     if (montageCommence(slug, opts)) {
       throw new ErreurStudio("TROP_TARD", "Le montage a déjà commencé avec ces vidéos : dis dans le chat du montage ce qui ne va pas.", 409);
@@ -1331,6 +1345,43 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         rafraichir();
         return envoyerJson(res, 200, deGalerie ? { galerie: true } : {});
       }
+      // Le head of content envoie au montage (studio, 13/12/2026 ; outil serveur/au-montage.mjs) : il ne monte jamais
+      // lui-même. Pas encore monté : le chemin du bouton « Envoyer au montage » (mêmes contrôles, action « montage » de la
+      // file, carte, barre), avec la demande du client pour le monteur. Déjà monté ou commencé : la demande part dans le
+      // chat Montage comme un message tapé là (le monteur seul décide du montage). Déjà en cours : refus.
+      if (m === "POST" && p[2] === "au-montage" && p.length === 3) {
+        const demande = (texteCourt(corps.message, 4000) || "").trim() || null;
+        const d = detail(config, slug, etatLocal());
+        if (!d) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce contenu.", 404);
+        const titre = String(d.titre || slug).replace(/\*/g, "");
+        if (!estVideo(d.format)) throw new ErreurStudio("PAS_UNE_VIDEO", `« ${titre} » n'est pas une vidéo : il n'a pas de montage.`, 409);
+        const chatId = `${slug}:monteur`;
+        const montages = file.liste().filter((a) => a.slug === slug && a.type === "montage" && a.statut !== "efface");
+        if (pont.actif(chatId) || montages.some((a) => ["en_file", "en_cours"].includes(a.statut))) {
+          throw new ErreurStudio("DEJA_EN_COURS", `Le montage de « ${titre} » est déjà en cours : écris ta demande dans Montage de ce contenu, ton monteur la lira.`, 409);
+        }
+        const inst = instantane(config, slug, lireDepot(config.depot));
+        const st = stadeDe(inst.contenu, inst.fichiers, etatLocal()).stade;
+        const dejaMonte = montages.length > 0 || ["planche", "monte", "programme", "publie"].includes(st);
+        if (!dejaMonte) {
+          exigerVideoTournee(slug, titre);
+          const r = await ajouterAuMontage([slug], demande ? { demande } : {});
+          journal("au_montage_hoc", { slug, chemin: "file", demande: Boolean(demande) });
+          rafraichir();
+          return envoyerJson(res, 200, { chemin: "file", action: r.actions[0]?.id || null,
+            message: "C'est parti au montage : tu suis dans Montage de ce contenu." });
+        }
+        if (!demande) throw new ErreurStudio("VIDE", "Dis ce que tu veux changer au montage, je le transmets à ton monteur.", 400);
+        if (!existe(path.join(config.media, slug))) throw new ErreurStudio("PAS_DE_VIDEO", `Il n'y a pas encore de vidéo tournée pour « ${titre} ».`, 409);
+        if (!pont.actif(chatId)) await avantAction();
+        file.repriseParRomain(chatId);
+        const prenom = config.client?.prenom || config.prenom || "la personne";
+        pont.envoyer(chatId, { texte: bulleDemande(demande), romain: true, besoin: { slug },
+          envoi: messagePourModele(chatId, typeDeChat(chatId), `${prenom} a demandé ceci pour ce montage dans son chat avec son head of content, qui te le transmet : « ${demande} »`) });
+        journal("au_montage_hoc", { slug, chemin: "chat" });
+        rafraichir();
+        return envoyerJson(res, 200, { chemin: "chat", message: "C'est transmis à ton monteur : tu suis dans Montage de ce contenu." });
+      }
       if (m === "POST" && p[2] === "jour") {
         const jour = corps.jour === null || corps.jour === undefined || corps.jour === "" ? "aucun" : exigerJour(corps.jour);
         await outilClic("etat.py", ["jour", slug, jour], "jour");
@@ -1734,9 +1785,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       const titres = new Map(construireCartes(config, etatLocal()).filter((c) => c.slug).map((c) => [c.slug, c]));
       for (const s of slugs) {
         const c = titres.get(s);
-        if (type === "montage" && !videoFace(config, s)) {
-          throw new ErreurStudio("PAS_DE_VIDEO", `Il n'y a pas encore de vidéo tournée pour « ${c?.titre || s} ».`, 409);
-        }
+        if (type === "montage") exigerVideoTournee(s, c?.titre);
         if (type === "mise_en_page" && c?.format !== "carrousel") {
           throw new ErreurStudio("PAS_UN_CARROUSEL", `« ${c?.titre || s} » n'est pas un carrousel.`, 409);
         }
@@ -1750,15 +1799,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       const restants = type === "tournage" ? slugs
         : slugs.filter((s) => !deja.some((a) => a.slug === s));
       if (!restants.length) return envoyerJson(res, 200, { lot: deja[0]?.lot || null, actions: deja.filter((a) => slugs.includes(a.slug)) });
-      // Lot 15 : avant le montage, les plans pris dans la Galerie (brief) sont posés dans le reel, pour que le monteur
-      // les trouve avec ses autres plans filmés en plus.
-      if (type === "montage") {
-        for (const s of restants) {
-          if (!existe(path.join(config.depot, "contenus", s, "stock.json"))) continue;
-          try { await outilGalerie(config, ["relier-stock", s]); } catch (e) { journal("galerie_stock_impossible", { slug: s, code: e.code || null }); }
-        }
-      }
-      const r = file.ajouter(type, restants);
+      const r = type === "montage" ? await ajouterAuMontage(restants) : file.ajouter(type, restants);
       return envoyerJson(res, 200, r);
     }
 
