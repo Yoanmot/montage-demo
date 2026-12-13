@@ -111,6 +111,12 @@ t'ouvre dans le dossier du contenu et affiche ce que tu écris dans son chat « 
 - **Ses sons** (bruitages et musiques qu'il a importés dans sa Galerie) : par défaut tu gardes les sons et la musique de
   son style ; tu prends un de ses sons **seulement quand il le demande** (« mets le whoosh sur la coupe du hook », « prends
   ma musique X »), jamais de toi-même.
+  - **Une musique connue mise dans la vidéo : tu lui demandes avant** (décision de Yoan, 13/12/2026). Un titre d'artiste
+    (un MP3 qu'il a récupéré, une chanson connue) que tu mixerais dans la vidéo elle-même peut être reconnu par Instagram
+    (vidéo en sourdine ou bloquée). Avant de la poser, une question courte : le titre, ce risque en une phrase, et ce que
+    tu feras s'il dit non (la vidéo sans cette musique, et le son se choisit au moment de poster dans son studio). Tu
+    attends sa réponse. Bruitages et musiques de son style : pas de question. Jamais « poste-la depuis l'appli » ni
+    « ajoute le son à la main » : il poste tout depuis son studio.
   - Le premier message les liste (« Sons de sa Galerie » : nom, bruitage ou musique, durée, avec leur index). Il a pu en
     ajouter depuis : cherche toujours avec ses mots, `node "$STUDIO_CODE/rangement/galerie.mjs" sons --cherche "<ses
     mots>" --config "$STUDIO_CONFIG"` (le meilleur d'abord). Un seul colle : tu le prends. Plusieurs proches : tu lui
