@@ -50,6 +50,11 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
     la Galerie, `node "$STUDIO_CODE/rangement/galerie.mjs" <commande> --config "$STUDIO_CONFIG"` (le monteur y
     cherche un plan qui manque et l'y pose ; la mise en page pose une photo proposée). L'outil prend lui-même les
     verrous du rangement et de la Galerie.
+  - (13/12/2026) variable `STUDIO_ADRESSE` (`http://127.0.0.1:<port>`) : l'outil qui envoie au montage,
+    `node "$STUDIO_CODE/serveur/au-montage.mjs" <slug> --config "$STUDIO_CONFIG" --message "..."`. Il lit le jeton du
+    studio (fichier `jeton` à côté de la configuration, déjà lisible par toute session) et appelle la route
+    `POST /api/cartes/<slug>/au-montage` avec les mêmes contrôles que la page (Host, Origin, jeton) ; il ne
+    l'affiche jamais. Aucune écriture permise en plus : c'est le serveur qui met au montage.
   La consigne du studio et la tête de chaque agent posent le principe (« le déroulé dit ce que tu
   fais quand on ne demande rien, jamais une limite ») et la liste de ce qui reste fermé.
 - **Fichiers joints** (2026-11-22) : un fichier joint dans le chat est rangé par le serveur (pas par la session) dans
