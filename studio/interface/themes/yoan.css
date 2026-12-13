@@ -194,6 +194,12 @@
 :root[data-theme-client] .ico-format { display: block; }
 :root[data-theme-client] .filtre-format button[aria-pressed="false"] .format-ico { opacity: .45; }
 :root[data-theme-client] .filtre-format.filtre-tout button .format-ico { opacity: 1; }
+/* Les étiquettes (13/12/2026) : la même boîte que les formats, en une rangée plus basse qui passe à la ligne. */
+:root[data-theme-client] .filtre-etiquette.segment { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; padding: 3px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); }
+:root[data-theme-client] .filtre-etiquette button { flex: 1 1 auto; height: 30px; padding: 0 10px; border-radius: 5px; font-size: 12px; font-weight: 600; color: var(--encre-3); }
+:root[data-theme-client] .filtre-etiquette button:hover { color: var(--encre); background: var(--fond-2); }
+:root[data-theme-client] .filtre-etiquette button[aria-pressed="true"] { background: var(--fond-3); color: var(--encre); box-shadow: inset 0 0 0 1px var(--trait-fort); }
+:root[data-theme-client] .filtre-etiquette button[data-etiquette=""] { flex: 0 0 46px; padding: 0; font-family: var(--titres); font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
 
 :root[data-theme-client] .arbre { padding: 12px 12px 28px; }
 :root[data-theme-client] .entrees { gap: 1px; margin: 0 0 6px; padding-bottom: 8px; }
@@ -234,6 +240,8 @@
 :root[data-theme-client] .ligne-corps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 :root[data-theme-client] .ligne-titre { flex: 1 1 100%; font-size: 13.5px; font-weight: 600; line-height: 1.28; letter-spacing: -.003em; }
 :root[data-theme-client] .ligne-meta { gap: 6px; row-gap: 6px; }
+:root[data-theme-client] .ligne .tag-etiquette { height: auto; padding: 2px 6px 1px; border-radius: var(--rayon-mini); background: var(--surface); border: 1px solid var(--trait-fort); color: var(--encre);
+  font-family: var(--titres); font-size: 10.5px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; }
 :root[data-theme-client] .ligne .tag-stade { height: auto; padding: 2px 6px; border-radius: var(--rayon-mini); background: var(--etiquette-fond); color: var(--encre); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 :root[data-theme-client] .tag-a-toi { font-weight: 700; padding: 0 7px 0 6px; }
 :root[data-theme-client] .ligne .progression { flex: 1 1 60px; min-width: 60px; max-width: none; margin: 0 0 0 6px; gap: 2px; }

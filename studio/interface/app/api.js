@@ -50,6 +50,8 @@ export function creerApiServeur() {
     reprendre: (id) => appel("POST", `/api/propositions/${enc(id)}/reprendre`, {}),
     // Le dossier « Déclinaisons » déroulé : ces propositions sont vues (la pastille s'éteint).
     declinaisonsVues: (ids) => appel("POST", "/api/declinaisons/vues", { ids }),
+    // L'étiquette d'un contenu ou d'une idée (studio de Yoan, 13/12) : cle = slug ou « p:<id> », vide = retirée.
+    etiquette: (cle, etiquette) => appel("POST", "/api/etiquette", { cle, etiquette }),
     accroche: (slug, n, empreinte) => appel("POST", `/api/cartes/${enc(slug)}/accroche`, { n, empreinte }),
     cocherPlan: (id, cle, coche) => appel("POST", `/api/tournages/${enc(id)}/cocher`, { cle, coche }),
     sauterPrise: (id, n, sautee, meme = null) => appel("POST", `/api/tournages/${enc(id)}/sauter`, { n, sautee, ...(meme != null ? { meme } : {}) }),

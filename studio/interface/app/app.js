@@ -10,6 +10,7 @@ import { Vue } from "./vue.js";
 import { Rangement } from "./rangement.js";
 import { NOMS_ACTION, cle, fichierParDefaut, ETROIT, ouArbre } from "./commun.js";
 import { formatsActifs, svgFormat, basculerFormat } from "./formats.js";
+import { etiquettesDuFiltre, basculerEtiquette, filtreAJour } from "./etiquettes.js";
 import { relierYoutube } from "./calendrier.js";
 
 const params = new URLSearchParams(location.search);
@@ -28,7 +29,9 @@ class Studio {
     this.a_ranger = []; this.file = []; this.sync = null; this.tournages = []; this.changements = null; this.stats = null;
     this.config = { prenom: document.documentElement.dataset.prenom || "", jours_par_defaut: [], heures_par_defaut: { reel: "18:30", carrousel: "12:15" } };
     // Les formats montrés dans l'arborescence : vide = tous (choix multiple, 03/12/2026).
-    this.filtres = { formats: new Set() };
+    // Les étiquettes montrées (studio de Yoan, 13/12/2026) : vide = toutes ; se combine avec les formats.
+    this.filtres = { formats: new Set(), etiquettes: new Set() };
+    this.etiquettes = [];
     this.ouverts = new Set();
     this.sel = { genre: "accueil" };
     this.chats = new Map();
@@ -96,6 +99,13 @@ class Studio {
       this.arbre.dessiner();
     });
     barre.classList.add("filtre-tout");
+    // Le filtre des étiquettes, sous celui des formats : mêmes clics ; dessiné avec l'arborescence (dessinerFiltreEtiquettes).
+    this.q(".filtre-etiquette")?.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-etiquette]"); if (!b) return;
+      const tout = b.dataset.etiquette === "";
+      this.filtres.etiquettes = basculerEtiquette(this.filtres.etiquettes, tout ? null : b.dataset.etiquette, etiquettesDuFiltre(this.cartes.values()));
+      this.arbre.dessiner();
+    });
     // Chat général (lot 12) : repartir d'une conversation neuve. L'ancienne est gardée de côté, pas montrée.
     this.q(".chat-nouvelle").addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
@@ -115,6 +125,7 @@ class Studio {
       const e = await this.api.etat();
       this.cartes.clear();
       for (const c of e.cartes || []) this.cartes.set(cle(c), c);
+      this.etiquettes = e.etiquettes || [];
       this.a_ranger = e.a_ranger || []; this.file = e.file || []; this.sync = syncHonnete(e.sync); this.tournages = e.tournages || []; this.changements = e.changements || null;
       this.filePause = e.file_pause || null; this.alertes = e.alertes || []; this.conso = e.conso || null;
       if (e.config) this.config = { ...this.config, ...e.config };
@@ -156,6 +167,32 @@ class Studio {
     b.hidden = !this.config.parametres;
     const ici = this.sel.genre === "transverse" && this.sel.quoi === "parametres";
     if (ici) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+
+  // Les étiquettes déjà utilisées (pour les proposer en un clic) : celles de l'état, plus celles arrivées depuis sur une carte.
+  etiquettesConnues() {
+    const r = [...this.etiquettes];
+    for (const c of this.cartes.values()) if (c.etiquette && !r.includes(c.etiquette)) r.push(c.etiquette);
+    return r.sort((a, b) => a.localeCompare(b, "fr"));
+  }
+
+  // La rangée des étiquettes : « Tout » et une entrée par étiquette d'un contenu en cours ; cachée s'il n'y en a aucune.
+  // Une étiquette choisie qui disparaît sort du filtre d'elle-même.
+  dessinerFiltreEtiquettes() {
+    const barre = this.q(".filtre-etiquette");
+    if (!barre) return;
+    const toutes = this.config.etiquettes ? etiquettesDuFiltre(this.cartes.values()) : [];
+    this.filtres.etiquettes = filtreAJour(this.filtres.etiquettes, toutes);
+    const choisis = this.filtres.etiquettes;
+    barre.hidden = !toutes.length;
+    barre.classList.toggle("filtre-tout", !choisis.size);
+    const cle = JSON.stringify([toutes, [...choisis]]);
+    if (barre.dataset.dessine === cle) return;
+    barre.dataset.dessine = cle;
+    const focus = barre.contains(document.activeElement) ? document.activeElement.dataset.etiquette : null;
+    barre.replaceChildren(el("button", { type: "button", "data-etiquette": "", "aria-pressed": String(!choisis.size) }, "Tout"),
+      ...toutes.map((t) => el("button", { type: "button", "data-etiquette": t, "aria-pressed": String(choisis.has(t)), title: t }, el("span", {}, t))));
+    if (focus != null) [...barre.querySelectorAll("button")].find((b) => b.dataset.etiquette === focus)?.focus();
   }
 
   toutDessiner() { this.dessinerBoutonParametres(); this.arbre.dessiner(); this.vue.afficher(); this.majChat(); this.dessinerFile(); this.dessinerSync(); this.dessinerAlertes(); this.dessinerConso(); }

@@ -34,6 +34,7 @@
   "choix_son": false,
   "formats": ["reel", "carrousel"],
   "miniature": false,
+  "etiquettes": false,
   "ecran_partage": false,
   "planning_programmes": true,
   "changer_programmation": true,

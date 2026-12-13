@@ -265,9 +265,60 @@ export class Vue {
       c.activite === "en_file" ? el("span", { class: "tag tag-file" }, "en attente") : null,
       c.activite === "erreur" ? el("span", { class: "tag tag-erreur" }, c.erreur_message || "souci") : null);
     const tete = el("header", { class: "vue-tete" },
-      el("div", {}, el("h1", { class: "vue-titre" }, c.titre), tags),
+      el("div", {}, el("h1", { class: "vue-titre" }, c.titre), tags, s.config?.etiquettes ? this.choixEtiquette(c) : null),
       c.slug ? this.reglages(c) : null);
     return el("article", { class: "vue" }, chemin, tete, corps);
+  }
+
+  // L'étiquette du contenu (studio de Yoan, 13/12/2026) : un clic sur une étiquette déjà utilisée, ou une nouvelle tapée
+  // (Entrée), ou « Retirer ». L'étiquette se lit sur la carte de l'arborescence (le détail d'un contenu ne la porte pas).
+  choixEtiquette(c) {
+    const s = this.studio;
+    const k = cle(c);
+    const actuelle = s.cartes.get(k)?.etiquette || null;
+    const z = el("div", { class: "etiquette-choix", role: "group", "aria-label": "Étiquette" });
+    const poser = async (texte, b) => {
+      for (const x of z.querySelectorAll("button, input")) x.disabled = true;
+      try {
+        const r = await this.api.etiquette(k, texte);
+        if (Array.isArray(r.etiquettes)) s.etiquettes = r.etiquettes;
+        const carte = s.cartes.get(k);
+        if (carte) { if (r.etiquette) carte.etiquette = r.etiquette; else delete carte.etiquette; }
+        annoncer(r.etiquette ? `Étiquette « ${r.etiquette} » posée.` : "Étiquette retirée.");
+        // Le focus revient sur l'étiquette posée (ou le champ), même quand la vue se relit au retour de la carte.
+        this._focusEtiquette = { sur: b ? (r.etiquette || "") : null, jusqua: Date.now() + 3000 };
+        s.arbre.dessiner();
+        z.replaceWith(this.choixEtiquette(c));
+      } catch (e) {
+        annoncer(e.message, "erreur");
+        for (const x of z.querySelectorAll("button, input")) x.disabled = false;
+      }
+    };
+    const connues = s.etiquettesConnues();
+    if (actuelle && !connues.includes(actuelle)) connues.push(actuelle);
+    const boutons = connues.map((t) => {
+      const b = el("button", { class: "etiquette-bouton", type: "button", "data-etiquette": t, "aria-pressed": String(t === actuelle) }, t);
+      b.addEventListener("click", () => { if (t !== actuelle) poser(t, b); });
+      return b;
+    });
+    const champ = el("input", { class: "champ etiquette-champ", type: "text", maxlength: "24", placeholder: connues.length ? "Nouvelle" : "Ex. : trend",
+      "aria-label": "Nouvelle étiquette (Entrée pour la poser)", autocomplete: "off", spellcheck: "false" });
+    champ.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && champ.value.trim()) { e.preventDefault(); poser(champ.value, null); }
+      if (e.key === "Escape") { e.preventDefault(); champ.value = ""; champ.blur(); }
+    });
+    const retirer = actuelle ? el("button", { class: "bouton-lien etiquette-retirer", type: "button", "data-etiquette": "" }, "Retirer") : null;
+    retirer?.addEventListener("click", () => poser("", retirer));
+    z.append(el("span", { class: "etiquette-titre" }, "Étiquette"), ...boutons, champ, ...[retirer].filter(Boolean));
+    const f = this._focusEtiquette;
+    if (f && f.jusqua > Date.now()) {
+      requestAnimationFrame(() => {
+        if (!z.isConnected) return;
+        const cible = f.sur == null ? champ : z.querySelector(`[data-etiquette="${CSS.escape(f.sur)}"]`) || champ;
+        cible.focus({ preventScroll: true });
+      });
+    }
+    return z;
   }
 
   reglages(c) {

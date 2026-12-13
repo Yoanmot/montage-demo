@@ -140,6 +140,18 @@ input[type="checkbox"] { accent-color: var(--encre); width: 16px; height: 16px; 
 .arbre-outils { padding: 10px 12px 8px; border-bottom: 1px solid var(--trait); }
 .arbre-outils .segment { width: 100%; }
 .arbre-outils .segment button { flex: 1; justify-content: center; }
+/* Les étiquettes (studio de Yoan, 13/12/2026) : une rangée sous les formats, la pastille sur le dossier, le choix dans la vue. */
+.filtre-etiquette.segment { flex-wrap: wrap; margin-top: 6px; }
+.filtre-etiquette button { min-width: 0; max-width: 100%; }
+.filtre-etiquette button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-etiquette { background: var(--surface); color: var(--encre); border: 1px solid var(--trait-fort); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.etiquette-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.etiquette-titre { margin-right: 2px; font-size: 12px; font-weight: 700; color: var(--encre-3); }
+.etiquette-bouton { height: 28px; padding: 0 10px; border: 1px solid var(--trait-fort); border-radius: var(--rayon-mini); background: var(--surface); color: var(--encre-2); font-size: 12.5px; font-weight: 600; }
+.etiquette-bouton:hover:not(:disabled) { color: var(--encre); border-color: var(--encre-2); }
+.etiquette-bouton[aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: var(--inverse); }
+.etiquette-champ.champ { height: 28px; width: 130px; padding: 0 9px; font-size: 12.5px; }
+.etiquette-retirer { margin-left: 4px; font-size: 12.5px; }
 .arbre { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 24px; }
 .groupe + .groupe { margin-top: 10px; }
 .groupe-tete { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 6px 8px; font-size: 13px; font-weight: 800; letter-spacing: .02em; color: var(--encre-2); text-transform: uppercase; border-radius: var(--rayon-mini); }
@@ -788,7 +800,7 @@ input[type="radio"] { accent-color: var(--encre); width: 16px; height: 16px; mar
   .recap-boutons { flex-wrap: wrap; }
   /* Au doigt : tout ce qui se touche fait au moins 44 px de haut. */
   .bouton, .bouton-petit, .champ, .segment button, .file-bouton, .chat-envoyer, .chat-stop, .groupe-tete,
-  .fichier, .entree, .ligne, .quand-champs .champ, .recap-ressource, .ranger-actions .champ { min-height: 44px; }
+  .fichier, .entree, .ligne, .quand-champs .champ, .recap-ressource, .ranger-actions .champ, .etiquette-bouton { min-height: 44px; }
   .recap-essai-case, .recap-essai-option { min-height: 44px; }
   .rson-onglet, .rson-ecoute { min-height: 44px; }
   .rson-ecoute { width: 44px; }

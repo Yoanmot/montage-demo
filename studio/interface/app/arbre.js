@@ -8,6 +8,10 @@ import { position } from "./etapes.js";
 import { groupesArbre, lireQuand } from "./programmes.js";
 import { infoFormat, plateformeDe, svgFormat } from "./formats.js";
 import { estProgrammable } from "./calendrier.js";
+import { visibleParEtiquette } from "./etiquettes.js";
+
+// L'étiquette d'une carte, chez un client qui en a (réglage « etiquettes ») ; sinon rien.
+const etiquetteDe = (s, c) => (s.config?.etiquettes && c.etiquette) || null;
 
 // Du moins avancé au plus avancé (libellés : serveur/stades.mjs, LIBELLES).
 const AVANCEMENT = ["gardee", "script_ecrit", "valide", "tournage_prevu", "rushs_recus", "planche", "monte", "mis_en_page", "programme"];
@@ -94,11 +98,13 @@ export class Arbre {
 
   visible(c) {
     const f = this.studio.filtres.formats;
-    return !f?.size || f.has(c.format);
+    // Les deux filtres se combinent : le format ET l'étiquette (studio de Yoan, 13/12/2026).
+    return (!f?.size || f.has(c.format)) && (!this.studio.config?.etiquettes || visibleParEtiquette(c, this.studio.filtres.etiquettes));
   }
 
   dessiner() {
     const s = this.studio;
+    s.dessinerFiltreEtiquettes?.();
     const focus = document.activeElement?.closest?.("[data-nav]")?.dataset.nav;
     const premier = this.connus === null;
     this.connus ||= new Set();
@@ -181,7 +187,7 @@ export class Arbre {
     const ligne = el("div", {
       class: `ligne dossier f-${c.format} p-${plateformeDe(c)}${nouveau ? " nouveau" : ""}${recent ? " recent" : ""}`, role: "treeitem", tabindex: "0",
       "aria-expanded": String(ouvert), "aria-selected": String(choisiDossier && !ouvert), dataset: { nav: `d:${k}` },
-      "aria-label": `${c.titre}, ${fmt.un}, ${c.a_toi ? "attend ta réponse" : avancementConnu(c) ? `montage en cours, ${avancementConnu(c).pourcentage} %` : c.libelle}`,
+      "aria-label": `${c.titre}, ${fmt.un}, ${etiquetteDe(s, c) ? `étiquette ${c.etiquette}, ` : ""}${c.a_toi ? "attend ta réponse" : avancementConnu(c) ? `montage en cours, ${avancementConnu(c).pourcentage} %` : c.libelle}`,
     });
     const chevron = el("button", { class: "chevron", type: "button", tabindex: "-1", "aria-label": ouvert ? "Fermer le dossier" : "Ouvrir le dossier", html: icone("fleche") });
     chevron.addEventListener("click", (e) => { e.stopPropagation(); this.basculer(k); });
@@ -190,6 +196,8 @@ export class Arbre {
     // L'icône du format à côté du titre (le thème décide de la montrer).
     const parts = [chevron, el("span", { class: `ligne-format p-${plateformeDe(c)}`, "aria-hidden": "true", html: svgFormat(c.format) })];
     const tags = this.etiquettes(c, avecTags, avecQuand);
+    // L'étiquette choisie par le client (studio de Yoan, 13/12/2026) : en tête, avant ce qui se passe.
+    if (etiquetteDe(s, c)) tags.unshift(el("span", { class: "tag tag-etiquette", title: `Étiquette : ${c.etiquette}` }, c.etiquette));
     parts.push(el("span", { class: "ligne-corps" }, el("span", { class: "ligne-titre" }, c.titre),
       tags.length ? el("span", { class: "ligne-meta" }, ...tags) : null,
       avancementConnu(c) ? barreMontage(avancementConnu(c)) : avecTags ? progression(c) : null));

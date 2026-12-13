@@ -46,6 +46,7 @@
   "actions_directes": true,
   "galerie_d_abord": true,
   "declinaisons": true,
+  "etiquettes": false,
   "tournage_par_video": true,
   "poster_calendrier": true,
   "plateformes_bientot": ["linkedin"],

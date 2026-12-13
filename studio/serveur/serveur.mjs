@@ -47,6 +47,7 @@ import {
 import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices } from "../rangement/lib/galerie.mjs";
 import { ArriveesGalerie } from "./arrivees.mjs";
 import { JobDeclinaisons, declinaisonsActives, marquerVues } from "./declinaisons.mjs";
+import { etiquettesActives, appliquerEtiquettes, etiquettesConnues, poserEtiquette } from "./etiquettes.mjs";
 import { posterCalendrierActif, plateformesBientot, lireFiltres, ecrireFiltres } from "./poster.mjs";
 import { VeilleMiniatures, miniatureActive, exigerMiniature, revenirVersion, refaireImage, ouvrirDansBlender } from "./miniature.mjs";
 
@@ -357,6 +358,10 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (!c.slug || !c.miniature) continue;
       if (veilleMiniatures.occupe(c.slug)) c.miniature = "en_cours";
       else if (c.miniature === "a_mettre_a_jour" && veilleMiniatures.echoue(c.slug)) c.miniature = "erreur";
+    }
+    // Les étiquettes (studio de Yoan, 13/12) : posées sur les cartes depuis l'état local ; celle d'une idée gardée suit.
+    if (etiquettesActives(config)) {
+      try { appliquerEtiquettes(config, liste); } catch (e) { journal("etiquettes_illisibles", { erreur: String(e.message || e) }); }
     }
     const nouvelles = new Map(liste.map((c) => [cleCarte(c), c]));
     for (const [cle, c] of nouvelles) {
@@ -1108,11 +1113,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           poster_calendrier: posterCalendrierActif(config),
           // Les plateformes « bientôt » (05/12, Romain : LinkedIn) : grisées là où l'on choisit où part un contenu.
           plateformes_bientot: plateformesBientot(config),
+          // Les étiquettes des contenus (studio de Yoan, 13/12) : pastille, choix dans la vue, filtre. Faux (Romain) : rien.
+          etiquettes: etiquettesActives(config),
           jours_par_defaut: config.publication?.jours_par_defaut || [],
           heures_par_defaut: config.publication?.heures_par_defaut || {},
         },
         // Les filtres de la page « Poster » choisis la dernière fois (écrits par le serveur, relus à chaque ouverture).
         ...(posterCalendrierActif(config) ? { poster_filtres: lireFiltres(config) } : {}),
+        // Les étiquettes déjà utilisées, la plus portée d'abord (proposées en un clic dans la vue d'un contenu).
+        ...(etiquettesActives(config) ? { etiquettes: etiquettesConnues([...cartes.values()]) } : {}),
       });
     }
 
@@ -1783,6 +1792,19 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       const n = marquerVues(config, ids);
       if (n) rafraichir();
       return envoyerJson(res, 200, { vues: n });
+    }
+
+    // L'étiquette d'un contenu ou d'une idée (studio de Yoan, 13/12) : { cle: slug | "p:<proposition_id>", etiquette }.
+    // Vide = retirée. État écrit par le serveur (STUDIO_HOME/etiquettes.json). Sans le réglage, la route n'existe pas.
+    if (m === "POST" && p[0] === "etiquette" && p.length === 1 && etiquettesActives(config)) {
+      rafraichir();
+      const k = typeof corps.cle === "string" ? corps.cle : "";
+      const carte = cartes.get(k);
+      if (!carte) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce contenu.", 404);
+      if (corps.etiquette != null && typeof corps.etiquette !== "string") throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
+      const e = poserEtiquette(config, carte, corps.etiquette || "", etiquettesConnues([...cartes.values()]));
+      rafraichir();
+      return envoyerJson(res, 200, { etiquette: e, etiquettes: etiquettesConnues([...cartes.values()]) });
     }
 
     if (p[0] === "chats" && p.length >= 2) {

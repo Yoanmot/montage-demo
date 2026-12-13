@@ -40,6 +40,7 @@
   "actions_directes": false,
   "galerie_d_abord": false,
   "declinaisons": false,
+  "etiquettes": false,
   "tournage_par_video": false,
   "poster_calendrier": false,
   "plateformes_bientot": [],
