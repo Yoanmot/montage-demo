@@ -523,7 +523,12 @@ export class Vue {
     if (d.stade === "gardee" && !enCours(d)) {
       // Lot 12 : plus de bloc « plusieurs briefs d'un coup » ici ; Romain le demande au chat général.
       // Une vidéo YouTube (04/12/2026) : le brief est facultatif, une vidéo tournée au fil de l'eau va droit au montage.
-      etape = d.format === "youtube"
+      // Un reel chez un client à Galerie d'abord (13/12/2026) : le brief est facultatif aussi (un trend monté avec ses plans).
+      const reelLibre = d.format === "reel" && (d.fichiers || []).includes("montage");
+      etape = reelLibre
+        ? this.etape(`<strong>Idée gardée.</strong> Tu as déjà tes plans ? Choisis-les dans « Montage », ils partent au montage sans brief. Tu veux d'abord un brief (texte, plans à tourner, légende) ? Demande-le.`,
+          el("div", { class: "rp-liens" }, this.aller(d, "montage", "Choisir mes plans", "ciseaux"), this.boutonAction("script", "Écrire le brief", "ecrire", d)))
+        : d.format === "youtube"
         ? this.etape(`<strong>Idée gardée.</strong> Tu la tournes au fil de l'eau ? Choisis tes rushs dans « Montage », ils partent au montage sans brief. Tu veux d'abord un brief (plan, chapitres) ? Demande-le.`,
           el("div", { class: "rp-liens" }, (d.fichiers || []).includes("montage") ? this.aller(d, "montage", "Choisir mes rushs", "ciseaux") : null,
             this.boutonAction("script", "Écrire le brief", "ecrire", d)))
@@ -575,7 +580,9 @@ export class Vue {
       const yt = d.format === "youtube";
       // Une vidéo YouTube tournée sans brief (11/12/2026) : son fichier n'a que son titre et sa description.
       if (yt && b.sans_brief) r.push(this.etape("<strong>Pas de brief</strong> pour cette vidéo : tu la tournes au fil de l'eau. Ici, son titre et sa description pour YouTube."));
-      if (!(yt && b.sans_brief)) {
+      // Un reel monté sans brief (13/12/2026) : son fichier n'a que sa légende.
+      if (!yt && b.sans_brief) r.push(this.etape("<strong>Pas de brief</strong> pour ce reel : tu choisis tes plans dans « Montage ». Ici, sa légende pour Instagram."));
+      if (!b.sans_brief) {
         if (b.accroches?.length) r.push(this.accroches(d));
         r.push(this.sectionModifiable(d, "texte", "Ton texte", b.texte, { aide: b.duree || null, classe: "bloc-texte", prose: "prose prose-texte", lignes: 14,
           debut: b.accroche ? b.accroches.find((a) => a.n === b.accroche)?.texte : null }));

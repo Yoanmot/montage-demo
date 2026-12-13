@@ -7,12 +7,12 @@ import { fileURLToPath } from "node:url";
 import { lireJson, ecrireJson, isoZurich, horodatage, lireTexte, existe, lister } from "./outils.mjs";
 import { attenduPresent, formatDuContenu } from "./attendus.mjs";
 import { dansLePlan } from "../rangement/lib/commun.mjs";
-import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu, briefEcrit } from "./lecture.mjs";
+import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu, briefEcrit, reelSansBrief } from "./lecture.mjs";
 import { contact, clientActif } from "./client.mjs";
 import { messageDeclinaisons } from "./declinaisons.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
 import { messageDescription, ecrireDescriptionDeSession, noterEchecDescription, descriptionSansObjet } from "./galerie.mjs";
-import { plansEffectifs, Galerie, dossierGalerie, sonsActifs, resumeSon } from "../rangement/lib/galerie.mjs";
+import { plansEffectifs, Galerie, dossierGalerie, sonsActifs, resumeSon, galerieDAbord } from "../rangement/lib/galerie.mjs";
 
 const TYPES_CLAUDE = new Set(["script", "tournage", "montage", "mise_en_page", "description", "declinaisons"]);
 // Au plus deux sessions de montage à la fois sur le Mac (celle de la file et une correction de Romain) : un rendu
@@ -109,6 +109,22 @@ function ligneEcran(config, slug) {
   return "";
 }
 
+// « Son script : ... » du premier message du monteur. Sans brief (pas de « Texte complet » ni « Texte à l'écran ») : une
+// vidéo YouTube (04/12/2026) se monte sur ce qu'il dit ; un reel chez un client à Galerie d'abord (13/12/2026) se monte
+// avec son idée, les plans qu'il a choisis et ce qu'il dit dans le chat, sans jamais demander de brief. Sinon le chemin.
+export function ligneScript(config, slug, format = formatDuContenu(config, slug)) {
+  const dossier = path.join(config.depot, "contenus", slug);
+  const script = path.join(dossier, "script.md");
+  const texte = lireTexte(script, null);
+  if (format === "youtube" && !briefEcrit(texte || "")) return "aucun. Pas de brief : vidéo tournée au fil de l'eau. Monte à partir de ce qu'il dit dans ses rushs.";
+  if (format === "reel" && galerieDAbord(config) && (texte === null || reelSansBrief(texte))) {
+    return `aucun. Pas de brief : reel monté sans brief. Monte avec son idée (${path.join(dossier, "idee.md")}), les fichiers qu'il a`
+      + ` choisis dans sa Galerie (ci-dessus) et ce qu'il te dit dans ce chat ; ne lui demande pas de brief. Suis « Reel sans`
+      + ` brief » de tes consignes.${texte !== null ? ` Sa légende est dans ${script}.` : ""}`;
+  }
+  return script;
+}
+
 // Le premier message d'une action (gabarits/).
 export function messageAction(a, config) {
   // La description d'un fichier de la Galerie (lot 15) : la consigne et les images (null : le fichier est parti).
@@ -145,9 +161,7 @@ export function messageAction(a, config) {
       slug: a.slug, titre: titre.replace(/\*/g, ""),
       video: (video || "aucune") + (autres.length ? ` (autres prises : ${autres.join(", ")})` : ""),
       clips: clips.length ? clips.map((c) => `- ${c}`).join("\n") : "- aucun",
-      script: format === "youtube" && !briefEcrit(lireTexte(path.join(config.depot, "contenus", a.slug, "script.md"), ""))
-        ? "aucun. Pas de brief : vidéo tournée au fil de l'eau. Monte à partir de ce qu'il dit dans ses rushs."
-        : path.join(config.depot, "contenus", a.slug, "script.md"),
+      script: ligneScript(config, a.slug, format),
       format: format === "youtube" ? "\nCe contenu est une vidéo YouTube (horizontale) : monte-la en 1920 x 1080. Suis « Vidéo YouTube » de tes consignes." : "",
       tournage: tournages.map((t) => `Plan de tournage groupé : ${path.join(config.depot, "tournages", t.fichier)}`).join("\n"),
       genre: GENRE_MONTAGE[genreDuContenu(config, a.slug)] ? `\n${GENRE_MONTAGE[genreDuContenu(config, a.slug)]}` : "",

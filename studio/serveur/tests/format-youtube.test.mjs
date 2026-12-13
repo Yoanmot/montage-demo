@@ -80,11 +80,12 @@ test("cartes : format lu dans etat.json (sinon dans l'idée), Montage dès l'id�
   assert.equal(par(cartes, "Vieille").format, "youtube", "ligne Format de l'idée");
   assert.equal(par(cartes, "Proposée").format, "youtube", "idée proposée");
   assert.equal("genre" in par(cartes, "Proposée"), false);
-  // Galerie d'abord : Montage dès l'idée gardée pour la vidéo YouTube, pas pour le reel sans brief.
+  // Galerie d'abord : Montage dès l'idée gardée pour la vidéo YouTube, et pour le reel aussi depuis le 13/12/2026
+  // (reel sans brief, reel-sans-brief.test.mjs).
   m.config.galerieDAbord = true;
   cartes = construireCartes(m.config, LOCAL);
   assert.deepEqual(par(cartes, "Mon vlog").fichiers, ["idee", "montage"]);
-  assert.deepEqual(par(cartes, "Titre reel-garde").fichiers, ["idee"]);
+  assert.deepEqual(par(cartes, "Titre reel-garde").fichiers, ["idee", "montage"]);
   // Des rushs choisis : « rushs reçus », sans brief.
   m.ecrire("Contenu/vlog/face/IMG_1.mov", "v");
   cartes = construireCartes(m.config, LOCAL);

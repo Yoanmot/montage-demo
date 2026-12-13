@@ -707,6 +707,17 @@ export const PHRASE_MOT_SANS_RESSOURCE = 'Ta légende demande de commenter un mo
 
 // TikTok (lot 13) : relié ou non pour ce client (lu par `zernio.py tiktok`, côté serveur), ce que le contenu
 // peut en faire. Rien de connu : TikTok est grisé, avec une phrase.
+// Un reel sans légende (13/12/2026) : le récapitulatif a toujours son champ ; vide, rien ne part.
+export const PHRASE_LEGENDE_MANQUANTE = "Ce reel n'a pas encore de légende : écris-la ici, ou clique « Écrire la légende » pour la demander à ton head of content. Il ne part pas sans.";
+// Ce que zernio.py dit d'une légende de reel absente (pas de script.md, ou pas de section « Légende ») et, pour TikTok,
+// de la légende Instagram qu'il n'a pas pu reprendre.
+const LEGENDE_ABSENTE = /^légende : /;
+const LEGENDE_TIKTOK_ABSENTE = /^légende TikTok : pas de légende Instagram/;
+// L'outil du brief sait-il écrire la légende seule d'un reel sans brief (brief.py, LEGENDE_SEULE, 13/12/2026) ? Sans lui
+// (dépôt de Romain), rien ne change : pas de champ pour une légende qui n'existe pas.
+export function legendeSeulePossible(config) {
+  try { return /\bLEGENDE_SEULE\b/.test(fs.readFileSync(path.join(chemins(config).depot, 'outils', 'brief.py'), 'utf8')); } catch { return false; }
+}
 export const PHRASE_TIKTOK_ABSENT = "Ton TikTok n'est pas encore relié.";
 export const PHRASE_TIKTOK_INCONNU = "Je n'arrive pas à vérifier ton TikTok pour l'instant : revérifie dans un moment.";
 
@@ -828,6 +839,16 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
   }
   el.legende = v.legende;
   el.mot = v.mot;
+  // Un reel sans légende (13/12/2026) : elle s'écrit au récapitulatif, le blocage de zernio.py devient le champ vide.
+  if (el.type === 'reel' && !v.legende && legendeSeulePossible(config)) {
+    const avant = v.bloque.length + v.par_plateforme.instagram.bloque.length;
+    v.bloque = v.bloque.filter((b) => !LEGENDE_ABSENTE.test(b));
+    v.par_plateforme.instagram.bloque = v.par_plateforme.instagram.bloque.filter((b) => !LEGENDE_ABSENTE.test(b));
+    if (v.bloque.length + v.par_plateforme.instagram.bloque.length < avant) el.legende_manquante = true;
+    const tk = v.par_plateforme.tiktok.bloque.length;
+    v.par_plateforme.tiktok.bloque = v.par_plateforme.tiktok.bloque.filter((b) => !LEGENDE_TIKTOK_ABSENTE.test(b));
+    if (v.par_plateforme.tiktok.bloque.length < tk) el.tiktok.legende_manquante = true;
+  }
   if (code !== 0 && code !== 1 && !v.bloque.length) {
     bloquerTout(`Je n'arrive pas à vérifier ce contenu : préviens ${contact()}.`);
     el.detail = sortie.trim().split('\n').slice(-3).join(' / ');
@@ -989,6 +1010,12 @@ function versApi(el) {
     messages: absent ? [...el.messages, absent.message] : el.messages,
   };
   if (el.mot_absent) o.mot_absent = { mot: el.mot_absent.mot, message: el.mot_absent.message, verdict_sinon: sansMot };
+  // La légende manquante : bloque tant que le champ est vide ; la page reprend « verdict_sinon » dès qu'elle est tapée.
+  if (el.legende_manquante) {
+    o.legende_manquante = { message: PHRASE_LEGENDE_MANQUANTE, verdict_sinon: o.verdict };
+    o.verdict = 'BLOQUE';
+    o.messages = [...o.messages, PHRASE_LEGENDE_MANQUANTE];
+  }
   if ('ressource' in el) { o.ressource = el.ressource; o.ressource_titre = el.ressource_titre; if (el.ressource_par_defaut) o.ressource_par_defaut = true; }
   if (el.message_dm) {
     o.message_dm = { mot: el.message_dm.mot, message: versClient(el.message_dm.message), a_valider: el.message_dm.a_valider,
@@ -1000,7 +1027,8 @@ function versApi(el) {
   }
   // La légende se retouche ici : celle d'un reel est enregistrée dans son script, celle d'un carrousel part telle
   // qu'elle est tapée (ses slides sont déjà mises en page, son texte ne change pas).
-  o.legende_modifiable = el.legende !== null && (el.type === 'carrousel' || Boolean(el.script_empreinte));
+  // Un reel sans légende (13/12/2026) a toujours son champ, même vide et même sans script.
+  o.legende_modifiable = (el.legende !== null && (el.type === 'carrousel' || Boolean(el.script_empreinte))) || Boolean(el.legende_manquante);
   // La case « Reel d'essai » (client qui l'a activée, reels seulement) et le choix fait.
   if (el.essai_propose) o.reel_essai = { choix: el.essai || null };
   if (el.son_propose) o.son = { propose: true };
@@ -1012,9 +1040,10 @@ function versApi(el) {
   o.plateformes = {
     instagram: { possible: true },
     tiktok: t.possible
-      ? { possible: true, nom: t.nom, verdict: verdictTiktok(el), messages: [...el.messages_commun, ...t.messages],
+      ? { possible: true, nom: t.nom, verdict: t.legende_manquante ? 'BLOQUE' : verdictTiktok(el), messages: [...el.messages_commun, ...t.messages, ...(t.legende_manquante ? [PHRASE_LEGENDE_MANQUANTE] : [])],
         legende: t.legende ?? null, legende_source: t.legende_source || null,
-        legende_modifiable: el.type === 'carrousel' || Boolean(el.script_empreinte),
+        legende_modifiable: el.type === 'carrousel' || Boolean(el.script_empreinte) || Boolean(el.legende_manquante),
+        ...(t.legende_manquante ? { legende_manquante: { verdict_sinon: verdictTiktok(el) } } : {}),
         limite: LIMITES_TIKTOK[el.type] || LIMITES_TIKTOK.reel, interactions: t.interactions }
       : { possible: false, raison: t.raison },
   };
@@ -1184,9 +1213,12 @@ async function encorePareil(el, config, executer) {
   const plats = el.verif_plateformes ? el.choisies : null;
   const { sortie } = await executer(argsVerifier(el, plats), { ecriture: false });
   const v = lireVerifier(sortie);
-  const bloque = [...v.bloque, ...v.par_plateforme.instagram.bloque].filter((b) => !(el.message_dm && MESSAGE_PAS_VALIDE.test(b)));
+  // La légende manquante s'écrit au clic, juste après : son blocage ne compte pas ici.
+  const sansLegende = (b) => el.legende_manquante && LEGENDE_ABSENTE.test(b);
+  const bloque = [...v.bloque, ...v.par_plateforme.instagram.bloque].filter((b) => !(el.message_dm && MESSAGE_PAS_VALIDE.test(b)) && !sansLegende(b));
   if (bloque.length) return phrase('BLOQUE', bloque[0]);
-  if (v.par_plateforme.tiktok.bloque.length) return phrase('BLOQUE', v.par_plateforme.tiktok.bloque[0]);
+  const bloqueTk = v.par_plateforme.tiktok.bloque.filter((b) => !(el.tiktok?.legende_manquante && LEGENDE_TIKTOK_ABSENTE.test(b)));
+  if (bloqueTk.length) return phrase('BLOQUE', bloqueTk[0]);
   if (el.type === 'youtube') {
     const b = v.par_plateforme.youtube.bloque.filter((x) => !MANQUANT_YOUTUBE.test(x));
     if (b.length) return phrase('BLOQUE', b[0]);
@@ -1272,6 +1304,12 @@ export async function confirmer(recapOuId, config, opts = {}) {
     } else if (el.choisies.includes('youtube')) { res('bloque', 'Pas posté : seule une vidéo YouTube part sur YouTube.'); continue; }
     if (!el.choisies.length) { res('bloque', "Pas posté : coche où il part (Instagram, TikTok, ou les deux). Rien ne part sans ton choix."); continue; }
     if (el.choisies.includes('tiktok') && !el.tiktok?.possible) { res('bloque', `Pas posté : ${el.tiktok?.raison || PHRASE_TIKTOK_ABSENT}`); continue; }
+    // Un reel sans légende (13/12/2026) : elle est tapée au récapitulatif (celle de TikTok sert si seul TikTok est coché).
+    if (el.legende_manquante) {
+      const t = textes[el.slug] && typeof textes[el.slug] === 'object' ? textes[el.slug] : {};
+      const tapee = legendePropre(t.legende) || (!el.choisies.includes('instagram') && legendePropre(t.legende_tiktok));
+      if (!tapee) { res('bloque', 'Pas programmé : ' + PHRASE_LEGENDE_MANQUANTE); continue; }
+    }
     if (el.choisies.includes('instagram') && el.bloque) { res('bloque', 'Pas programmé : ' + (el.messages[0] || 'ce contenu ne peut pas partir.')); continue; }
     if (el.bloque_commun) { res('bloque', 'Pas programmé : ' + (el.messages_commun[0] || 'ce contenu ne peut pas partir.')); continue; }
     if (el.choisies.includes('tiktok') && el.tiktok.bloque) { res('bloque', 'Pas posté sur TikTok : ' + (el.tiktok.messages[0] || 'il ne peut pas partir.')); continue; }
@@ -1461,6 +1499,11 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
     if (Array.isArray(el.message_dm.reponses) && (typeof t.reponses === 'string' || Array.isArray(t.reponses))
       && JSON.stringify(reponsesPropres(t.reponses)) !== JSON.stringify(el.message_dm.reponses)) retouches.reponses = reponsesPropres(t.reponses);
   }
+  // Un reel sans légende envoyé sur TikTok seul : sa légende TikTok devient sa légende (une seule section écrite).
+  if (el.legende_manquante && retouches.legende === undefined && retouches.legende_tiktok !== undefined) {
+    retouches.legende = retouches.legende_tiktok;
+    delete retouches.legende_tiktok;
+  }
   const err = erreursTextes({ legende: retouches.legende, message: retouches.message, bouton: retouches.bouton, mot: retouches.mot,
     messageMax: el.message_dm?.max || undefined, reponses: retouches.reponses });
   const premiere = err.legende || err.mot || err.message || err.bouton || err.reponses;
@@ -1479,7 +1522,8 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
       if (e.legende_tiktok !== undefined) { el.legende_tiktok_fichier = path.join(d, 'legende-tiktok.txt'); fs.writeFileSync(el.legende_tiktok_fichier, e.legende_tiktok + '\n'); }
     } else {
       const f = fichierEntree(temporaires, e);
-      const { sortie } = await executer(['ecrire', el.slug, '--depuis', f, '--empreinte', el.script_empreinte, '--pousser'],
+      // « aucun » : pas de script.md au récapitulatif (reel sans brief) ; l'outil le crée réduit à la légende.
+      const { sortie } = await executer(['ecrire', el.slug, '--depuis', f, '--empreinte', el.script_empreinte || 'aucun', '--pousser'],
         { ecriture: false, dans: 'depot', script: 'brief.py', timeoutMs: 2 * 60 * 1000 });
       if (!/^OK /m.test(sortie)) {
         const b = blocageOutil(sortie);
@@ -1536,6 +1580,8 @@ async function enregistrerTextes(el, t, config, executer, simulation, temporaire
     const b = v.bloque[0] || v.par_plateforme.instagram.bloque[0] || v.par_plateforme.tiktok.bloque[0];
     if (b) return phrase('BLOQUE', b);
     if (ig && legendePropre(v.legende) !== legendePropre(el.legende)) return 'La légende enregistrée n\'est pas celle affichée : refais le récapitulatif.';
+    // TikTok sans légende à reprendre au récapitulatif : il reprend maintenant celle qui vient d'être écrite.
+    if (tk && el.tiktok.legende_manquante && !el.legende_tiktok_retouchee) el.tiktok.legende = v.legende_tiktok;
     if (tk && legendePropre(v.legende_tiktok) !== legendePropre(el.tiktok.legende)) return 'La légende TikTok enregistrée n\'est pas celle affichée : refais le récapitulatif.';
   }
   return null;

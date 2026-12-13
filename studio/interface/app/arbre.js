@@ -45,6 +45,8 @@ function etatFichier(c, f, etatsRessources = null) {
   if (f === "idee" && s === "de_cote") return ["en réserve", false];
   if (f === "brief") {
     if (s === "script_ecrit") return ["à relire", true];
+    // Un fichier qui n'a que sa légende, ou son titre et sa description (13/12/2026) : rien à valider.
+    if (c.sans_brief) return ["sans brief", false];
     if (s === "gardee" && c.activite) return ["en cours", false];
     if (["valide", "tournage_prevu", "rushs_recus", "planche", "monte", "mis_en_page", "programme", "publie"].includes(s)) return ["validé", false];
   }

@@ -308,7 +308,9 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
   if (post) n.classList.add("avec-post");
   // Les messages du serveur, et l'avertissement du mot absent qui suit la légende telle qu'elle est tapée.
   const absent = e.mot_absent || null;
-  const base = (e.messages || []).filter((m) => !absent || m !== absent.message);
+  // La légende manquante (13/12/2026) : son message et son blocage suivent le champ, comme le mot absent.
+  const manquante = e.legende_manquante || null;
+  const base = (e.messages || []).filter((m) => (!absent || m !== absent.message) && (!manquante || m !== manquante.message));
   const messages = el("ul", { class: "recap-messages" });
   const messagesTiktok = el("ul", { class: "recap-messages" });
   const verdict = el("span", { class: "verdict" });
@@ -321,12 +323,18 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
     return { mot: m, message: `La légende ne cite pas le mot ${m} : dis-le bien dans la vidéo, sinon personne ne saura quoi commenter.`,
       verdict_sinon: absent ? absent.verdict_sinon : e.verdict };
   };
+  const legendeVide = () => !String(legendeIg ?? "").trim();
   const verdictIg = () => {
+    if (manquante && legendeVide()) return VERDICTS.BLOQUE;
     const a = absentDe();
-    const manque = Boolean(a) && motAbsent(legendeIg, a.mot);
-    return VERDICTS[a ? (manque && a.verdict_sinon === "OK" ? "ATTENTION" : a.verdict_sinon) : e.verdict] || VERDICTS.ATTENTION;
+    if (!a) return VERDICTS[manquante ? manquante.verdict_sinon : e.verdict] || VERDICTS.ATTENTION;
+    const v = manquante ? manquante.verdict_sinon : a.verdict_sinon;
+    return VERDICTS[motAbsent(legendeIg, a.mot) && v === "OK" ? "ATTENTION" : v] || VERDICTS.ATTENTION;
   };
-  const verdictTk = () => VERDICTS[tk.verdict] || VERDICTS.ATTENTION;
+  // TikTok sans légende à reprendre : il la reprend dès qu'une légende (Instagram ou TikTok) est tapée.
+  const tkSansLegende = () => Boolean(tk.legende_manquante) && legendeVide() && !String(ctx.retouches.get(e.slug)?.legende_tiktok ?? "").trim();
+  const verdictTk = () => (tk.legende_manquante ? (tkSansLegende() ? VERDICTS.BLOQUE : VERDICTS[tk.legende_manquante.verdict_sinon] || VERDICTS.ATTENTION)
+    : VERDICTS[tk.verdict] || VERDICTS.ATTENTION);
   // Le verdict du contenu : le pire des endroits cochés ; rien de coché, rien à dire encore.
   const rang = { ok: 0, attention: 1, bloque: 2 };
   const verdictTout = () => {
@@ -340,9 +348,10 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
     if (legende !== undefined) { legendeIg = legende; post?.legende(legende); }
     const a = absentDe();
     const manque = Boolean(a) && motAbsent(legendeIg, a.mot);
-    messages.replaceChildren(...base.map((m) => el("li", {}, m)), ...(manque ? [el("li", { class: "recap-mot-absent" }, a.message)] : []));
+    messages.replaceChildren(...(manquante && legendeVide() ? [el("li", { class: "recap-legende-manquante" }, manquante.message)] : []),
+      ...base.map((m) => el("li", {}, m)), ...(manque ? [el("li", { class: "recap-mot-absent" }, a.message)] : []));
     messages.hidden = !messages.children.length || !c.instagram;
-    messagesTiktok.replaceChildren(...(tk.messages || []).map((m) => el("li", {}, m)));
+    messagesTiktok.replaceChildren(...(tk.messages || []).filter((m) => !manquante || m !== manquante.message || tkSansLegende()).map((m) => el("li", {}, m)));
     messagesTiktok.hidden = !messagesTiktok.children.length;
     const x = verdictTout();
     verdict.className = `verdict verdict-${x ? x.cls : "neutre"}`;
@@ -372,6 +381,7 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
     tk.possible ? null : el("p", { class: "rp-raison doux", id: `rp-tk-raison-${e.slug}` }, tk.raison));
 
   const legende = e.legende_modifiable ? champLegende(e, ctx, majMot) : el("p", { class: "recap-legende" }, e.legende || "Pas de légende.");
+  if (tk.legende_manquante) (ctx.majTk ||= new Map()).set(e.slug, () => majMot());
   let ressource = [];
   const ressourceNote = el("p", { class: "rp-raison doux" }, "Le mot en commentaire passe par Instagram : coche Instagram pour offrir une ressource.");
   if (Array.isArray(ressources)) {
@@ -633,7 +643,8 @@ function champsTiktok(e, tk, c, ctx) {
     coupee: `Ta légende Instagram, coupée à ${max} caractères pour TikTok.` }[tk.legende_source] || null;
   let legende;
   if (tk.legende_modifiable) {
-    const t = champTexte(e, ctx, "legende_tiktok", tk.legende, { label: `Légende TikTok de « ${e.titre} »`, aChaqueFrappe: majCompteur, limite: max });
+    const t = champTexte(e, ctx, "legende_tiktok", tk.legende, { label: `Légende TikTok de « ${e.titre} »`, aChaqueFrappe: (v) => { majCompteur(v); ctx.majTk?.get(e.slug)?.(); }, limite: max,
+      videPermis: Boolean(tk.legende_manquante) });
     legende = el("div", { class: "recap-texte-bloc" }, t.champ, compteur, t.erreur);
   } else {
     majCompteur(tk.legende);
@@ -1006,7 +1017,7 @@ export function erreurReponses(valeur) {
 }
 
 // Un champ retouchable : la valeur affichée est celle qui partira ; l'erreur s'écrit dessous et bloque le bouton.
-function champTexte(e, ctx, champ, initiale, { multi = true, label, ressource, aChaqueFrappe, limite } = {}) {
+function champTexte(e, ctx, champ, initiale, { multi = true, label, ressource, aChaqueFrappe, limite, videPermis = false } = {}) {
   const t = ctx.retouches.get(e.slug) || {};
   const garde = ressource === undefined || t.ressource === ressource;
   const valeur = garde && typeof t[champ] === "string" ? t[champ] : initiale || "";
@@ -1017,7 +1028,8 @@ function champTexte(e, ctx, champ, initiale, { multi = true, label, ressource, a
   const erreur = el("p", { class: "recap-champ-erreur", role: "alert", hidden: true });
   const cle = `${e.slug}:${champ}`;
   const verifier = () => {
-    const x = erreurTexte(champ, n.value, limite ? { ...ctx.limites, [champ]: limite } : ctx.limites);
+    // Un champ encore vide qui attend son texte (légende manquante) : le verdict le dit déjà, pas d'erreur dessous.
+    const x = videPermis && !n.value.trim() ? null : erreurTexte(champ, n.value, limite ? { ...ctx.limites, [champ]: limite } : ctx.limites);
     erreur.textContent = x || ""; erreur.hidden = !x; n.classList.toggle("faux", Boolean(x));
     if (x) ctx.erreurs.set(cle, x); else ctx.erreurs.delete(cle);
   };
@@ -1038,8 +1050,59 @@ function champTexte(e, ctx, champ, initiale, { multi = true, label, ressource, a
 }
 
 function champLegende(e, ctx, aChaqueFrappe) {
-  const c = champTexte(e, ctx, "legende", e.legende, { label: `Légende de « ${e.titre} »`, aChaqueFrappe });
-  return el("div", { class: "recap-texte-bloc" }, c.champ, c.erreur);
+  const manquante = Boolean(e.legende_manquante);
+  let demande = null;
+  // Le bouton « Écrire la légende » se range dès qu'une légende est tapée (il revient si le champ se vide).
+  const montrer = (v) => { if (demande && !demandesLegende.has(e.slug)) demande.hidden = Boolean(String(v ?? "").trim()); };
+  const c = champTexte(e, ctx, "legende", e.legende, { label: `Légende de « ${e.titre} »`, videPermis: manquante,
+    aChaqueFrappe: (v) => { aChaqueFrappe?.(v); ctx.majTk?.get(e.slug)?.(); montrer(v); } });
+  if (manquante) { c.champ.placeholder = "Écris la légende de ce reel ici."; demande = demanderLegende(e, ctx, c.champ); montrer(c.champ.value); }
+  return el("div", { class: "recap-texte-bloc" }, c.champ, c.erreur, demande);
+}
+
+// « Écrire la légende » (13/12/2026) : la demande part au head of content, dans le chat de ce contenu. Le studio relit
+// le contenu toutes les 5 secondes ; dès que sa légende est enregistrée, le récapitulatif se refait avec elle (si tu
+// n'as rien tapé entre-temps). Rien ne part sans légende.
+const ATTENTE_LEGENDE_MS = 5000;
+const ATTENTE_LEGENDE_MAX = 180; // un quart d'heure
+const demandesLegende = new Map(); // slug -> true : demandée, on attend (gardé aux revérifications)
+function demanderLegende(e, ctx, champ) {
+  const bt = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("bulle")}<span>Écrire la légende</span>` });
+  const note = el("p", { class: "doux rp-note", "aria-live": "polite", hidden: true });
+  const zone = el("div", { class: "rp-legende-demande" }, bt, note);
+  const attendre = () => {
+    bt.disabled = true;
+    note.hidden = false;
+    note.textContent = "Demandée à ton head of content : elle s'écrit ici dès qu'elle arrive. Tu peux aussi la taper toi-même.";
+    let n = 0;
+    const tour = async () => {
+      if (!zone.isConnected || n++ > ATTENTE_LEGENDE_MAX) { if (!zone.isConnected) return; demandesLegende.delete(e.slug); bt.disabled = false; note.textContent = "Ta légende n'est pas encore arrivée : redemande-la, ou tape-la ici."; return; }
+      let legende = null;
+      try { legende = (await ctx.api.carte(e.slug))?.brief?.legende || null; } catch { /* on réessaie */ }
+      if (!zone.isConnected) return;
+      if (legende && String(legende).trim()) {
+        demandesLegende.delete(e.slug);
+        if (champ.value.trim()) { note.textContent = "Ton head of content a écrit sa légende : refais le récapitulatif pour la voir (tu gardes la tienne sinon)."; return; }
+        annoncer("Ta légende est arrivée.");
+        const r = ctx.retouches.get(e.slug);
+        if (r) delete r.legende;
+        ctx.reverifier?.();
+        return;
+      }
+      setTimeout(tour, ATTENTE_LEGENDE_MS);
+    };
+    setTimeout(tour, ATTENTE_LEGENDE_MS);
+  };
+  bt.addEventListener("click", async () => {
+    bt.disabled = true;
+    try {
+      await ctx.api.envoyer(`${e.slug}:hoc`, "Écris la légende de ce reel pour Instagram, je suis en train de le programmer.");
+      demandesLegende.set(e.slug, true);
+      attendre();
+    } catch (x) { annoncer(x.message, "erreur"); bt.disabled = false; }
+  });
+  if (demandesLegende.has(e.slug)) attendre();
+  return zone;
 }
 
 // La ressource offerte par ce post : la liste des ressources du site (celle dont la légende cite le mot

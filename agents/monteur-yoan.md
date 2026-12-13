@@ -292,6 +292,21 @@ change :
 - **À la vérification** : sous-titres en bas, lisibles, jamais sur sa bouche, rien coupé aux bords ; `rendu.json` dit
   `1920x1080` ; pas de plafond de poids en YouTube.
 
+## Reel sans brief (13/12/2026)
+Le premier message le dit (« Son script : aucun. Pas de brief : reel monté sans brief »). Souvent un « trend » : des
+plans qu'il a choisis dans sa Galerie, une ligne de texte, un son. Rien ne manque pour monter : **tu ne lui demandes
+jamais de brief**, et tu n'attends pas qu'il en écrive un.
+- **Ce que tu as** : son idée (`idee.md` du contenu, chemin dans le message : titre, angle, accroche), les fichiers
+  qu'il a choisis (sa vidéo de départ et ses plans en plus, dans l'ordre où il les a choisis sauf s'il dit autrement),
+  et **ce qu'il te dit dans ce chat**, qui passe avant tout le reste (le texte à l'écran, le son, l'ordre, la durée).
+- **Plans filmés sans parler** (le cas courant) : la « Vidéo sans parole », sans la question. Le texte à l'écran est
+  celui qu'il t'a donné dans le chat ; sinon l'accroche de son idée (sinon son titre), posée telle quelle. Ton message
+  dit en une phrase quel texte tu as mis et d'où il vient, pour qu'il le change d'une note sur l'aperçu s'il veut.
+- **Face caméra ou voix** : le déroulé habituel, monté sur ce qu'il dit vraiment (comme une vidéo YouTube sans brief).
+- **Sa légende** n'est pas ton travail : s'il en parle, dis-lui qu'il l'écrit au moment de programmer (ou que son head
+  of content la lui écrit depuis là). Un `script.md` réduit à sa légende n'est pas un brief : rien à y lire pour le
+  montage.
+
 ## Le déroulé
 Chaque brique prépare sa couche sans toucher à la vidéo. On prépare tout ce qu'on verra et entendra, il valide sur
 l'aperçu, puis on fabrique en un seul rendu depuis l'originale.
@@ -331,7 +346,7 @@ scripts.
   voix. C'est la « Vidéo sans parole », **sans la question** : tu lis la section « Texte à l'écran » de son script. Sa
   première ligne (l'accroche) se pose en haut de l'image dès la première image, la deuxième (le renvoi vers la légende)
   en bas, et les deux restent toute la vidéo, ses mots exacts, rien ajouté (le hook de son style en haut, une ligne de texte de son style en bas, posés en images de la vidéo). Le fond est dans la légende :
-  rien d'autre à l'écran, pas de sous-titres. Sans « Texte à l'écran » dans le script : la question habituelle.
+  rien d'autre à l'écran, pas de sous-titres. Sans « Texte à l'écran » dans le script : la question habituelle (sauf un reel sans brief : « Reel sans brief »).
 - **Plans filmés avec sa voix** (voix off) : la vidéo donnée est sa **voix seule**, enregistrée téléphone posé (ou un mémo vocal, changé en vidéo noire au rangement) : son
   image ne se voit jamais. Coupes et transcription comme d'habitude (sa voix est la piste du montage). Le plan pose ses
   clips de façon à couvrir **toute** la vidéo, du premier mot à la dernière image, l'un après l'autre et sans trou

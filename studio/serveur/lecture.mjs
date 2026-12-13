@@ -107,6 +107,13 @@ export function briefEcrit(texte) {
   return /^##\s+(texte complet|texte [aà] l['’ ]\s*[ée]cran|[aà] l['’]\s*[ée]cran)/im.test(String(texte || ""));
 }
 
+// Un reel tourné sans brief (13/12/2026) : son script.md, créé par l'outil du brief du head of content, n'a que sa
+// légende et porte « - Brief : aucun » dans son en-tête (commun.reel_sans_brief). Le marqueur est exigé : un script
+// court d'avant, sans « Texte complet », reste un brief.
+export function reelSansBrief(texte) {
+  return /^-[ \t]*Brief[ \t]*:[ \t]*aucun/im.test(String(texte || "")) && !briefEcrit(texte);
+}
+
 // La ligne « - Durée estimée : ≈50 s (40 à 60 s) · ... » de l'en-tête, sans le reste.
 export function dureeScript(texte) {
   const m = /^-\s*Dur[ée]e estim[ée]e\s*:\s*(.+)$/m.exec(texte || "");
@@ -304,6 +311,12 @@ export function instantane(config, slug, depotLu) {
     fichiers.script = null;
     fichiers.textes_youtube = true;
   }
+  // Un reel sans brief qui n'a que sa légende (13/12/2026, écrite au récapitulatif ou par le head of content) : même
+  // chemin, le fichier « Brief » la montre, la carte ne passe pas « brief à relire ».
+  if (contenu.format === "reel" && fichiers.script && reelSansBrief(lireTexte(path.join(dossier, "script.md"), ""))) {
+    fichiers.script = null;
+    fichiers.legende_seule = true;
+  }
   return { contenu, fichiers, etat, idee };
 }
 
@@ -367,6 +380,8 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     ]),
   };
   carte.fichiers = fichiersDuDossier(config, slug, contenu.format, fichiers, { pret: ["valide", "tournage_prevu"].includes(r.stade) });
+  // Son fichier « Brief » n'a que sa légende (reel) ou son titre et sa description (YouTube) : pas un brief (13/12/2026).
+  if (fichiers.legende_seule || fichiers.textes_youtube) carte.sans_brief = true;
   if (contenu.format === "reel") {
     const genre = genreDe(etat, lireTexte(path.join(dossier, "script.md"), null));
     if (genre !== "face-camera") carte.genre = genre;
@@ -411,6 +426,8 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     carte.libelle = "tourné, à choisir";
     carte.tourne = true;
   }
+  // Un reel gardé chez un client à Galerie d'abord n'attend pas forcément un brief (13/12/2026), comme une vidéo YouTube.
+  if (r.stade === "gardee" && contenu.format === "reel" && galerieDAbord(config)) carte.libelle = "idée gardée";
   if (etat?.proposition) carte.proposition_id = etat.proposition;
   return carte;
 }
@@ -466,11 +483,12 @@ function fichiersDuDossier(config, slug, format, f, { pret = false } = {}) {
     if (imagesDe(path.join(base, "slides")).some((n) => /^slide-\d+\.(png|jpe?g)$/i.test(n))) r.push("slides");
     return r;
   }
-  if (f.script || f.textes_youtube) r.push("brief");
+  if (f.script || f.textes_youtube || f.legende_seule) r.push("brief");
   const rushs = (f.face || []).some(estOriginale) || clipsBroll(path.join(base, "b-roll")).length > 0
     || imagesDe(path.join(base, "photos")).length > 0 || videosEcran(config, slug).length > 0;
   // Une vidéo YouTube (04/12/2026) : le brief est facultatif (vlog tourné au fil de l'eau), le Montage est là dès l'idée gardée.
-  if (rushs || f.planche || (f.face || []).some(estMonte) || ((pret || format === "youtube") && galerieDAbord(config))) r.push("montage");
+  // Un reel aussi (13/12/2026, un trend monté avec les plans de sa Galerie) : chez un client à Galerie d'abord seulement.
+  if (rushs || f.planche || (f.face || []).some(estMonte) || ((pret || format === "youtube" || format === "reel") && galerieDAbord(config))) r.push("montage");
   if ((f.face || []).some(estMonte)) r.push("video");
   return r;
 }
@@ -841,6 +859,8 @@ export function briefDe(config, slug, format) {
       description_repli: !brut.description_youtube && Boolean(brut.legende),
       sans_brief: !briefEcrit(texte),
     } : {}),
+    // Un reel sans brief (13/12/2026) : le fichier n'a que sa légende.
+    ...(format !== "youtube" && reelSansBrief(texte) ? { sans_brief: true } : {}),
   };
 }
 

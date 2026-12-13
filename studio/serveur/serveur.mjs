@@ -50,6 +50,7 @@ import { JobDeclinaisons, declinaisonsActives, marquerVues } from "./declinaison
 import { etiquettesActives, appliquerEtiquettes, etiquettesConnues, poserEtiquette } from "./etiquettes.mjs";
 import { posterCalendrierActif, plateformesBientot, lireFiltres, ecrireFiltres } from "./poster.mjs";
 import { VeilleMiniatures, miniatureActive, exigerMiniature, revenirVersion, refaireImage, ouvrirDansBlender } from "./miniature.mjs";
+import { ligneScript } from "./file.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -1033,9 +1034,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     }
     if (t.genre === "hoc") return `On travaille sur le contenu ${t.slug} (contenus/${t.slug}/).\n\n${texte}`;
     if (t.genre === "monteur") {
-      const script = path.join(config.depot, "contenus", t.slug, "script.md");
       const video = videoFace(config, t.slug);
-      return `On travaille sur le contenu ${t.slug}. Vidéo face caméra : ${video || "aucune pour l'instant"}. Son script : ${script}.\n\n${texte}`;
+      return `On travaille sur le contenu ${t.slug}. Vidéo face caméra : ${video || "aucune pour l'instant"}. Son script : ${ligneScript(config, t.slug)}.\n\n${texte}`;
     }
     return texte;
   }
