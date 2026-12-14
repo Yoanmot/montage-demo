@@ -341,8 +341,10 @@ test("écran de tournage : le bouton ouvre les deux fenêtres à part, à leur p
   const log = path.join(m.racine, "open.log");
   const fauxOpen = m.ecrire("faux-open.sh", `#!/bin/sh\nprintf '%s\\n' "$@" >> "${log}"\n`);
   fs.chmodSync(fauxOpen, 0o755);
-  const avant = { o: process.env.STUDIO_OUVRIR, c: process.env.STUDIO_CHROME, e: process.env.STUDIO_ECRANS };
-  Object.assign(process.env, { STUDIO_OUVRIR: fauxOpen, STUDIO_CHROME: faux, STUDIO_ECRANS: JSON.stringify(MAC_YOAN) });
+  const avant = { o: process.env.STUDIO_OUVRIR, c: process.env.STUDIO_CHROME, e: process.env.STUDIO_ECRANS, a: process.env.STUDIO_FENETRES_AFFICHEES };
+  // Le faux Chrome n'a pas de port de pilotage : ce que le Mac affiche pour lui est donné ici (une fenêtre à l'écran).
+  const AFFICHEE = [{ x: 362, y: 254, largeur: 788, hauteur: 728 }];
+  Object.assign(process.env, { STUDIO_OUVRIR: fauxOpen, STUDIO_CHROME: faux, STUDIO_ECRANS: JSON.stringify(MAC_YOAN), STUDIO_FENETRES_AFFICHEES: JSON.stringify(AFFICHEE) });
   const lancees = () => fs.readdirSync(journaux).map((f) => fs.readFileSync(path.join(journaux, f), "utf8").trim().split("\n"))
     .map(([pid, ...args]) => ({ pid: Number(pid), args }));
   const vivant = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -411,6 +413,24 @@ test("écran de tournage : le bouton ouvre les deux fenêtres à part, à leur p
     for (const quoi of ["ecran-tournage", "mindmap", "notes"]) for (const n of [2, 9]) {
       assert.equal((await api("POST", `/api/tournages/${t.id}/${quoi}`, { json: { n } })).statut, 404);
     }
+    // Bug du 14/12/2026 : un autre Chrome tenait le profil, celui lancé passait l'adresse et se fermait aussitôt ; le
+    // serveur disait la mindmap ouverte. Une fenêtre qui ne s'affiche pas n'est jamais annoncée ouverte.
+    for (const role of ["notes", "mindmap"]) await fermerFenetre(m.config, role);
+    const passeur = m.ecrire("passeur.sh", `#!/bin/sh\nprintf '%s\\n' "$$" "$@" > "${journaux}/$$.log"\nexit 0\n`);
+    fs.chmodSync(passeur, 0o755);
+    process.env.STUDIO_CHROME = passeur;
+    r = await api("POST", `/api/tournages/${t.id}/mindmap`, { json: { n: 1 } });
+    assert.deepEqual([r.statut, r.json.erreur], [500, "FENETRES"]);
+    assert.match(r.json.message, /^Ta mindmap ne s'est pas affichée\. Réessaie/);
+    // Un Chrome qui reste ouvert sans rien afficher : refermé, et l'écran de tournage dit ce qui manque.
+    process.env.STUDIO_CHROME = faux;
+    fs.rmSync(journaux, { recursive: true }); fs.mkdirSync(journaux);
+    process.env.STUDIO_FENETRES_AFFICHEES = "[]";
+    r = await api("POST", `/api/tournages/${t.id}/ecran-tournage`, { json: { n: 1 } });
+    assert.deepEqual([r.statut, r.json.erreur], [500, "FENETRES"]);
+    assert.match(r.json.message, /ni tes notes ni ta mindmap/);
+    for (const x of lancees()) assert.ok(!vivant(x.pid), "un Chrome sans fenêtre à l'écran est refermé");
+    process.env.STUDIO_FENETRES_AFFICHEES = JSON.stringify(AFFICHEE);
     // Sans Chrome : le navigateur par défaut, les deux adresses.
     process.env.STUDIO_CHROME = "";
     r = await api("POST", `/api/tournages/${t.id}/ecran-tournage`, { json: { n: 1 } });
@@ -419,7 +439,7 @@ test("écran de tournage : le bouton ouvre les deux fenêtres à part, à leur p
   } finally {
     process.env.STUDIO_CHROME = faux;
     for (const role of ["notes", "mindmap"]) await fermerFenetre(m.config, role);
-    for (const [k, v] of [["STUDIO_OUVRIR", avant.o], ["STUDIO_CHROME", avant.c], ["STUDIO_ECRANS", avant.e]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    for (const [k, v] of [["STUDIO_OUVRIR", avant.o], ["STUDIO_CHROME", avant.c], ["STUDIO_ECRANS", avant.e], ["STUDIO_FENETRES_AFFICHEES", avant.a]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
 

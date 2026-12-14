@@ -1648,22 +1648,25 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         }
         const place = dispositionTournage(zoneDeTournage(await ecransDuMac(),
           { largeur: corps.largeur, haut: corps.haut, hauteur: corps.hauteur, gauche: corps.gauche }));
-        const ouvertes = [];
-        try {
-          if (p[2] !== "mindmap") {
-            const md = lireTexte(path.join(config.depot, "contenus", slug, "script.md"), "") || "";
-            ouvertes.push(await ouvrirFenetre(config, "notes", preparerNotes(config, slug, md).url, place.notes));
-          }
-          if (p[2] !== "notes") ouvertes.push(await ouvrirFenetre(config, "mindmap", lien, place.mindmap));
-        } catch (e) {
-          journal("ecran_tournage_erreur", { slug, quoi: p[2], erreur: String(e.message || e) });
-          throw new ErreurStudio("FENETRES", p[2] === "notes" ? "Je n'ai pas pu ouvrir tes notes." : p[2] === "mindmap"
-            ? "Je n'ai pas pu ouvrir ta mindmap." : "Je n'ai pas pu préparer ton écran de tournage.", 500);
+        // Chaque fenêtre n'est dite ouverte que si le Mac l'affiche vraiment (fenetres.mjs, bug du 14/12/2026) ; une qui
+        // manque est dite, l'autre reste ouverte.
+        const ouvertes = [], ratees = [];
+        const ouvrir = async (role, url) => {
+          try { ouvertes.push({ role, ...(await ouvrirFenetre(config, role, url(), place[role])) }); }
+          catch (e) { ratees.push(role); journal("ecran_tournage_erreur", { slug, quoi: p[2], role, erreur: String(e.message || e) }); }
+        };
+        if (p[2] !== "mindmap") await ouvrir("notes", () => preparerNotes(config, slug, lireTexte(path.join(config.depot, "contenus", slug, "script.md"), "") || "").url);
+        if (p[2] !== "notes") await ouvrir("mindmap", () => lien);
+        if (ratees.length) {
+          throw new ErreurStudio("FENETRES", ratees.length === 2 ? "Je n'ai pas pu préparer ton écran de tournage : ni tes notes ni ta mindmap ne se sont affichées. Réessaie ; si ça recommence, dis-le dans le chat."
+            : ratees[0] === "notes" ? (p[2] === "notes" ? "Tes notes ne se sont pas affichées. Réessaie ; si ça recommence, dis-le dans le chat." : "Ta mindmap est ouverte, mais tes notes ne se sont pas affichées. Réessaie avec « Ouvrir tes notes ».")
+            : (p[2] === "mindmap" ? "Ta mindmap ne s'est pas affichée. Réessaie ; si ça recommence, dis-le dans le chat." : "Tes notes sont ouvertes, mais ta mindmap ne s'est pas affichée. Réessaie avec « Ouvrir ta mindmap »."), 500);
         }
         const fenetre = ouvertes.every((o) => o.fenetre);
         // Galerie d'abord : préparer son écran de tournage ouvre la fenêtre de tournage (ce qui arrive va dans la Galerie).
         if (gda) ouvrirFenetreTournage(id);
-        journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place, reprises: ouvertes.map((o) => Boolean(o.reprise)) });
+        const mesurees = Object.fromEntries(ouvertes.map((o) => [o.role, o.place || null]));
+        journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place, mesurees, reprises: ouvertes.map((o) => Boolean(o.reprise)) });
         return envoyerJson(res, 200, { fenetre });
       }
       if (m === "POST" && p[2] === "cocher" && p.length === 3) {
