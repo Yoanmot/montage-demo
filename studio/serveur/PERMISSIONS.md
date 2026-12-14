@@ -89,7 +89,7 @@ Un refus gagne sur toute permission, y compris celles des réglages de l'utilisa
 | `Edit`/`Write` de `<racine>/montage-demo/**` (code du studio, agents et skills d'origine), `<racine>/studio/studio.config.json`, `<racine>/client.json` | une session ne modifie pas le studio lui-même ; s'il le demande, l'agent dit en une phrase que ça se fait avec Yoan (ou, chez Yoan, en dehors du studio). Aucun refus `Bash` sur ce dossier : les scripts des skills (reliés depuis `montage-demo/skills`) se lancent toujours |
 | `Bash(rm -rf /*)`, `Bash(rm -rf ~*)`, `Bash(rm -rf ..*)`, `Bash(rm -rf $HOME*)` et les variantes `-fr`, `-r -f`, `-Rf`, `-r` | pas de suppression hors du dossier de la session (chemin absolu, maison, remontée) |
 | `Bash(git push --force*)`, `-f`, `--force-with-lease`, `git reset --hard*`, `git clean *` | jamais de force sur le dépôt du client |
-| `Bash(*/.ssh*)`, `Bash(*~/.ssh*)`, `Bash(*zernio.env*)`, `Bash(*monteur-romain/.env*)` (et, hors Romain, `Bash(*elevenlabs.env*)`, `Bash(*claude.env*)`) | les secrets ne passent pas non plus par une commande |
+| `Bash(*/.ssh*)`, `Bash(*~/.ssh*)`, `Bash(*zernio.env*)`, `Bash(*monteur-romain/.env*)` (et, hors Romain, `Bash(*elevenlabs.env*)`, `Bash(*claude.env*)`, `Bash(*openai.env*)`, `Bash(*OPENAI_API_KEY*)` : la clé des images, que seul `outils/image.py` lit dans `<racine>/openai.env`) | les secrets ne passent pas non plus par une commande |
 | `Bash(*ZERNIO_ECRITURE*)` (garde-fou générique `ZERNIO_ECRITURE=<compte>`), `Bash(*ZERNIO_ECRITURE_ROMAIN*)`, `Bash(*zernio.py publier*--envoyer*)`, `Bash(*zernio.py reessayer*--envoyer*)`, `Bash(*zernio.py poser-mot*--envoyer*)`, `Bash(*--tiktok-consentement*)` (lot 13) | rien ne part sur Instagram ni sur TikTok depuis un chat, et l'accord exigé par TikTok n'est donné que par le clic : seulement par le clic de confirmation du studio |
 | Client d'essai à `stats_reelles` (romain-test) : `Bash(*zernio-lecture*)`, `Bash(*ZERNIO_ENV_FILE*)`, `Bash(*ZERNIO_API_KEY*)` | la clé de lecture des chiffres (`<racine>/zernio-lecture.env`, déjà couverte par `<racine>/*.env`) ne passe par aucune commande ; seul le serveur la donne à `zernio.py stats` |
 | `Bash(sudo *)`, `Bash(security *)`, `Bash(launchctl *)`, `Bash(defaults write*)` | trousseau, services, réglages du Mac |
@@ -101,7 +101,7 @@ Vérifié avec le vrai `claude` : les refus `Bash` s'appliquent aussi dans une c
 
 Le serveur retire de l'environnement de chaque session `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`
 (la session tourne sur l'abonnement du client, jamais sur une clé d'API), `ZERNIO_ECRITURE`,
-`ZERNIO_ECRITURE_ROMAIN` et `ZERNIO_API_KEY`, et les variables d'une session Claude parente. Pour un
+`ZERNIO_ECRITURE_ROMAIN`, `ZERNIO_API_KEY` et `OPENAI_API_KEY`, et les variables d'une session Claude parente. Pour un
 client à configuration Claude isolée (`config_claude` non nul), il pose `CLAUDE_CONFIG_DIR` sur ce
 dossier dans chaque session ; la mémoire des agents permise en écriture est `<config_claude>/agent-memory/**`
 (au lieu de `~/.claude/agent-memory/**`).

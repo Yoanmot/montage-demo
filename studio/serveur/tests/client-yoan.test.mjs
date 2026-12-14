@@ -167,6 +167,7 @@ test("sessions : consigne au prénom du client, config Claude du client, secrets
     "Edit(//Users/Shared/studio-yoan/claude/settings.json)", "Edit(//Users/Shared/studio-yoan/claude/agents/**)",
     "Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)",
     "Read(~/.ssh/**)", "Bash(*ZERNIO_ECRITURE*)", "Bash(*zernio.py publier*--envoyer*)", "Bash(*elevenlabs.env*)",
+    "Bash(*openai.env*)", "Bash(*OPENAI_API_KEY*)",
   ]) assert.ok(refus.includes(x), x);
   // Romain : la liste d'avant (secrets sous ~/.montage-yoan, ~/.claude), plus le garde-fou générique.
   const rr = refusCommuns(chargerClient({ id: "romain" }));
@@ -174,7 +175,9 @@ test("sessions : consigne au prénom du client, config Claude du client, secrets
     assert.ok(rr.includes(x), x);
   }
   assert.ok(!rr.some((x) => x.includes("/Users/Shared")));
-  const env = environnement({ HOME: "/h", ZERNIO_ECRITURE: "ia.yoan", ZERNIO_ECRITURE_ROMAIN: "oui" }, r.env);
+  assert.ok(!rr.some((x) => /openai/i.test(x)), "chez Romain, la liste des refus ne change pas");
+  const env = environnement({ HOME: "/h", ZERNIO_ECRITURE: "ia.yoan", ZERNIO_ECRITURE_ROMAIN: "oui", OPENAI_API_KEY: "x" }, r.env);
+  assert.equal(env.OPENAI_API_KEY, undefined);
   assert.equal(env.ZERNIO_ECRITURE, undefined);
   assert.equal(env.ZERNIO_ECRITURE_ROMAIN, undefined);
   assert.equal(env.CLAUDE_CONFIG_DIR, CFG);

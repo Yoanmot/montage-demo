@@ -390,7 +390,8 @@ test("cles.sh --stdin : clé lue sur l'entrée standard, jamais affichée, posé
   fs.writeFileSync(fichier, JSON.stringify({ id: "essai", racine, config_claude: `${racine}/claude` }));
   const env = envDe(maison, { STUDIO_CLIENT: "essai", STUDIO_CLIENT_FICHIER: fichier });
   const secret = "sk-test-NE-PAS-AFFICHER-123";
-  for (const [nom, f, v] of [["zernio", "zernio.env", "ZERNIO_API_KEY"], ["elevenlabs", "monteur/.env", "ELEVENLABS_API_KEY"]]) {
+  for (const [nom, f, v] of [["zernio", "zernio.env", "ZERNIO_API_KEY"], ["elevenlabs", "monteur/.env", "ELEVENLABS_API_KEY"],
+    ["openai", "openai.env", "OPENAI_API_KEY"]]) {
     // Pas de réseau dans le test : la vérification échoue ou n'est pas faite, la clé est quand même posée.
     const r = spawnSync("/bin/bash", [path.join(DEPOT, "installation/cles.sh"), "--stdin", nom], {
       env: { ...env, https_proxy: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9" }, input: `${secret}\n`, encoding: "utf8", timeout: 60000,

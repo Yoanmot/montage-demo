@@ -3,7 +3,8 @@
 # Chemins tirés du client (studio/lancement/client.sh) : <racine> = ~/.montage-yoan chez Romain.
 #   /bin/bash <racine>/montage-demo/installation/cles.sh            les clés qui manquent
 #   /bin/bash <racine>/montage-demo/installation/cles.sh elevenlabs  une seule (la remplace si elle existe)
-#   (noms : elevenlabs, zernio, code, claude ; zernio-lecture pour une installation d'essai à stats_reelles)
+#   (noms : elevenlabs, zernio, code, claude ; zernio-lecture pour une installation d'essai à stats_reelles ;
+#    openai seulement sur demande, jamais avec « les clés qui manquent »)
 #   ... | cles.sh --stdin <nom>   la valeur lue sur l'entrée standard (une ligne, jamais affichée) au lieu
 #                                 de la fenêtre : jeton de « claude setup-token » collé dans le Terminal,
 #                                 clé lue d'un .env (cles.sh --stdin zernio < <(sed -n 's/^ZERNIO_API_KEY=//p' .env))
@@ -15,6 +16,8 @@
 #   zernio-lecture -> <racine>/zernio-lecture.env  ZERNIO_API_KEY=...      (installation d'essai dont le client porte
 #                 stats_reelles, ex. romain-test : la clé qui lit les vrais chiffres du compte. Le studio ne la passe
 #                 qu'à `zernio.py stats` ; la publication reste simulée ; jamais demandée sans le nom)
+#   openai     -> <racine>/openai.env              OPENAI_API_KEY=...      (images sur demande du head of content,
+#                 outils/image.py ; vérifiée par la lecture du modèle d'images, sans rien générer)
 #   code       -> <racine>/config                  CODE=...                (serveur de coupe, via couper.mjs code)
 #   claude     -> <racine>/claude.env              CLAUDE_CODE_OAUTH_TOKEN=...  (connexion du studio sans personne
 #                 devant : le jeton d'un an affiché par « claude setup-token », lancé avant dans le Terminal ;
@@ -38,6 +41,7 @@ main() {
   local ENV_ZL="$BASE/zernio-lecture.env"
   local CONF="$BASE/config"
   local ENV_CL="$BASE/claude.env"
+  local ENV_OA="$BASE/openai.env"
   umask 077
   mkdir -p "$BASE" "$CLIENT_SONS"
   # Client isolé : la session d'essai de la connexion lit sa config Claude à lui.
@@ -131,6 +135,19 @@ OSA
     esac
   }
 
+  # La clé des images : lire la fiche du modèle (gratuit, rien n'est généré).
+  verifier_openai() {
+    local v; v="$(sed -n 's/^OPENAI_API_KEY=//p' "$ENV_OA" | tail -1 | tr -d "\"'")"
+    local s; s="$(printf 'Authorization: Bearer %s\n' "$v" | statut_http "https://api.openai.com/v1/models/gpt-image-2.6-flare")"
+    v=""
+    case "$s" in
+      200) echo "CLE_OK openai";;
+      401) echo "CLE_REFUSEE openai";;
+      403|404) echo "CLE_LIMITEE openai sans droit : modèle d'images";;
+      *) echo "CLE_NON_VERIFIEE openai http=$s";;
+    esac
+  }
+
   verifier_code() {
     local r; r="$(node "$CLONE/skills/couper-silences/scripts/couper.mjs" code "$(sed -n 's/^CODE=//p' "$CONF" | tail -1)" 2>&1)"
     case "$r" in
@@ -203,7 +220,11 @@ OSA
         # La date de pose (un an de validité), pour que le studio prévienne avant l'expiration.
         /bin/bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/studio.sh" date-connexion cles.sh >/dev/null 2>&1 || true
         verifier_claude;;
-      *) echo "NOM_INCONNU $1 (elevenlabs, zernio, code, claude, zernio-lecture)";;
+      openai)
+        v="$(demander "Images : clé OpenAI" "Colle ici la clé OpenAI (elle commence par sk-), puis clique sur OK.")"
+        [ -n "$v" ] || { echo "CLE_ANNULEE openai"; return; }
+        v="$(nettoie "$v")"; ecrire_cle "$ENV_OA" OPENAI_API_KEY "$v"; v=""; verifier_openai;;
+      *) echo "NOM_INCONNU $1 (elevenlabs, zernio, code, claude, zernio-lecture, openai)";;
     esac
     v=""
   }
@@ -222,7 +243,7 @@ OSA
   elif grep -qs '^ZERNIO_API_KEY=..*' "$ENV_ZE"; then echo "DEJA zernio"; verifier_zernio; else poser zernio; fi
   if grep -qs '^CODE=..*' "$CONF"; then echo "DEJA code"; verifier_code; else poser code; fi
   if grep -qs '^CLAUDE_CODE_OAUTH_TOKEN=..*' "$ENV_CL"; then echo "DEJA claude"; verifier_claude; else poser claude; fi
-  for f in "$ENV_EL" "$ENV_ZE" "$ENV_ZL" "$CONF" "$ENV_CL"; do [ -f "$f" ] && chmod 600 "$f"; done
+  for f in "$ENV_EL" "$ENV_ZE" "$ENV_ZL" "$CONF" "$ENV_CL" "$ENV_OA"; do [ -f "$f" ] && chmod 600 "$f"; done
   return 0
 }
 
