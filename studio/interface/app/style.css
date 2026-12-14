@@ -1085,6 +1085,9 @@ video:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* Autres fichiers d'un dossier (19/11) : vignettes carrées sur un fond neutre (les icônes ont souvent un fond
    transparent), textes lisibles, le reste par nom et taille ; l'image en grand dans une boîte par-dessus (préfixe af-). */
 .af-intro { margin-bottom: 18px; font-size: 14px; color: var(--encre-2); max-width: 70ch; }
+/* Mindmap (14/12/2026) : la page du tournage dans un cadre au même format que sa fenêtre (9:8), jamais plus haute que l'écran. */
+.mmv-cadre { width: min(100%, 980px, calc((100vh - 220px) * 9 / 8)); min-width: min(100%, 360px); aspect-ratio: 9 / 8; border: 1px solid var(--trait); border-radius: var(--rayon-petit); overflow: hidden; background: var(--fond-2); }
+.mmv-cadre iframe { display: block; width: 100%; height: 100%; border: 0; }
 .af-groupe { display: grid; gap: 16px; }
 .af-images { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
 .af-vignette { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; }

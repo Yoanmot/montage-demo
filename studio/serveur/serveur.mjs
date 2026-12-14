@@ -39,6 +39,7 @@ import { adresser, clientActif } from "./client.mjs";
 import { formatsDuClient, estVideo } from "../interface/app/formats.js";
 import { vignetteReel, apercuRessource } from "./vignettes.mjs";
 import { fichierAutre } from "./autres.mjs";
+import { aUneMindmap, construireMindmap, reponseMindmap } from "./mindmap.mjs";
 import { nomJoint, genreJoint, refusJoint, dossierJoints, placerJoint, ligneJoints, JOINTS_PAR_MESSAGE } from "./joints.mjs";
 import { telechargerVideo, telechargerSlides } from "./telecharger.mjs";
 import {
@@ -1155,6 +1156,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (!f) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce fichier.", 404);
         return servirFichier(req, res, f, { cache: "private, max-age=86400",
           entetes: { "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox", "Content-Disposition": "inline" } });
+      }
+      // La mindmap d'un reel en écran partagé (14/12/2026) : la page telle qu'elle sera filmée, pour le cadre de son
+      // entrée « Mindmap » ; autonome et isolée (mindmap.mjs). Toujours une page : la mindmap, ou une phrase claire.
+      if (m === "GET" && p[2] === "mindmap" && p.length === 3) {
+        if (!aUneMindmap(config, slug)) throw new ErreurStudio("INTROUVABLE", "Ce contenu n'a pas de mindmap.", 404);
+        const r = reponseMindmap(await construireMindmap(config, slug));
+        if (r.statut !== 200) journal("mindmap_illisible", { slug, statut: r.statut });
+        res.writeHead(r.statut, { ...r.entetes, "Content-Length": Buffer.byteLength(r.corps) });
+        return res.end(req.method === "HEAD" ? undefined : r.corps);
       }
       if (m === "GET" && p.length === 2) {
         const d = detail(config, slug, etatLocal());

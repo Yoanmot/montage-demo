@@ -19,8 +19,8 @@ export const NOMS_ACTION = {
   description: ["description", "descriptions"],
   declinaisons: ["déclinaisons de la semaine", "déclinaisons de la semaine"],
 };
-export const NOMS_FICHIERS = { idee: "Idée", brief: "Brief", montage: "Montage", video: "Vidéo montée", slides: "Images", miniature: "Miniature", ressource: "Ressource gratuite", autres: "Autres fichiers" };
-export const ICONES_FICHIERS = { idee: "idee", brief: "brief", montage: "ciseaux", video: "video", slides: "slides", miniature: "miniature", ressource: "cadeau", autres: "dossier" };
+export const NOMS_FICHIERS = { idee: "Idée", brief: "Brief", montage: "Montage", video: "Vidéo montée", slides: "Images", miniature: "Miniature", mindmap: "Mindmap", ressource: "Ressource gratuite", autres: "Autres fichiers" };
+export const ICONES_FICHIERS = { idee: "idee", brief: "brief", montage: "ciseaux", video: "video", slides: "slides", miniature: "miniature", mindmap: "mindmap", ressource: "cadeau", autres: "dossier" };
 
 export const cle = (c) => c.slug || `p:${c.proposition_id}`;
 export const libre = (c) => !["en_cours", "en_file"].includes(c.activite);
@@ -33,8 +33,9 @@ export function fichierParDefaut(c) {
     rushs_recus: "montage", planche: "montage", monte: "video", mis_en_page: "slides", programme: estVideo(c.format) ? "video" : "slides",
     publie: estVideo(c.format) ? "video" : "slides", abandonne: "idee", de_cote: "idee",
   }[c.stade];
-  // « Autres fichiers » ne s'ouvre jamais tout seul : c'est un rangement, pas une étape.
-  const etapes = f.filter((x) => x !== "autres");
+  // « Autres fichiers » ne s'ouvre jamais tout seul : c'est un rangement, pas une étape ; la mindmap non plus (elle
+  // accompagne le brief).
+  const etapes = f.filter((x) => x !== "autres" && x !== "mindmap");
   return f.includes(veut) ? veut : etapes[etapes.length - 1] || "idee";
 }
 

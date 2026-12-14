@@ -14,6 +14,7 @@ import { estVideo } from "../interface/app/formats.js";
 import { ressourcesActives, dossiersDeContenus, ressourceDuDossier } from "./ressources.mjs";
 import { videoMonteeDe, versionVideo } from "./vignettes.mjs";
 import { autresFichiers } from "./autres.mjs";
+import { aUneMindmap, versionMindmap } from "./mindmap.mjs";
 import { aUneMiniature, etatMiniature, etatCourt } from "./miniature.mjs";
 import { listePlateformes } from "../publication/plateformes.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, galerieDAbord } from "../rangement/lib/galerie.mjs";
@@ -408,6 +409,13 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     carte.ressource = ressource.etat;
     if (ressource.slug) carte.ressource_slug = ressource.slug;
   }
+  // La mindmap d'un reel en écran partagé (14/12/2026) : juste après le brief, dès que sa source existe. Sa version
+  // (source, brief, outil, style commun) change la carte : la vue ouverte la recharge.
+  if (aUneMindmap(config, slug)) {
+    const i = carte.fichiers.indexOf("brief");
+    carte.fichiers.splice(i >= 0 ? i + 1 : carte.fichiers.indexOf("idee") + 1, 0, "mindmap");
+    carte.mindmap_v = versionMindmap(config, slug);
+  }
   // Les autres fichiers (19/11) : ce que le head of content a rangé dans le dossier hors de la liste connue.
   if (autresFichiers(dossier, { max: 1 }).length) carte.fichiers.push("autres");
   const quand = quandPublication(fichiers.publication);
@@ -635,6 +643,7 @@ export function detail(config, slug, etatLocal) {
   const brief = briefDe(config, slug, carte.format);
   if (brief) r.brief = brief;
   if (carte.fichiers.includes("miniature")) r.miniature = etatMiniature(config, slug);
+  if (carte.fichiers.includes("mindmap")) r.mindmap = { url: `/api/cartes/${encodeURIComponent(slug)}/mindmap?v=${carte.mindmap_v}` };
   // Lot 15 : les plans du brief déjà en stock ou à tourner (stock.json du head of content, choix du client), et les
   // photos d'un carrousel choisies slide par slide dans la Galerie (avec les propositions de l'agent s'il y en a).
   try {

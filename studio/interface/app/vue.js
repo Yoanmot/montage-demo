@@ -136,7 +136,7 @@ export class Vue {
     this.detail = d;
     const f = (d.fichiers || []).includes(sel.fichier) ? sel.fichier : fichierParDefaut(d);
     const corps = { idee: () => this.vueIdee(d), brief: () => this.vueBrief(d), montage: () => this.vueMontage(d),
-      video: () => this.vueVideo(d), slides: () => this.vueSlides(d), miniature: () => this.vueMiniature(d), ressource: () => this.vueFichierRessource(d, jeton), autres: () => this.vueAutres(d) }[f]?.() || this.vueIdee(d);
+      video: () => this.vueVideo(d), slides: () => this.vueSlides(d), miniature: () => this.vueMiniature(d), mindmap: () => this.vueMindmap(d), ressource: () => this.vueFichierRessource(d, jeton), autres: () => this.vueAutres(d) }[f]?.() || this.vueIdee(d);
     this.poser(this.cadre(d, f, corps));
     if (meme) this.racine.scrollTop = garde;
     if (f === "montage") s.majChat();
@@ -144,29 +144,38 @@ export class Vue {
 
   // Pose la vue. L'aperçu du montage reste en place s'il est déjà affiché (ses cadres ne se rechargent pas, la lecture
   // continue, une note en cours d'écriture est gardée) : tout ce qui l'entoure est remplacé autour de lui.
+  // La mindmap ouverte (14/12/2026) reste en place de la même façon : son cadre ne se recharge pas (déplacement et zoom
+  // gardés) tant que sa page n'a pas changé.
   poser(n) {
     const place = n.querySelector?.(".apercu-place");
     const vivant = this.apercu?.racine;
-    if (place && vivant && this.racine.contains(vivant)) {
-      const ancien = []; for (let x = vivant; x && x !== this.racine; x = x.parentNode) ancien.unshift(x);
-      const neuf = []; for (let x = place; x; x = x.parentNode) { neuf.unshift(x); if (x === n) break; }
-      if (ancien.length === neuf.length && neuf[0] === n) {
-        for (let i = 0; i < ancien.length - 1; i++) {
-          const a = ancien[i], b = neuf[i], suite = ancien[i + 1], suiteN = neuf[i + 1];
-          for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
-          for (const at of [...b.attributes]) a.setAttribute(at.name, at.value);
-          for (const x of [...a.childNodes]) if (x !== suite) x.remove();
-          const enfants = [...b.childNodes]; const k = enfants.indexOf(suiteN);
-          suite.before(...enfants.slice(0, k)); suite.after(...enfants.slice(k + 1));
-        }
-        return;
-      }
-    }
+    if (place && vivant && this.racine.contains(vivant) && this.greffer(n, place, vivant)) return;
+    const placeMm = n.querySelector?.(".mmv-place");
+    const vivantMm = this.mindmap?.racine;
+    if (placeMm && vivantMm && this.racine.contains(vivantMm) && this.greffer(n, placeMm, vivantMm)) return;
     // Hors de l'aperçu : le lecteur s'arrête ; il est défait quand un autre dossier en ouvre un (hoteApercu) ou quand
     // on quitte ce dossier (afficher). Une vue d'attente passagère du même dossier le garde.
     if (!place && this.apercu) this.apercu.pause();
     if (place && vivant) place.replaceWith(vivant);
+    if (placeMm && vivantMm) placeMm.replaceWith(vivantMm);
     this.racine.replaceChildren(n);
+  }
+
+  // Remplace la page autour d'un élément vivant déjà affiché, sans jamais le sortir du document (un cadre sorti se
+  // recharge, une vidéo s'arrête) : chaque parent reprend les attributs et les voisins de la nouvelle vue.
+  greffer(n, place, vivant) {
+    const ancien = []; for (let x = vivant; x && x !== this.racine; x = x.parentNode) ancien.unshift(x);
+    const neuf = []; for (let x = place; x; x = x.parentNode) { neuf.unshift(x); if (x === n) break; }
+    if (ancien.length !== neuf.length || neuf[0] !== n) return false;
+    for (let i = 0; i < ancien.length - 1; i++) {
+      const a = ancien[i], b = neuf[i], suite = ancien[i + 1], suiteN = neuf[i + 1];
+      for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+      for (const at of [...b.attributes]) a.setAttribute(at.name, at.value);
+      for (const x of [...a.childNodes]) if (x !== suite) x.remove();
+      const enfants = [...b.childNodes]; const k = enfants.indexOf(suiteN);
+      suite.before(...enfants.slice(0, k)); suite.after(...enfants.slice(k + 1));
+    }
+    return true;
   }
 
   // Le lecteur de l'aperçu d'un montage : créé une fois par dossier, puis mis à jour (nouvel aperçu, notes, monteur
@@ -1307,6 +1316,28 @@ export class Vue {
         return el("li", {}, b);
       })),
       urls.length ? barreTelechargement(this.api, d.slug, urls.length) : null);
+  }
+
+  // ---------- Mindmap (14/12/2026) : la mindmap d'un reel en écran partagé, telle qu'elle sera filmée ----------
+  // La page servie par le studio (même rendu que celle en ligne, cadre isolé) au format de la fenêtre du tournage (9:8).
+  // Le même cadre reste tant que la page n'a pas changé ; une nouvelle version (le head of content l'a modifiée) le
+  // remplace. Une page qui ne se lit pas montre sa phrase dans le cadre.
+  vueMindmap(d) {
+    const url = d.mindmap?.url;
+    if (!url) return el("p", { class: "vide-doux" }, "Ce contenu n'a pas de mindmap.");
+    let cadre;
+    if (this.mindmap?.url === url && this.racine.contains(this.mindmap.racine)) cadre = el("div", { class: "mmv-place" });
+    else {
+      if (this.mindmap?.url !== url) {
+        const racine = el("div", { class: "mmv-cadre" },
+          el("iframe", { src: url, title: `Ta mindmap : ${d.titre || "ce contenu"}`, sandbox: "allow-scripts", referrerpolicy: "no-referrer", loading: "eager" }));
+        this.mindmap = { url, racine };
+      }
+      cadre = this.mindmap.racine;
+    }
+    return el("div", { class: "mmv" },
+      el("p", { class: "af-intro" }, `Ta mindmap telle qu'elle sera filmée. Déplace-toi avec deux doigts, pince pour zoomer, flèche droite pour l'étape suivante. Pour la changer, demande-le à ton head of content dans le chat ${ouChat()} : elle se met à jour ici.`),
+      cadre);
   }
 
   // ---------- Autres fichiers (19/11) : ce que le head of content a rangé dans le dossier à ta demande ----------
