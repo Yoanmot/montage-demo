@@ -56,6 +56,9 @@ export const POLICES = Object.fromEntries(Object.entries(STYLE.polices).map(([k,
 export const GRAIN = fichierStyle(STYLE.fond.grain.fichier);
 
 const fontFace = (p) => `@font-face{font-family:'${p.family}';src:url('${p.file}');font-weight:${p.poids || '100 900'};font-style:normal;}`;
+// Emoji : police du Mac déclarée sur la page. Sans cette déclaration, HyperFrames (0.7.55) reste bloqué sans fin à la
+// compilation dès qu'une règle nomme 'Apple Color Emoji' (rendu figé du 15/12, « red flags ») ; avec, 105 images en 8 s.
+const EMOJI = `@font-face{font-family:'Apple Color Emoji';src:local('Apple Color Emoji');}`;
 // Page HyperFrames : parts = [{ css, html, js }], polices = clés de STYLE.polices. fondPage : fond du body (transparent
 // pour un calque posé sur la caméra).
 export function page(dur, parts, polices = ['satoshi', 'inter', 'jetbrains'], fondPage = 'transparent') {
@@ -64,6 +67,7 @@ export function page(dur, parts, polices = ['satoshi', 'inter', 'jetbrains'], fo
 <html><head><meta charset="utf-8">
 <style>
 ${polices.map((k) => fontFace(POLICES[k])).join('\n')}
+${EMOJI}
 html,body{margin:0;background:${fondPage};}
 #root{position:relative;width:${F.largeur}px;height:${F.hauteur}px;overflow:hidden;background:transparent;}
 ${css}

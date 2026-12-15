@@ -455,6 +455,19 @@ def id_cache(p):
     return i if i and re.fullmatch(r"[0-9a-f]{16}", h) else None
 
 
+def descendants(pid):
+    """Pids de tous les descendants de pid (ps une fois, filiation par ppid)."""
+    enfants = {}
+    for ligne in subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines():
+        a, b = ligne.split()
+        enfants.setdefault(int(b), []).append(int(a))
+    vus, pile = [], [pid]
+    while pile:
+        for e in enfants.get(pile.pop(), []):
+            vus.append(e); pile.append(e)
+    return vus
+
+
 def rend_calque(c, cache, ff):
     """Rend le projet HyperFrames du calque en suite de PNG RGBA (-w 1), une fois par contenu du dossier.
     PNG plutôt que mov ProRes 4444 : sans perte (ce que le navigateur a dessiné, à l'octet), 3 à 11 fois plus léger
@@ -468,11 +481,30 @@ def rend_calque(c, cache, ff):
             shutil.rmtree(vieux) if vieux.is_dir() else vieux.unlink()
     tmp = out.with_name(out.name + ".tmp")
     shutil.rmtree(tmp, ignore_errors=True)
-    r = subprocess.run(["npx", "--yes", HYPERFRAMES, "render", ".", "--format", "png-sequence", "-w", "1", "-q", "high",
-                        "-o", str(tmp)], cwd=c["dossier"], capture_output=True, text=True)
-    if r.returncode != 0 or not (tmp / "frame_000001.png").exists():
+    # Garde-fou : un calque bloqué (navigateur mort, police introuvable) ne doit pas tourner sans fin. Un calque se rend
+    # en quelques secondes (105 images en 8 s) ; la limite laisse de quoi absorber un premier téléchargement du navigateur.
+    limite = 300 + 2 * int(c.get("images") or 0)
+    p = subprocess.Popen(["npx", "--yes", HYPERFRAMES, "render", ".", "--format", "png-sequence", "-w", "1", "-q", "high",
+                          "-o", str(tmp)], cwd=c["dossier"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        sortie, erreurs = p.communicate(timeout=limite)
+        bloque = False
+    except subprocess.TimeoutExpired:
+        # Même groupe que le rendu (l'arrêt du studio les arrête ensemble) : on coupe npx, node et le navigateur par
+        # filiation, jamais par nom.
+        for pid in [*descendants(p.pid), p.pid]:
+            try:
+                os.kill(pid, _signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        sortie, erreurs = p.communicate()
+        bloque = True
+    if bloque or p.returncode != 0 or not (tmp / "frame_000001.png").exists():
         journal = cache / "calques" / f"{c['id']}-erreur.log"
-        journal.write_text(r.stdout + "\n" + r.stderr)
+        journal.write_text((sortie or "") + "\n" + (erreurs or ""))
+        if bloque:
+            shutil.rmtree(tmp, ignore_errors=True)
+            echec(4, f"CALQUE_BLOQUÉ {c['id']} : HyperFrames n'a rien rendu en {limite} s, arrêté (journal : {journal}).")
         shutil.rmtree(tmp, ignore_errors=True)
         echec(4, f"CALQUE_RATÉ {c['id']} : HyperFrames n'a pas pu le rendre (journal : {journal}).")
     if FORMAT != FMT.DEFAUT:   # un calque d'une autre définition se poserait de travers (16:9 : contrôlé, reel : inchangé)
