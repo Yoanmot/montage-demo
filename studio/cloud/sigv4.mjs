@@ -48,6 +48,7 @@ function dateAmz(d) {
  * @param {Date}   [o.date]
  * @param {Record<string,string>} [o.entetes] en-têtes signés en plus de host (le client devra les envoyer à l'identique)
  * @param {Record<string,string>} [o.requete] paramètres de requête en plus (ex. list-type, prefix)
+ * @param {string} [o.protocole] "https" (R2) ; "http" seulement pour le faux R2 des tests, sur 127.0.0.1
  */
 export async function presigner({
   methode,
@@ -61,6 +62,7 @@ export async function presigner({
   date = new Date(),
   entetes = {},
   requete = {},
+  protocole = "https",
 }) {
   if (!(expire >= 1 && expire <= 604800)) throw new Error("expire hors bornes");
   const amzDate = dateAmz(date);
@@ -103,5 +105,5 @@ export async function presigner({
   k = await hmac(k, "aws4_request");
   const signature = hex(await hmac(k, aSigner));
 
-  return `https://${hote}${cheminCanonique(chemin)}?${requeteCanon}&X-Amz-Signature=${signature}`;
+  return `${protocole}://${hote}${cheminCanonique(chemin)}?${requeteCanon}&X-Amz-Signature=${signature}`;
 }
