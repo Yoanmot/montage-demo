@@ -88,3 +88,13 @@ test("réglage : absent chez tous les clients sauf ceux qui l'ont posé ; R2.dep
   assert.equal(R2.depuis({ racineAbs: path.join(dir, 'absent'), stockage: { fournisseur: 'r2' } }, { env: {} }), null);
   assert.equal(stockageDe(client).cache_go, 40);
 });
+
+test('sous node --test, jamais le vrai bucket : sans faux R2 donné, pas d\'accès', () => {
+  const cle = path.join(dir, 'r2-vrai.env');
+  fs.writeFileSync(cle, 'R2_COMPTE=abc\nR2_BUCKET=b\nR2_ACCESS_KEY_ID=id\nR2_SECRET_ACCESS_KEY=s\n');
+  const client = { racineAbs: dir, stockage: { fournisseur: 'r2', bucket: 'b', cle } };
+  assert.ok(process.env.NODE_TEST_CONTEXT, 'lancé par node --test');
+  assert.equal(R2.depuis(client, { env: { NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT } }), null);
+  assert.ok(R2.depuis(client, { env: { NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT, STUDIO_R2_ENDPOINT: faux.url } }));
+  assert.equal(R2.depuis(client, { env: { NODE_TEST_CONTEXT: '1', STUDIO_STOCKAGE: 'aucun' } }), null);
+});

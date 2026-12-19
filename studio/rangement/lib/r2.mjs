@@ -20,7 +20,10 @@ export const DEFAUTS_STOCKAGE = {
 };
 
 // Le réglage du client (config du serveur : config.client ; rangement : le client chargé), ou null.
+// STUDIO_STOCKAGE=aucun (tests seulement, comme STUDIO_INTERFACE=avant) : le client se comporte sans le réglage, pour
+// garder les tests de l'arrivée par iCloud et de la page d'avant sur le code commun.
 export function stockageDe(configOuClient) {
+  if (process.env.STUDIO_STOCKAGE === 'aucun') return null;
   const c = configOuClient?.client || configOuClient;
   const s = c?.stockage;
   if (!s || typeof s !== 'object' || s.fournisseur !== 'r2') return null;
@@ -65,6 +68,10 @@ export class R2 {
   static depuis(configOuClient, { env = process.env } = {}) {
     const s = stockageDe(configOuClient);
     if (!s) return null;
+    // Sous `node --test` (et dans tout ce qu'un test lance), jamais le vrai bucket : seulement un faux R2 donné par
+    // STUDIO_R2_ENDPOINT. Le 19/12/2026, des tests lancés avec le client « yoan » ont lu sa vraie clé et envoyé leurs
+    // fichiers d'essai dans son bucket.
+    if (env.NODE_TEST_CONTEXT && !env.STUDIO_R2_ENDPOINT) return null;
     const f = fichierCleR2(s, env);
     let k;
     try { k = lireCleR2(f); } catch { return null; }

@@ -47,7 +47,10 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   // L'interface « braise » (19/12) : une clé chez Yoan seul, absente ailleurs (= interface d'avant).
   assert.equal(brutDe(y).interface, "2");
   assert.equal("interface" in brutDe(r), false);
-  assert.deepEqual(cles(y).filter((k) => k !== "test_accroches" && k !== "interface"), cles(r));
+  // La Galerie en ligne (19/12) : une clé chez Yoan seul, absente ailleurs (= rien en ligne).
+  assert.equal(brutDe(y).stockage?.fournisseur, "r2");
+  for (const c of ["romain", "romain-test", "temoin"]) assert.equal("stockage" in brutDe(chargerClient({ id: c })), false, c);
+  assert.deepEqual(cles(y).filter((k) => k !== "test_accroches" && k !== "interface" && k !== "stockage"), cles(r));
   assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "choix_son", "claude", "config_claude", "contact", "couper_fin_marge_s", "declinaisons", "ecran_partage", "etiquettes", "formats", "galerie_analyse", "galerie_d_abord", "galerie_decrire", "galerie_description_souci", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
     "miniature", "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "regle_3_videos", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.

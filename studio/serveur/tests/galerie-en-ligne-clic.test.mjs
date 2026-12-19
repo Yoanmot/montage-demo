@@ -327,6 +327,8 @@ test("Galerie en ligne : plan de tournage et brief disent « Envoyer au studio �
 // Le témoin : sans le réglage (Romain, témoins, Yoan sans « stockage »), rien de nouveau dans la page, aucun appel nouveau.
 for (const [client, avant] of [["yoan", false], ["yoan", true], ["temoin", false]]) {
   test(`témoin sans stockage (${client}${avant ? ", page d'avant" : ""}) : aucun signe, aucune ligne, aucun appel nouveau`, { skip: SANS_CHROME && "pas de Chrome" }, async () => {
+    // Yoan a le réglage depuis le 19/12 : son témoin le coupe (STUDIO_STOCKAGE=aucun, tests seulement).
+    if (client === "yoan") process.env.STUDIO_STOCKAGE = "aucun";
     const { s } = await studio(client);
     remettre();
     if (avant) process.env.STUDIO_INTERFACE = "avant";
@@ -345,7 +347,7 @@ for (const [client, avant] of [["yoan", false], ["yoan", true], ["temoin", false
       await aller(s, "#/t/tournage/2026-12-19-1000", `return document.querySelector(".prise-envoi, .prise")`);
       assert.ok(!(await texte()).includes("Envoyer au studio"));
       assert.equal(await cdp.js(`return window.__requetes.filter((r) => /\\/api\\/stockage|\\/rapatrier|\\/menage/.test(r.url)).length`), 0);
-    } finally { delete process.env.STUDIO_INTERFACE; }
+    } finally { delete process.env.STUDIO_INTERFACE; delete process.env.STUDIO_STOCKAGE; }
     assert.deepEqual(cdp.erreurs, []);
   });
 }

@@ -183,5 +183,5 @@ export function phraseCout(eur) {
 // « 38 Go sur 40 » : ce qui est sur le Mac, et la place qu'on lui laisse.
 export function phraseMac(sur, borne) {
   const go = (o) => (o / 1e9).toLocaleString("fr-CH", { maximumFractionDigits: o >= 1e10 ? 0 : 1 });
-  return borne ? `${go(sur || 0)} Go sur ${go(borne)}` : poids(sur || 0);
+  return borne && borne >= 1e9 && (sur || 0) >= 1e8 ? `${go(sur || 0)} Go sur ${go(borne)}` : borne ? `${poids(sur || 0)} sur ${poids(borne)}` : poids(sur || 0);
 }

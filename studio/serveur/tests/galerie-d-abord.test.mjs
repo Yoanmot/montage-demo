@@ -100,7 +100,9 @@ async function studio(client = "yoan", { avant = null, fenetre = true } = {}) {
   if (fenetre) m0.json("studio/tournages/2026-11-30-1417.json", { version: 1, coches: [1], sautees: [], envoi: false, fenetre: { ouverte_le: new Date(Date.now() - 3600e3).toISOString(), fermee_le: null } });
   // Les sessions de description (file des actions) notent leur message dans le journal de ce monde.
   process.env.FAUX_CLAUDE_JOURNAL = m0.journalClaude;
-  const s = await demarrer({ env: { ...m0.env, STUDIO_CLIENT: client }, silencieux: true });
+  // Avec la Galerie en ligne, Yoan ne lit plus son dossier d'arrivée : ces essais gardent le chemin d'avant (sans « stockage »).
+  process.env.STUDIO_STOCKAGE = "aucun";
+  const s = await demarrer({ env: { ...m0.env, STUDIO_CLIENT: client, STUDIO_STOCKAGE: "aucun" }, silencieux: true });
   const port = s.config.port;
   const r = await new Promise((ok, ko) => http.get({ host: "127.0.0.1", port, path: `/?t=${s.jeton}`, headers: { Host: `127.0.0.1:${port}` } }, ok).on("error", ko));
   r.resume();

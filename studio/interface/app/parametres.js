@@ -37,6 +37,8 @@ function probleme(t) {
 // « 412 Go », « 1,2 To ».
 export function poidsGo(o) {
   const n = Number(o) || 0;
+  // Sous 1 Go : en Mo (« 14 Mo » plutôt que « 0 Go »).
+  if (n > 0 && n < 1e9) return `${Math.max(1, Math.round(n / 1e6))} Mo`;
   if (n >= 1e12) return `${espace(fNombre.format(Math.round(n / 1e11) / 10))} To`;
   return `${espace(new Intl.NumberFormat("fr-FR", { maximumFractionDigits: n < 1e10 ? 1 : 0 }).format(n / 1e9))} Go`;
 }
