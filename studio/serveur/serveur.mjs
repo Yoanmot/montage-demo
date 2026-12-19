@@ -342,7 +342,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     ...(env.STUDIO_MAINTENANT ? { maintenant: () => new Date(env.STUDIO_MAINTENANT) } : {}) });
   // Le test d'accroches (réglage « test_accroches » du client, studio de Yoan, 19/12) : relevés, verdict, normale gagnante.
   const jobTestAccroches = new JobTestAccroches({ config, file, journal,
-    outil: (script, args) => outilClic(script, args, "test_accroches"),
+    outil: (script, args) => outilClic(script, args, "test_accroches"), rafraichir: () => rafraichir(), diffuser: (e, d) => diffuser(e, d),
     maintenant: env.STUDIO_MAINTENANT ? () => new Date(env.STUDIO_MAINTENANT) : () => new Date() });
   // Ce que reçoivent les routes des versions et du test d'accroches (versions.mjs, test-accroches.mjs).
   const ctxAccroches = { config, env, file, pont, journal, diffuser: (e, d) => diffuser(e, d), rafraichir: () => rafraichir(),

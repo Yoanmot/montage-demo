@@ -347,6 +347,8 @@ export class Stats {
       })),
     };
     r.formats = parFormat(r.publications, r.normale_vues);
+    // Test d'accroches (19/12) : la portée des gagnantes reposées en reel normal, comparée à la normale des reels.
+    r.reposts = reposts(d);
     // Lot 11 : le tableau de bord, semaine par semaine.
     const vis = c.visites || null;
     r.semaines = semainesVue(c.semaines, vis?.etat === "ok" ? vis : null, auj);
@@ -361,4 +363,20 @@ export class Stats {
     else if (c.erreur) r.erreur = "La dernière mise à jour n'a pas marché : ce sont les chiffres d'avant. Je réessaie dans une heure.";
     return r;
   }
+}
+
+// Les reels reposés après un test d'accroches (zernio.py stats : « apres_test ») : combien, leur médiane de vues et de
+// portée, et la normale des reels habituels (les essais n'y entrent pas). La phrase n'apparaît qu'à partir de 3 reposts.
+export function reposts(d) {
+  const liste = (Array.isArray(d?.apres_test) ? d.apres_test : []).filter((x) => typeof x?.vues === "number");
+  if (!liste.length) return null;
+  const med = (v) => { const s = v.filter((x) => typeof x === "number").sort((a, b) => a - b); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+  const o = { n: liste.length, mediane_vues: med(liste.map((x) => x.vues)), mediane_portee: med(liste.map((x) => x.portee)),
+    normale_vues: nombre(d?.normale_vues?.reel), normale_portee: nombre(d?.normale_portee?.reel), phrase: null };
+  if (o.n >= 3 && o.normale_vues) {
+    const x = o.mediane_vues / o.normale_vues;
+    const f = (n) => new Intl.NumberFormat("fr-FR").format(n).replace(/[\u00a0\u202f]/g, "\u00a0");
+    o.phrase = `Tes ${o.n} gagnantes reposées après un test font ${f(o.mediane_vues)} vues en médiane, contre ${f(o.normale_vues)} pour tes reels habituels (x${String(Math.round(x * 10) / 10).replace(".", ",")}).`;
+  }
+  return o;
 }

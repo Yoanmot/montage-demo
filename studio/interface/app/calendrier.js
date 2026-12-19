@@ -143,6 +143,13 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
   const slugsCartes = new Set();
   for (const c of cartes) {
     if (c.slug) slugsCartes.add(c.slug);
+    // Test d'accroches (19/12/2026) : un seul bloc le jour du test, jamais un élément par essai.
+    const ta = c.test_accroches;
+    if (ta?.jour && TEST_AU_CALENDRIER.includes(ta.etape)) {
+      const hs = ta.horaires || [];
+      elements.push({ genre: "test", cle: `t:${c.slug}`, slug: c.slug, titre: c.titre, format: "reel", jour: ta.jour, heure: hs[0] || null,
+        plateformes: ["instagram"], etape: ta.etape, texte: texteTest(ta) });
+    }
     if (c.slug && nouveaux.has(c.slug)) {
       const q = lireQuand(nouveaux.get(c.slug));
       if (q) elements.push({ genre: "nouveau", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure, plateformes: [] });
@@ -154,7 +161,8 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
       const pl = Array.isArray(c.publication_plateformes) && c.publication_plateformes.length ? c.publication_plateformes : [plateformeFormat(c.format)];
       const vers = c.stade === "programme" && deplaces.has(c.slug) ? lireQuand(deplaces.get(c.slug)) : null;
       if (vers) elements.push({ genre: "parti", cle: `${c.slug}:de`, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure, plateformes: pl });
-      elements.push({ genre: c.stade === "publie" ? "publie" : "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: (vers || q).jour, heure: (vers || q).heure,
+      elements.push({ ...(c.test_accroches?.etape === "gagnante_postee" ? { gagnante: c.test_accroches.verdict?.gagnante || null } : {}),
+        genre: c.stade === "publie" ? "publie" : "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: (vers || q).jour, heure: (vers || q).heure,
         plateformes: pl, vues: c.stade === "publie" ? (vuesDe.has(c.slug) ? vuesDe.get(c.slug) : null) : null, souci: c.stade === "programme" && !/^programmé( |$)/.test(c.libelle || "") ? c.libelle : null,
         ...(vers ? { deplace: true, de: c.publication_quand } : {}) });
     } else if (c.stade === "proposee" && c.declinaison?.poster_vers) {
@@ -170,12 +178,13 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
     elements.push({ genre: "publie", cle: `stats:${p.le}:${p.titre || ""}`, slug: null, titre: p.titre || (p.type === "carrousel" ? "Carrousel" : "Reel"),
       format: p.type === "carrousel" ? "carrousel" : "reel", jour: q.jour, heure: q.heure, plateformes: ["instagram"], vues: typeof p.vues === "number" ? p.vues : null, lien: p.lien || null });
   }
-  const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre === "parti" ? "programme" : e.genre);
+  const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre === "parti" ? "programme"
+    : e.genre === "test" ? (["programme", "en_test"].includes(e.etape) ? "programme" : "publie") : e.genre);
   const visibles = elements.filter((e) => (!debut || e.jour >= debut) && (!fin || e.jour <= fin)
     && (e.genre === "nouveau" || !sans.statuts.includes(statutDe(e)))
     && (e.genre === "nouveau" || !sans.formats.includes(e.format))
     && (e.genre === "nouveau" || e.plateformes.some((p) => !sans.plateformes.includes(p))));
-  const ordre = { publie: 0, programme: 1, parti: 1.5, nouveau: 2, declinaison: 3 };
+  const ordre = { publie: 0, test: 0.5, programme: 1, parti: 1.5, nouveau: 2, declinaison: 3 };
   visibles.sort((a, b) => String(a.heure || "99").localeCompare(String(b.heure || "99")) || ordre[a.genre] - ordre[b.genre] || String(a.titre).localeCompare(String(b.titre), "fr"));
   const jours = new Map();
   const parSemaine = new Map();
@@ -184,7 +193,8 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
     jours.get(e.jour).push(e);
     if (e.genre === "parti") continue;
     const l = lundiDe(e.jour);
-    const s = parSemaine.get(l) || { vues: null, publies: 0, programmes: 0, declinaisons: 0, nouveaux: 0 };
+    const s = parSemaine.get(l) || { vues: null, publies: 0, programmes: 0, declinaisons: 0, nouveaux: 0, tests: 0 };
+    if (e.genre === "test") s.tests += 1;
     if (e.genre === "publie") { s.publies += 1; if (typeof e.vues === "number") s.vues = (s.vues || 0) + e.vues; }
     if (e.genre === "programme") s.programmes += 1;
     if (e.genre === "declinaison") s.declinaisons += 1;
@@ -200,7 +210,20 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
 // un client dont la chaîne est reliée (config.youtube, posé par relierYoutube au chargement de la configuration).
 let youtubeRelie = false;
 export function relierYoutube(v) { youtubeRelie = Boolean(v); }
-export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade);
+// Un reel en test d'accroches n'est pas prêt pendant le test, ni après le verdict tant que sa gagnante en reel normal
+// n'est pas fabriquée et ouverte (« Programmer la V3 en reel normal » s'allume alors).
+export const enTestAccroches = (c) => ["programme", "en_test"].includes(c?.test_accroches?.etape)
+  || (c?.test_accroches?.etape === "resultat" && !c.test_accroches.gagnante_prete);
+export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade) && !enTestAccroches(c);
+// Les étapes d'un test qui ont leur bloc au calendrier (le jour du test).
+export const TEST_AU_CALENDRIER = ["programme", "en_test", "resultat", "gagnante_postee"];
+// « 5 essais, 9 h à 17 h »
+const heureCourte = (h) => { const [a, b] = String(h || "").split(":"); return `${Number(a)} h${b && b !== "00" ? ` ${b}` : ""}`; };
+export function texteTest(ta) {
+  const hs = ta.horaires || [];
+  const n = ta.n || hs.length;
+  return `${n} essai${n > 1 ? "s" : ""}${hs.length ? `, ${heureCourte(hs[0])} à ${heureCourte(hs[hs.length - 1])}` : ""}`;
+}
 export const estProgrammable = (c, { youtube = youtubeRelie } = {}) => estPret(c) && (c.format !== "youtube" || Boolean(youtube));
 export const RAISON_YOUTUBE = "Ta chaîne YouTube n'est pas encore reliée au studio.";
 

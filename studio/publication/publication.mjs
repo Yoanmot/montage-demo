@@ -63,6 +63,7 @@ import { enRouteEntree } from './plateformes.mjs';
 import { ressourceDuContenu } from '../serveur/liaisons.mjs';
 import { dossierMontage } from '../serveur/outils.mjs';
 import { choixSonActif, choixSon, SonsInstagram, PHRASE_SON_FACEBOOK, PHRASE_SON_INDISPONIBLE } from './sons-instagram.mjs';
+import { elementTest, confirmerTest, videoNormaleTest, testVersApi } from './test-accroches.mjs';
 export { motAbsent };
 
 export const RECAP_MINUTES = 30;
@@ -485,6 +486,9 @@ function titreDe(slug, depot) {
 
 // La vidéo montée la plus récente : MEDIA/<slug>/face/*-monte*.mp4 (la dernière retouche gagne).
 export function videoMontee(slug, config) {
+  // Après le verdict d'un test d'accroches (19/12/2026) : la vidéo de la normale gagnante (nK), pas la plus récente.
+  const normale = videoNormaleTest(slug, config);
+  if (normale) return normale;
   // face/, ou b-roll/ quand le montage est parti d'un plan rangé là (même règle que la lecture, 2026-12-05).
   const dossier = dossierMontage(chemins(config).media, slug);
   let noms;
@@ -816,6 +820,9 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
     }
     // La section « Son » du récapitulatif (client qui l'a activée, reels seulement) : le choix se fait dans la page.
     if (choixSonActif(config)) el.son_propose = true;
+    // Le test d'accroches (19/12/2026) : un contenu à versions d'essai a son choix « Tester les N accroches » ou
+    // « Reel normal » ; pendant un test en cours, il ne part pas en reel normal.
+    elementTest(el, demande, config, maintenant);
   } else {
     lierSlides(slug, config);
     el.slides_urls = slidesDe(slug, config).map((n) => urlSlide(slug, n, config));
@@ -1031,6 +1038,7 @@ function versApi(el) {
   o.legende_modifiable = (el.legende !== null && (el.type === 'carrousel' || Boolean(el.script_empreinte))) || Boolean(el.legende_manquante);
   // La case « Reel d'essai » (client qui l'a activée, reels seulement) et le choix fait.
   if (el.essai_propose) o.reel_essai = { choix: el.essai || null };
+  if (el.test) o.test = testVersApi(el);
   if (el.son_propose) o.son = { propose: true };
   if (el.type === 'carrousel') o.slides_urls = el.slides_urls || [];
   else if (el.video_url) o.video_url = el.video_url;
@@ -1275,6 +1283,8 @@ export async function confirmer(recapOuId, config, opts = {}) {
   const choixYoutube = opts.youtube && typeof opts.youtube === 'object' && !Array.isArray(opts.youtube) ? opts.youtube : {};
   // Le son de chaque reel, choisi dans la page (client qui l'a activé) ; ignoré ailleurs.
   const choixSons = opts.sons && typeof opts.sons === 'object' && !Array.isArray(opts.sons) ? opts.sons : {};
+  // Le test d'accroches choisi au clic (19/12/2026) : { <slug>: { choix: "test" | "normal", jour, legendes } }.
+  const choixTests = opts.tests && typeof opts.tests === 'object' && !Array.isArray(opts.tests) ? opts.tests : {};
   const resultats = [];
   let stop = null;
   const temporaires = [];
@@ -1286,6 +1296,16 @@ export async function confirmer(recapOuId, config, opts = {}) {
       const q = typeof quands[el.slug] === 'string' ? quands[el.slug].trim() : '';
       if (q !== 'maintenant' && !dateZurich(q)) { res('bloque', 'Pas programmé : choisis une date et une heure pour ce contenu.'); continue; }
       el.quand = q;
+    }
+    // « Tester les N accroches » : les essais partent par leur propre chemin (zernio.py essais), jamais par publier.
+    if (el.test && choixTests[el.slug]?.choix === 'test') {
+      const rt = await confirmerTest(el, choixTests[el.slug], config, { executer, maintenant, simulation, temporaires });
+      if (rt) {
+        const { stop: arreter, ...x } = rt;
+        resultats.push({ slug: el.slug, ...x });
+        if (arreter) stop = true;
+        continue;
+      }
     }
     // Où ça part : seulement ce qui a été coché, dans l'ordre fixe. Rien de coché : rien ne part.
     const coche = Array.isArray(choixPlateformes[el.slug]) ? choixPlateformes[el.slug].map(String) : [];

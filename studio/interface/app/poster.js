@@ -17,6 +17,7 @@
 // Classes préfixées « pc- » : aucune n'est partagée avec le reste de l'interface.
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { recapDans } from "./programmer.js";
+import { blocTestPoster } from "./essais.js";
 import { pastillesBientot } from "./bientot.js";
 import { svgFormat, formatsActifs, infoFormat } from "./formats.js";
 import {
@@ -24,6 +25,10 @@ import {
   PERIODES, STATUTS, PLATEFORMES, estPret, estProgrammable, RAISON_YOUTUBE, quandDepose, appliquerLot, avertissementJour,
   heureHabituelle, jourDe, lireQuand, lundiDe, estDeplacable, propositionDeplacement, apercuDeplacement, quandCourt, PHRASE_TROP_TOT,
 } from "./calendrier.js";
+
+// Test d'accroches (19/12/2026) : les tests en cours ont leur carte au-dessus de la grille (une par test, jamais une par
+// essai), et un seul bloc au calendrier le jour du test.
+const TESTS_EN_BANDE = ["programme", "en_test", "resultat"];
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const NOMS_JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -79,7 +84,9 @@ export class PagePoster {
   auj() { return jourDe(); }
   // Les jours déjà pris par un post programmé (le bloc « pour les N » ne met jamais deux posts le même jour).
   joursPris() {
-    return new Set(this.cartes().filter((c) => c.stade === "programme").map((c) => lireQuand(c.publication_quand)?.jour).filter(Boolean));
+    return new Set([...this.cartes().filter((c) => c.stade === "programme").map((c) => lireQuand(c.publication_quand)?.jour),
+      // Un jour de test d'accroches est pris aussi (5 essais ce jour-là).
+      ...this.cartes().filter((c) => ["programme", "en_test"].includes(c.test_accroches?.etape)).map((c) => c.test_accroches.jour)].filter(Boolean));
   }
   config() { return this.studio.config || {}; }
 
@@ -107,7 +114,7 @@ export class PagePoster {
       this.zoneDeplacer = el("div", { class: "pc-dep-zone" });
       this.dessinerGrille();
       this.dessinerDeplacer();
-      article.append(this.tete(), this.tiroir(), this.barrePeriode(), this.zoneDeplacer, this.zoneGrille);
+      article.append(this.tete(), this.tiroir(), this.bandeTests(), this.barrePeriode(), this.zoneDeplacer, this.zoneGrille);
     }
     return article;
   }
@@ -213,6 +220,35 @@ export class PagePoster {
       el("div", { class: "pc-tiroir-liste" }, ...corps));
   }
 
+  // Les tests d'accroches en cours ou au résultat : une carte chacun, avec ses étapes, ses barres et son verdict.
+  bandeTests() {
+    // Gagnante postée : la carte reste, repliée, tant que son reel normal est programmé (puis il est dans le calendrier).
+    const tests = this.cartes().filter((c) => TESTS_EN_BANDE.includes(c.test_accroches?.etape)
+      || (c.test_accroches?.etape === "gagnante_postee" && c.stade === "programme"))
+      .sort((a, b) => String(a.test_accroches.jour).localeCompare(String(b.test_accroches.jour)));
+    if (!tests.length) return null;
+    const actions = {
+      programmer: (slug, quand) => this.programmerGagnante(slug, quand),
+      annuler: async (slug) => {
+        const r = await this.api.essaisAnnuler(slug);
+        annoncer(r.message);
+      },
+      ouvrir: (slug) => this.studio.selectionner({ genre: "dossier", cle: slug }),
+    };
+    return el("section", { class: "ta-bande", "aria-label": "Tests d'accroches" },
+      el("h2", { class: "ta-bande-titre" }, tests.length > 1 ? `Tests d'accroches (${tests.length})` : "Test d'accroches"),
+      ...tests.map((c) => blocTestPoster(c, actions)));
+  }
+
+  // « Programmer la V3 en reel normal » : le récapitulatif habituel, pré-rempli à l'heure de la gagnante (ou au prochain
+  // créneau libre si elle est passée ou à moins de 30 minutes).
+  programmerGagnante(slug, quand) {
+    const q = lireQuand(quand);
+    const d = q ? new Date(`${q.jour}T${q.heure}:00`) : null;
+    const libre = q && d && !Number.isNaN(d.getTime()) && d.getTime() > Date.now() + 30 * 60 * 1000 && !this.joursPris().has(q.jour);
+    this.ouvrir([slug], libre ? new Map([[slug, `${q.jour} ${q.heure}`]]) : new Map());
+  }
+
   carteprete(c) {
     const ok = estProgrammable(c);
     const plateforme = infoFormat(c.format).plateforme;
@@ -287,6 +323,7 @@ export class PagePoster {
         if (t?.vues != null) bilan.push(el("span", { class: "pc-mono" }, `${nombre(t.vues)} vues`));
         else if (t?.publies) bilan.push(el("span", {}, pluriel(t.publies, "publié", "publiés")));
         if (t?.programmes) bilan.push(el("span", {}, pluriel(t.programmes, "programmé", "programmés")));
+        if (t?.tests) bilan.push(el("span", {}, pluriel(t.tests, "test d'accroches", "tests d'accroches")));
         if (t?.declinaisons) bilan.push(el("span", {}, pluriel(t.declinaisons, "déclinaison prévue", "déclinaisons prévues")));
         if (!bilan.length) bilan.push(el("span", {}, sem.lundi > lundiDe(auj) || sem.lundi === lundiDe(auj) ? "rien de prévu" : "rien de publié"));
         return el("div", { class: "pc-ligne", role: "row" },
@@ -440,6 +477,9 @@ export class PagePoster {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""),
         pls.length ? el("span", { class: "pc-ev-plat" }, ...pls.map((x) => el("i", {}, x))) : null);
       etiquette = `programmé à ${e.heure || ""}${e.plateformes?.length ? `, ${e.plateformes.map((p) => PLATEFORMES.find((x) => x.id === p)?.nom).join(" et ")}` : ""}${e.souci ? `, ${e.souci}` : ""}${e.deplace ? ", irait ici si tu confirmes" : ""}`;
+    } else if (e.genre === "test") {
+      ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", {}, e.texte));
+      etiquette = `test d'accroches, ${e.texte}`;
     } else if (e.genre === "declinaison") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", {}, `à poster vers le ${Number(e.jour.slice(8, 10))}`));
       etiquette = `déclinaison prévue, à poster vers le ${Number(e.jour.slice(8, 10))}`;
@@ -449,7 +489,9 @@ export class PagePoster {
     }
     const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`, dataset: e.slug ? { slug: e.slug } : {} },
       e.genre === "nouveau" ? el("span", { class: "pc-ev-mark" }, "nouveau") : e.deplace ? el("span", { class: "pc-ev-mark" }, "va ici") : null,
+      e.genre === "test" ? el("span", { class: "pc-ev-mark" }, "test") : null,
       fond ? null : marque, el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), ligne,
+      e.gagnante ? el("span", { class: "pc-ev-gagnante" }, `gagnante du test (V${String(e.gagnante).slice(1)})`) : null,
       e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null);
     if (e.genre === "nouveau") {
       // Dans le panneau : un clic déplie son réglage ; on peut aussi le glisser sur un autre jour.

@@ -2,10 +2,14 @@
 // reprogrammée en reel normal. Contrat : projets/perso/studio-yoan/rapports/test-accroches-contrat.md (sections 2.1, 2.9,
 // 2.10), recopié dans CONTRAT-STUDIO.md section 19 une fois codé.
 //
-// Lot 0 (fondations) : le réglage du client (`testAccroches`), la condition d'allumage (`testAccrochesActif`) et les
-// stubs branchés que le lot D remplit (`testDe`, `routesTest`, `JobTestAccroches`). Sans effet tant qu'ils sont vides.
+// Lot 0 : le réglage du client (`testAccroches`) et la condition d'allumage (`testAccrochesActif`). Lot D : l'état du test
+// d'un contenu (`testDe`, `carteTest`), ses routes (`routesTest`) et le travail périodique (`JobTestAccroches`).
 import fs from "node:fs";
 import path from "node:path";
+import { spawn } from "node:child_process";
+import { etatTest, tousLesEssais, maitreDe, noterVue, jourPlus, racines } from "../publication/test-accroches.mjs";
+import { dateZurich, lancerZernio } from "../publication/publication.mjs";
+import { configBrute } from "./publication.mjs";
 
 // Les défauts du réglage « test_accroches » du fichier du client (contrat, section 2.1).
 export const DEFAUTS_TEST_ACCROCHES = Object.freeze({
@@ -66,23 +70,158 @@ export function testAccrochesActif(config) {
   return r && outilsTestAccroches(config) ? r : null;
 }
 
-// État du test d'un contenu (contrat, section 2.10 : `CarteDetail.test_accroches`). Lot D. `null` hors test.
-export function testDe(config, slug) {
-  return null;
+// État du test d'un contenu (contrat, section 2.10 : `CarteDetail.test_accroches`), à partir de « a_regarder ». `null`
+// hors test (réglage éteint, ou aucune version d'essai fabriquée et aucun test). Lu dans les fichiers à chaque fois.
+export function testDe(config, slug, maintenant = new Date()) {
+  const t = etatTest(config, slug, maintenant);
+  if (!t || !t.etape) return null;
+  return { ...t, versions: t.versions.map(({ video, ...v }) => v), normale: (({ video, ...n }) => n)(t.normale) };
+}
+
+// Le résumé d'un test pour la liste des cartes (calendrier et page « Poster ») : étape, jour, horaires, barres, verdict.
+export function carteTest(config, slug, maintenant = new Date()) {
+  const t = testDe(config, slug, maintenant);
+  if (!t || !["programme", "en_test", "resultat", "gagnante_postee", "pret", "a_regarder"].includes(t.etape)) return null;
+  return {
+    etape: t.etape, jour: t.jour || null, horaires: t.reglage.horaires, verdict_prevu: t.verdict_prevu || null, n: t.n,
+    partis: t.partis, vivants: t.vivants, peut_annuler: t.peut_annuler, gagnante_prete: t.gagnante_prete,
+    gagnante_quand: t.gagnante_quand || null,
+    versions: t.versions.map((v) => ({ id: v.id, texte: v.texte, statut: v.statut, quand: v.quand, reste: v.reste, vues: v.vues })),
+    verdict: t.verdict ? { gagnante: t.verdict.gagnante, net: t.verdict.net, critere: t.verdict.critere, phrase: t.verdict.phrase } : null,
+    normale: { version: t.normale.version, a_jour: t.normale.a_jour, ouverte: t.normale.ouverte },
+  };
 }
 
 // Routes du test (lot D) : appelée dans la route des cartes de serveur.mjs, après `routesVersions`. Rend `true` quand
 // elle a répondu, `false` sinon (la route suit son chemin habituel).
 // ctx : { config, env, file, pont, journal, diffuser, rafraichir, outilClic, avantAction, publication, etatLocal,
 // envoyerJson, isoZurich } ; m : méthode ; p : segments après /api/ ; corps : JSON lu ; res : la réponse.
+//   POST /api/cartes/:slug/essais/vue { version }  une vidéo finale (essai ou normale) dont la lecture a démarré
+//   POST /api/cartes/:slug/essais/annuler {}       « Annuler le test » : les essais pas encore partis sont retirés
 export async function routesTest(ctx, m, p, corps, res) {
+  if (p[0] !== "cartes" || p[2] !== "essais" || p.length !== 4 || m !== "POST") return false;
+  const { config } = ctx;
+  if (!testAccrochesActif(config)) return false;
+  const slug = p[1];
+  const maintenant = ctx.env?.STUDIO_MAINTENANT ? new Date(ctx.env.STUDIO_MAINTENANT) : new Date();
+  if (p[3] === "vue") {
+    if (!noterVue(config, slug, corps?.version, maintenant)) {
+      ctx.envoyerJson(res, 404, { erreur: "INTROUVABLE", message: "Je ne trouve pas cette vidéo." });
+      return true;
+    }
+    ctx.journal("essai_vu", { slug, version: corps.version });
+    ctx.diffuser("test_accroches", { slug });
+    ctx.rafraichir();
+    ctx.envoyerJson(res, 200, { ok: true });
+    return true;
+  }
+  if (p[3] === "annuler") {
+    const t = testDe(config, slug, maintenant);
+    if (!t?.peut_annuler) {
+      ctx.envoyerJson(res, 409, { erreur: "RIEN_A_ANNULER", message: "Il n'y a plus d'essai à retirer pour ce test." });
+      return true;
+    }
+    const r = await ctx.publication.annulerTest(slug, maintenant);
+    ctx.diffuser("test_accroches", { slug });
+    ctx.rafraichir();
+    ctx.envoyerJson(res, r.ok ? 200 : 409, r.ok ? r : { erreur: "ANNULATION", message: r.message });
+    return true;
+  }
   return false;
 }
 
 // Le travail périodique du test (lot D) : relevés, verdict, fabrication de la normale gagnante. Rien n'est publié ici.
-// ctx : { config, file, journal, outil(script, args), maintenant() }. Démarré et arrêté à côté de JobDeclinaisons.
+// ctx : { config, file, journal, outil(script, args), maintenant(), rafraichir?, diffuser? }. Démarré et arrêté à côté de
+// JobDeclinaisons. Les lectures chez Zernio passent par zernio.py (lecture seule : essais-releve) ; le verdict ne lit que
+// le fichier ; la normale gagnante se fabrique par versions.py (composer, puis fabriquer en fond).
+const VERIFIER_MS = 10 * 60 * 1000;
 export class JobTestAccroches {
-  constructor(ctx) { this.ctx = ctx; }
-  demarrer() {}
-  arreter() {}
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.maintenant = ctx.maintenant || (() => new Date());
+    this.zernio = ctx.zernio || ((args, o) => lancerZernio(configBrute(ctx.config), args, o));
+    this.versions = ctx.versions || lancerVersions;
+    this.enCours = null;
+  }
+
+  demarrer(premierDans = 45e3) {
+    if (!testAccrochesActif(this.ctx.config)) return;
+    this.premier = setTimeout(() => this.verifier().catch(() => {}), premierDans);
+    this.premier.unref?.();
+    this.minuterie = setInterval(() => this.verifier().catch(() => {}), VERIFIER_MS);
+    this.minuterie.unref?.();
+  }
+
+  arreter() {
+    clearTimeout(this.premier);
+    if (this.minuterie) clearInterval(this.minuterie);
+    this.minuterie = null;
+  }
+
+  verifier() {
+    if (this.enCours) return this.enCours;
+    this.enCours = (async () => {
+      const faits = [];
+      const { config, journal = () => {} } = this.ctx;
+      try {
+        const reglage = testAccrochesActif(config);
+        if (!reglage) return faits;
+        const now = this.maintenant();
+        const iso = now.toISOString();
+        for (const [slug, d] of tousLesEssais(config)) {
+          if (["programme", "en_test", "releve"].includes(d.statut)) {
+            const r = await this.zernio(["essais-releve", slug, "--maintenant", iso, "--pousser"], { timeoutMs: 120000 });
+            faits.push({ slug, quoi: "releve", code: r.code });
+            journal("essais_releve", { slug, code: r.code, ligne: derniere(r.sortie) });
+            const lendemain = jourPlus(d.jour, 1);
+            const heure = dateZurich(`${lendemain} ${reglage.verdict}`);
+            if (heure && now.getTime() >= heure.getTime()) {
+              const v = await this.zernio(["essais-verdict", slug, "--heure", reglage.verdict,
+                "--ecart-reste", String(reglage.verdict_regle.ecart_reste_points), "--ecart-temps", String(reglage.verdict_regle.ecart_temps_pct),
+                "--vues-min", String(reglage.verdict_regle.vues_min), "--maintenant", iso, "--pousser"], { timeoutMs: 120000 });
+              faits.push({ slug, quoi: "verdict", code: v.code });
+              journal("essais_verdict", { slug, code: v.code, ligne: derniere(v.sortie) });
+            }
+          }
+          // Verdict posé : la normale gagnante (nK) se fabrique si elle n'est pas à jour. Jamais publiée ici.
+          const t = etatTest(config, slug, now);
+          if (t?.etape === "resultat" && !t.normale.a_jour && !t.normale.en_fabrication) {
+            const m = maitreDe(config, slug);
+            if (m) {
+              const c = await this.versions(config, ["composer", m.dossier, "--versions", t.normale.version]);
+              const f = c.code === 0 ? await this.versions(config, ["fabriquer", m.dossier, "--versions", t.normale.version, "--fond"]) : c;
+              faits.push({ slug, quoi: "normale", version: t.normale.version, code: f.code });
+              journal("essais_normale", { slug, version: t.normale.version, code: f.code, ligne: derniere(f.sortie) });
+            }
+          }
+        }
+        if (faits.length) { this.ctx.rafraichir?.(); for (const f of faits) this.ctx.diffuser?.("test_accroches", { slug: f.slug }); }
+        return faits;
+      } catch (e) {
+        journal("essais_impossible", { erreur: String(e?.message || e).slice(0, 200) });
+        return faits;
+      } finally {
+        this.enCours = null;
+      }
+    })();
+    return this.enCours;
+  }
+}
+
+function derniere(s) { return String(s || "").trim().split("\n").pop()?.slice(0, 200) || ""; }
+
+// versions.py (brique du lot B) : <skills>/versions/scripts/versions.py, dans son propre groupe de processus.
+export function lancerVersions(config, args, { timeoutMs = 5 * 60 * 1000 } = {}) {
+  const skills = racines(config).skills;
+  const outil = skills ? path.join(skills, "versions", "scripts", "versions.py") : null;
+  if (!outil || !fs.existsSync(outil)) return Promise.resolve({ code: -1, sortie: "BLOQUE OUTIL_ABSENT versions.py" });
+  return new Promise((resolve) => {
+    let sortie = "";
+    const p = spawn("python3", [outil, ...args], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const minuterie = setTimeout(() => { try { process.kill(-p.pid, "SIGTERM"); } catch { /* fini */ } }, timeoutMs);
+    p.stdout.on("data", (b) => { sortie += b; });
+    p.stderr.on("data", (b) => { sortie += b; });
+    p.on("error", (e) => { clearTimeout(minuterie); resolve({ code: -1, sortie: String(e) }); });
+    p.on("close", (code) => { clearTimeout(minuterie); resolve({ code, sortie }); });
+  });
 }

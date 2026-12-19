@@ -1591,7 +1591,9 @@ export class Vue {
     const note = el("p", { class: "stats-note" },
       st.exemple ? el("span", { class: "tag tag-exemple" }, "chiffres d'exemple") : null,
       quand ? `Chiffres d'Instagram du ${jourCourt(dateEnJour(new Date(quand)))} à ${heure(quand).replace(":", " h ")}. Une semaine va du lundi au dimanche ; Instagram met jusqu'à deux jours à compter.` : "",
-      st.en_cours ? " Je les mets à jour." : "", st.erreur ? ` ${st.erreur}` : "");
+      st.en_cours ? " Je les mets à jour." : "", st.erreur ? ` ${st.erreur}` : "",
+      // Test d'accroches (19/12) : la portée des gagnantes reposées, dès 3 reposts.
+      st.reposts?.phrase ? el("span", { class: "tb-reposts" }, ` ${st.reposts.phrase}`) : null);
     const semaines = st.semaines || [];
     const sansSemaines = !semaines.some((x) => ["vues", "portee", "visites_profil", "likes", "publications"].some((k) => typeof x[k] === "number"));
     const p = periode(idPeriode);

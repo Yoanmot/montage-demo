@@ -22,7 +22,7 @@ import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
 import { versionsDe } from "./versions.mjs";
-import { testDe } from "./test-accroches.mjs";
+import { testDe, carteTest } from "./test-accroches.mjs";
 
 export function urlMedia(...segments) {
   return "/api/media/" + segments.flatMap((s) => String(s).split("/")).filter(Boolean)
@@ -422,6 +422,9 @@ function carteContenu(config, slug, depotLu, etatLocal) {
   if (autresFichiers(dossier, { max: 1 }).length) carte.fichiers.push("autres");
   const quand = quandPublication(fichiers.publication);
   if (quand) carte.publication_quand = quand;
+  // Le test d'accroches (lot D, 19/12) : son résumé pour le calendrier et la page « Poster » (absent hors test).
+  const essais = carteTest(config, slug);
+  if (essais) carte.test_accroches = essais;
   // Où il est parti ou part (calendrier de « Poster », 04/12/2026) : les plateformes du registre, sauf un refus.
   if (quand) {
     const pl = listePlateformes(fichiers.publication).filter((x) => x.statut !== "failed").map((x) => x.plateforme);

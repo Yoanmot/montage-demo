@@ -1,20 +1,439 @@
 // Le test d'accroches au moment de programmer (studio de Yoan, 19/12/2026) : l'élément de test du récapitulatif et
 // l'envoi des essais par `zernio.py essais`. Contrat : projets/perso/studio-yoan/rapports/test-accroches-contrat.md
-// (sections 2.9 et 4, lot D).
+// (sections 2.8 à 2.10 et 4, lot D).
 //
-// Lot 0 (fondations) : stubs sans effet. Le lot D les remplit et les appelle depuis publication.mjs (verifierUn,
-// confirmer) ; les signatures ne changent pas sans la session principale.
+// Ce module est aussi la seule lecture de l'état d'un test (fichier des essais écrit par zernio.py, versions.json écrit
+// par versions.py, vues des vidéos écrites par le serveur) : le serveur (serveur/test-accroches.mjs) et la publication
+// passent par `etatTest`. Rien n'est retenu en mémoire : tout se déduit des fichiers à chaque lecture.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { developper } from './carrousels.mjs';
+import { clientActif, contact } from '../serveur/client.mjs';
+import { testAccrochesActif } from '../serveur/test-accroches.mjs';
+import { dateZurich, quandLisible, enSimulation, lancerZernio } from './publication.mjs';
+
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export const STATUTS_ACTIFS = ['programme', 'en_test', 'releve', 'verdict', 'normale_programmee'];
+const ESSAI = /^v[1-5]$/;
+
+function lireJson(f, defaut = null) {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return defaut; }
+}
+function ecrireJson(f, data) {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const tmp = `${f}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n');
+  fs.renameSync(tmp, f);
+}
+
+// Les chemins, que la config soit celle du serveur (depot, depotMac, media) ou celle de la publication (depot_hoc...).
+export function racines(config) {
+  const client = config?.client || clientActif();
+  const d = (x) => (x ? path.resolve(developper(x)) : null);
+  return {
+    depot: d(config?.depot || config?.depot_hoc),
+    depotMac: d(config?.depotMac || config?.depot_mac || (client?.racine ? `${client.racine}/head-of-content` : null)),
+    media: d(config?.media),
+    skills: d(config?.skills),
+  };
+}
+
+// Le fichier du test (publications/essais/<slug>.json, seul écrivain zernio.py) : la copie de travail du studio, ou
+// celle des scripts du Mac quand elle est plus récente (zernio.py y écrit avant que le studio ait tiré).
+export function lireEssais(config, slug) {
+  const r = racines(config);
+  let meilleur = null;
+  for (const base of [r.depot, r.depotMac]) {
+    if (!base) continue;
+    const d = lireJson(path.join(base, 'publications', 'essais', `${slug}.json`));
+    if (d && typeof d === 'object' && (!meilleur || String(d.maj_le || d.cree_le || '') > String(meilleur.maj_le || meilleur.cree_le || ''))) meilleur = d;
+  }
+  return meilleur;
+}
+
+export function tousLesEssais(config) {
+  const r = racines(config);
+  const slugs = new Set();
+  for (const base of [r.depot, r.depotMac]) {
+    if (!base) continue;
+    try { for (const n of fs.readdirSync(path.join(base, 'publications', 'essais'))) if (n.endsWith('.json')) slugs.add(n.slice(0, -5)); } catch { /* aucun */ }
+  }
+  return [...slugs].map((s) => [s, lireEssais(config, s)]).filter(([, d]) => d);
+}
+
+// Le maître d'un contenu à versions : MEDIA/<slug>/face/<nom>-montage/ qui a versions/versions.json (le plus récent).
+export function maitreDe(config, slug) {
+  const { media } = racines(config);
+  if (!media) return null;
+  let r = null;
+  for (const sous of ['face', 'b-roll']) {
+    const dir = path.join(media, slug, sous);
+    let noms = [];
+    try { noms = fs.readdirSync(dir); } catch { continue; }
+    for (const n of noms) {
+      if (!n.endsWith('-montage')) continue;
+      const f = path.join(dir, n, 'versions', 'versions.json');
+      let st;
+      try { st = fs.statSync(f); } catch { continue; }
+      if (!r || st.mtimeMs > r.t) r = { t: st.mtimeMs, dossier: path.join(dir, n), sous, nom: n };
+    }
+  }
+  return r;
+}
+
+const aJour = (v) => Boolean(v) && (v.a_jour === true || (v.fabrication?.etat === 'faite' && v.fabrication?.empreinte && v.fabrication.empreinte === v.empreinte));
+
+function urlVideo(slug, m, rel, empreinte) {
+  const abs = path.resolve(m.dossier, rel);
+  const depuis = path.relative(path.dirname(path.dirname(m.dossier)), abs); // relatif à MEDIA/<slug>
+  if (depuis.startsWith('..')) return null;
+  const v = String(empreinte || '').replace(/^sha256:/, '').slice(0, 12);
+  return `/api/media/${[slug, ...depuis.split(path.sep)].map(encodeURIComponent).join('/')}${v ? `?v=${v}` : ''}`;
+}
+
+// La date du jour (AAAA-MM-JJ) à Zurich, et un jour plus n.
+export function jourZurich(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+export function jourPlus(jour, n) {
+  const d = new Date(`${jour}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export function jourLisible(jour) {
+  const d = new Date(`${jour}T12:00:00Z`);
+  return `${JOURS[d.getUTCDay()]} ${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} ${MOIS[d.getUTCMonth()]}`;
+}
+export const heureLisible = (h) => { const [a, b] = String(h).split(':'); return `${Number(a)} h${b && b !== '00' ? ` ${b}` : ''}`; };
+export function heuresLisibles(hs) {
+  const t = hs.map(heureLisible);
+  return t.length > 1 ? `${t.slice(0, -1).join(', ')} et ${t[t.length - 1]}` : t[0] || '';
+}
+
+// Les horaires d'un test de n versions : les n premiers du réglage.
+export function horairesDe(reglage, n) { return reglage.horaires.slice(0, Math.max(1, Math.min(n, reglage.horaires.length))); }
+
+// Le jour proposé : le premier jour dont le premier horaire est à plus de 30 minutes, sans autre test et sans reel
+// programmé aux horaires du test.
+export function jourPropose(config, slug, reglage, n, maintenant = new Date()) {
+  const hs = horairesDe(reglage, n);
+  const pris = joursPris(config, slug, hs);
+  let j = jourZurich(maintenant);
+  for (let i = 0; i < 60; i++, j = jourPlus(j, 1)) {
+    const d = dateZurich(`${j} ${hs[0]}`);
+    if (!d || d.getTime() < maintenant.getTime() + 30 * 60 * 1000) continue;
+    if (!pris.has(j)) return j;
+  }
+  return jourPlus(jourZurich(maintenant), 1);
+}
+
+// Les jours qui ne peuvent pas recevoir ce test : un autre test actif, ou un post programmé à un des horaires.
+export function joursPris(config, slug, hs) {
+  const pris = new Set();
+  for (const [s, d] of tousLesEssais(config)) if (s !== slug && STATUTS_ACTIFS.includes(d.statut) && d.statut !== 'normale_programmee' && d.jour) pris.add(d.jour);
+  const reg = lireJson(path.join(racines(config).depot || '', 'publications', 'registre.json'), {});
+  for (const [s, e] of Object.entries(reg?.publications || {})) {
+    if (s === slug) continue;
+    const q = String(e?.prevu_le || '');
+    if (e?.statut === 'programmé' && hs.includes(q.slice(11, 16))) pris.add(q.slice(0, 10));
+  }
+  return pris;
+}
+
+// L'état complet du test d'un contenu (contrat, section 2.10, à partir de « a_regarder »), ou null : réglage éteint, ni
+// fichier d'essais ni versions d'essai fabriquées. Les étapes d'avant (à tourner... fabrication) sont celles des
+// versions (serveur/versions.mjs, lot C).
+export function etatTest(config, slug, maintenant = new Date()) {
+  const reglage = testAccrochesActif(config);
+  if (!reglage || !slug) return null;
+  const essais = lireEssais(config, slug);
+  const m = maitreDe(config, slug);
+  const vj = m ? lireJson(path.join(m.dossier, 'versions', 'versions.json')) : null;
+  if (!essais && !vj) return null;
+  const { media } = racines(config);
+  const brief = lireJson(path.join(media || '', slug, 'face', 'versions-brief.json')) || lireJson(path.join(media || '', slug, 'b-roll', 'versions-brief.json'));
+  const parBrief = new Map((brief?.liste || []).map((x) => [x.id, x]));
+  const vues = m ? lireJson(path.join(m.dossier, 'versions', 'vues-videos.json'), {})?.videos || {} : {};
+  const ouverte = (id, v) => Boolean(v && vues[id] && vues[id].empreinte && vues[id].empreinte === v.fabrication?.empreinte);
+  const fabEnCours = Boolean(vj?.fabrication?.pid);
+
+  // Les essais possibles : ceux que versions.json porte (accroches tournées).
+  const ids = Object.keys(vj?.versions || {}).filter((k) => ESSAI.test(k)).sort();
+  const versions = (essais ? essais.versions.map((x) => x.id) : ids).map((id) => {
+    const v = vj?.versions?.[id];
+    const b = parBrief.get(id) || {};
+    const e = essais?.versions?.find((x) => x.id === id) || {};
+    const r = essais?.releves?.[id] || null;
+    const cl = essais?.verdict?.classement?.find((x) => x.id === id) || null;
+    return {
+      id, accroche: e.accroche ?? b.accroche ?? null, famille: e.famille ?? b.famille ?? null, texte: e.texte ?? b.texte ?? '',
+      legende: b.legende ?? null, a_jour: aJour(v), ouverte: ouverte(id, v),
+      video: v?.video && m ? path.resolve(m.dossier, v.video) : e.video || null,
+      video_url: v?.video && m ? urlVideo(slug, m, v.video, v.fabrication?.empreinte) : null,
+      quand: e.quand || null, statut: e.statut || null, lien: e.lien || null, erreur: e.erreur || null,
+      reste: cl?.reste ?? (r && typeof r.reelsSkipRate === 'number' ? Math.round((100 - r.reelsSkipRate) * 10) / 10 : null),
+      temps_s: cl?.temps_s ?? (r && typeof r.igReelsAvgWatchTime === 'number' ? Math.round(r.igReelsAvgWatchTime / 100) / 10 : null),
+      vues: cl?.vues ?? r?.views ?? null, age_h: r?.age_h ?? null,
+    };
+  });
+  const n = versions.length;
+  const hs = horairesDe(reglage, n);
+  const o = { reglage: { verdict: reglage.verdict, gagnante: reglage.gagnante, horaires: hs, min_versions: reglage.min_versions }, versions, n };
+
+  // La normale (n1 sans test, nK après le verdict).
+  const nId = essais?.normale?.version || (essais?.verdict?.gagnante ? `n${essais.verdict.gagnante.slice(1)}` : 'n1');
+  const nv = vj?.versions?.[nId];
+  o.normale = { version: nId, a_jour: aJour(nv), ouverte: ouverte(nId, nv), video: nv?.video && m ? path.resolve(m.dossier, nv.video) : null,
+    video_url: nv?.video && m ? urlVideo(slug, m, nv.video, nv.fabrication?.empreinte) : null,
+    en_fabrication: ['en_file', 'en_cours'].includes(nv?.fabrication?.etat),
+    programmee: Boolean(essais?.normale?.zernio_post) || essais?.statut === 'normale_programmee', quand: essais?.normale?.programmee_le || null };
+
+  const actif = essais && STATUTS_ACTIFS.includes(essais.statut);
+  if (essais) {
+    o.jour = essais.jour;
+    o.statut = essais.statut;
+    o.cree_le = essais.cree_le || null;
+    if (essais.verdict) {
+      const v = essais.verdict;
+      o.verdict = { gagnante: v.gagnante, net: Boolean(v.net), critere: v.critere, phrase: v.phrase, manques: v.manques || [],
+        le: v.le, classement: v.classement || [] };
+    }
+    const lendemain = jourPlus(essais.jour, 1);
+    o.verdict_prevu = `${lendemain} ${reglage.verdict}`;
+  }
+  const partis = versions.filter((v) => v.statut === 'publié').length;
+  const vivants = versions.filter((v) => ['programmé', 'publié', 'envoyé'].includes(v.statut)).length;
+  o.partis = partis;
+  o.vivants = vivants;
+  if (actif && essais.statut === 'normale_programmee') o.etape = 'gagnante_postee';
+  else if (actif && essais.statut === 'verdict') o.etape = 'resultat';
+  else if (actif && (essais.statut === 'en_test' || essais.statut === 'releve' || partis > 0)) o.etape = 'en_test';
+  else if (actif) o.etape = 'programme';
+  else {
+    // Pas de test en cours (aucun, annulé ou refusé) : prêt quand chaque essai est fait, à jour et ouvert.
+    if (essais) o.precedent = { statut: essais.statut, jour: essais.jour };
+    if (!vj || fabEnCours || !ids.length) return essais ? { ...o, etape: null } : null;
+    if (!versions.every((v) => v.a_jour)) return essais ? { ...o, etape: null } : null;
+    o.etape = versions.every((v) => v.ouverte) ? 'pret' : 'a_regarder';
+  }
+  o.peut_annuler = ['programme', 'en_test'].includes(o.etape) && versions.some((v) => v.statut === 'programmé'
+    && (dateZurich(v.quand)?.getTime() || 0) > maintenant.getTime() + 5 * 60 * 1000);
+  // « Programmer la V3 en reel normal » : la normale gagnante est fabriquée, à jour et ouverte.
+  o.gagnante_prete = o.etape === 'resultat' && o.normale.a_jour && o.normale.ouverte;
+  if (o.etape === 'resultat') {
+    const lendemain = jourPlus(essais.jour, 1);
+    o.gagnante_quand = `${lendemain} ${reglage.gagnante}`;
+  }
+  return o;
+}
+
+// La vidéo normale d'un contenu après un verdict (nK) : celle que `videoMontee` doit prendre. null sinon.
+export function videoNormaleTest(slug, config) {
+  if (!testAccrochesActif(config)) return null;
+  const essais = lireEssais(config, slug);
+  if (!essais?.verdict || !essais.normale?.version) return null;
+  const m = maitreDe(config, slug);
+  const v = m ? lireJson(path.join(m.dossier, 'versions', 'versions.json'))?.versions?.[essais.normale.version] : null;
+  if (!v?.video || !aJour(v)) return null;
+  const f = path.resolve(m.dossier, v.video);
+  try {
+    const st = fs.statSync(f);
+    return st.isFile() ? { chemin: f, nom: path.basename(f), taille: st.size, mtimeMs: st.mtimeMs, test: true } : null;
+  } catch { return null; }
+}
 
 // Ajoute à l'élément du récapitulatif d'un contenu à versions son champ `test` ({ possible, raison, choix, jour,
 // versions }). el : l'élément tel que verifierUn le rend ; demande : ce que l'interface a demandé pour ce contenu ;
 // config : la config de la publication. Rend l'élément (inchangé hors test).
-export function elementTest(el, demande, config) {
+export function elementTest(el, demande, config, maintenant = new Date()) {
+  if (!el || el.type !== 'reel') return el;
+  const t = etatTest(config, el.slug, maintenant);
+  if (!t) return el;
+  if (['programme', 'en_test'].includes(t.etape)) {
+    el.messages.push(`Le test d'accroches de ce reel est en cours : la gagnante se programme après le verdict, ${quandLisible(t.verdict_prevu)}.`);
+    el.bloque = true;
+    el.bloque_commun = true;
+    el.test = { possible: false, en_cours: true };
+    return el;
+  }
+  if (t.etape === 'resultat' || t.etape === 'gagnante_postee') {
+    // La gagnante repart en reel normal : la vidéo nK (videoMontee la prend), la légende, le mot et la ressource habituels.
+    el.test = { possible: false, gagnante: t.verdict?.gagnante || null, normale: t.normale.version, net: t.verdict?.net ?? null };
+    if (t.etape === 'resultat' && !t.gagnante_prete) {
+      el.messages.push(t.normale.a_jour ? `Ouvre d'abord la vidéo de la ${t.verdict.gagnante.toUpperCase()} en reel normal dans le dossier du contenu : c'est elle qui partira.`
+        : `La vidéo de la ${t.verdict.gagnante.toUpperCase()} en reel normal se fabrique encore : attends qu'elle soit prête.`);
+      el.bloque = true;
+      el.bloque_commun = true;
+    }
+    return el;
+  }
+  if (t.etape !== 'pret' && t.etape !== 'a_regarder') return el;
+  const r = t.reglage;
+  const dem = demande && typeof demande.test === 'object' && demande.test ? demande.test : {};
+  const jour = /^\d{4}-\d{2}-\d{2}$/.test(dem.jour || '') ? dem.jour : jourPropose(config, el.slug, { horaires: r.horaires }, t.n, maintenant);
+  const possible = t.etape === 'pret' && t.n >= r.min_versions;
+  el.test = {
+    possible,
+    raison: possible ? null : t.n < r.min_versions
+      ? `Il faut au moins ${r.min_versions} accroches pour un test : celui-ci part en reel normal.`
+      : `Ouvre d'abord les ${t.n} vidéos d'essai dans le dossier du contenu (${t.versions.filter((v) => v.ouverte).length} sur ${t.n} ouvertes) : ce sont elles qui partiront.`,
+    choix: possible && dem.choix !== 'normal' ? 'test' : 'normal',
+    jour, horaires: r.horaires, verdict: r.verdict, gagnante: r.gagnante, min_versions: r.min_versions,
+    versions: t.versions.map((v, i) => ({ id: v.id, accroche: v.accroche, famille: v.famille, accroche_texte: v.texte,
+      quand: `${jour} ${r.horaires[i]}`, legende: v.legende || '', video_url: v.video_url, video: v.video })),
+  };
   return el;
 }
 
-// Au clic de confirmation : envoie le test (choix « test ») ou rend la main au chemin habituel (choix « normal »).
-// choix : `tests[slug]` du clic ({ choix, jour, legendes }) ; opts : ceux de confirmer (executer, maintenant...).
-// Rend le résultat du test pour ce contenu, ou `null` quand le chemin habituel s'applique.
-export async function confirmerTest(el, choix, config, opts) {
+// Ce que l'interface reçoit de l'élément de test (sans les chemins).
+export function testVersApi(el) {
+  if (!el.test) return null;
+  const t = { ...el.test };
+  if (Array.isArray(t.versions)) t.versions = t.versions.map(({ video, ...x }) => x);
+  return t;
+}
+
+// Ce qui empêche une légende d'essai de partir (mêmes règles que zernio.py : ni mot en commentaire, ni lien).
+const COMMENTE = /\b(?:comment(?:e|ez))\s*(?:le mot\s*)?[«"“]?\s*[A-ZÀ-Ý]{2,}/i;
+export function erreurLegendeEssai(t) {
+  const x = String(t ?? '').trim();
+  if (!x) return 'chaque essai a besoin de sa légende';
+  if (x.includes(String.fromCharCode(0x2014))) return 'enlève le tiret long de la légende';
+  if (Array.from(x).length > 2200) return 'légende trop longue (2200 caractères au plus)';
+  if (COMMENTE.test(x) || /(https?:\/\/|www\.)\S+/i.test(x)) return "un essai ne montre ni mot en commentaire ni lien : il ne touche que des gens qui ne te suivent pas";
   return null;
 }
+
+// Les requêtes « vK-3-post » que `zernio.py essais` montre en simulation : ce qui partirait, version par version.
+export function essaisSimules(sortie) {
+  const out = [];
+  const re = /^REQUETE (v[1-5])-3-post POST \S+.*\n(\{[\s\S]*?\n\})/gm;
+  let m;
+  while ((m = re.exec(sortie))) {
+    try {
+      const c = JSON.parse(m[2]);
+      out.push({ id: m[1], quand: String(c.scheduledFor || '').replace('T', ' ').slice(0, 16), legende: c.content,
+        essai: c.platforms?.[0]?.platformSpecificData?.trialParams?.graduationStrategy || null,
+        mot: false });
+    } catch { /* bloc illisible */ }
+  }
+  return out;
+}
+
+// Au clic de confirmation : envoie le test (choix « test ») ou rend la main au chemin habituel (choix « normal »).
+// choix : `tests[slug]` du clic ({ choix, jour, legendes }) ; opts : ceux de confirmer (executer, maintenant, simulation,
+// temporaires). Rend le résultat du test pour ce contenu ({ statut, message, ... }), ou `null` quand le chemin habituel
+// s'applique.
+export async function confirmerTest(el, choix, config, opts = {}) {
+  if (!el?.test || !choix || typeof choix !== 'object' || choix.choix !== 'test') return null;
+  if (!el.test.possible) return { statut: 'bloque', message: `Pas programmé : ${el.test.raison || "ce test ne peut pas partir."}` };
+  const maintenant = opts.maintenant || new Date();
+  const simulation = opts.simulation ?? enSimulation(config);
+  const executer = opts.executer || ((args, o) => lancerZernio(config, args, o));
+  const t = el.test;
+  const jour = /^\d{4}-\d{2}-\d{2}$/.test(choix.jour || '') ? choix.jour : t.jour;
+  const premier = dateZurich(`${jour} ${t.horaires[0]}`);
+  if (!premier || premier.getTime() < maintenant.getTime() + 10 * 60 * 1000) {
+    return { statut: 'bloque', message: "Pas programmé : le premier essai de ce jour-là est déjà passé, ou dans moins de 10 minutes. Choisis un autre jour." };
+  }
+  if (joursPris(config, el.slug, t.horaires).has(jour)) {
+    return { statut: 'bloque', message: `Pas programmé : ${jourLisible(jour)} a déjà un test ou un reel aux heures des essais. Choisis un autre jour.` };
+  }
+  const legendes = choix.legendes && typeof choix.legendes === 'object' ? choix.legendes : {};
+  const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'studio-essais-'));
+  (opts.temporaires || []).push(d);
+  const versions = [];
+  const vues = new Set();
+  for (const [i, v] of t.versions.entries()) {
+    const leg = typeof legendes[v.id] === 'string' ? legendes[v.id].trim() : String(v.legende || '').trim();
+    const x = erreurLegendeEssai(leg);
+    if (x) return { statut: 'bloque', message: `Pas programmé : ${v.id.toUpperCase()}, ${x}.` };
+    const cle = leg.toLowerCase().split(/\s+/).join(' ');
+    if (vues.has(cle)) return { statut: 'bloque', message: 'Pas programmé : chaque essai a besoin de sa propre légende.' };
+    vues.add(cle);
+    const f = path.join(d, `legende-${v.id}.txt`);
+    fs.writeFileSync(f, leg + '\n');
+    versions.push({ id: v.id, accroche: v.accroche, famille: v.famille, texte: v.accroche_texte, quand: `${jour} ${t.horaires[i]}`,
+      video: v.video, legende_fichier: f, legende: leg });
+  }
+  // Les légendes retouchées s'enregistrent dans le brief (brief.py ecrire, versions_legendes), en vrai seulement.
+  const retouchees = Object.fromEntries(versions.filter((v, i) => v.legende !== String(t.versions[i].legende || '').trim()).map((v) => [v.id, v.legende]));
+  if (Object.keys(retouchees).length && !simulation) {
+    const f = path.join(d, 'entree.json');
+    fs.writeFileSync(f, JSON.stringify({ versions_legendes: retouchees }));
+    const { sortie } = await executer(['ecrire', el.slug, '--depuis', f, '--empreinte', el.script_empreinte || 'aucun', '--pousser'],
+      { ecriture: false, dans: 'depot', script: 'brief.py', timeoutMs: 2 * 60 * 1000 });
+    if (!/^OK /m.test(sortie)) return { statut: 'bloque', message: `Pas programmé : je n'ai pas pu enregistrer tes légendes, rien n'est parti. Préviens ${contact()} si ça recommence.` };
+  }
+  const plan = path.join(d, 'plan.json');
+  fs.writeFileSync(plan, JSON.stringify({ jour, essai: 'MANUAL', versions: versions.map(({ legende, ...v }) => v) }, null, 2));
+  const n = versions.length;
+  const quand = `${jourLisible(jour)} à ${heuresLisibles(t.horaires)}`;
+  const verdict = `${jourLisible(jourPlus(jour, 1))} vers ${heureLisible(t.verdict)}`;
+  const base = { test: { jour, versions: versions.map((v) => ({ id: v.id, quand: v.quand })) }, plateformes_choisies: ['instagram'] };
+  if (simulation) {
+    const { sortie } = await executer(['essais', el.slug, '--plan', plan], { ecriture: false });
+    if (/^SIMULATION_OK essais=\d+/m.test(sortie)) {
+      return { ...base, statut: 'simulation', essais_envoi: essaisSimules(sortie),
+        message: `Simulation, rien n'est parti : en vrai, les ${n} essais partiraient ${quand}, montrés seulement aux gens qui ne te suivent pas, sans mot en commentaire. Verdict ${verdict}.` };
+    }
+    return { statut: 'erreur', message: messageBloque(sortie), detail: derniere(sortie) };
+  }
+  const { code, sortie } = await executer(['essais', el.slug, '--plan', plan, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 30 * 60 * 1000 });
+  if (code === 0 && /^OK essais=\d+/m.test(sortie)) {
+    return { ...base, statut: 'programmé',
+      message: `Tes ${n} essais sont programmés ${quand}. Ils ne sont montrés qu'aux gens qui ne te suivent pas. Verdict ${verdict} : je te dis alors laquelle garde le mieux les gens. Tu peux fermer ton Mac.` };
+  }
+  if (code === 7 || /BLOQUE ESSAI_REFUSE/m.test(sortie)) {
+    return { statut: 'bloque', reel_normal: true, detail: derniere(sortie),
+      message: "Instagram refuse les reels d'essai sur ton compte pour l'instant : rien d'autre n'est parti. Tu peux programmer ce reel en reel normal (choix « Reel normal »)." };
+  }
+  const p = /^BLOQUE PARTIEL programmes=(\d+) erreurs=(\d+)/m.exec(sortie);
+  if (p) {
+    const ok = Number(p[1]);
+    return ok >= t.min_versions
+      ? { ...base, statut: 'partiel', detail: derniere(sortie),
+        message: `${ok} essais sur ${n} sont programmés : le test continue avec eux. Les autres n'ont pas été acceptés.` }
+      : { ...base, statut: 'partiel', annuler: { slug: el.slug }, detail: derniere(sortie),
+        message: `Seulement ${ok} essai${ok > 1 ? 's' : ''} sur ${n} ${ok > 1 ? 'sont partis' : 'est parti'} : pas assez pour un test. Clique « Annuler le test », puis programme ce reel en reel normal.` };
+  }
+  return { statut: 'erreur', stop: true, message: messageBloque(sortie), detail: derniere(sortie) };
+}
+
+function derniere(sortie) { return String(sortie || '').trim().split('\n').slice(-2).join(' / ').slice(0, 300); }
+
+const PHRASES = {
+  JOUR_PRIS: "Ce jour-là a déjà son test : choisis un autre jour.",
+  DEJA_PROGRAMME: 'Ce reel est déjà programmé en reel normal : plus de test pour lui.',
+  DEJA_EN_TEST: 'Un test est déjà prévu pour ce reel : annule-le d\'abord.',
+  MOT_DANS_ESSAI: "Un essai ne montre ni mot en commentaire ni lien : retire-les de sa légende.",
+  LEGENDES_PAREILLES: 'Chaque essai a besoin de sa propre légende.',
+  QUAND_PASSE: "Le premier essai de ce jour-là est déjà passé : choisis un autre jour.",
+  VIDEO: "Une vidéo d'essai est introuvable : refabrique les essais.",
+};
+function messageBloque(sortie) {
+  const b = /^BLOQUE (\S+)/m.exec(sortie || '');
+  if (b && PHRASES[b[1]]) return `Pas programmé : ${PHRASES[b[1]]}`;
+  return `Il y a eu un souci avec le test : rien n'est parti. Préviens ${contact()} avec le message ci-dessous.`;
+}
+
+// Vues des vidéos d'essai (2.8) : une vidéo finale est « ouverte » dès que sa lecture a démarré, pour l'empreinte
+// fabriquée en cours. Seul écrivain : le serveur (route POST /api/cartes/:slug/essais/vue).
+export function noterVue(config, slug, version, maintenant = new Date()) {
+  if (!/^[vn][1-5]$/.test(String(version || ''))) return false;
+  const m = maitreDe(config, slug);
+  const v = m ? lireJson(path.join(m.dossier, 'versions', 'versions.json'))?.versions?.[version] : null;
+  if (!v?.fabrication?.empreinte) return false;
+  const f = path.join(m.dossier, 'versions', 'vues-videos.json');
+  const d = lireJson(f, null) || { version: 1, videos: {} };
+  d.videos ||= {};
+  if (d.videos[version]?.empreinte === v.fabrication.empreinte) return true;
+  d.videos[version] = { le: maintenant.toISOString(), empreinte: v.fabrication.empreinte };
+  ecrireJson(f, d);
+  return true;
+}
+
+export function empreinteCourte(x) { return crypto.createHash('sha256').update(String(x)).digest('hex').slice(0, 12); }

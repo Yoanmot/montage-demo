@@ -9,6 +9,8 @@ Il charge le VRAI outils/zernio.py du head of content (FAUX_ZERNIO_REEL) pour qu
     donne lui-même (TikTok : FAUX_ZERNIO_TIKTOK ; sons d'Instagram : FAUX_ZERNIO_SONS) ;
   - il refuse --pousser sur publier (aucun git pendant les tests) : code 97 ; sur verifier, il
     l'enlève (la copie de test n'a rien à aligner) après l'avoir noté.
+Le vrai script porte le test d'accroches (mot TEST_ACCROCHES, 19/12/2026) : `essais` en simulation, `essais-releve` et
+`essais-verdict` (lectures données par FAUX_ZERNIO_ANALYTICS, --pousser enlevé), `essais-annuler` sans --envoyer.
 """
 import importlib.util
 import json
@@ -23,7 +25,10 @@ if "--envoyer" in sys.argv:
     print("FAUX_ZERNIO_ENVOYER_INTERDIT")
     sys.exit(99)
 if "--pousser" in sys.argv:
-    if sys.argv[1:2] != ["verifier"]:
+    # Test d'accroches : le job relit et pose le verdict avec --pousser ; ici, aucun git, le fichier reste local.
+    if sys.argv[1:2] in (["essais-releve"], ["essais-verdict"]):
+        sys.argv.remove("--pousser")
+    elif sys.argv[1:2] != ["verifier"]:
         print("FAUX_ZERNIO_POUSSER_INTERDIT")
         sys.exit(97)
     # verifier --pousser aligne la copie des scripts sur le dépôt en ligne : pas de git ici, la copie
@@ -94,6 +99,31 @@ if os.environ.get("FAUX_ZERNIO_YOUTUBE"):
         return _avant_yt(methode, chemin, params, corps, entetes)
 
     z.appel = lecture_youtube
+# Test d'accroches (19/12/2026) : FAUX_ZERNIO_ANALYTICS (fichier JSON { postId : réponse de GET /v1/analytics?postId= },
+# fixtures analytics-essais*.json) donne les LECTURES des essais : leurs chiffres, et leur post (GET /v1/posts/{id}) rendu
+# publié à la date de la réponse. Un id absent : le post reste programmé, sans chiffres. Rien d'autre n'est permis.
+if os.environ.get("FAUX_ZERNIO_ANALYTICS"):
+    with open(os.environ["FAUX_ZERNIO_ANALYTICS"], encoding="utf-8") as f:
+        _an = json.load(f)
+    _avant_an = z.appel
+
+    def lecture_essais(methode, chemin, params=None, corps=None, entetes=None):
+        if methode == "GET" and chemin == "/v1/analytics" and (params or {}).get("postId"):
+            x = _an.get(params["postId"])
+            if not x:
+                raise z.ErreurApi(404, {"error": "absent"}, chemin)
+            return x
+        if methode == "GET" and chemin.startswith("/v1/posts/"):
+            pid = chemin.rsplit("/", 1)[-1]
+            x = _an.get(pid)
+            if not x:
+                return {"post": {"_id": pid, "status": "scheduled", "platforms": [{"platform": "instagram", "status": "pending"}]}}
+            return {"post": {"_id": pid, "status": "published", "publishedAt": x.get("publishedAt"),
+                             "platforms": [{"platform": "instagram", "status": "published", "publishedAt": x.get("publishedAt"),
+                                            "platformPostUrl": x.get("platformPostUrl"), "platformPostId": "1790" + pid[-6:]}]}}
+        return _avant_an(methode, chemin, params, corps, entetes)
+
+    z.appel = lecture_essais
 z.envoyer_fichier = interdit
 z.urllib.request.urlopen = interdit
 z.git = interdit

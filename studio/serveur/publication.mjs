@@ -136,6 +136,27 @@ export class Publication {
     }
   }
 
+  // « Annuler le test » (test d'accroches, 19/12) : les essais pas encore partis sont retirés chez Zernio, au clic seulement.
+  // En simulation : la requête est montrée, rien n'est retiré.
+  async annulerTest(slug, maintenant = new Date()) {
+    await this.pousser();
+    try {
+      const simulation = pub.enSimulation(configBrute(this.config));
+      const args = ["essais-annuler", slug, "--maintenant", maintenant.toISOString(), ...(simulation ? [] : ["--envoyer", "--pousser"])];
+      const { code, sortie } = await this.file.suivre("publication", {}, () => pub.lancerZernio(configBrute(this.config), args, { ecriture: !simulation }));
+      await this.tirer();
+      const m = /^(?:SIMULATION_OK|OK) annules=(\d+) deja_partis=(\d+)/m.exec(sortie || "");
+      this.journal("essais_annuler", { slug, simulation, code });
+      if (code !== 0 || !m) return { ok: false, message: "Je n'ai pas pu annuler le test : rien n'a changé. Réessaie dans un moment." };
+      const n = Number(m[1]);
+      return { ok: true, simulation, annules: n, deja_partis: Number(m[2]),
+        message: simulation ? `Simulation : en vrai, ${n} essai${n > 1 ? "s" : ""} pas encore parti${n > 1 ? "s" : ""} serai${n > 1 ? "en" : ""}t retiré${n > 1 ? "s" : ""}.`
+          : `Test annulé : ${n} essai${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""}. Ceux déjà partis restent en ligne.` };
+    } catch (e) {
+      throw traduireErreur(e);
+    }
+  }
+
   // « Brancher le mot » : la règle du mot sur un post déjà parti dont le clic n'a pas pu la poser.
   async poserMot(slug, ressource) {
     await this.pousser();

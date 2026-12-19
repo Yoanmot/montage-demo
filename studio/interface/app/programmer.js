@@ -37,6 +37,7 @@ import { apercuPost } from "./carrousel-vue.js";
 import { pastillesBientot } from "./bientot.js";
 import { MODES_JOURS, appliquerLot, heureHabituelle, resumeLot, quandCourt } from "./calendrier.js";
 import { idDuLien, VOLUMES_DEFAUT, volume, duree, phraseDuree, brancherMelange } from "./son-instagram.js";
+import { blocTestRecap, envoiEssais, jourLisible as jourTest } from "./essais.js";
 
 const VERDICTS = {
   OK: { cls: "ok", texte: "Prêt à partir" },
@@ -51,6 +52,8 @@ const retouchesDe = new WeakMap();
 const quandsDe = new WeakMap();
 // Le son choisi pour chaque reel (conteneur -> Map slug -> { id, titre, artiste, compte, duree_ms, son_volume, voix_volume }).
 const sonsDe = new WeakMap();
+// Le test d'accroches de chaque reel à versions (conteneur -> Map slug -> { choix, jour, legendes }), gardé aux revérifications.
+const testsDe = new WeakMap();
 
 // opts.quands : Map slug -> quand proposé au départ ; opts.fermer : refermer la préparation sans rien envoyer.
 // opts.panneau (page « Poster » en calendrier, 04/12/2026) : le même récapitulatif, rangé pour le panneau de droite :
@@ -135,6 +138,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
   const choixEssai = new Map(); // slug -> "MANUAL" | "SS_PERFORMANCE" | null, s'il a changé
   const retires = new Set();
   if (!sonsDe.has(conteneur)) sonsDe.set(conteneur, new Map());
+  if (!testsDe.has(conteneur)) testsDe.set(conteneur, new Map());
   if (!retouchesDe.has(conteneur)) retouchesDe.set(conteneur, new Map());
   const retouches = retouchesDe.get(conteneur); // slug -> { legende?, legende_tiktok?, message?, bouton?, ressource? }
   const erreurs = new Map(); // "slug:champ" -> phrase
@@ -149,7 +153,11 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
     // Les plateformes « bientôt » du client (05/12/2026, Romain : LinkedIn) : montrées grisées, jamais choisies ni envoyées.
     config: studio.config || {},
     panneau, setQuand: new Map(), setPlat: new Map(), majTete: new Map(), lotQuands: new Map(), choixRessource, sons: sonsDe.get(conteneur),
-    visibilites: visibilitesDe.get(conteneur) };
+    visibilites: visibilitesDe.get(conteneur),
+    // Test d'accroches (19/12/2026) : le choix « Tester les N accroches » / « Reel normal » de chaque reel à versions.
+    testsEtat: testsDe.get(conteneur), tests: new Map(), majTest: new Map() };
+  // Un reel en mode test part en essais le jour choisi : ni « tout de suite », ni son quand habituel.
+  const enTest = (e) => ctx.tests.get(e.slug)?.mode() === "test";
   if (panneau) {
     // La page peut poser un quand de l'extérieur (un « nouveau » glissé sur un autre jour de la grille).
     panneau.poser = (slug, q) => ctx.setQuand.get(slug)?.(q);
@@ -175,8 +183,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       const p = CHAMP_PLATEFORME[k.slice(e.slug.length + 1)];
       return !p || plats(e).includes(p);
     }));
-    const tout = restants.length > 0 && restants.every((e) => quands.get(e.slug) === "maintenant");
-    const aucun = restants.every((e) => quands.get(e.slug) !== "maintenant");
+    const tout = restants.length > 0 && restants.every((e) => !enTest(e) && quands.get(e.slug) === "maintenant");
+    const aucun = restants.every((e) => enTest(e) || quands.get(e.slug) !== "maintenant");
     maj.hidden = !change;
     confirmer.hidden = change;
     confirmer.disabled = bloque || faux || !restants.length || sansChoix.length > 0;
@@ -197,7 +205,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       : `${pluriel(n, "publication", "publications")}. Rien ne part tant que tu n'as pas cliqué.`;
     // Le récapitulatif dit clairement où chaque contenu part.
     ouListe.replaceChildren(...restants.map((e) => el("li", {}, el("strong", {}, e.titre), " : ",
-      plats(e).length ? el("span", {}, `${ou(plats(e))}, ${quands.get(e.slug) === "maintenant" ? "tout de suite" : quandLisible(quands.get(e.slug))}${sonSur(e) ? `, avec le son « ${sonSur(e).titre} » sur Instagram` : ""}`)
+      enTest(e) ? el("span", {}, `Instagram, ${e.test.versions.length} reels d'essai ${jourTest(ctx.testsEtat.get(e.slug)?.jour || e.test.jour)}`)
+      : plats(e).length ? el("span", {}, `${ou(plats(e))}, ${quands.get(e.slug) === "maintenant" ? "tout de suite" : quandLisible(quands.get(e.slug))}${sonSur(e) ? `, avec le son « ${sonSur(e).titre} » sur Instagram` : ""}`)
         : el("span", { class: "rp-ou-vide" }, "pas encore choisi"))));
     ouListe.hidden = !restants.length;
     accord.hidden = !restants.some((e) => plats(e).includes("tiktok"));
@@ -211,7 +220,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       const essai = choixEssai.has(e.slug) ? choixEssai.get(e.slug) : e.reel_essai?.choix || null;
       // « Aucune ressource » part en texte vide : sans rien, le serveur reprendrait la ressource reliée au contenu.
       if (e.type === "youtube") return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, visibilite: ctx.visibilites.get(e.slug) || e.plateformes?.youtube?.visibilite || "public" };
-      return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, ...(Array.isArray(recap.ressources) ? { ressource: r || "" } : r ? { ressource: r } : {}), ...(essai ? { essai } : {}) };
+      const test = e.test && ctx.testsEtat.get(e.slug) ? { test: { choix: ctx.testsEtat.get(e.slug).choix, jour: ctx.testsEtat.get(e.slug).jour } } : {};
+      return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, ...(Array.isArray(recap.ressources) ? { ressource: r || "" } : r ? { ressource: r } : {}), ...(essai ? { essai } : {}), ...test };
     });
     if (!elements.length) { conteneur.replaceChildren(); fermer?.(); return; }
     recapDans(studio, conteneur, () => (chercher.length ? chercher(elements) : studio.api.recap(elements)), { apres, fermer, panneau });
@@ -257,8 +267,12 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
         const x = sonSur(e);
         if (x) sons[e.slug] = { id: x.id, son_volume: x.son_volume, voix_volume: x.voix_volume, titre: x.titre };
       }
+      // Le test d'accroches choisi pour chaque reel à versions (« test » : ses essais partent, rien d'autre).
+      const tests = {};
+      for (const e of restants) if (ctx.tests.has(e.slug)) tests[e.slug] = ctx.tests.get(e.slug).valeur();
       ctx.arreterApercus?.();
-      const r = await studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok, sons, youtube);
+      const r = await studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok, sons, youtube, tests);
+      testsDe.delete(conteneur);
       retouchesDe.delete(conteneur); quandsDe.delete(conteneur); choixDe.delete(conteneur); sonsDe.delete(conteneur); visibilitesDe.delete(conteneur);
       resultats(studio, conteneur, r.resultats || [], els.map((e) => ({ ...e, quand: choisis[e.slug] || e.quand })), fermer);
       apres?.();
@@ -337,10 +351,16 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
     : VERDICTS[tk.verdict] || VERDICTS.ATTENTION);
   // Le verdict du contenu : le pire des endroits cochés ; rien de coché, rien à dire encore.
   const rang = { ok: 0, attention: 1, bloque: 2 };
-  const verdictTout = () => {
+  const verdictToutNormal = () => {
     const vs = [c.instagram ? verdictIg() : null, c.tiktok ? verdictTk() : null].filter(Boolean);
     return vs.length ? vs.sort((a, b) => rang[b.cls] - rang[a.cls])[0] : null;
   };
+  // Test d'accroches : en mode test, seuls les essais comptent (Instagram seul, aucun mot, aucune ressource).
+  const test = e.test && (e.test.possible || e.test.raison) ? blocTestRecap(e, ctx, () => { majModeTest(); ctx.majTete.get(e.slug)?.(); ctx.maj(); }) : null;
+  if (test) ctx.tests.set(e.slug, test);
+  const modeTest = () => test?.mode() === "test";
+  const verdictTest = () => ([...ctx.erreurs.keys()].some((k) => k.startsWith(`${e.slug}:essai-`)) ? VERDICTS.BLOQUE : VERDICTS.OK);
+  const verdictTout = () => (modeTest() ? verdictTest() : verdictToutNormal());
   ctx.verdicts.set(e.slug, () => verdictTout()?.cls || null);
   const blocIg = el("div", { class: "rp-bloc rp-bloc-instagram" });
   const blocTk = el("div", { class: "rp-bloc rp-bloc-tiktok" });
@@ -413,19 +433,31 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
     x.checked = v; x.dispatchEvent(new Event("change"));
   });
   post?.tiktok(Boolean(c.tiktok));
+  // Le mode test : Instagram coché (les essais n'y partent que là), TikTok décoché, le reste du post replié.
+  function majModeTest() {
+    if (!test) return;
+    const t = modeTest();
+    n.classList.toggle("rp-mode-test", t);
+    if (t) { c.instagram = true; c.tiktok = false; caseIg.checked = true; caseTk.checked = false; }
+    majMot(); majRessource();
+  }
+  ctx.majTest.set(e.slug, () => { if (ctx.pret) majModeTest(); });
   majMot(e.legende);
   majRessource();
-  if (ctx.panneau) return lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, ressource, c, ctx, ressources });
+  majModeTest();
+  const blocTest = test ? test.noeud : null;
+  if (ctx.panneau) return lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, ressource, c, ctx, ressources, blocTest });
   n.append(
     media ? el("div", { class: "recap-media" }, media) : null,
     el("div", { class: "recap-infos" },
       el("div", { class: "recap-ligne-tete" },
         el("h4", {}, e.titre),
         verdict),
-      el("dl", { class: "recap-champs" }, el("dt", {}, "Où il part"), el("dd", {}, plateformes)),
+      blocTest,
+      el("dl", { class: "recap-champs rp-sans-test" }, el("dt", {}, "Où il part"), el("dd", {}, plateformes)),
       blocIg, blocTk,
-      ressource.length ? el("dl", { class: "recap-champs" }, ...ressource) : null,
-      el("dl", { class: "recap-champs" },
+      ressource.length ? el("dl", { class: "recap-champs rp-sans-test" }, ...ressource) : null,
+      el("dl", { class: "recap-champs rp-sans-test" },
         // Après la préparation : quand ce post part.
         el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
       el("div", { class: "recap-ligne-pied" }, retirer)));
@@ -532,7 +564,7 @@ function champsYoutube(e, yt, ctx) {
 // Un contenu dans le panneau (page « Poster » en calendrier) : une en-tête qui dit quand, où et quel mot, puis, déplié,
 // ses réglages à lui seul (date et heure, où il part, légende, reel d'essai, TikTok, ressource et message). Le retrait
 // passe par sa pastille en haut du panneau.
-function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, ressource, c, ctx, ressources }) {
+function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, ressource, c, ctx, ressources, blocTest = null }) {
   const id = `pc-corps-${e.slug}`;
   const ouvert = ctx.ouverts.has(e.slug);
   const resume = el("p", { class: "pc-item-resume" });
@@ -545,10 +577,11 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
     el("div", { class: "pc-item-grille" },
       media ? el("div", { class: "recap-media" }, media) : null,
       el("div", { class: "recap-infos" },
-        el("dl", { class: "recap-champs" }, el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
-        el("dl", { class: "recap-champs" }, el("dt", {}, "Où il part"), el("dd", {}, plateformes)),
+        blocTest,
+        el("dl", { class: "recap-champs rp-sans-test" }, el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
+        el("dl", { class: "recap-champs rp-sans-test" }, el("dt", {}, "Où il part"), el("dd", {}, plateformes)),
         blocIg, blocTk,
-        ressource.length ? el("dl", { class: "recap-champs" }, ...ressource) : null)));
+        ressource.length ? el("dl", { class: "recap-champs rp-sans-test" }, ...ressource) : null)));
   tete.addEventListener("click", () => {
     const o = corps.hidden;
     corps.hidden = !o; tete.setAttribute("aria-expanded", String(o)); n.classList.toggle("ouvert", o);
@@ -563,6 +596,11 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
     const motRetouche = t && t.ressource === rs && typeof t.mot === "string" && t.mot.trim() ? t.mot.trim().toUpperCase() : null;
     const mot = rs ? motRetouche || (rs === e.ressource && e.message_dm?.mot) || (Array.isArray(ressources) ? ressources.find((r) => r.slug === rs)?.mot : null) || e.mot || null : null;
     const change = ctx.lotQuands.has(e.slug) && ctx.lotQuands.get(e.slug) !== q;
+    if (ctx.tests.get(e.slug)?.mode() === "test") {
+      const j = ctx.testsEtat.get(e.slug)?.jour || e.test.jour;
+      resume.replaceChildren(el("span", { class: "pc-mono" }, "test"), el("span", {}, `${e.test.versions.length} essais ${jourTest(j)}`), el("span", {}, "Instagram seul"));
+      return;
+    }
     resume.replaceChildren(...[
       el("span", { class: "pc-mono" }, quandCourt(q)),
       el("span", {}, p.length ? ou(p) : "où il part : pas encore choisi"),
@@ -693,7 +731,8 @@ function champQuand(e, ctx) {
     if (ctx.panneau) {
       const a = !toutDeSuite.checked && ctx.panneau.avertir ? ctx.panneau.avertir(date.value) : null;
       avertir.textContent = a || ""; avertir.hidden = !a;
-      ctx.panneau.auQuand?.(e.slug, q);
+      // En mode test, la grille montre le jour du test (essais.js), pas ce quand.
+      if (ctx.tests?.get(e.slug)?.mode() !== "test") ctx.panneau.auQuand?.(e.slug, q);
       ctx.majTete.get(e.slug)?.();
     }
     ctx.maj();
@@ -1318,9 +1357,11 @@ function resultats(studio, conteneur, res, els, fermer) {
           // Pas de liste ici : les « li » des résultats ont leur propre cadre (.recap-resultats li).
           el("dd", {}, el("div", { class: "recap-reponses" }, ...v.reponses.map((x) => el("p", {}, x))))] : [])) : null;
       const partiel = r.statut === "partiel" || r.statut === "miniature_non_posee";
+      // Test d'accroches parti à moitié (moins d'essais que le minimum) : l'annuler, au clic.
+      const annulerTest = r.annuler ? boutonUneFois("Annuler le test", "J'annule le test", () => studio.api.essaisAnnuler(r.annuler.slug)) : null;
       return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
         el("div", {}, el("strong", {}, titre(r.slug)), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),
-          envoi, liensPlateformes(r.plateformes), reessayer, miniature, brancher));
+          envoi, envoiEssais(r), liensPlateformes(r.plateformes), reessayer, miniature, brancher, annulerTest));
     })),
     toutDeSuite ? null : el("p", { class: "recap-note" }, "Tu peux fermer ton Mac : tout part à l'heure prévue."),
     fermer ? el("div", { class: "recap-boutons" }, (() => { const b = el("button", { class: "bouton", type: "button" }, "Revenir aux contenus prêts"); b.addEventListener("click", () => fermer()); return b; })()) : null));

@@ -330,3 +330,75 @@
   .pc-ev .pc-f, .pc-ev-ligne, .pc-creneau { display: none; }
   .pc-case-num span { display: none; }
 }
+
+/* ---------- Test d'accroches (studio de Yoan, 19/12/2026, lot D) : classes « ta- » ---------- */
+.pc-ev-test { border-style: dashed; border-width: 1.5px; }
+.pc-ev-gagnante { grid-column: 1 / -1; font-size: 11px; font-weight: 650; color: var(--encre-2); }
+.ta-bande { margin: 18px 0 6px; display: grid; gap: 12px; }
+.ta-bande-titre { margin: 0; font-size: 15px; font-family: var(--titres); font-weight: var(--titres-graisse); text-transform: var(--titres-casse); font-style: var(--titres-style); color: var(--encre); }
+.ta-zone { margin-bottom: 18px; }
+.ta-carte, .ta-zone { border: 1px solid var(--trait-fort); border-radius: var(--rayon); background: var(--fond-2); padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.ta-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ta-tete > div:first-child { min-width: 0; flex: 1 1 260px; }
+.ta-tete-boutons { display: flex; gap: 8px; flex-wrap: wrap; }
+.ta-titre { margin: 0; font-size: 16px; line-height: 1.3; color: var(--encre); }
+.ta-titre span { font-weight: 650; }
+.ta-sous { margin: 4px 0 0; color: var(--encre-2); font-size: 13.5px; line-height: 1.45; }
+.ta-etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; counter-reset: ta; }
+.ta-etapes li { counter-increment: ta; font-size: 12px; font-weight: 650; color: var(--encre-3); padding: 7px 4px 0; border-top: 3px solid var(--trait); line-height: 1.25; }
+.ta-etapes li.ta-fait { color: var(--encre-2); border-top-color: var(--encre-3); }
+.ta-etapes li.ta-ici { color: var(--encre); border-top-color: var(--encre); }
+.ta-rangees { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ta-rangee { display: grid; grid-template-columns: 28px minmax(0, 1.4fr) minmax(60px, 1fr) auto; align-items: center; gap: 10px; font-size: 13px; color: var(--encre-2); min-width: 0; }
+.ta-v { font-family: var(--chiffres); font-weight: 700; color: var(--encre); }
+.ta-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ta-marque { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 2px; background: var(--encre); color: var(--inverse); font-size: 10.5px; line-height: 16px; }
+.ta-barre { height: 8px; border-radius: 4px; background: var(--voile); overflow: hidden; }
+.ta-barre i { display: block; height: 100%; background: var(--encre-3); border-radius: 4px; }
+.ta-gagne { color: var(--encre); font-weight: 650; }
+.ta-gagne .ta-barre i { background: var(--encre); }
+.ta-chiffre { font-size: 12.5px; white-space: nowrap; text-align: right; }
+.ta-phrase { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--encre); font-weight: 600; }
+.ta-faible { font-weight: 500; }
+.ta-note, .ta-raison { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.ta-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ta-repliee > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--encre-2); }
+.ta-repliee:not([open]) { padding-top: 10px; padding-bottom: 10px; }
+.ta-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; max-width: 760px; }
+.ta-videos-une { grid-template-columns: minmax(0, 220px); }
+.ta-fig { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.ta-video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; border-radius: var(--rayon-petit); display: block; }
+.ta-fig figcaption { display: grid; gap: 3px; font-size: 12.5px; color: var(--encre-2); }
+.ta-fig-tete { display: flex; justify-content: space-between; gap: 6px; }
+.ta-fig-texte { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ta-vue { color: var(--encre-3); display: inline-flex; align-items: center; gap: 3px; }
+.ta-vue .ico { width: 13px; height: 13px; }
+.ta-vue-oui { color: var(--encre); font-weight: 650; }
+/* Le choix du récapitulatif */
+.ta-recap { border: 1px solid var(--trait-fort); border-radius: var(--rayon-petit); padding: 10px 12px 12px; margin: 0 0 10px; display: grid; gap: 8px; min-width: 0; }
+.ta-recap > legend { padding: 0 4px; }
+.ta-choix { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; line-height: 1.4; cursor: pointer; }
+.ta-choix input { margin-top: 3px; }
+.ta-choix-grise { color: var(--encre-3); cursor: default; }
+.ta-recap-detail { display: grid; gap: 8px; }
+.ta-recap-detail[hidden] { display: none; }
+.ta-recap-jour { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.ta-recap-resume { margin: 0; font-size: 13px; font-weight: 600; color: var(--encre); }
+.ta-recap-note { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.ta-recap-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ta-recap-v { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; align-items: start; }
+.ta-recap-video { width: 72px; height: 128px; object-fit: cover; background: #000; border-radius: var(--rayon-mini); }
+.ta-recap-infos { display: grid; gap: 5px; min-width: 0; }
+.ta-recap-tete { margin: 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.ta-recap-acc { color: var(--encre-2); min-width: 0; }
+.ta-legende { min-height: 60px; }
+.rp-mode-test .rp-sans-test, .rp-mode-test .rp-bloc-instagram, .rp-mode-test .rp-bloc-tiktok { display: none !important; }
+.ta-envoi dt { font-family: inherit; font-weight: 650; }
+.ta-q { color: var(--encre-2); }
+@media (max-width: 600px) {
+  .ta-carte, .ta-zone { padding: 12px; }
+  .ta-etapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ta-rangee { grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .ta-rangee .ta-barre { grid-column: 2 / -1; grid-row: 2; }
+  .ta-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
