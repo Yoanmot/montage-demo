@@ -353,3 +353,14 @@ a.logo-bascule { display: inline-grid; place-items: center; text-decoration: non
 /* Le choix d'un plan dans la Galerie (brief, photo d'une slide) : des vignettes, peu de texte */
 :root[data-interface="2"] .pl-choisir .gal-mini-aussi, :root[data-interface="2"] .pl-choisir .gal-mini-raison { display: none; }
 :root[data-interface="2"] .pl-choisir .gal-mini { border-radius: 14px; overflow: hidden; background: rgb(255 226 190 / .05); }
+/* La Galerie en ligne (réglage « stockage ») sous braise : le signe à côté de la durée, les lignes en verre. */
+.gv-droite { display: inline-flex; align-items: center; gap: 6px; } .gv-haut .nuage-signe { width: 20px; height: 20px; background: rgb(8 5 3 / .55); color: rgb(255 246 233 / .8); } .gv-haut .nuage-signe .ico { width: 12px; height: 12px; }
+:root[data-interface="2"] .nuage-ligne, :root[data-interface="2"] .nuage-menage-ligne { border-radius: 14px; background: var(--verre); box-shadow: var(--arete); }
+:root[data-interface="2"] .nuage-alerte { background: rgb(255 150 20 / .1); box-shadow: inset 0 0 0 1px rgb(255 163 26 / .25); }
+:root[data-interface="2"] .nuage-menage-confirmer { border: 0; border-radius: 18px; background: var(--verre); box-shadow: var(--arete); }
+:root[data-interface="2"] .nuage-migration progress::-webkit-progress-value { background: var(--feu); }
+:root[data-interface="2"] .param-chiffres { border: 0; border-radius: 18px; background: var(--verre); box-shadow: var(--arete); }
+:root[data-interface="2"] .vue-gv .gal-reception { display: flex; margin: 0 0 14px; padding: 0; }
+/* Les boutons « Oui, effacer / supprimer » sous braise : le fond translucide des boutons laissait leur texte sombre sur du sombre. */
+:root[data-interface="2"] .bouton-danger:not(:disabled) { background: var(--rouge); color: #1F0A06; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
+:root[data-interface="2"] .bouton-danger:hover:not(:disabled) { background: var(--rouge); filter: brightness(1.06); }

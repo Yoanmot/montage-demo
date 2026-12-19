@@ -59,6 +59,16 @@
   "plateformes_bientot": [],
   "veille_comptes": {"depot": "git@github.com:Yoanmot/head-of-content.git", "cle_ssh": "~/.ssh/studio_veille_yoan", "fichier": "veille/selection.json", "format": "selection"},
   "arrivees": "~/Library/Mobile Documents/com~apple~CloudDocs/Studio",
+  "stockage": {
+    "fournisseur": "r2",
+    "compte": "0b2d08eff8c536a7d62786b02e512cb2",
+    "bucket": "studio-yoan-galerie",
+    "envoi": "https://studio-envoi.studio-envoi-ddnmxk.workers.dev",
+    "cache_go": 40,
+    "ia_apres_jours": 30,
+    "corbeille_jours": 30,
+    "menage": { "jamais_utilise_mois": 6 }
+  },
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },
     { "id": "ecran", "nom": "Écran" },

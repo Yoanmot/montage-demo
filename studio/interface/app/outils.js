@@ -160,6 +160,9 @@ const P = {
   arreter: '<rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/>',
   synchro: '<path d="M15.5 8A6 6 0 0 0 4.7 6.3M4.5 12a6 6 0 0 0 10.8 1.7"/><path d="M15.5 3.5V8H11M4.5 16.5V12H9"/>',
   horsligne: '<path d="M3 3l14 14"/><path d="M6.2 6.6A5 5 0 0 0 5.5 16h8.8M9 5.1A5 5 0 0 1 15 9.2a3.4 3.4 0 0 1 1.6 5.4"/>',
+  // La Galerie en ligne (réglage « stockage ») : un fichier en ligne, un fichier sur le Mac.
+  nuage: '<path d="M6 15.5h8.2a3.3 3.3 0 0 0 .6-6.55A4.8 4.8 0 0 0 5.6 8.1 3.7 3.7 0 0 0 6 15.5z"/>',
+  ordi: '<rect x="4" y="4.5" width="12" height="8.5" rx="1.3"/><path d="M2.5 15.5h15"/>',
   calendrier: '<rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/>',
   film: '<rect x="4" y="3" width="12" height="14" rx="2"/><path d="M4 7h3M4 13h3M13 7h3M13 13h3"/>',
   slides: '<rect x="3" y="4.5" width="10" height="11" rx="1.5"/><path d="M15.5 6.5v7M17.5 8v4"/>',

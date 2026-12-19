@@ -109,6 +109,8 @@ export function lireConfig(fichier) {
     retardH: Number(CLIENT.rangement?.retard_h) > 0 ? Number(CLIENT.rangement.retard_h) : null,
     // La Corbeille du Mac (fin de montage, Galerie d'abord) : réglable pour un bac à sable.
     corbeille: deplier(c.corbeille || '~/.Trash'),
+    // Le client (Galerie en ligne, 19/12/2026 : son réglage « stockage », lu par stockageDe de lib/r2.mjs).
+    client: CLIENT,
     brut: c,
   };
 }

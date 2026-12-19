@@ -21,6 +21,7 @@ import {
 } from "../rangement/lib/galerie.mjs";
 import { titreProvisoire } from "../rangement/lib/analyse.mjs";
 import { outil } from "../rangement/lib/commun.mjs";
+import { stockageDe, champsStockage, blocStockage } from "./stockage.mjs";
 
 export { ID_GALERIE, dossierGalerie };
 export const galerieDe = (config) => new Galerie(dossierGalerie(config));
@@ -96,6 +97,8 @@ function resume(f, enFile, reservations = null, paires = null, config = null) {
     utilise: slugs.length, contenus: slugs,
     description: sansDescription ? "sans" : enFile.has(f.id) ? "en_cours" : f.description ? "faite" : f.description_erreur ? "erreur" : "a_faire",
     url: urlFichier(f), vignette_url: urlVignette(f), recherche: texteRecherche(f),
+    // Galerie en ligne (réglage « stockage », contrat 18.2 ter) : sur le Mac, confirmé en ligne, envoi. Absents sinon.
+    ...(config && stockageDe(config) ? champsStockage(dossierGalerie(config), f) : {}),
   };
 }
 
@@ -107,7 +110,7 @@ function lesPaires(fichiers) {
   return r;
 }
 
-export function vueGalerie(config, { actions = [], pour = null, cartes = [], reception = [] } = {}) {
+export function vueGalerie(config, { actions = [], pour = null, cartes = [], reception = [], stockage = null } = {}) {
   const g = galerieDe(config);
   const enFile = descriptions(actions);
   const gda = galerieDAbord(config);
@@ -146,7 +149,7 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
     }
     extra.tournages = [...t.values()].sort((a, b) => b.dernier.localeCompare(a.dernier));
     extra.types = Object.fromEntries(typesGalerie(config).map((x) => [x.id, fichiers.filter((f) => (f.type_vu || f.type) === x.id).length]));
-    extra.reception = reception.map((x) => ({ type: x.type, taille: x.taille, ...(x.icloud ? { icloud: true } : {}) }));
+    extra.reception = reception.map((x) => ({ type: x.type, taille: x.taille, ...(x.icloud ? { icloud: true } : {}), ...(x.cloud ? { cloud: true } : {}) }));
     extra.en_analyse = fichiers.filter((f) => f.analyse && f.analyse !== "faite" && f.analyse !== "erreur").length;
   }
   return {
@@ -162,6 +165,8 @@ export function vueGalerie(config, { actions = [], pour = null, cartes = [], rec
     pas_utilises: fichiers.filter((f) => !f.utilise).length,
     taille_totale: fichiers.reduce((s, f) => s + (f.taille || 0), 0),
     en_description: fichiers.filter((f) => f.description === "en_cours").length,
+    // Galerie en ligne : place en ligne et sur le Mac, coût estimé du mois, migration, récupération, ménage proposé.
+    ...(stockageDe(config) ? { stockage: blocStockage(config, index, stockage || {}) } : {}),
   };
 }
 
@@ -364,9 +369,19 @@ function phraseRecente(message) {
 
 // ---------------------------------------------------------------- la description (file des actions)
 
+// Ce que regarde une session de description : l'original, sinon (Galerie en ligne) la version légère d'une vidéo ou la
+// vignette d'une photo (720 px), toujours sur le Mac. null : rien à regarder.
+export function sourceDescription(g, f) {
+  if (!f) return null;
+  if (existe(g.chemin(f))) return g.chemin(f);
+  if (!f.distant) return null;
+  if (f.type === "photo") { const v = (f.vignettes || [])[0]; return v && existe(path.join(g.racine, v)) ? path.join(g.racine, v) : null; }
+  return f.legere && existe(path.join(g.racine, f.legere)) ? path.join(g.racine, f.legere) : null;
+}
+
 // Les images d'un clip, prises à intervalles réguliers (3 à 8), avec leur instant ; une photo réduite.
 function imagesDe(g, f, travail) {
-  const chemin = g.chemin(f);
+  const chemin = sourceDescription(g, f);
   if (f.type === "photo") {
     const vers = path.join(travail, "photo.jpg");
     const r = spawnSync("/usr/bin/sips", ["-s", "format", "jpeg", "-Z", "1024", chemin, "--out", vers], { encoding: "utf8" });
@@ -392,7 +407,7 @@ function imagesDe(g, f, travail) {
 export function messageDescription(config, id) {
   const g = galerieDe(config);
   const f = g.fiche(id);
-  if (!f || !existe(g.chemin(f))) return null;
+  if (!f || !sourceDescription(g, f)) return null;
   fs.mkdirSync(path.join(config.home, "galerie-travail"), { recursive: true });
   const travail = fs.mkdtempSync(path.join(os.tmpdir(), "galerie-description-"));
   try {
@@ -462,7 +477,7 @@ export function aDecrire(config) {
   // fichier encore là (une fiche sans fichier ne se décrit jamais).
   const g = galerieDe(config);
   return g.index().fichiers.filter((f) => seDecrit(f, config) && !f.description && !f.description_erreur
-    && (!f.analyse || f.analyse.etat === "faite" || f.analyse.etat === "erreur") && existe(g.chemin(f))).map((f) => f.id);
+    && (!f.analyse || f.analyse.etat === "faite" || f.analyse.etat === "erreur") && sourceDescription(g, f)).map((f) => f.id);
 }
 
 // Une description en souci qui n'a plus lieu d'être (06/12/2026) : fiche ou fichier partis, fiche décrite depuis (par une
@@ -470,7 +485,7 @@ export function aDecrire(config) {
 export function descriptionSansObjet(config, id) {
   const g = galerieDe(config);
   const f = g.fiche(id);
-  if (!f || !existe(g.chemin(f))) return true;
+  if (!f || !sourceDescription(g, f)) return true;
   return Boolean(f.description) || !seDecrit(f, config);
 }
 

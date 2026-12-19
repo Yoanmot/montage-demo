@@ -5,6 +5,7 @@
 
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { titreTournage } from "./commun.js";
+import { enLigne, ENVOI_IPHONE, signe, lu, etiquette as etiquetteNuage, lignesEtat, ligneRapatriement, suiviDe, aRecuperer, horsLigne, HORS_LIGNE, connaitre } from "./nuage.js";
 
 const VIDEOS = [".mov", ".mp4", ".m4v", ".hevc"];
 const PHOTOS = [".jpg", ".jpeg", ".heic", ".heif", ".png", ".dng"];
@@ -321,6 +322,7 @@ export class ChoixGalerie {
     let d;
     try { d = await this.api.galerie(this.pour); } catch (e) { this.racine.replaceChildren(el("p", { class: "recap-erreur" }, e.message)); return; }
     this.donnees = { ...d, fichiers: d.fichiers.filter((f) => (this.types ? this.types.includes(f.type) : f.type !== "son")) };
+    if (enLigne(this.studio?.config)) connaitre(d.fichiers);
     const tg = d.tournages || [];
     if (this.filtre.tournage === null || (this.filtre.tournage !== "tous" && !tg.some((t) => t.cle === this.filtre.tournage))) {
       this.filtre.tournage = tg.some((t) => t.cle === this.prefere) ? this.prefere : tg[0]?.cle || "tous";
@@ -362,8 +364,10 @@ export class ChoixGalerie {
       const m = media(tete, { pastilles: false });
       if (u.paire && u.ecran.vignette_url) m.append(el("span", { class: "gal-paire-mini" }, el("img", { src: u.ecran.vignette_url, alt: "", loading: "lazy", draggable: "false" })));
       if (pris) m.append(el("span", { class: "gal-coche", html: icone("coche") }));
+      const nuage = enLigne(this.studio?.config);
+      if (nuage && signe(tete)) m.append(signe(tete));
       const b = el("button", { type: "button", class: "gal-mini-choix", "aria-pressed": String(pris), disabled: deja || null,
-        "aria-label": `${titreDe(tete)}, ${type.toLowerCase()}${deja ? " : déjà dans cette vidéo" : ""}` }, m,
+        "aria-label": `${titreDe(tete)}, ${type.toLowerCase()}${nuage ? lu(tete) : ""}${deja ? " : déjà dans cette vidéo" : ""}` }, m,
         el("span", { class: "gal-mini-titre" }, titreDe(tete)),
         moment(u.pris_le || u.ajoute_le) ? el("span", { class: "gal-mini-date" }, moment(u.pris_le || u.ajoute_le)) : null,
         el("span", { class: "gal-mini-raison" }, deja ? "déjà dans cette vidéo" : [type, tete.duree_s ? minutes(tete.duree_s) : null, regarde ? "je regarde" : null].filter(Boolean).join(" · ")),
@@ -387,6 +391,8 @@ export class ChoixGalerie {
       html: `${icone("coche")}<span>${this.libelle ? this.libelle(n) : n > 1 ? `Mettre les ${n} dans cette vidéo` : "Le mettre dans cette vidéo"}</span>` });
     ok.addEventListener("click", async () => {
       this.envoi = true; ok.disabled = true;
+      // Galerie en ligne : ce qui n'est pas sur le Mac se récupère d'abord (le serveur attend la fin pour répondre).
+      if (enLigne(this.studio?.config)) { this.horsLigne = null; this.rapat = aRecuperer(d.fichiers, [...this.choix]); if (this.rapat) this.dessiner(); }
       try {
         if (this.envoyer) await this.envoyer([...this.choix]);
         else {
@@ -394,24 +400,38 @@ export class ChoixGalerie {
           annoncer(n > 1 ? `C'est fait : ${n} fichiers dans cette vidéo.` : "C'est fait : ce fichier est dans cette vidéo.");
         }
         this.choix.clear();
-        this.envoi = false;
+        this.envoi = false; this.rapat = null;
         this.apres?.();
         return;
-      } catch (e) { annoncer(e.message, "erreur"); }
-      this.envoi = false;
+      } catch (e) {
+        // Hors ligne : rien de cassé, la vidéo se pose au retour de la connexion (le serveur la garde).
+        if (enLigne(this.studio?.config) && horsLigne(e)) { this.horsLigne = e.message || HORS_LIGNE; this.choix.clear(); annoncer(this.horsLigne); }
+        else annoncer(e.message, "erreur");
+      }
+      this.envoi = false; this.rapat = null;
       this.dessiner();
     });
     const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Fermer");
     non.addEventListener("click", () => this.fermer?.());
     const vide = !d.fichiers.length && this.types ? "Pas encore de plan ni de photo dans ta Galerie."
-      : !d.fichiers.length ? (dossierICloud(this.studio?.config) ? `Ta Galerie est vide : ${enregistreDans(this.studio.config)}, elles arrivent ici toutes seules.` : "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules.")
+      : !d.fichiers.length ? (enLigne(this.studio?.config) ? `Ta Galerie est vide. Sur ton iPhone, ${ENVOI_IPHONE.charAt(0).toLowerCase()}${ENVOI_IPHONE.slice(1)}. Tes vidéos arrivent ici toutes seules.`
+        : dossierICloud(this.studio?.config) ? `Ta Galerie est vide : ${enregistreDans(this.studio.config)}, elles arrivent ici toutes seules.` : "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules.")
       : !visibles.length ? (f.q ? "Rien ne correspond à ta recherche." : "Rien de ce genre dans ce tournage.") : null;
     this.racine.replaceChildren(
       el("div", { class: "gal-outils" }, el("label", { class: "gal-tri gal-tournage" }, "Tournage", tournage), el("label", { class: "gal-tri" }, "Trier", tri), seg),
       el("div", { class: "gal-outils" }, el("label", { class: "gal-recherche" }, el("span", { class: "visuel-cache" }, "Chercher"), el("span", { html: icone("chercher") }), champ)),
       vide ? el("p", { class: "vide-doux" }, vide) : grille,
       this.avant || "",
+      ...[this.etatNuage()].filter(Boolean),
       el("div", { class: "gal-mini-pied" }, el("span", {}, n ? `${pluriel(n, "fichier choisi", "fichiers choisis")}` : this.invite || `Coche ce qui va dans cette vidéo : ta face caméra${this.studio.config?.ecran_partage ? ", ton écran" : ""}, tes plans.`), non, ok));
+  }
+  // Galerie en ligne : pendant l'envoi du choix, les fichiers qu'on récupère ; ou la phrase « hors ligne ». Sinon rien.
+  etatNuage() {
+    if (!enLigne(this.studio?.config)) return null;
+    const r = this.envoi ? suiviDe(this.rapat) : null;
+    if (r?.ids?.length) return ligneRapatriement(r);
+    if (this.horsLigne) return el("p", { class: "nuage-ligne nuage-attente", role: "status" }, el("span", { html: icone("horsligne") }), el("span", {}, this.horsLigne));
+    return null;
   }
   // La vidéo d'une carte en grand, par-dessus le choix : sa barre de lecture pour avancer, « Caméra » ou « Écran » pour
   // un enregistrement double (même moment gardé), et la prendre ou la retirer sans fermer. Rien n'est chargé avant le
@@ -554,7 +574,8 @@ export class VueGalerie {
         el("div", { class: "gal-vide-idees", "aria-label": "Ce qui resservira le plus" },
           ...["Ton lieu de travail et ton matériel", "Tes repas et ta cuisine", "Tes trajets et tes sorties", "Tes carnets et tes programmes", "Les lieux où tu coaches"].map((t) => el("span", {}, t))),
         el("div", { class: "gal-boutons gal-centre" }, gros),
-        el("p", { class: "doux" }, this.gda ? (dossierICloud(this.studio.config) ? `Ou glisse-les ici, ou ${enregistreDans(this.studio.config)} : ils arrivent ici tout seuls.` : "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac : ils arrivent ici tout seuls.")
+        el("p", { class: "doux" }, this.gda && enLigne(this.studio.config) ? "Ou glisse-les ici, ou envoie-les de ton iPhone. Dans Photos : Partager, Envoyer au studio. Ils arrivent ici tout seuls."
+          : this.gda ? (dossierICloud(this.studio.config) ? `Ou glisse-les ici, ou ${enregistreDans(this.studio.config)} : ils arrivent ici tout seuls.` : "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac : ils arrivent ici tout seuls.")
           : "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac. Pas tes vidéos face caméra : elles vont dans leur reel."),
         this.sons ? el("p", { class: "doux" }, "Tes sons aussi (bruitages, musiques) : glisse-les ici, ils serviront au montage.") : null,
         this.ajout.racine);
@@ -562,7 +583,7 @@ export class VueGalerie {
       art.append(vide);
       return art;
     }
-    art.append(...this.outils(d), ...(this.gda ? [this.reception(d)].filter(Boolean) : []), this.zoneDepot(), this.ajout.racine, this.grille());
+    art.append(...this.outils(d), ...(enLigne(this.studio.config) ? lignesEtat(this, d) : []), ...(this.gda ? [this.reception(d)].filter(Boolean) : []), this.zoneDepot(), this.ajout.racine, this.grille());
     this.ajout.brancher(art);
     return art;
   }
@@ -610,7 +631,9 @@ export class VueGalerie {
 
   zoneDepot() {
     return el("div", { class: "gal-depot" }, el("span", { html: icone("telecharger") }),
-      this.gda && dossierICloud(this.studio.config)
+      this.gda && enLigne(this.studio.config)
+        ? el("p", {}, el("strong", {}, ENVOI_IPHONE), `. Ce que tu envoies de ton iPhone arrive ici tout seul, même si ton Mac est éteint, avec son tournage s'il y en a un ouvert. ${this.studio.config?.ecran_partage ? "Glisse ici les vidéos de ton enregistreur, et tes photos, tes vidéos et tes sons." : "Tu peux aussi glisser ici tes photos, tes vidéos et tes sons."}`)
+        : this.gda && dossierICloud(this.studio.config)
         ? el("p", {}, el("strong", {}, `Enregistre tes vidéos dans Fichiers, dossier ${dossierICloud(this.studio.config)} d'iCloud Drive`), `${this.studio.config?.ecran_partage ? ", et mets-y aussi les vidéos de ton enregistreur" : ""} : elles arrivent ici toutes seules, avec leur tournage s'il y en a un ouvert. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
         : this.gda
         ? el("p", {}, el("strong", {}, "Envoie par AirDrop sur ce Mac"), `${this.studio.config?.ecran_partage ? ", ou mets les vidéos de ton enregistreur dans tes Téléchargements" : " pendant un tournage"} : elles arrivent ici toutes seules. Tu peux aussi glisser ici tes photos, tes vidéos et tes sons.`)
@@ -647,7 +670,9 @@ export class VueGalerie {
     if (regarde || decrit) m.append(el("span", { class: "gal-attente" }, el("span", { class: "tag tag-cours" }, el("span", { class: "rond-cours", "aria-hidden": "true" }), regarde ? "je regarde" : "je le décris"),
       el("span", {}, arrivee(f))));
     const type = u.paire ? "Écran partagé" : regarde && f.type_raison === "provisoire" ? "Vidéo" : nomType(f);
-    const b = el("button", { class: "gal-ouvrir", type: "button", "aria-label": `${titreDe(f)}, ${type.toLowerCase()}` }, m,
+    const nuage = enLigne(this.studio.config);
+    if (nuage && signe(f)) m.append(signe(f));
+    const b = el("button", { class: "gal-ouvrir", type: "button", "aria-label": `${titreDe(f)}, ${type.toLowerCase()}${nuage ? lu(f) : ""}` }, m,
       el("span", { class: "gal-corps" }, el("span", { class: "gal-titre" }, titreDe(f)), el("span", { class: "gal-meta" }, `${type} · ${poids(u.taille)}`)));
     b.addEventListener("click", () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: f.id }));
     const ecouter = f.type === "son" ? this.boutonEcoute(f) : null;
@@ -684,6 +709,7 @@ export class VueGalerie {
     this._grille.replaceChildren(el("ul", { class: "gal-grille" }, ...l.map((f) => {
       const cours = f.description === "en_cours" || f.description === "a_faire";
       const m = media(f);
+      if (enLigne(this.studio.config) && signe(f)) m.append(signe(f));
       if (cours) m.append(el("span", { class: "gal-attente" }, el("span", { class: "tag tag-cours" }, el("span", { class: "rond-cours", "aria-hidden": "true" }), "je le décris"),
         el("span", {}, arrivee(f))));
       const b = el("button", { class: "gal-ouvrir", type: "button", "aria-label": `${titreDe(f)}, ${nomType(f).toLowerCase()}` }, m,
@@ -747,7 +773,8 @@ export class VueGalerie {
       el("span", { class: "tag" }, el("span", { class: "rond", "aria-hidden": "true" }), nomType(f)),
       f.duree_s ? el("span", { class: "tag" }, minutes(f.duree_s)) : null,
       el("span", { class: "tag" }, poids(f.taille)),
-      el("span", { class: "tag" }, `${photo ? "arrivée" : "arrivé"} le ${jourCourt(f.ajoute_le)}`));
+      el("span", { class: "tag" }, `${photo ? "arrivée" : "arrivé"} le ${jourCourt(f.ajoute_le)}`),
+      enLigne(this.studio.config) ? etiquetteNuage(f) : null);
     const sup = el("button", { class: "bouton bouton-discret bouton-petit", type: "button", html: `${icone("corbeille")}<span>Supprimer</span>` });
     const tete = el("header", { class: "vue-tete" }, el("div", {}, el("h1", { class: "vue-titre" }, titre), tags), el("div", { class: "vue-reglages" }, sup));
     const zoneSup = this.supprimer(f);
@@ -827,8 +854,12 @@ export class VueGalerie {
     const n = d.en_analyse || 0;
     if (!r.length && !n) return null;
     const morceaux = [];
+    // Galerie en ligne : ce qui arrive du raccourci de l'iPhone (le Mac le voit avant qu'il soit fini d'envoyer).
+    const photo = (x) => x.type === "photo";
+    if (r.length === 1 && r[0].cloud) morceaux.push(`${photo(r[0]) ? "Une photo arrive" : "Une vidéo arrive"} de ton iPhone.`);
+    else if (r.length && r.every((x) => x.cloud)) morceaux.push(`${r.length} ${r.every(photo) ? "photos arrivent" : r.some(photo) ? "fichiers arrivent" : "vidéos arrivent"} de ton iPhone.`);
     // iCloud Drive : un fichier pas encore descendu sur le Mac n'a pas de taille qui avance, on dit d'où il vient.
-    if (r.length === 1 && r[0].icloud) morceaux.push(`${r[0].type === "photo" ? "Une photo arrive" : "Une vidéo arrive"} de ton dossier ${dossierICloud(this.studio.config) || "Studio"} d'iCloud Drive.`);
+    else if (r.length === 1 && r[0].icloud) morceaux.push(`${r[0].type === "photo" ? "Une photo arrive" : "Une vidéo arrive"} de ton dossier ${dossierICloud(this.studio.config) || "Studio"} d'iCloud Drive.`);
     else if (r.length === 1) morceaux.push(`${r[0].type === "photo" ? "Une photo arrive" : "Une vidéo arrive"} sur ton Mac (${poids(r[0].taille)} pour l'instant).`);
     else if (r.length && r.every((x) => x.icloud)) morceaux.push(`${r.length} fichiers arrivent de ton dossier ${dossierICloud(this.studio.config) || "Studio"} d'iCloud Drive.`);
     else if (r.length) morceaux.push(`${r.length} fichiers arrivent sur ton Mac.`);
@@ -1046,10 +1077,12 @@ export class VueGalerie {
       return zone;
     }
     const postes = f.utilisations.filter((u) => u.poste_le).length;
+    // Galerie en ligne : un fichier confirmé en ligne part dans la Corbeille en ligne (récupérable 30 jours).
+    const corbEnLigne = this.gda && enLigne(this.studio?.config) && f.en_ligne === true;
     const depart = () => {
       const bt = el("button", { class: "bouton gal-sup-depart", type: "button", html: `${icone("corbeille")}<span>Supprimer</span>` });
       bt.addEventListener("click", confirmer);
-      zone.replaceChildren(el("p", { class: "vide-doux" }, this.gda ? `${photo ? "Elle part" : "Il part"} dans la Corbeille de ton Mac (${poids(f.taille)}).` : `${photo ? "Elle" : "Il"} libère ${poids(f.taille)} sur ton disque.`), el("div", { class: "gal-boutons" }, bt));
+      zone.replaceChildren(el("p", { class: "vide-doux" }, corbEnLigne ? `${photo ? "Elle part" : "Il part"} dans la Corbeille, gardée 30 jours en ligne (${poids(f.taille)}).` : this.gda ? `${photo ? "Elle part" : "Il part"} dans la Corbeille de ton Mac (${poids(f.taille)}).` : `${photo ? "Elle" : "Il"} libère ${poids(f.taille)} sur ton disque.`), el("div", { class: "gal-boutons" }, bt));
       return bt;
     };
     const confirmer = () => {
@@ -1060,7 +1093,7 @@ export class VueGalerie {
         oui.disabled = true; non.disabled = true;
         try {
           await this.api.supprimerGalerie(f.id);
-          annoncer(this.gda ? `C'est dans la Corbeille de ton Mac : ${poids(f.taille)} de libérés quand tu la vides.` : `C'est supprimé : ${poids(f.taille)} de libérés.`);
+          annoncer(corbEnLigne ? "C'est dans la Corbeille : tu peux encore le récupérer pendant 30 jours." : this.gda ? `C'est dans la Corbeille de ton Mac : ${poids(f.taille)} de libérés quand tu la vides.` : `C'est supprimé : ${poids(f.taille)} de libérés.`);
           s.selectionner({ genre: "transverse", quoi: "galerie" });
         } catch (e) { annoncer(e.message, "erreur"); this.vue.afficher(); }
       });
@@ -1070,7 +1103,9 @@ export class VueGalerie {
       const ce = photo ? "cette photo" : son ? "ce son" : "ce b-roll";
       const boite = el("div", { class: "res-confirmer", role: "group", "aria-label": `Supprimer ${ce}` },
         el("p", {}, el("strong", { class: "gal-sup-titre" }, this.gda ? `Supprimer ${ce} ?` : `Supprimer ${ce} pour de bon ?`)),
-        el("p", {}, this.gda
+        el("p", {}, corbEnLigne
+          ? `${photo ? "Elle quitte" : "Il quitte"} ta Galerie et part dans la Corbeille, gardée 30 jours en ligne : passé ce délai, il n'existe plus nulle part. ${reste}`
+          : this.gda
           ? `${photo ? "Elle quitte" : "Il quitte"} ta Galerie et part dans la Corbeille de ton Mac : tu peux encore l'en sortir, tant que tu ne la vides pas. ${reste}`
           : `${photo ? "Elle disparaît" : "Il disparaît"} de ta Galerie et libère ${poids(f.taille)}. ${reste}`),
         el("div", { class: "gal-boutons" }, oui, non));

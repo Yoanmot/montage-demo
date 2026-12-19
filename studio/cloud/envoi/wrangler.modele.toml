@@ -1,0 +1,24 @@
+# Modèle du Worker d'envoi, rempli par deployer.sh (un Worker par client, sur son propre compte).
+name = "__NOM__"
+account_id = "__COMPTE__"
+main = "__MAIN__"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+R2_COMPTE = "__COMPTE__"
+R2_BUCKET = "__BUCKET__"
+
+# Le bucket du client : billets d'arrivée, regard sur les objets envoyés, compteur du plafond quotidien.
+[[r2_buckets]]
+binding = "GALERIE"
+bucket_name = "__BUCKET__"
+
+# Limite de débit : 60 demandes d'URL par minute et par adresse.
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "4791"
+  [ratelimits.simple]
+  limit = 60
+  period = 60
