@@ -192,7 +192,10 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
     confirmer.innerHTML = `${icone("envoi")}<span>${tout ? (n > 1 ? `Poster les ${n} maintenant` : "Poster maintenant")
       : aucun ? (n > 1 ? `Programmer les ${n}` : "Programmer") : `Poster et programmer les ${n}`}</span>`;
     if (panneau) {
-      const r = resumeLot(restants.map((e) => quands.get(e.slug)).filter((q) => q && q !== "maintenant"));
+      // Un reel en test d'accroches part le jour du test, au premier essai (TJ du 19/12/2026 : le résumé disait son quand
+      // habituel).
+      const quandDe = (e) => (enTest(e) ? `${ctx.testsEtat?.get(e.slug)?.jour || e.test.jour} ${e.test.horaires?.[0] || "09:00"}` : quands.get(e.slug));
+      const r = resumeLot(restants.map(quandDe).filter((q) => q && q !== "maintenant"));
       lotResume.textContent = r ? (r.endsWith(".") ? r : `${r}.`) : "";
       lotResume.hidden = !r;
       for (const e of restants) ctx.majTete.get(e.slug)?.();

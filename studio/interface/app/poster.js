@@ -96,10 +96,11 @@ export class PagePoster {
     // Revenu sur la page depuis ailleurs : une proposition de déplacement pas confirmée est oubliée (rien n'a changé).
     if (!meme) this.deplacement = null;
     // Arrivé depuis « Vidéo montée » ou « Images » (bouton « Ouvrir Poster ») : ce contenu s'ouvre dans le panneau.
+    // Depuis le dossier d'un test d'accroches (« Programmer la V3 en reel normal ») : pré-rempli à l'heure de la gagnante.
     if (s.sel.vers) {
-      const k = s.sel.vers; delete s.sel.vers;
+      const k = s.sel.vers, q = s.sel.vers_quand; delete s.sel.vers; delete s.sel.vers_quand;
       const c = s.cartes.get(k);
-      if (c && estProgrammable(c)) this.ouvrir([k]);
+      if (c && estProgrammable(c)) { if (q) this.programmerGagnante(k, q); else this.ouvrir([k]); }
     }
     const ouvert = Boolean(this.panneau);
     // Pendant une proposition de déplacement, la page ne se redessine pas sous les doigts de Yoan.

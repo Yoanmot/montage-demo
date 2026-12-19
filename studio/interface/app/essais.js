@@ -161,7 +161,9 @@ export function monterEssais(zone, d, studio) {
   }
   if (!["programme", "en_test", "resultat", "gagnante_postee"].includes(t.etape)) return;
   const annuler = async () => { const r = await studio.api.essaisAnnuler(d.slug); annoncer(r.message); };
-  const corps = corpsTest(t, { programmer: () => versPoster(), annuler });
+  // « Programmer la V3 en reel normal » : le récapitulatif pré-rempli à l'heure de la gagnante (TJ du 19/12/2026 : depuis
+  // le dossier, il s'ouvrait à l'heure habituelle).
+  const corps = corpsTest(t, { programmer: () => studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug, vers_quand: t.gagnante_quand }), annuler });
   // Résultat : la vidéo de la gagnante en reel normal, à ouvrir avant de la programmer.
   if (t.etape === "resultat" && t.normale?.video_url) {
     corps.splice(corps.length - 1, 0, el("div", { class: "ta-videos ta-videos-une" },

@@ -13,6 +13,7 @@ import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { testAccroches, testAccrochesActif } from "./test-accroches.mjs";
 import { urlMedia } from "./lecture.mjs";
 import { lireVersionsBrief, cheminVersionsPy, SUFFIXE_TOURNEES } from "../rangement/versions.mjs";
+import { lireEssais } from "../publication/test-accroches.mjs";
 
 const ACCROCHE = /^a([1-5])$/;
 const ESSAI = /^v([1-5])$/;
@@ -46,6 +47,19 @@ export function maitreDe(montageDir) {
 function lireVersionsJson(dossierMaitre) {
   const j = lireJson(path.join(dossierMaitre, "versions", "versions.json"), null);
   return objet(j) && objet(j.parties) && objet(j.versions) ? j : null;
+}
+
+// Le rush d'un reel à versions sert encore tant que le test n'est pas fini : la gagnante (ou le reel normal) se fabrique
+// depuis la vidéo d'origine. Fini = la gagnante est programmée (fichier du test), ou le reel est programmé ou publié en
+// reel normal (registre). La fin de montage (tri des fichiers de la Galerie) attend jusque-là (TJ du 19/12/2026 : elle
+// proposait de jeter le rush dès les essais fabriqués, la gagnante n'aurait plus pu se fabriquer).
+export function rushUtileAuTest(config, slug) {
+  if (!testAccrochesActif(config)) return false;
+  if (!maitreDe(dossierMontage(config.media, slug))) return false;
+  if (lireEssais(config, slug)?.statut === "normale_programmee") return false;
+  const e = lireJson(path.join(config.depot || "", "publications", "registre.json"), null)?.publications?.[slug];
+  const st = e?.plateformes?.instagram?.statut || e?.statut;
+  return !["programmé", "publié", "envoyé"].includes(st);
 }
 
 // Toutes les versions d'essai sont faites et à jour (règle des stades : le contenu est « monté » même si la version

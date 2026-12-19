@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { monde } from "./aide.mjs";
-import { versionsDe, noteVersions, ecrireVersionsBrief, essaisFaits, aJour } from "../versions.mjs";
+import { versionsDe, noteVersions, ecrireVersionsBrief, essaisFaits, aJour, rushUtileAuTest } from "../versions.mjs";
 import { stade } from "../stades.mjs";
 import { essaisDeLaPrise } from "../tournage.mjs";
 import { SLUG, MAITRE, fixture, outilsAccroches, contenuAVersions, maitre, toutVoir } from "./versions-faux.mjs";
@@ -206,4 +206,23 @@ test("plan de tournage : les essais de la prise face, avec le cadrage de chaque 
     accroches: [{ version: "v2", n: 3, texte: "Trois clients sur dix lâchent.", cadrage: "plan large" }, { version: "v3", n: 2, texte: "Arrête.", cadrage: "plan de côté" }],
     fins: [{ id: "fin-essai", texte: "Abonne-toi." }, { id: "fin-normale", texte: "Commente TABLEUR." }],
     cadrage_v1: "plan serré" });
+});
+
+test("le rush sert au test jusqu'à la gagnante programmée (ou au reel normal posté) ; rien chez le témoin éteint", () => {
+  const { m, config } = preparer();
+  assert.equal(rushUtileAuTest(config, SLUG), false, "pas encore de maître à versions");
+  maitre(m, "versions-etat-tout-fait.json");
+  assert.equal(rushUtileAuTest(config, SLUG), true, "essais faits, test pas fini");
+  m.json(`depot/publications/essais/${SLUG}.json`, fixture("essais-verdict-net.json"));
+  assert.equal(rushUtileAuTest(config, SLUG), true, "verdict posé, gagnante pas encore programmée");
+  m.json(`depot/publications/essais/${SLUG}.json`, fixture("essais-normale-programmee.json"));
+  assert.equal(rushUtileAuTest(config, SLUG), false, "gagnante programmée");
+  fs.rmSync(path.join(m.racine, "depot", "publications", "essais", `${SLUG}.json`));
+  assert.equal(rushUtileAuTest(config, SLUG), true);
+  m.json("depot/publications/registre.json", { version: 1, publications: { [SLUG]: { type: "reel", statut: "programmé",
+    plateformes: { instagram: { statut: "programmé", zernio_post: "x", prevu_le: "2026-12-23 18:30" } } } } });
+  assert.equal(rushUtileAuTest(config, SLUG), false, "choisi en reel normal et programmé");
+  const t = preparer({ reglage: false });
+  maitre(t.m, "versions-etat-tout-fait.json");
+  assert.equal(rushUtileAuTest(t.config, SLUG), false);
 });

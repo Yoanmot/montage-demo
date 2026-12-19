@@ -23,7 +23,7 @@ import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
 import { versionsDe, essaisFaits } from "./versions.mjs";
 import { lireVersionsBrief } from "../rangement/versions.mjs";
-import { testDe, carteTest } from "./test-accroches.mjs";
+import { testDe, carteTest, testAccrochesActif } from "./test-accroches.mjs";
 
 export function urlMedia(...segments) {
   return "/api/media/" + segments.flatMap((s) => String(s).split("/")).filter(Boolean)
@@ -622,7 +622,7 @@ export function detail(config, slug, etatLocal) {
         n: n.n, image: n.image, texte: n.texte, traits: n.traits || [], le: n.le,
         prise: Boolean(Date.parse(n.le) < apercu.fait - 1000),
         // Test d'accroches (19/12) : la partie où la note est tombée (absente hors versions).
-        ...(typeof n.partie === "string" ? { partie: n.partie } : {}),
+        ...(typeof n.partie === "string" && testAccrochesActif(config) ? { partie: n.partie } : {}),
       })),
     };
   }
