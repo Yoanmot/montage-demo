@@ -17,6 +17,7 @@
 //   face: [noms],                  entrées de MEDIA/<slug>/face/
 //   planche: bool,                 un face/*-montage/apercu/apercu.json (ou, avant le lot 8, planche/planche.png) existe
 //   retouche: bool,                l'aperçu est plus récent que la vidéo fabriquée (corrections à valider, 01/12)
+//   essais_faits: bool,            (test d'accroches, 19/12) toutes les versions d'essai sont fabriquées et à jour
 //   tournage: bool,                le slug est dans un tournages/*.json
 // }
 // etatLocal : { actions: [Action], actives: [chat_id], maintenant: Date }
@@ -102,6 +103,9 @@ function stadeReel(c, f, maintenant) {
   // Des corrections préparées après la fabrication : l'aperçu redevient à valider, la vidéo d'avant n'est plus « prête ».
   if (face.some(estMonte) && f.retouche) return "planche";
   if (face.some(estMonte)) return "monte";
+  // Test d'accroches (19/12/2026) : les essais faits et à jour, le contenu est prêt à poster même si la version normale
+  // attend encore sa fabrication.
+  if (f.essais_faits) return "monte";
   if (f.planche) return "planche";
   if (face.some(estOriginale)) return "rushs_recus";
   if (f.tournage) return "tournage_prevu";

@@ -21,7 +21,8 @@ import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, g
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
-import { versionsDe } from "./versions.mjs";
+import { versionsDe, essaisFaits } from "./versions.mjs";
+import { lireVersionsBrief } from "../rangement/versions.mjs";
 import { testDe, carteTest } from "./test-accroches.mjs";
 
 export function urlMedia(...segments) {
@@ -304,6 +305,8 @@ export function instantane(config, slug, depotLu) {
     // interne du monteur pour regarder ses moments clés : elle ne fait pas avancer le contenu et ne se montre jamais (19/11).
     planche: montage.some((e) => e.isDirectory() && e.name.endsWith("-montage") && existe(path.join(montageDir, e.name, "apercu", "apercu.json"))),
     retouche: retoucheEnAttente(montageDir, montage),
+    // Test d'accroches (19/12/2026) : toutes les versions d'essai sont fabriquées et à jour (versions/versions.json).
+    ...(montage.some((e) => e.isDirectory() && e.name.endsWith("-montage")) && essaisFaits(montageDir) ? { essais_faits: true } : {}),
     // Un contenu dont toutes les prises du plan ont été sautées, fin validée, n'est plus dans ce plan (2026-12-03).
     tournage: depotLu.tournages.some((t) => dansLePlan(config, t, slug)),
   };
@@ -618,6 +621,8 @@ export function detail(config, slug, etatLocal) {
       notes: notesApercu(path.join(montageDir, apercu.dossier)).map((n) => ({
         n: n.n, image: n.image, texte: n.texte, traits: n.traits || [], le: n.le,
         prise: Boolean(Date.parse(n.le) < apercu.fait - 1000),
+        // Test d'accroches (19/12) : la partie où la note est tombée (absente hors versions).
+        ...(typeof n.partie === "string" ? { partie: n.partie } : {}),
       })),
     };
   }
@@ -667,7 +672,12 @@ export function detail(config, slug, etatLocal) {
   }
   // Le test d'accroches (studio de Yoan, 19/12) : posés seulement quand ils existent (détail identique ailleurs).
   const versions = versionsDe(config, slug);
-  if (versions) r.versions = versions;
+  if (versions) {
+    r.versions = versions;
+    // Le brief montre ses versions (onglet Brief, lot C) : la lecture de brief.py, jamais le Markdown.
+    const vb = r.brief?.genre === "reel" ? lireVersionsBrief(config.depot, slug) : null;
+    if (vb) r.brief.versions = vb;
+  }
   const test = testDe(config, slug);
   if (test) r.test_accroches = test;
   const res = carte.ressource_slug || slug;

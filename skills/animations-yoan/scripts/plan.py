@@ -342,6 +342,19 @@ def developper_sous_titres(tl, A, res0):
     return dict(tl, elements=elements)
 
 
+def versions_parties(w):
+    """Versions d'essai (test d'accroches) : les parties du maître en secondes de la vidéo coupée, {partie: (début, fin)},
+    lues dans versions/versions.json (brique versions, reperer) ; None sans ce fichier (montage habituel)."""
+    f = Path(w) / "versions" / "versions.json"
+    if not f.is_file():
+        return None
+    try:
+        P = json.loads(f.read_text(encoding="utf-8")).get("parties") or {}
+        return {p: (x["images"][0] / IPS, x["images"][1] / IPS) for p, x in P.items()} or None
+    except Exception as e:
+        raise PlanFaux(f"VERSIONS_ILLISIBLE : {f} ({e})")
+
+
 def resoudre(w, commande=False):
     """Rend (plan résolu, fautes, avertissements, plan développé). Le plan développé est celui qui a été validé (sous-titres
     automatiques écrits en groupes) : il est gardé à côté (`animations-yoan/plan-developpe.json`) pour relecture."""
@@ -353,6 +366,7 @@ def resoudre(w, commande=False):
     VT.COMMANDE = commande
     VT.ECRAN_PARTAGE = ecran_partage(w)
     VT.YOUTUBE = youtube(w)
+    VT.VERSIONS = versions_parties(w)
     for x in ("edl.json", "words.cut.json"):
         if not (w / x).exists(): raise PlanFaux(f"COUPES_INTROUVABLES : {x} manque (couper-silences d'abord).")
     edl = json.loads((w / "edl.json").read_text()); wc = json.loads((w / "words.cut.json").read_text())

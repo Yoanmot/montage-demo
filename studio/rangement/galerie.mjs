@@ -48,6 +48,7 @@ import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes,
   infosEntree, lienVersId, reservationsStock, brollsPartages, regle3Videos, ECART_MIN, sonsActifs, estSon, sousDossier, resumeSon, chercherSons,
   galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices, sousDossierPour, chercherGalerie, seDecrit } from './lib/galerie.mjs';
 import { typeParDescription } from './lib/type-description.mjs';
+import { lancerReperageEnFond } from './versions.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const bloque = (code, phrase) => { say(`BLOQUE ${code} ${phrase}`); return 2; };
@@ -70,6 +71,8 @@ function args(argv) {
 const o = args(process.argv.slice(2));
 const config = lireConfig(o.config);
 const galerie = new Galerie(dossierGalerie(config));
+// Test d'accroches (19/12/2026) : un rush face caméra posé dans un contenu à versions d'essai, repéré en fond.
+galerie.apresFace = (slug, chemin) => lancerReperageEnFond(config, slug, chemin);
 
 function avecVerrouMedia(fn) {
   const liberer = prendreVerrou(config.media);

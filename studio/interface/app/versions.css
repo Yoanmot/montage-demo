@@ -1,1 +1,70 @@
-/* Les versions d'essai et le test d'accroches (studio de Yoan, 19/12/2026) : styles des lots C et D. Vide au lot 0. */
+/* Les versions d'essai et le test d'accroches (studio de Yoan, 19/12/2026) : styles des lots C et D. Variables du thème
+   seulement (clair et sombre suivent le thème du client). Préfixes : vb- (brief), tv- (plan de tournage), vs- (aperçu). */
+
+/* ---------- Onglet Brief : le tableau des versions ---------- */
+.versions-brief .bloc { margin-bottom: 26px; }
+.vb-levier { display: grid; gap: 4px; margin-bottom: 14px; font-size: 14px; color: var(--encre); max-width: 60em; }
+.vb-levier .vb-pourquoi { color: var(--encre-2); }
+.vb-tableau { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--trait); border-radius: var(--rayon); overflow: hidden; background: var(--surface); }
+.vb-ligne { display: grid; grid-template-columns: 56px minmax(90px, .7fr) minmax(170px, 1.5fr) minmax(200px, 1.9fr); gap: 14px; align-items: start; padding: 12px 14px; border-top: 1px solid var(--trait); }
+.vb-ligne:first-child { border-top: 0; }
+.vb-tete { padding-top: 9px; padding-bottom: 9px; background: var(--fond-2); font-size: 12px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--encre-3); }
+.vb-version { font-weight: 800; font-size: 15px; color: var(--encre); font-variant-numeric: tabular-nums; }
+.vb-famille { font-size: 13.5px; font-weight: 650; color: var(--encre-2); }
+.vb-debut { font-size: 14px; color: var(--encre); }
+.vb-plan { display: flex; gap: 10px; align-items: flex-start; }
+.vb-vignette { width: 44px; height: 78px; flex: none; border-radius: var(--rayon-mini); object-fit: cover; background: var(--fond-2); border: 1px solid var(--trait); }
+.vb-a-tourner { border-style: dashed; border-color: var(--trait-fort); }
+.vb-plan-texte { display: grid; gap: 3px; min-width: 0; }
+.vb-plan-quoi { font-size: 13.5px; line-height: 1.4; }
+.vb-plan-etat { font-size: 12px; font-weight: 700; color: var(--encre-3); }
+.vb-plan-etat.a-tourner { color: var(--orange-encre); }
+.vb-droite { display: grid; gap: 6px; min-width: 0; }
+.vb-texte p { font-size: 15px; line-height: 1.45; color: var(--encre); margin: 0; }
+.vb-legende { font-size: 13px; line-height: 1.45; color: var(--encre-2); margin: 0; }
+.vb-legende-titre { font-weight: 700; color: var(--encre-3); }
+.vb-fins { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.vb-fin { display: grid; gap: 6px; align-content: start; padding: 12px 14px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--surface); }
+.vb-fin-titre { font-size: 12.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--encre-2); }
+.vb-fin p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--encre); }
+.vb-fin-aide { font-size: 12.5px; color: var(--encre-3); }
+
+@media (max-width: 760px) {
+  .vb-tete { display: none; }
+  .vb-ligne { grid-template-columns: 44px 1fr; gap: 6px 10px; }
+  .vb-famille, .vb-debut, .vb-droite { grid-column: 2; }
+  .vb-version { grid-row: 1 / span 3; }
+  .vb-fins { grid-template-columns: 1fr; }
+}
+
+/* ---------- Plan de tournage : les accroches à la suite et les deux fins ---------- */
+.prise-essais { display: grid; gap: 8px; margin-top: 4px; }
+.tv-titre { margin: 8px 0 0; font-size: 13px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--encre-2); }
+.tv-aide { margin: 0; font-size: 13.5px; color: var(--encre-3); }
+.tv-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tv-item { display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: start; padding: 9px 14px; border-radius: var(--rayon-petit);
+  background: color-mix(in srgb, var(--fond) 70%, var(--surface)); }
+.tv-version { font-size: 13px; font-weight: 800; color: var(--orange-encre); padding-top: 3px; font-variant-numeric: tabular-nums; }
+.tv-version.tv-fin { color: var(--encre-2); }
+.tv-corps { display: grid; gap: 2px; min-width: 0; }
+.tv-cadrage { font-size: 12.5px; font-weight: 700; color: var(--encre-3); }
+.tv-texte { margin: 0; font-size: 16.5px; line-height: 1.5; color: var(--encre); }
+@media (max-width: 860px) { .tv-item { grid-template-columns: 48px 1fr; padding: 8px 10px; } .tv-texte { font-size: 16px; } }
+
+/* ---------- Aperçu : les sélecteurs d'accroche et de fin ---------- */
+.vs-barre { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--surface); }
+.vs-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.vs-titre { font-size: 13px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--encre-2); }
+.vs-corps, .vs-compte { font-size: 13px; font-weight: 600; color: var(--encre-3); }
+.vs-corps.vu { color: var(--encre-2); }
+.vs-groupe { display: flex; flex-wrap: wrap; gap: 6px; }
+.vs-choix { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--trait-fort); border-radius: var(--rayon-petit);
+  background: var(--surface); color: var(--encre); font-size: 13.5px; font-weight: 650; white-space: nowrap; }
+.vs-choix:hover:not(:disabled) { border-color: var(--encre-2); }
+.vs-choix:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.vs-choix.choisi { background: var(--encre); border-color: var(--encre); color: var(--surface); }
+.vs-choix:disabled { color: var(--encre-3); border-style: dashed; background: transparent; cursor: not-allowed; }
+.vs-vue { font-weight: 600; color: var(--orange-encre); }
+.vs-choix.choisi .vs-vue { color: inherit; opacity: .8; }
+.vs-aide { margin: 0; font-size: 13px; color: var(--encre-3); max-width: 60em; }
+@media (max-width: 560px) { .vs-barre { padding: 10px; } .vs-choix { padding: 0 10px; font-size: 13px; } }

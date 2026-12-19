@@ -10,6 +10,7 @@ import { spawn } from "node:child_process";
 import { etatTest, tousLesEssais, maitreDe, noterVue, jourPlus, racines } from "../publication/test-accroches.mjs";
 import { dateZurich, lancerZernio } from "../publication/publication.mjs";
 import { configBrute } from "./publication.mjs";
+import { cheminVersionsPy } from "../rangement/versions.mjs";
 
 // Les défauts du réglage « test_accroches » du fichier du client (contrat, section 2.1).
 export const DEFAUTS_TEST_ACCROCHES = Object.freeze({
@@ -210,14 +211,16 @@ export class JobTestAccroches {
 
 function derniere(s) { return String(s || "").trim().split("\n").pop()?.slice(0, 200) || ""; }
 
-// versions.py (brique du lot B) : <skills>/versions/scripts/versions.py, dans son propre groupe de processus.
+// versions.py (brique du lot B), trouvé comme pour « Fabrique les essais » (cheminVersionsPy), dans son propre groupe de
+// processus. STUDIO_DEPOT : versions.py y lit le test programmé (verrou des versions déjà programmées).
 export function lancerVersions(config, args, { timeoutMs = 5 * 60 * 1000 } = {}) {
-  const skills = racines(config).skills;
-  const outil = skills ? path.join(skills, "versions", "scripts", "versions.py") : null;
-  if (!outil || !fs.existsSync(outil)) return Promise.resolve({ code: -1, sortie: "BLOQUE OUTIL_ABSENT versions.py" });
+  const r = racines(config);
+  const outil = cheminVersionsPy({ skills: r.skills });
+  if (!outil) return Promise.resolve({ code: -1, sortie: "BLOQUE OUTIL_ABSENT versions.py" });
+  const env = r.depot ? { ...process.env, STUDIO_DEPOT: r.depot } : process.env;
   return new Promise((resolve) => {
     let sortie = "";
-    const p = spawn("python3", [outil, ...args], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn("python3", [outil, ...args], { detached: true, stdio: ["ignore", "pipe", "pipe"], env });
     const minuterie = setTimeout(() => { try { process.kill(-p.pid, "SIGTERM"); } catch { /* fini */ } }, timeoutMs);
     p.stdout.on("data", (b) => { sortie += b; });
     p.stderr.on("data", (b) => { sortie += b; });
