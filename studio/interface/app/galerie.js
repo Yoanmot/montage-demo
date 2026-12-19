@@ -1077,10 +1077,12 @@ export class VueGalerie {
       return zone;
     }
     const postes = f.utilisations.filter((u) => u.poste_le).length;
+    // Galerie en ligne : un fichier confirmé en ligne part dans la Corbeille en ligne (récupérable 30 jours).
+    const corbEnLigne = this.gda && enLigne(this.studio?.config) && f.en_ligne === true;
     const depart = () => {
       const bt = el("button", { class: "bouton gal-sup-depart", type: "button", html: `${icone("corbeille")}<span>Supprimer</span>` });
       bt.addEventListener("click", confirmer);
-      zone.replaceChildren(el("p", { class: "vide-doux" }, this.gda ? `${photo ? "Elle part" : "Il part"} dans la Corbeille de ton Mac (${poids(f.taille)}).` : `${photo ? "Elle" : "Il"} libère ${poids(f.taille)} sur ton disque.`), el("div", { class: "gal-boutons" }, bt));
+      zone.replaceChildren(el("p", { class: "vide-doux" }, corbEnLigne ? `${photo ? "Elle part" : "Il part"} dans la Corbeille, gardée 30 jours en ligne (${poids(f.taille)}).` : this.gda ? `${photo ? "Elle part" : "Il part"} dans la Corbeille de ton Mac (${poids(f.taille)}).` : `${photo ? "Elle" : "Il"} libère ${poids(f.taille)} sur ton disque.`), el("div", { class: "gal-boutons" }, bt));
       return bt;
     };
     const confirmer = () => {
@@ -1091,7 +1093,7 @@ export class VueGalerie {
         oui.disabled = true; non.disabled = true;
         try {
           await this.api.supprimerGalerie(f.id);
-          annoncer(this.gda ? `C'est dans la Corbeille de ton Mac : ${poids(f.taille)} de libérés quand tu la vides.` : `C'est supprimé : ${poids(f.taille)} de libérés.`);
+          annoncer(corbEnLigne ? "C'est dans la Corbeille : tu peux encore le récupérer pendant 30 jours." : this.gda ? `C'est dans la Corbeille de ton Mac : ${poids(f.taille)} de libérés quand tu la vides.` : `C'est supprimé : ${poids(f.taille)} de libérés.`);
           s.selectionner({ genre: "transverse", quoi: "galerie" });
         } catch (e) { annoncer(e.message, "erreur"); this.vue.afficher(); }
       });
@@ -1101,7 +1103,9 @@ export class VueGalerie {
       const ce = photo ? "cette photo" : son ? "ce son" : "ce b-roll";
       const boite = el("div", { class: "res-confirmer", role: "group", "aria-label": `Supprimer ${ce}` },
         el("p", {}, el("strong", { class: "gal-sup-titre" }, this.gda ? `Supprimer ${ce} ?` : `Supprimer ${ce} pour de bon ?`)),
-        el("p", {}, this.gda
+        el("p", {}, corbEnLigne
+          ? `${photo ? "Elle quitte" : "Il quitte"} ta Galerie et part dans la Corbeille, gardée 30 jours en ligne : passé ce délai, il n'existe plus nulle part. ${reste}`
+          : this.gda
           ? `${photo ? "Elle quitte" : "Il quitte"} ta Galerie et part dans la Corbeille de ton Mac : tu peux encore l'en sortir, tant que tu ne la vides pas. ${reste}`
           : `${photo ? "Elle disparaît" : "Il disparaît"} de ta Galerie et libère ${poids(f.taille)}. ${reste}`),
         el("div", { class: "gal-boutons" }, oui, non));
