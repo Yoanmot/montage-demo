@@ -11,6 +11,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+// La page d'avant (calendrier avec tiroir) chez Yoan aussi : l'interface « braise » a ses propres parcours.
+process.env.STUDIO_INTERFACE = "avant";
 
 const { demarrer } = await import("../studio.mjs");
 const { monde } = await import("./aide.mjs");

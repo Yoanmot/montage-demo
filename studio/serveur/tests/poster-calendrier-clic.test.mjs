@@ -15,6 +15,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 process.env.STUDIO_CLIENT = "yoan";
+// La page d'avant (calendrier avec tiroir, récapitulatif en panneau) : l'interface « braise » a ses propres parcours.
+process.env.STUDIO_INTERFACE = "avant";
 const { demarrer } = await import("../studio.mjs");
 const { monde } = await import("./aide.mjs");
 const C = await import("../../interface/app/calendrier.js");

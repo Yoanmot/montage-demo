@@ -1,0 +1,188 @@
+// L'interface « braise » cliquée dans un vrai Chrome sans fenêtre (19/12/2026). Chez Yoan (réglage "interface": "2") :
+// la navigation en haut, le logo, sombre ; Poster = le calendrier et sa fenêtre (choix, puis le récapitulatif réglable,
+// en simulation, rien cliqué qui publie) ; le clic droit sur un contenu ; la liste déroulante du studio garde le vrai
+// <select> et ses événements ; le plan de tournage en storyboard coche par le serveur. Chez le témoin : rien de tout ça.
+// Sans Chrome sur la machine : sauté.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+
+const { demarrer } = await import("../studio.mjs");
+const { monde } = await import("./aide.mjs");
+
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const SANS_CHROME = !fs.existsSync(CHROME);
+const PHRASE = "Ta demande est notée. LinkedIn arrivera ici dès que tu auras un compte LinkedIn et qu'il sera relié à ton studio.";
+
+const FAUX = String.raw`#!/usr/bin/env python3
+import json, os, sys
+outil = os.path.basename(sys.argv[0])
+with open(os.environ["FAUX_OUTILS_LOG"], "a") as f:
+    f.write(json.dumps({"outil": outil, "argv": sys.argv[1:], "ecriture": [k for k in os.environ if k.startswith("ZERNIO_ECRITURE")]}) + "\n")
+cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+if outil == "ressource.py" and cmd == "lister":
+    print(json.dumps({"version": 1, "site": "https://ressources.exemple.invalid", "ressources": []}))
+elif outil == "zernio.py" and cmd == "ressources":
+    print(json.dumps({"version": 1, "liaisons": 0, "ressources": []}))
+elif outil == "zernio.py" and cmd in ("verifier", "publier"):
+    slug = sys.argv[2]
+    print("CONTENU %s (reel) sur @compte" % slug)
+    print("LEGENDE (contenus/%s/script.md, 20 caractères) :" % slug)
+    print("La légende de %s." % slug)
+    print("MOT aucun")
+    print("OK prêt" if cmd == "verifier" else "SIMULATION_OK")
+else:
+    print("BLOQUE INCONNU")
+    sys.exit(2)
+`;
+
+let chrome, cdp;
+const nettoyages = [];
+const ESPION = `window.__requetes = []; const f0 = window.fetch; window.fetch = (u, o = {}) => { try { window.__requetes.push({ url: String(u), corps: o.body ? JSON.parse(o.body) : null }); } catch {} return f0(u, o); };`;
+
+function libre() {
+  return new Promise((r) => { const x = http.createServer(); x.listen(0, "127.0.0.1", () => { const p = x.address().port; x.close(() => r(p)); }); });
+}
+
+async function ouvrirCdp(portC) {
+  let cible = null;
+  for (let i = 0; i < 100 && !cible; i++) {
+    try { cible = await (await fetch(`http://127.0.0.1:${portC}/json/new?about:blank`, { method: "PUT" })).json(); }
+    catch { await new Promise((r) => setTimeout(r, 100)); }
+  }
+  if (!cible) throw new Error("Chrome ne répond pas");
+  const ws = new WebSocket(cible.webSocketDebuggerUrl);
+  let n = 0; const att = new Map(); const erreurs = [];
+  ws.onmessage = (e) => {
+    const x = JSON.parse(e.data);
+    if (x.id && att.has(x.id)) { att.get(x.id)(x); att.delete(x.id); }
+    if (x.method === "Runtime.exceptionThrown") erreurs.push(x.params.exceptionDetails.exception?.description || x.params.exceptionDetails.text);
+  };
+  await new Promise((r) => (ws.onopen = r));
+  const env = (method, params = {}) => new Promise((r) => { const id = ++n; att.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+  await env("Runtime.enable"); await env("Page.enable");
+  await env("Emulation.setDeviceMetricsOverride", { width: 1500, height: 1000, deviceScaleFactor: 1, mobile: false });
+  const js = async (x) => {
+    const r = await env("Runtime.evaluate", { expression: `(async () => { ${x} })()`, awaitPromise: true, returnByValue: true });
+    if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "js");
+    return r.result?.result?.value;
+  };
+  const attendre = async (x, ms = 20000) => {
+    const t = Date.now();
+    while (Date.now() - t < ms) { if (await js(x)) return true; await new Promise((r) => setTimeout(r, 150)); }
+    throw new Error(`attente : ${x}`);
+  };
+  const touche = async (key, code, vk, modifiers = 0) => {
+    await env("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk, modifiers });
+    await env("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, modifiers });
+  };
+  return { env, js, attendre, touche, erreurs, fermer: () => ws.close() };
+}
+
+// Un studio du client donné, avec deux reels montés et les faux outils.
+async function studio(client) {
+  const m = monde();
+  const journal = path.join(m.racine, "outils.jsonl");
+  for (const e of [m.env, process.env]) Object.assign(e, { FAUX_OUTILS_LOG: journal, FAUX_DEPOT: m.depot });
+  for (const n of ["ressource.py", "zernio.py"]) { m.ecrire(`depot/outils/${n}`, FAUX); m.ecrire(`copie-mac/outils/${n}`, FAUX); }
+  for (const [slug, titre] of [["reel-a", "Tes retours clients"], ["reel-b", "Le message d'accueil"]]) {
+    m.contenu(slug, { titre, format: "reel" });
+    m.ecrire(`depot/contenus/${slug}/script.md`, `# ${titre}\n\n## Légende\nLa légende de ${slug}.\n`);
+    m.ecrire(`Contenu/${slug}/face/rush-monte.mp4`, "video");
+  }
+  const s = await demarrer({ env: { ...m.env, STUDIO_CLIENT: client }, silencieux: true });
+  const appels = () => (fs.existsSync(journal) ? fs.readFileSync(journal, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const fin = async () => { await s.arreter("fin"); m.nettoyer(); };
+  return { s, m, appels, fin };
+}
+
+before(async () => {
+  if (SANS_CHROME) return;
+  const portC = await libre();
+  const profil = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-braise-"));
+  chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
+    "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "about:blank"], { detached: true, stdio: "ignore" });
+  nettoyages.push(async () => {
+    const fini = new Promise((r) => { chrome.once("exit", r); setTimeout(r, 5000); });
+    try { process.kill(-chrome.pid, "SIGKILL"); } catch { /* déjà fini */ }
+    await fini;
+    fs.rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  });
+  cdp = await ouvrirCdp(portC);
+  await cdp.env("Page.addScriptToEvaluateOnNewDocument", { source: ESPION });
+  await cdp.env("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+});
+
+after(async () => {
+  cdp?.fermer();
+  for (const f of nettoyages.reverse()) await f();
+});
+
+
+const page = async (s, route, attente) => {
+  await cdp.env("Page.navigate", { url: `http://127.0.0.1:${s.config.port}/?t=${s.jeton}${route}` });
+  await cdp.attendre(attente);
+};
+
+test("braise chez Yoan : barre du haut, Poster en fenêtre, clic droit, liste du studio, plan cliqué", { skip: SANS_CHROME && "pas de Chrome" }, async () => {
+  const { s, m, appels, fin } = await studio("yoan");
+  nettoyages.push(fin);
+  await page(s, "#/", `return document.querySelectorAll(".nav-braise .entree").length >= 4 && document.querySelector(".b-hero")`);
+  assert.deepEqual(await cdp.js(`return { theme: document.documentElement.dataset.theme, logo: !!document.querySelector(".marque .logo-tuile svg"),
+    nav: [...document.querySelectorAll(".nav-braise .entree")].map((x) => x.innerText.trim().replace(/\\s*\\d+$/, "")), arbre: document.querySelectorAll(".arbre .entree").length }`),
+    { theme: "dark", logo: true, nav: ["Vue d'ensemble", "Poster", "Tournages", "Ressources", "Galerie"], arbre: 0 });
+  // Poster : la fenêtre, le choix, puis le récapitulatif (aucun clic sur « Programmer »).
+  await page(s, "#/t/publier", `return document.querySelector(".cal .pc-poster")`);
+  await cdp.js(`document.querySelector(".pc-poster").click(); return 1;`);
+  await cdp.attendre(`return document.querySelectorAll(".pc-boite .po-t").length === 2`);
+  await cdp.js(`document.querySelector(".pc-boite .po-t").click(); document.querySelector(".pc-boite .pc-regler").click(); return 1;`);
+  await cdp.attendre(`return [...document.querySelectorAll(".pc-boite .recap-boutons button")].some((b) => !b.hidden)`, 30000);
+  assert.equal(appels().filter((x) => x.argv[0] === "publier").length, 0, "rien n'est parti");
+  await cdp.js(`document.querySelector(".pc-boite .pc-fermer").click(); return 1;`);
+  await cdp.attendre(`return !document.querySelector(".pc-boite")`);
+  // Clic droit sur un contenu : le menu du studio (Ouvrir, étiquette, mettre de côté), Échap le ferme.
+  await page(s, "#/", `return document.querySelector(".arbre .ligne.dossier")`);
+  const r = await cdp.js(`const b = document.querySelector(".arbre .ligne.dossier").getBoundingClientRect(); return { x: b.left + 30, y: b.top + 12 };`);
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp.env("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "right", clickCount: 1 });
+  await cdp.attendre(`return document.querySelector(".menu-c")`);
+  const menu = await cdp.js(`return [...document.querySelectorAll(".menu-c button")].map((b) => b.innerText.trim())`);
+  assert.equal(menu[0], "Ouvrir"); assert.ok(menu.includes("Mettre de côté"), menu.join(", "));
+  await cdp.touche("Escape", "Escape", 27);
+  await cdp.attendre(`return !document.querySelector(".menu-c")`);
+  // La liste du studio : le <select> reste (caché), un choix dans la liste change sa valeur et prévient le code.
+  await page(s, "#/t/galerie", `return document.querySelector(".gv-outils .ld-b")`);
+  await cdp.js(`window.__chg = 0; document.querySelector(".gv-outils select").addEventListener("change", () => window.__chg++); document.querySelector(".gv-outils .ld-b").click(); return 1;`);
+  await cdp.attendre(`return document.querySelectorAll(".ld-pop button").length === 3`);
+  await cdp.js(`document.querySelectorAll(".ld-pop button")[1].click(); return 1;`);
+  assert.deepEqual(await cdp.js(`return { v: document.querySelector(".gv-outils select").value, chg: window.__chg, b: document.querySelector(".gv-outils .ld-b").innerText.trim(), pop: !!document.querySelector(".ld-pop") }`),
+    { v: "anciens", chg: 1, b: "Plus anciens", pop: false });
+  // Le plan de tournage : storyboard, un clic sur la case coche par le serveur ; « Je ne la fais pas » aussi.
+  m.ecrire("depot/tournages/2026-12-19-1000.json", JSON.stringify({ version: 1, id: "2026-12-19-1000", cree_le: "2026-12-19T10:00:00+01:00", contenus: ["reel-a"], duree_estimee_min: 5,
+    prises: [{ n: 1, type: "b-roll", contenus: [{ slug: "reel-a", usages: [] }], ce_qu_on_voit: "ton bureau", duree_s: 6, lieu: "bureau", materiel: [], mouvements: [{ texte: "tu tapes au clavier", phrases: [] }] },
+      { n: 2, type: "b-roll", contenus: [{ slug: "reel-a", usages: [] }], ce_qu_on_voit: "ton café", duree_s: 5, lieu: "cuisine", materiel: [], mouvements: [{ texte: "tu poses ta tasse", phrases: [] }] }] }));
+  m.ecrire("depot/tournages/2026-12-19-1000.md", "# Plan\n");
+  await page(s, "#/t/tournage/2026-12-19-1000", `return document.querySelectorAll(".sb-p .sb-cadre").length === 2`);
+  await cdp.js(`document.querySelector('.sb-cadre[data-n="1"]').click(); return 1;`);
+  await cdp.attendre(`return document.querySelector('.sb-cadre[data-n="1"][aria-pressed="true"]')`);
+  const suivi = JSON.parse(fs.readFileSync(path.join(m.env.STUDIO_HOME, "tournages", "2026-12-19-1000.json"), "utf8"));
+  assert.deepEqual(suivi.coches, [1]);
+  await cdp.js(`[...document.querySelectorAll(".prise-sauter")].find((b) => /ne la fais pas/.test(b.innerText) && b.closest('[data-n="2"]')).click(); return 1;`);
+  await cdp.attendre(`return document.querySelector('.sb-p.saut[data-n="2"]')`);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(m.env.STUDIO_HOME, "tournages", "2026-12-19-1000.json"), "utf8")).sautees, [2]);
+  assert.deepEqual(cdp.erreurs, []);
+});
+
+test("braise : le témoin (sans le réglage) garde la page d'avant", { skip: SANS_CHROME && "pas de Chrome" }, async () => {
+  const { s, fin } = await studio("temoin");
+  nettoyages.push(fin);
+  await page(s, "#/", `return document.querySelector(".arbre .entree")`);
+  assert.deepEqual(await cdp.js(`return { nav: !!document.querySelector(".nav-braise"), logo: !!document.querySelector(".logo-tuile"), entrees: document.querySelectorAll(".arbre .entree").length,
+    interface: document.documentElement.dataset.interface || null, feuilles: [...document.querySelectorAll("link[rel=stylesheet]")].some((l) => /braise|pages\\.css/.test(l.href)) }`),
+    { nav: false, logo: false, entrees: await cdp.js(`return document.querySelectorAll(".arbre .entree").length`), interface: null, feuilles: false });
+  assert.ok(await cdp.js(`return document.querySelectorAll(".arbre .entree").length >= 3`));
+  assert.deepEqual(cdp.erreurs, []);
+});

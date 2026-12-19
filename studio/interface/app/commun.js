@@ -44,7 +44,7 @@ export function fichierParDefaut(c) {
 export const ETROIT = window.matchMedia("(max-width: 860px)");
 // L'interface « braise » (studio de Yoan, réglage "interface": "2" de son fichier, 19/12/2026) : posé par le serveur sur
 // <html data-interface>. Sans lui (Romain, témoins), toutes les vues d'avant, à l'identique.
-export const BRAISE = document.documentElement.dataset.interface === "2";
+export const BRAISE = typeof document !== "undefined" && document.documentElement?.dataset?.interface === "2";
 export const ouChat = () => (ETROIT.matches ? "juste en dessous" : "à droite");
 export const ouArbre = () => (ETROIT.matches ? "plus haut" : "à gauche");
 

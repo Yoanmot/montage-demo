@@ -115,7 +115,9 @@ export function pageAccueil(html, config) {
     : `<link rel="stylesheet" href="/app/themes/${theme}.css">`;
   // L'interface « braise » (studio de Yoan, 19/12/2026, `"interface": "2"` de son fichier) : sombre tout le temps, ses deux
   // feuilles après les autres. Sans le réglage, la page servie ne change pas d'un caractère.
-  const braise = String(config.client?.interface ?? "") === "2";
+  // STUDIO_INTERFACE=avant (tests seulement) : la page d'avant chez un client qui a le réglage, pour éprouver le code
+  // commun que tout client sans le réglage garde (calendrier avec tiroir, récapitulatif en panneau).
+  const braise = String(config.client?.interface ?? "") === "2" && process.env.STUDIO_INTERFACE !== "avant";
   const page = braise
     ? html.replace('<script type="module" src="/app/app.js"></script>', '<link rel="stylesheet" href="/app/braise.css">\n  <link rel="stylesheet" href="/app/pages.css">\n  <script type="module" src="/app/app.js"></script>')
       .replace('<meta name="color-scheme" content="light dark">', '<meta name="color-scheme" content="dark">')
