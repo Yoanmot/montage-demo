@@ -311,3 +311,34 @@
 .gal-voir-quand { margin: 2px 0 0; font-size: 12.5px; color: var(--encre-3); }
 .gal-voir-cadre { display: grid; place-items: center; min-height: 0; background: #000; }
 .gal-voir-video { display: block; width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; background: #000; }
+
+/* La Galerie en ligne (studio de Yoan, réglage « stockage », 19/12/2026). Classes « nuage- » : aucune page sans le réglage
+   n'en porte, rien ne change chez les autres. */
+.nuage-signe { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgb(0 0 0 / .5); color: rgb(255 255 255 / .82); }
+.nuage-signe .ico { width: 13px; height: 13px; }
+.gal-media > .nuage-signe { position: absolute; right: 8px; top: 8px; }
+.gal-mini .gal-media > .nuage-signe { right: 6px; top: auto; bottom: 6px; }
+.nuage-tag .ico { width: 13px; height: 13px; }
+.nuage-tag { display: inline-flex; align-items: center; gap: 5px; }
+.nuage-ligne { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--rayon-petit); background: var(--fond-2); color: var(--encre-2); font-size: 14px; line-height: 1.45; }
+.nuage-ligne > span:first-child .ico { width: 17px; height: 17px; color: var(--encre-3); display: block; }
+.nuage-ligne .nuage-texte { flex: 1 1 auto; min-width: 0; font-variant-numeric: tabular-nums; }
+.nuage-alerte { background: var(--ambre-pale, var(--fond-2)); color: var(--encre); }
+.nuage-alerte > span:first-child .ico { color: var(--ambre, var(--encre-2)); }
+.nuage-migration { flex-wrap: wrap; }
+.nuage-migration progress { flex: 1 1 100%; height: 4px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: var(--fond-3); }
+.nuage-migration progress::-webkit-progress-bar { background: var(--fond-3); border-radius: 99px; }
+.nuage-migration progress::-webkit-progress-value { background: var(--encre-3); border-radius: 99px; }
+.nuage-migration progress::-moz-progress-bar { background: var(--encre-3); }
+.nuage-menage { margin: 0 0 14px; }
+.nuage-menage-ligne { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--rayon-petit); background: var(--fond-2); color: var(--encre-2); font-size: 14px; }
+.nuage-menage-ligne > span .ico { width: 17px; height: 17px; color: var(--encre-3); display: block; }
+.nuage-menage-ligne p { flex: 1 1 auto; min-width: 0; }
+.nuage-menage-confirmer { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--trait-fort); border-radius: var(--rayon); background: var(--surface); }
+.nuage-menage-liste { list-style: none; margin: 0; padding: 0; display: grid; max-height: 260px; overflow: auto; border-top: 1px solid var(--trait); }
+.nuage-menage-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--trait); font-size: 13.5px; color: var(--encre-2); }
+.nuage-menage-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nuage-menage-poids { flex: none; color: var(--encre-3); font-variant-numeric: tabular-nums; }
+.nuage-menage-note { font-size: 13px; color: var(--encre-3); }
+.gal-multi .nuage-ligne { margin: 12px 0 0; }
+@media (max-width: 600px) { .nuage-menage-ligne { flex-wrap: wrap; } .nuage-menage-ligne p { flex-basis: calc(100% - 30px); } }

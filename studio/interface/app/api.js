@@ -143,6 +143,11 @@ export function creerApiServeur() {
     choixPlan: (slug, n, corps) => appel("POST", `/api/cartes/${enc(slug)}/plans/${enc(String(n))}`, corps),
     retirerPlan: (slug, n, corps) => appel("POST", `/api/cartes/${enc(slug)}/plans/${enc(String(n))}/retirer`, corps),
     envoyerGalerie,
+    // La Galerie en ligne (studio de Yoan, réglage « stockage », contrat 18.2 ter) : récupérer des fichiers sur le Mac,
+    // effacer ce que le ménage propose (après son clic), le code d'envoi du raccourci (copié, jamais affiché).
+    rapatrierGalerie: (ids) => appel("POST", "/api/galerie/rapatrier", { ids }),
+    menageGalerie: (ids) => appel("POST", "/api/galerie/menage", { ids }),
+    codeEnvoi: () => appel("GET", "/api/stockage/code"),
     stats: () => appel("GET", "/api/stats"),
     actualiserStats: () => appel("POST", "/api/stats/actualiser", {}),
     ecouter: ecouterServeur,

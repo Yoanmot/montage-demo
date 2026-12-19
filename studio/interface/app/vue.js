@@ -31,6 +31,7 @@ import { PageParametres } from "./parametres.js";
 import { PagePoster } from "./poster.js";
 import { estProgrammable } from "./calendrier.js";
 import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids, unites, media as mediaGalerie, titreDe as titreGalerie, nomType as typeGalerie, enAnalyse, dossierICloud } from "./galerie.js";
+import { enLigne, ENVOI_IPHONE, majRapatriement } from "./nuage.js";
 
 // Réglages de cet écran retenus par ce Mac (la période du tableau de bord) : le navigateur seulement, rien d'écrit
 // ailleurs ; sans stockage possible, la valeur par défaut.
@@ -264,6 +265,9 @@ export class Vue {
   // La Galerie a changé (lot 15) : sa vue se relit ; un dossier ouvert qui s'en sert aussi (photos des slides, plans).
   galerieChangee(d) {
     const s = this.studio;
+    // Galerie en ligne : la progression d'un rapatriement se met à jour sur place, sans redessiner la vue ; sa fin (ou une
+    // vue qui ne la montre pas encore) relit comme avant.
+    if (enLigne(s.config) && d && "rapatriement" in d && majRapatriement(d.rapatriement) && d.rapatriement) return undefined;
     // Galerie d'abord : la page d'un tournage montre en direct ce qui arrive (pas pendant une confirmation de retrait).
     if (s.config?.galerie_d_abord && s.sel.genre === "transverse" && s.sel.quoi === "tournage" && s.sel.id && !this.edition) {
       this.relire(300);
@@ -616,7 +620,9 @@ export class Vue {
       r.push(this.studio.config?.galerie_d_abord && t?.valide ? this.etape(`<strong>Tourné.</strong> Ton plan « ${titreTournage(t, this.studio.tournages)} » est fini : tes fichiers sont dans ta Galerie. Choisis ceux de cette vidéo dans son onglet « Montage ».`,
         el("button", { class: "bouton", type: "button", html: `${icone("ciseaux")}<span>Choisir mes fichiers</span>`, onclick: () => this.studio.selectionner({ genre: "dossier", cle: d.slug, fichier: "montage" }) }))
         : this.etape(`<strong>À tourner.</strong> Il est dans ton plan « ${t ? titreTournage(t, this.studio.tournages) : "de tournage"} ». ${this.studio.config?.galerie_d_abord
-        ? (dossierICloud(this.studio.config)
+        ? (enLigne(this.studio.config)
+          ? `Après, sur ton iPhone : ${ENVOI_IPHONE.charAt(0).toLowerCase()}${ENVOI_IPHONE.slice(1)}. Tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage ».`
+          : dossierICloud(this.studio.config)
           ? `Après, enregistre tes vidéos dans Fichiers, dossier ${dossierICloud(this.studio.config)} d'iCloud Drive : tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage ».`
           : "Après, envoie tout sur ton Mac par AirDrop : tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage ».")
         : "Après, envoie tout sur ton Mac par AirDrop : je range chaque vidéo dans son dossier."}`,
@@ -1821,7 +1827,13 @@ export class Vue {
     // Dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12/2026) : tout ce qu'il y enregistre entre dans sa Galerie,
     // hors tournage aussi (sans tournage), rien n'est ignoré.
     const icloud = dossierICloud(this.studio.config);
-    const fenetre = icloud
+    // Galerie en ligne (réglage « stockage ») : ce qui part de l'iPhone par « Envoyer au studio » ; le dossier d'arrivée n'est plus lu.
+    const nuage = enLigne(this.studio.config);
+    const fenetre = nuage
+      ? (fini ? "Tournage fermé : ce que tu envoies maintenant au studio va dans ta Galerie, sans tournage. Sauf une vidéo filmée pendant le tournage et envoyée en retard : elle va avec ce tournage."
+        : f?.ouverte_le ? `Tournage ouvert : ce que tu envoies au studio va dans ta Galerie, jusqu'à « ${BRAISE ? "Terminer" : "Valider la fin du tournage"} ».`
+          : `Dès ta première prise cochée${ecranPartage ? " (ou « Préparer ton écran de tournage »)" : ""}, ce que tu envoies au studio va dans ta Galerie, avec ce tournage.`)
+      : icloud
       ? (fini ? `Tournage fermé : ce que tu enregistres maintenant dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, sans tournage. Sauf une vidéo filmée pendant le tournage et enregistrée en retard : elle va avec ce tournage.`
         : f?.ouverte_le ? `Tournage ouvert : ce que tu enregistres dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, jusqu'à « ${BRAISE ? "Terminer" : "Valider la fin du tournage"} ».`
           : `Dès ta première prise cochée${ecranPartage ? " (ou « Préparer ton écran de tournage »)" : ""}, ce que tu enregistres dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, avec ce tournage.`)
@@ -1867,9 +1879,11 @@ export class Vue {
     const ajouter = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("plus")}<span>Ajouter</span>` });
     ajouter.addEventListener("click", () => ajout.choisir());
     const carte = el("article", { class: `prise prise-envoi${fichiers.length ? " faite" : ""}` },
-      el("div", { class: "prise-tete" }, el("span", { class: "prise-sans-case", "aria-hidden": "true" }), el("span", { class: "prise-idee" }, icloud
+      el("div", { class: "prise-tete" }, el("span", { class: "prise-sans-case", "aria-hidden": "true" }), el("span", { class: "prise-idee" }, nuage ? ENVOI_IPHONE : icloud
         ? `Enregistre tes vidéos et tes photos dans Fichiers, dossier ${icloud} d'iCloud Drive` : "Envoie tes vidéos et tes photos sur ton Mac")),
-      el("p", { class: "prise-note" }, icloud
+      el("p", { class: "prise-note" }, nuage
+        ? `Sur ton iPhone : sélectionne tes vidéos et tes photos, Partager, « Envoyer au studio »${ecranPartage ? ". Les vidéos de ton enregistreur : glisse-les ici, ou « Ajouter »" : ""}. Tout arrive ici tout seul, même si ton Mac est éteint, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage ».`
+        : icloud
         ? `Sur ton iPhone : sélectionne-les, « Enregistrer dans Fichiers », dossier ${icloud} d'iCloud Drive${ecranPartage ? ". Mets-y aussi les vidéos de ton enregistreur" : ""}. Tout arrive ici tout seul, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage ».`
         : ecranPartage
         ? "Par AirDrop, et mets les vidéos de ton enregistreur dans tes Téléchargements : tout arrive ici tout seul, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage »."
@@ -1920,7 +1934,9 @@ export class Vue {
         el("li", {}, "Avant de lancer chaque prise, regarde dans ton enregistreur que c'est bien la carte de ce reel qui s'affiche."),
         el("li", {}, "Tu parles en te baladant dans ta carte au trackpad : deux doigts pour te déplacer, pince pour zoomer, Cmd + 0 pour revoir toute la carte."),
         el("li", {}, this.studio.config?.galerie_d_abord
-          ? (dossierICloud(this.studio.config)
+          ? (enLigne(this.studio.config)
+            ? "Après : glisse les vidéos de ton enregistreur dans la page de ce tournage, ou « Ajouter ». Ta caméra et ton écran arrivent ensemble dans ta Galerie ; la vidéo d'ensemble reste où elle est."
+            : dossierICloud(this.studio.config)
             ? `Après : mets les vidéos de ton enregistreur dans ton dossier ${dossierICloud(this.studio.config)} d'iCloud Drive. Ta caméra et ton écran arrivent ensemble dans ta Galerie ; la vidéo d'ensemble reste où elle est.`
             : "Après : mets les vidéos de ton enregistreur dans tes Téléchargements. Ta caméra et ton écran arrivent ensemble dans ta Galerie ; la vidéo d'ensemble reste où elle est.")
           : "Après : mets les vidéos de ton enregistreur dans tes Téléchargements. Je range ta caméra et ton écran, et je laisse de côté la vidéo d'ensemble.")));
