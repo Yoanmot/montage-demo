@@ -98,6 +98,29 @@ export function ecrireVersionsBrief(config, slug, { creer = false, versions = un
   return f;
 }
 
+// Le corps commun d'un brief à versions (onglet Brief, interface « braise », 19/12/2026), pour assembler le script d'une
+// version : accroche choisie + corps + fin choisie. Contrat 2.2 : le texte complet est celui du reel normal V1 sans sa fin,
+// sa première ligne est l'accroche de V1 ; les fins vivent à part. Le corps commence donc à la ligne d'après, et
+// `corps_debut` (ses premiers mots, donnés par brief.py) le confirme ; sinon on le cherche dans le texte. Levier « tout »
+// (chaque version a son texte complet) ou corps introuvable : null.
+const plat = (t) => String(t || "").toLowerCase().normalize("NFC").replace(/\u2019/g, "'").replace(/\s+/g, " ").trim();
+export function corpsDesVersions(texte, versions) {
+  if (!versions || versions.levier === "tout") return null;
+  const lignes = String(texte || "").replace(/\r/g, "").split("\n");
+  const premiere = lignes.findIndex((l) => l.trim());
+  if (premiere < 0) return null;
+  const debut = plat(versions.corps_debut);
+  const commence = (i) => plat(lignes.slice(i).join(" ")).startsWith(debut);
+  let i = lignes.findIndex((l, k) => k > premiere && l.trim());
+  if (i < 0) return null;
+  if (debut.length && !commence(i)) {
+    i = lignes.findIndex((l, k) => k > premiere && l.trim() && commence(k));
+    if (i < 0) return null;
+  }
+  const corps = lignes.slice(i).join("\n").trim();
+  return corps || null;
+}
+
 const libelleAccroche = (k) => `Accroche ${k}`;
 const LIBELLES_FINS = { "fin-essai": "Fin essai (abonne-toi)", "fin-normale": "Fin reel normal" };
 

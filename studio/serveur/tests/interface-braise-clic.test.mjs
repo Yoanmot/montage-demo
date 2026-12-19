@@ -186,3 +186,56 @@ test("braise : le témoin (sans le réglage) garde la page d'avant", { skip: SAN
   assert.ok(await cdp.js(`return document.querySelectorAll(".arbre .entree").length >= 3`));
   assert.deepEqual(cdp.erreurs, []);
 });
+
+// Retours de Yoan du 19/12 : le brief à versions montre des choix (accroche, fin) et le script complet de la version
+// choisie ; la barre d'avancement d'une carte est toujours sous l'étiquette ; un choix de période des chiffres ne fait pas
+// bouger la page (mesuré dans WebKit à part : Chrome masque le saut par son ancrage de défilement, ici on vérifie que la
+// vue d'ensemble redessinée garde son défilement même sans ancrage).
+test("braise : brief à versions en choix et script assemblé, barre sous l'étiquette, chiffres sans saut", { skip: SANS_CHROME && "pas de Chrome" }, async () => {
+  const { s, m, fin } = await studio("yoan");
+  nettoyages.push(fin);
+  const DOS = path.join(import.meta.dirname, "..", "..", "tests-communs", "test-accroches");
+  const SLUG = "ton-tableur-te-fait-perdre-des-clients";
+  m.ecrire(`depot/outils/brief.py`, `#!/usr/bin/env python3\n"""Faux brief.py. VERSIONS_ESSAI"""\nimport sys\nif sys.argv[1:2] == ["lire"]:\n    print(open(${JSON.stringify(path.join(DOS, "brief-lire-face.json"))}).read())\n`);
+  m.ecrire("copie-mac/outils/zernio.py", `${FAUX}\n# TEST_ACCROCHES\n`);
+  m.contenu(SLUG, { titre: "Ton tableur te fait perdre des clients", format: "reel" });
+  m.ecrire(`depot/contenus/${SLUG}/script.md`, fs.readFileSync(path.join(DOS, "script-versions-face.md"), "utf8"));
+  const brief = JSON.parse(fs.readFileSync(path.join(DOS, "brief-lire-face.json"), "utf8"));
+  await page(s, `#/d/${SLUG}/brief`, `return document.querySelector(".br-versions .sv-choix")`);
+  const lire = () => cdp.js(`return { choisis: [...document.querySelectorAll(".br-versions .vs-choix.choisi")].map((b) => b.innerText.trim()),
+    pastilles: [...document.querySelectorAll(".br-versions .vs-choix")].map((b) => b.innerText.trim()),
+    debut: document.querySelector(".sv-debut dd").innerText.trim(), ouverture: document.querySelector(".br-versions .sc-acc").innerText.trim(),
+    fin: document.querySelector(".br-versions .sv-fin").innerText.trim(), tableau: !!document.querySelector(".vb-tableau"),
+    texte: document.querySelector(".br-versions .sv").innerText }`);
+  let e = await lire();
+  assert.deepEqual(e.pastilles, ["Accroche 1", "Accroche 2", "Accroche 3", "Accroche 4", "Accroche 5", "Fin essai (abonne-toi)", "Fin reel normal"]);
+  assert.deepEqual(e.choisis, ["Accroche 1", "Fin essai (abonne-toi)"]);
+  assert.equal(e.tableau, false, "plus de tableau des versions");
+  const v3 = brief.versions.liste[2];
+  await cdp.js(`[...document.querySelectorAll(".br-versions .vs-choix")].find((b) => b.innerText.trim() === "Accroche 3").click(); return 1;`);
+  await cdp.js(`[...document.querySelectorAll(".br-versions .vs-choix")].find((b) => b.innerText.trim() === "Fin reel normal").click(); return 1;`);
+  e = await lire();
+  assert.deepEqual(e.choisis, ["Accroche 3", "Fin reel normal"]);
+  assert.equal(e.ouverture, v3.texte);
+  assert.equal(e.fin, brief.versions.fin_normale);
+  assert.match(e.debut, new RegExp(v3.debut.cadrage));
+  assert.ok(e.texte.includes(brief.versions.corps_debut), "le corps commun est là");
+  assert.ok(!e.texte.includes(brief.versions.liste[0].texte), "pas l'accroche de V1 dans la version 3");
+  // Copier : le script de la version choisie, accroche + corps + fin.
+  const copie = await cdp.js(`let t = null; navigator.clipboard.writeText = async (x) => { t = x; }; document.querySelector(".br-versions .br-outils button[aria-label='Copier']").click(); await new Promise((r) => setTimeout(r, 200)); return t;`);
+  assert.ok(copie.startsWith(v3.texte) && copie.endsWith(brief.versions.fin_normale) && copie.includes(brief.versions.corps_debut), copie.slice(0, 80));
+  // La barre d'avancement de chaque carte sous son étiquette, quelle que soit sa longueur.
+  const barres = await cdp.js(`return [...document.querySelectorAll(".arbre .ligne.dossier")].map((l) => { const m = l.querySelector(".ligne-meta"); const b = l.querySelector(".progression, .barre-montage");
+    return m && b ? b.getBoundingClientRect().top >= m.getBoundingClientRect().bottom - 1 : null; }).filter((x) => x !== null)`);
+  assert.ok(barres.length >= 1 && barres.every(Boolean), JSON.stringify(barres));
+  // Vue d'ensemble : sans ancrage de défilement (comme WebKit), un choix de période garde la page où elle est.
+  await page(s, "#/", `return document.querySelector(".b-hero")`);
+  await cdp.js(`const st = document.createElement("style"); st.textContent = "*{overflow-anchor:none!important} .vue-accueil{min-height:3000px}"; document.head.append(st); return 1;`);
+  // WebKit remet la colonne en haut quand son contenu est remplacé : on le rejoue ici (contenu vidé, mise en page lue).
+  await cdp.js(`const r = document.querySelector(".col-vue"); const f = r.replaceChildren.bind(r); r.replaceChildren = (...n) => { f(); void r.scrollHeight; r.scrollTop = 0; f(...n); }; r.scrollTop = 400; return 1;`);
+  const avant = await cdp.js(`return document.querySelector(".col-vue").scrollTop`);
+  assert.ok(avant > 0, "la colonne défile");
+  await cdp.js(`window.studio.vue.afficher(); return 1;`);
+  assert.equal(await cdp.js(`return document.querySelector(".col-vue").scrollTop`), avant);
+  assert.deepEqual(cdp.erreurs, []);
+});

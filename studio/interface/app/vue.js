@@ -96,7 +96,12 @@ export class Vue {
     const garde = this.racine.scrollTop; const meme = this._dernier === JSON.stringify(sel);
     this._dernier = JSON.stringify(sel);
     if (this.apercu && (sel.genre !== "dossier" || s.carteSel()?.slug !== this.apercu.slug)) { this.apercu.detruire(); this.apercu = null; }
-    if (sel.genre === "accueil") return this.poser(this.vueAccueil());
+    // Une vue redessinée sur place (période des chiffres, chiffres relus, coche d'un plan) garde son défilement : WebKit, le
+    // moteur de la fenêtre du studio, remet la colonne en haut quand son contenu est remplacé (Chrome le masque par son
+    // ancrage de défilement), 19/12/2026. Les chemins qui attendent le serveur le remettent eux-mêmes plus bas.
+    // Sous l'interface « braise » seulement : le studio de Romain ne change pas.
+    const ici = (n) => { this.poser(n); if (meme && BRAISE) this.racine.scrollTop = garde; };
+    if (sel.genre === "accueil") return ici(this.vueAccueil());
     if (sel.genre === "transverse") {
       // « À ranger » est devenu la Galerie (lot 15) : son bandeau « Arrivés, à placer » en haut.
       if (sel.quoi === "galerie" || sel.quoi === "ranger") {
@@ -114,7 +119,7 @@ export class Vue {
         if (meme) this.racine.scrollTop = garde;
         return undefined;
       }
-      if (sel.quoi === "tournage") return this.poser(this.vueTournages());
+      if (sel.quoi === "tournage") return ici(this.vueTournages());
       if (sel.quoi === "ressources" && this.studio.config.ressources) {
         if (!meme) this.poser(el("article", { class: "vue" }, ...this.entete("Ressources gratuites"), attente("Je regarde tes ressources")));
         const vue = await this.vueRessources(jeton, sel.id);
@@ -124,7 +129,7 @@ export class Vue {
         return undefined;
       }
       // La page en calendrier (studio de Yoan, 04/12/2026, réglage `poster_calendrier`) ; sinon l'ancienne page.
-      if (sel.quoi === "publier") return this.poser(this.studio.config.poster_calendrier ? this.poster.rendre({ meme }) : this.vuePublier());
+      if (sel.quoi === "publier") return ici(this.studio.config.poster_calendrier ? this.poster.rendre({ meme }) : this.vuePublier());
       // Paramètres (04/12/2026) : seulement pour un client qui a une liste de comptes réglable.
       if (sel.quoi === "parametres" && this.studio.config.parametres) {
         if (!meme) this.poser(el("article", { class: "vue param-vue" }, ...this.entete("Paramètres"), attente("J'ouvre ta liste de comptes")));
@@ -134,10 +139,10 @@ export class Vue {
         if (meme) this.racine.scrollTop = garde;
         return undefined;
       }
-      return this.poser(this.vueAccueil());
+      return ici(this.vueAccueil());
     }
     const c = s.carteSel();
-    if (!c) return this.poser(this.vueAccueil());
+    if (!c) return ici(this.vueAccueil());
     if (!c.slug) { this.detail = null; return this.poser(this.vueProposition(c)); }
     if (!meme || this.detail?.slug !== c.slug) this.poser(this.cadre(c, sel.fichier, attente("J'ouvre le fichier")));
     let d;

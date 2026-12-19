@@ -69,6 +69,9 @@
 :root[data-interface="2"] .ligne, :root[data-interface="2"] .ligne.p-instagram, :root[data-interface="2"] .ligne.p-youtube { position: relative; border: 0; border-radius: 13px; background: rgb(255 226 190 / .045); box-shadow: inset 0 0 0 1px rgb(255 232 205 / .06); transition: background-color .2s; }
 :root[data-interface="2"] .ligne:hover, :root[data-interface="2"] .ligne.p-youtube:hover { background: radial-gradient(180px circle at var(--x, 50%) var(--y, 50%), rgb(255 163 26 / .2), transparent 70%), rgb(255 226 190 / .07); }
 :root[data-interface="2"] .ligne.choisi { background: linear-gradient(120deg, rgb(255 150 20 / .24), rgb(255 150 20 / .05)); box-shadow: inset 0 0 0 1px rgb(255 175 70 / .42); }
+/* La barre d'avancement toujours sous l'étiquette, sur toute la largeur, quelle que soit la longueur de l'étiquette (19/12) :
+   le thème la laissait remonter sur la ligne des étiquettes dès qu'il restait 60 px. */
+:root[data-interface="2"] .ligne .progression, :root[data-interface="2"] .ligne .barre-montage { flex: 1 1 100%; min-width: 0; margin: 2px 0 0; }
 :root[data-interface="2"] .ligne .progression i, :root[data-interface="2"] .ligne .barre-montage { border-radius: 2px; }
 :root[data-interface="2"] .ligne .progression i.fait, :root[data-interface="2"] .ligne .barre-montage i { background: linear-gradient(90deg, #E9780C, #FFB84D); }
 :root[data-interface="2"] .ligne .tag-stade { background: rgb(0 0 0 / .32); color: var(--encre-2); }

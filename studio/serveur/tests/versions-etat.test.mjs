@@ -226,3 +226,20 @@ test("le rush sert au test jusqu'à la gagnante programmée (ou au reel normal p
   maitre(t.m, "versions-etat-tout-fait.json");
   assert.equal(rushUtileAuTest(t.config, SLUG), false);
 });
+
+// Le corps commun d'un brief à versions (onglet Brief, 19/12) : le texte complet sans sa première ligne (l'accroche de V1),
+// confirmé par corps_debut ; cherché plus loin sinon ; null en levier « tout » ou introuvable.
+test("corpsDesVersions : le corps commun pour assembler le script d'une version", async () => {
+  const { corpsDesVersions } = await import("../versions.mjs");
+  for (const nom of ["brief-lire-face.json", "brief-lire-plans-texte.json"]) {
+    const b = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "..", "tests-communs", "test-accroches", nom), "utf8"));
+    const c = corpsDesVersions(b.texte, b.versions);
+    assert.ok(c && c.replace(/\s+/g, " ").startsWith(b.versions.corps_debut.replace(/\s+/g, " ")), nom);
+    assert.ok(!c.includes(b.versions.liste[0].texte), `${nom} : sans l'accroche de V1`);
+  }
+  const v = { levier: "accroche-dite", corps_debut: "Le corps commence ici" };
+  assert.equal(corpsDesVersions("Accroche.\n\nLe corps commence ici, et continue.\nFin du corps.", v), "Le corps commence ici, et continue.\nFin du corps.");
+  assert.equal(corpsDesVersions("Accroche.\nUne ligne en trop.\nLe corps commence ici.", v), "Le corps commence ici.", "cherché plus loin");
+  assert.equal(corpsDesVersions("Accroche.\nAutre chose.", v), null);
+  assert.equal(corpsDesVersions("Accroche.\nLe corps.", { ...v, levier: "tout" }), null);
+});

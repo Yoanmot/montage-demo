@@ -276,7 +276,7 @@ export const SLUG = /^[a-z0-9-]{3,60}$/;
 // ---------- Un contenu dont toutes les prises ont été sautées (2026-12-03) ----------
 // Yoan avait mis un reel dans un plan, n'en a tourné aucune prise (« Je ne la fais pas » sur chacune) et a validé la fin
 // du tournage : le contenu passait « tourné, à choisir ». Une fois la fin du plan validée, un contenu dont toutes les
-// prises à filmer de ce plan sont sautées n'a pas été tourné : il ne fait plus partie de ce tournage (ni stade
+// prises qui font sa vidéo sont sautées (voir `principales` plus bas) n'a pas été tourné : il ne fait plus partie de ce tournage (ni stade
 // « à tourner », ni fichiers attendus) et peut entrer dans un prochain plan. Une prise sautée parce qu'un autre plan du
 // même tournage la remplace (« c'est le même plan que la prise N ») compte comme faite. Tant que le plan est en cours,
 // rien ne change. `suivi` : STUDIO_HOME/tournages/<id>.json, écrit par le serveur, jamais par le modèle.
@@ -291,7 +291,13 @@ export function contenusSautes(t, suivi) {
   for (const slug of t.contenus) {
     const prises = (t.prises || []).filter((p) => PRISES_A_FILMER.has(p.type) && !p.deja_en_bibliotheque && !p.en_galerie
       && (p.contenus || []).some((c) => c?.slug === slug));
-    if (prises.length && prises.every((p) => sautees.has(p.n) && !remplacee(p.n))) r.add(slug);
+    // Ce qui fait la vidéo (19/12/2026) : sa prise face caméra s'il en a une ; sinon les prises filmées pour lui seul ;
+    // sinon toutes. Un b-roll partagé avec un autre contenu et tourné pour lui ne rend pas tourné un reel dont la face
+    // caméra a été sautée (« Mets l'IA... », tournage 2026-12-15-1541 : prise 12 sautée, b-roll commun 10 coché).
+    const faces = prises.filter((p) => p.type === 'face');
+    const propres = prises.filter((p) => (p.contenus || []).filter((c) => c?.slug).length === 1);
+    const principales = faces.length ? faces : propres.length ? propres : prises;
+    if (principales.length && principales.every((p) => sautees.has(p.n) && !remplacee(p.n))) r.add(slug);
   }
   return r;
 }

@@ -104,3 +104,56 @@ test("sans la Galerie d'abord (Romain) : même règle, le contenu revient « bri
   assert.equal(carte(m, B).stade, "tournage_prevu");
   assert.equal(carte(m, B).libelle, "à tourner");
 });
+
+// Le cas vu chez Yoan le 19/12/2026 (« Mets l'IA... », tournage 2026-12-15-1541) : sa face caméra sautée, mais un b-roll
+// commun avec un autre reel coché pour cet autre reel. Il passait « tourné, à choisir » sans aucune prise de sa vidéo.
+// Ce qui compte : la face caméra s'il en a une ; sinon les prises filmées pour lui seul ; sinon toutes.
+const D = "face-sautee-broll-commun", E = "voisin-tourne", F = "sans-face-propre-saute", G = "sans-face-que-du-commun";
+const PLAN2 = {
+  version: 1, id: "2026-12-15-1541", cree_le: "2026-12-15T15:41:00+01:00", contenus: [D, E, F, G], duree_estimee_min: 30,
+  prises: [
+    { n: 1, type: "face", contenus: [{ slug: E }] },
+    { n: 2, type: "b-roll", contenus: [{ slug: E, usages: [{ phrase: "Le déclic.", mouvement: 1 }] }, { slug: D, usages: [{ phrase: "Mon studio.", mouvement: 1 }] }, { slug: F }, { slug: G }] },
+    { n: 3, type: "face", contenus: [{ slug: D }] },
+    { n: 4, type: "b-roll", contenus: [{ slug: D, usages: [{ phrase: "Une vidéo par jour.", mouvement: 1 }] }] },
+    { n: 5, type: "b-roll", contenus: [{ slug: F, usages: [{ phrase: "Rien que pour lui.", mouvement: 1 }] }] },
+  ],
+};
+function preparer2({ galerie = true } = {}) {
+  const m = monde({ config: {} });
+  mondes.push(m);
+  m.config.galerieDAbord = galerie;
+  for (const s of [D, E, F, G]) {
+    const texte = `# ${s}\n\n## Script\n\nUne phrase.\n`;
+    m.ecrire(`depot/contenus/${s}/script.md`, texte);
+    m.contenu(s, { valide: m.valider(s, texte) });
+  }
+  m.json(`depot/tournages/${PLAN2.id}.json`, PLAN2);
+  m.ecrire(`depot/tournages/${PLAN2.id}.md`, "# Plan\n");
+  m.json(`studio/tournages/${PLAN2.id}.json`, {
+    version: 1, coches: [1, 2], sautees: [3, 4, 5], memes: {}, envoi: true, verification: null, valide_le: "2026-12-15T16:09:57+01:00", rangement: null,
+  });
+  return m;
+}
+
+test("face caméra sautée, b-roll commun tourné pour un autre : pas tourné, hors du plan, prêt pour un prochain", () => {
+  const suivi = { valide_le: "2026-12-15T16:09:57+01:00", sautees: [3, 4, 5], memes: {} };
+  assert.deepEqual([...contenusSautes(PLAN2, suivi)], [D, F]);
+  for (const galerie of [true, false]) {
+    const m = preparer2({ galerie });
+    const d = carte(m, D);
+    assert.equal(d.stade, "valide", `galerie ${galerie}`);
+    assert.equal(d.libelle, "brief validé");
+    assert.ok(!d.tourne, "jamais « tourné, à choisir »");
+    assert.equal(d.tournage_id, undefined);
+    assert.equal(carte(m, F).stade, "valide", "sans face : sa prise à lui sautée");
+    for (const s of [E, G]) assert.equal(carte(m, s).tournage_id, PLAN2.id, s);
+    if (galerie) for (const s of [E, G]) assert.equal(carte(m, s).libelle, "tourné, à choisir", s);
+    assert.deepEqual(listeTournages(m.config).find((x) => x.id === PLAN2.id).contenus, [E, G]);
+    // Remis dans un nouveau plan : « à tourner ».
+    const id = "2026-12-20-1000";
+    m.json(`depot/tournages/${id}.json`, { ...PLAN2, id, cree_le: "2026-12-20T10:00:00+01:00", contenus: [D], prises: [PLAN2.prises[2]] });
+    assert.equal(carte(m, D).libelle, "à tourner");
+    assert.equal(carte(m, D).tournage_id, id);
+  }
+});

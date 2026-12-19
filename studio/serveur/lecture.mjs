@@ -21,7 +21,7 @@ import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, g
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
-import { versionsDe, essaisFaits } from "./versions.mjs";
+import { versionsDe, essaisFaits, corpsDesVersions } from "./versions.mjs";
 import { lireVersionsBrief } from "../rangement/versions.mjs";
 import { testDe, carteTest, testAccrochesActif } from "./test-accroches.mjs";
 
@@ -676,7 +676,7 @@ export function detail(config, slug, etatLocal) {
     r.versions = versions;
     // Le brief montre ses versions (onglet Brief, lot C) : la lecture de brief.py, jamais le Markdown.
     const vb = r.brief?.genre === "reel" ? lireVersionsBrief(config.depot, slug) : null;
-    if (vb) r.brief.versions = vb;
+    if (vb) r.brief.versions = { ...vb, corps: corpsDesVersions(r.brief.texte, vb) };
   }
   const test = testDe(config, slug);
   if (test) r.test_accroches = test;
