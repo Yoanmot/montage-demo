@@ -1,0 +1,96 @@
+{
+  "id": "temoin-cloud",
+  "prenom": "Romain",
+  "contact": "Yoan",
+  "racine": "~/.montage-yoan",
+  "label_launchd": "com.montage-yoan.studio",
+  "appli": {
+    "nom": "Studio",
+    "icone": "romain"
+  },
+  "port": 4747,
+  "theme": "romain",
+  "head_of_content": {
+    "depot": "git@github.com:Yoanmot/head-of-content-romain.git",
+    "cle_ssh": "~/.ssh/fitavecromain_head_of_content",
+    "email_commits": "213199010+Yoanmot@users.noreply.github.com"
+  },
+  "zernio": {
+    "compte": "fitavecromain",
+    "profil": "6ac75dec9a27558cf4810eff",
+    "tiktok": null,
+    "youtube": null
+  },
+  "ressources": {
+    "site": "https://ressources.fitavecromain.com",
+    "mot": "serveur"
+  },
+  "skill_carrousel": "carrousel",
+  "monteur": "monteur",
+  "reels_essai": false,
+  "formats": [
+    "reel",
+    "carrousel"
+  ],
+  "ecran_partage": false,
+  "planning_programmes": false,
+  "changer_programmation": false,
+  "message_lien_en_clair": false,
+  "reponses_modifiables": false,
+  "reutiliser_brolls": false,
+  "regle_3_videos": true,
+  "galerie_sons": false,
+  "actions_directes": false,
+  "galerie_d_abord": true,
+  "declinaisons": false,
+  "etiquettes": false,
+  "tournage_par_video": false,
+  "poster_calendrier": false,
+  "plateformes_bientot": [],
+  "veille_comptes": null,
+  "arrivees": null,
+  "galerie_types": [
+    {
+      "id": "face",
+      "nom": "Face caméra"
+    },
+    {
+      "id": "ecran",
+      "nom": "Écran"
+    },
+    {
+      "id": "b-roll",
+      "nom": "B-roll"
+    },
+    {
+      "id": "photo",
+      "nom": "Photo"
+    }
+  ],
+  "rangement": {
+    "retard_h": null
+  },
+  "branche_mise_a_jour": "main",
+  "config_claude": null,
+  "polices_locales": {},
+  "claude": {
+    "modele": "opus",
+    "modele_rangement": null,
+    "modele_sous_agents": "opus"
+  },
+  "galerie_analyse": null,
+  "galerie_decrire": null,
+  "galerie_description_souci": true,
+  "stockage": {
+    "fournisseur": "r2",
+    "compte": "essai",
+    "bucket": "essai",
+    "envoi": "https://studio-envoi.invalid",
+    "cache_go": 40,
+    "ia_apres_jours": 30,
+    "corbeille_jours": 30,
+    "menage": {
+      "jamais_utilise_mois": 6
+    }
+  }
+}

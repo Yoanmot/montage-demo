@@ -2,7 +2,8 @@
 // Couvre ce que le studio utilise : liste (list-type=2), HEAD, GET avec plage, PUT (corps ou copie), DELETE, envoi en
 // plusieurs morceaux (création, morceau, fin, abandon). Refuse toute requête sans signature présignée (403).
 // Pannes à la demande : `pannes.refus` (n prochaines requêtes en 503), `pannes.couperGetApres` (octets envoyés avant
-// de couper la prochaine lecture), `pannes.couperPutPart` ({ n, fois } : le morceau n échoue `fois` fois).
+// de couper la prochaine lecture), `pannes.couperPutPart` ({ n, fois } : le morceau n échoue `fois` fois),
+// `pannes.lenteurMs` (attente avant chaque réponse), `pannes.horsLigne` (connexion coupée sans réponse).
 //
 //   const r2 = await demarrerFauxR2({ dossier, bucket })   ->  { url, bucket, pannes, journal, objets(), arreter() }
 //   node faux-r2.mjs <dossier> <bucket> [port]            (bac à sable : écrit « PRET <url> »)
@@ -19,7 +20,7 @@ export async function demarrerFauxR2({ dossier, bucket = 'essai', port = 0 } = {
   const envoisD = path.join(dossier, 'envois');
   fs.mkdirSync(objetsD, { recursive: true });
   fs.mkdirSync(envoisD, { recursive: true });
-  const pannes = { refus: 0, couperGetApres: null, couperPutPart: null };
+  const pannes = { refus: 0, couperGetApres: null, couperPutPart: null, lenteurMs: 0, horsLigne: false };
   const journal = [];
   const fichier = (cle) => path.join(objetsD, encodeURIComponent(cle));
   const meta = (cle) => `${fichier(cle)}.meta.json`;
@@ -37,6 +38,8 @@ export async function demarrerFauxR2({ dossier, bucket = 'essai', port = 0 } = {
     const q = u.searchParams;
     const fin = (statut, corps = '', entetes = {}) => { res.writeHead(statut, entetes); res.end(corps); };
     const erreur = (statut, code, message) => fin(statut, `<?xml version="1.0"?><Error><Code>${code}</Code><Message>${esc(message)}</Message></Error>`, { 'content-type': 'application/xml' });
+    if (pannes.horsLigne) { req.socket.destroy(); return; }
+    if (pannes.lenteurMs) await new Promise((ok) => setTimeout(ok, pannes.lenteurMs));
     journal.push({ methode: req.method, chemin: decodeURIComponent(u.pathname), requete: Object.fromEntries([...q].filter(([k]) => !k.startsWith('X-Amz-'))) });
     if (!q.get('X-Amz-Signature') || !q.get('X-Amz-Credential')) return erreur(403, 'AccessDenied', 'Access Denied');
     if (pannes.refus > 0) { pannes.refus--; return erreur(503, 'ServiceUnavailable', 'Please try again'); }

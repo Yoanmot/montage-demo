@@ -447,6 +447,61 @@ export class Galerie {
     });
   }
 
+  // Galerie en ligne (contrat 18.2 ter) : un fichier arrivé de l'iPhone dans le bucket entre sans être sur le Mac. La fiche
+  // dit où il est en ligne (`distant`) ; `fichier` est la place qu'il prendra une fois téléchargé. `source` (une photo, déjà
+  // téléchargée) y est déplacée tout de suite. L'id du billet est gardé s'il est libre. infos : { id, type, type_raison,
+  // nom_origine, date, duree_s, orientation, origine, arrive_le, distant, empreinte }.
+  entrerDistant(infos, { source = null } = {}) {
+    return this.sousVerrou(() => {
+      const date = infos.date instanceof Date ? infos.date : (lireDate(infos.date) || new Date());
+      let id = ID_GALERIE.test(String(infos.id || '')) && !fs.existsSync(path.join(this.fichesD, `${infos.id}.json`)) ? infos.id : null;
+      while (!id || fs.existsSync(path.join(this.fichesD, `${id}.json`))) id = clipId(date);
+      const ext = path.extname(infos.nom_origine || '').toLowerCase();
+      const dest = path.join(this.fichiersD, `${id}${ext}`);
+      if (source) {
+        fs.mkdirSync(this.fichiersD, { recursive: true });
+        deplacer(source, dest);
+        lectureSeule(dest);
+      }
+      const f = {
+        version: 1, id, type: infos.type, type_raison: infos.type_raison || null, type_par: 'studio', fichier: path.relative(this.racine, dest),
+        nom_origine: infos.nom_origine, taille: infos.distant?.taille ?? null, empreinte: infos.empreinte || null,
+        duree_s: infos.type === 'photo' ? null : (infos.duree_s ?? null), orientation: infos.orientation || null,
+        pris_le: isoZurich(date), ajoute_le: isoZurich(), arrive_le: infos.arrive_le ? isoZurich(new Date(infos.arrive_le)) : isoZurich(),
+        origine: infos.origine || { genre: 'iphone' },
+        vignettes: [], analyse: { etat: 'a_faire', le: isoZurich() }, titre_auto: null,
+        description: null, description_erreur: null, utilisations: [],
+        distant: infos.distant, legere: null,
+      };
+      this.ecrireFiche(f);
+      return f;
+    });
+  }
+
+  // Galerie en ligne : télécharge les originaux qui ne sont plus sur le Mac (reprise sur coupure, taille vérifiée par
+  // r2.telecharger, empreinte comparée à la fiche). Le verrou n'est pris que pour écrire la fiche. progression(faits,
+  // total) en octets. Rend { rapatries, octets }. Code ABSENT : une fiche sans fichier ni original en ligne.
+  async rapatrier(r2, ids, { progression = null, signal = null } = {}) {
+    const a = [...new Set(ids)].map((id) => this.fiche(id)).filter((f) => f && !fs.existsSync(this.chemin(f)));
+    const sans = a.find((f) => !f.distant?.cle);
+    if (sans) throw Object.assign(new Error(`${sans.id} n'est nulle part`), { code: 'ABSENT', id: sans.id });
+    const total = a.reduce((n, f) => n + (Number(f.distant.taille) || 0), 0);
+    let faits = 0;
+    for (const f of a) {
+      const dest = this.chemin(f);
+      const r = await r2.telecharger(f.distant.cle, dest, { taille: f.distant.taille ?? null, signal,
+        progression: progression ? (n) => progression(faits + n, total) : null });
+      if (f.empreinte) {
+        const e = empreinteFichier(dest);
+        if (e !== f.empreinte) { fs.rmSync(dest, { force: true }); throw Object.assign(new Error("l'original récupéré n'est pas le bon"), { code: 'EMPREINTE', id: f.id }); }
+      }
+      lectureSeule(dest);
+      faits += r.taille;
+      this.completer(f.id, (x) => { x.cache = { ...(x.cache || {}), utilise_le: isoZurich() }; });
+    }
+    return { rapatries: a.length, octets: faits };
+  }
+
   // Complète une fiche sous le verrou (analyse en fond) : fn(fiche) la modifie ; rien si elle est partie entre-temps.
   completer(id, fn) {
     return this.sousVerrou(() => {
@@ -502,7 +557,9 @@ export class Galerie {
   // (code UTILISE) si un autre contenu pas encore posté s'en sert ; `pour` (le contenu dont le montage est fini) ne compte
   // pas. Les liens des contenus (celui-ci et ceux déjà postés) sont retirés, la fiche et les vignettes partent ; une ligne
   // est gardée dans corbeille.json. Renvoie { vers, taille }.
-  mettreALaCorbeille(id, { mediaRacine, depot, corbeille, pour = null, media = null, maintenant = Date.now() }) {
+  // Galerie en ligne (contrat 18.2 ter) : `enLigne` = l'objet est déjà copié dans la corbeille en ligne (clé) ; l'original
+  // du Mac, s'il y est, est alors effacé (récupérable 30 jours en ligne) au lieu d'aller dans la Corbeille du Mac.
+  mettreALaCorbeille(id, { mediaRacine, depot, corbeille, pour = null, media = null, maintenant = Date.now(), enLigne = null }) {
     return this.sousVerrou(() => {
       const f = this.fiche(id);
       if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
@@ -519,18 +576,24 @@ export class Galerie {
           }
         }
       }
-      fs.mkdirSync(corbeille, { recursive: true });
-      const nom = path.basename(f.nom_origine || f.fichier);
-      const { name, ext } = path.parse(nom);
-      let vers = path.join(corbeille, nom);
-      for (let k = 2; fs.existsSync(vers); k++) vers = path.join(corbeille, `${name} ${k}${ext}`);
-      deplacer(this.chemin(f), vers);
-      try { fs.chmodSync(vers, 0o644); } catch { /* il redevient un fichier ordinaire */ }
+      let vers = null;
+      if (enLigne || (f.distant && !fs.existsSync(this.chemin(f)))) {
+        fs.rmSync(this.chemin(f), { force: true });
+        if (f.legere) fs.rmSync(path.join(this.racine, f.legere), { force: true });
+      } else {
+        fs.mkdirSync(corbeille, { recursive: true });
+        const nom = path.basename(f.nom_origine || f.fichier);
+        const { name, ext } = path.parse(nom);
+        vers = path.join(corbeille, nom);
+        for (let k = 2; fs.existsSync(vers); k++) vers = path.join(corbeille, `${name} ${k}${ext}`);
+        deplacer(this.chemin(f), vers);
+        try { fs.chmodSync(vers, 0o644); } catch { /* il redevient un fichier ordinaire */ }
+      }
       for (const v of f.vignettes || []) fs.rmSync(path.join(this.racine, v), { force: true });
       fs.rmSync(path.join(this.fichesD, `${id}.json`), { force: true });
       const journalP = path.join(this.racine, 'corbeille.json');
       const j = lireJson(journalP, null) || { version: 1, fichiers: [] };
-      j.fichiers.push({ id, type: f.type, nom_origine: f.nom_origine || null, taille: f.taille || 0, vers, pour, le: isoZurich() });
+      j.fichiers.push({ id, type: f.type, nom_origine: f.nom_origine || null, taille: f.taille || 0, vers, pour, le: isoZurich(), ...(enLigne ? { en_ligne: enLigne } : {}) });
       ecrireJson(journalP, j);
       media?.noter({ op: 'galerie_corbeille', id, vers });
       return { vers, taille: f.taille || 0 };
@@ -541,7 +604,9 @@ export class Galerie {
   memeFichier(source) {
     let taille;
     try { taille = fs.statSync(source).size; } catch { return null; }
-    const memes = this.fiches().filter((f) => f.taille === taille && fs.existsSync(this.chemin(f)));
+    // Galerie en ligne : une fiche dont l'original n'est plus sur le Mac compte par son empreinte (jamais lue de mémoire :
+    // elle a été calculée sur le fichier et relue en ligne).
+    const memes = this.fiches().filter((f) => f.taille === taille && (fs.existsSync(this.chemin(f)) || (f.distant && f.empreinte)));
     if (!memes.length) return null;
     const e = empreinteFichier(source);
     return memes.find((f) => (f.empreinte || empreinteFichier(this.chemin(f))) === e) || null;
@@ -556,6 +621,8 @@ export class Galerie {
     return this.sousVerrou(() => {
       const f = this.fiche(id);
       if (!f) throw Object.assign(new Error('fichier inconnu'), { code: 'INCONNU' });
+      // Galerie en ligne : l'original n'est plus sur le Mac, il se récupère d'abord (rapatrier) ; jamais de lien vers rien.
+      if (f.distant && !fs.existsSync(this.chemin(f))) throw Object.assign(new Error("l'original est en ligne"), { code: 'DISTANT' });
       // Déjà posé dans ce contenu : son lien reste où il est (jamais un deuxième lien dans un autre dossier).
       const deja = (f.utilisations || []).find((x) => x.slug === slug && (x.slide || null) === (slide ? Number(slide) : null));
       const sous = deja ? sousDossier(deja.type || f.type) : sousVoulu && SOUS_DOSSIERS.includes(sousVoulu) && !slide ? sousVoulu : sousDossier(f.type);
@@ -570,6 +637,8 @@ export class Galerie {
         media?.noter({ op: 'lien_galerie', chemin: dest, id });
       }
       const u = { slug, type: sous === 'face' && f.type !== 'face' ? 'face' : f.type, le: isoZurich(), source, ...(slide ? { slide: Number(slide) } : {}) };
+      // Galerie en ligne : le dernier usage de l'original sur le Mac (le cache retire d'abord les moins utilisés).
+      if (f.distant && !deja) f.cache = { ...(f.cache || {}), utilise_le: isoZurich() };
       if (!deja) {
         f.utilisations = [...(f.utilisations || []), u];
         this.ecrireFiche(f);

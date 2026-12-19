@@ -75,7 +75,7 @@ test('erreurs passagères retentées', async () => {
 test("réglage : absent chez tous les clients sauf ceux qui l'ont posé ; R2.depuis lit la clé du fichier", () => {
   for (const n of fs.readdirSync(new URL('../../clients/', import.meta.url))) {
     const c = chargerClient({ id: n.replace(/\.json$/, '') });
-    if (c.id !== 'yoan') assert.equal(stockageDe(c), null, `${c.id} sans stockage`);
+    if (!['yoan', 'temoin-cloud'].includes(c.id)) assert.equal(stockageDe(c), null, `${c.id} sans stockage`);
   }
   const cle = path.join(dir, 'r2.env');
   fs.writeFileSync(cle, 'R2_COMPTE=abc\nR2_BUCKET=b\nR2_ACCESS_KEY_ID=id\nR2_SECRET_ACCESS_KEY=s\n');
