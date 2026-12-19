@@ -113,11 +113,18 @@ export function pageAccueil(html, config) {
   const liens = theme === "romain"
     ? '<link rel="preload" href="/app/polices/manrope.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="/app/themes/romain.css">'
     : `<link rel="stylesheet" href="/app/themes/${theme}.css">`;
-  return html
+  // L'interface « braise » (studio de Yoan, 19/12/2026, `"interface": "2"` de son fichier) : sombre tout le temps, ses deux
+  // feuilles après les autres. Sans le réglage, la page servie ne change pas d'un caractère.
+  const braise = String(config.client?.interface ?? "") === "2";
+  const page = braise
+    ? html.replace('<script type="module" src="/app/app.js"></script>', '<link rel="stylesheet" href="/app/braise.css">\n  <link rel="stylesheet" href="/app/pages.css">\n  <script type="module" src="/app/app.js"></script>')
+      .replace('<meta name="color-scheme" content="light dark">', '<meta name="color-scheme" content="dark">')
+    : html;
+  return page
     .replace(/<!-- theme :[^>]*-->[\s\S]*?<!-- \/theme -->/, liens)
     .replace("<title>Studio</title>", `<title>${nom}</title>`)
     .replace(/(<(span|p) class="mot">)Studio(<\/\2>)/g, `$1${nom}$3`)
-    .replace('<html lang="fr">', `<html lang="fr" data-prenom="${echapper(config.prenom)}" data-contact="${echapper(config.contact)}" data-theme-client="${theme}"${formats ? ` data-formats="${formats.join(",")}"` : ""}>`);
+    .replace('<html lang="fr">', `<html lang="fr" data-prenom="${echapper(config.prenom)}" data-contact="${echapper(config.contact)}" data-theme-client="${theme}"${braise ? ' data-interface="2" data-theme="dark"' : ""}${formats ? ` data-formats="${formats.join(",")}"` : ""}>`);
 }
 
 const PAGE_ATTENTE = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Studio</title>

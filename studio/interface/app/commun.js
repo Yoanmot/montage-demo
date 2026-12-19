@@ -42,6 +42,9 @@ export function fichierParDefaut(c) {
 // Où sont le chat et l'arborescence : à droite et à gauche sur un écran large, dessous et au-dessus
 // quand les colonnes s'empilent (moins de 860 px, voir style.css).
 export const ETROIT = window.matchMedia("(max-width: 860px)");
+// L'interface « braise » (studio de Yoan, réglage "interface": "2" de son fichier, 19/12/2026) : posé par le serveur sur
+// <html data-interface>. Sans lui (Romain, témoins), toutes les vues d'avant, à l'identique.
+export const BRAISE = document.documentElement.dataset.interface === "2";
 export const ouChat = () => (ETROIT.matches ? "juste en dessous" : "à droite");
 export const ouArbre = () => (ETROIT.matches ? "plus haut" : "à gauche");
 
