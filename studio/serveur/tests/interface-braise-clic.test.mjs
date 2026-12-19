@@ -201,26 +201,38 @@ test("braise : brief à versions en choix et script assemblé, barre sous l'éti
   m.contenu(SLUG, { titre: "Ton tableur te fait perdre des clients", format: "reel" });
   m.ecrire(`depot/contenus/${SLUG}/script.md`, fs.readFileSync(path.join(DOS, "script-versions-face.md"), "utf8"));
   const brief = JSON.parse(fs.readFileSync(path.join(DOS, "brief-lire-face.json"), "utf8"));
-  await page(s, `#/d/${SLUG}/brief`, `return document.querySelector(".br-versions .sv-choix")`);
-  const lire = () => cdp.js(`return { choisis: [...document.querySelectorAll(".br-versions .vs-choix.choisi")].map((b) => b.innerText.trim()),
-    pastilles: [...document.querySelectorAll(".br-versions .vs-choix")].map((b) => b.innerText.trim()),
-    debut: document.querySelector(".sv-debut dd").innerText.trim(), ouverture: document.querySelector(".br-versions .sc-acc").innerText.trim(),
-    fin: document.querySelector(".br-versions .sv-fin").innerText.trim(), tableau: !!document.querySelector(".vb-tableau"),
-    texte: document.querySelector(".br-versions .sv").innerText }`);
+  await page(s, `#/d/${SLUG}/brief`, `return document.querySelector(".sv-barre")`);
+  // Revu le soir (19/12) : un sélecteur commun collé en haut de la zone, le script d'un seul bloc sur toute la largeur, la
+  // légende de la version choisie en dessous.
+  const lire = () => cdp.js(`return { choisis: [...document.querySelectorAll(".sv-barre .vs-choix.choisi")].map((b) => b.innerText.trim()),
+    pastilles: [...document.querySelectorAll(".sv-barre .vs-choix")].map((b) => b.innerText.trim()),
+    debut: document.querySelector(".br-versions .sv-debut").innerText.trim(), separations: document.querySelectorAll(".br-versions .sc-acc, .br-versions .sv-fin").length,
+    tableau: !!document.querySelector(".vb-tableau"), colle: getComputedStyle(document.querySelector(".sv-barre")).position,
+    ordre: [...document.querySelector(".sv-zone").children].map((x) => x.className), legende: document.querySelector(".sv-bas .br-leg .br-corps")?.innerText.trim(),
+    retoucheLegende: !!document.querySelector(".sv-bas .br-leg [aria-label='Retoucher']"),
+    texte: [...document.querySelectorAll(".br-versions .sv .sc-p")].map((p) => p.innerText.trim()).join("\\n\\n") }`);
   let e = await lire();
   assert.deepEqual(e.pastilles, ["Accroche 1", "Accroche 2", "Accroche 3", "Accroche 4", "Accroche 5", "Fin essai (abonne-toi)", "Fin reel normal"]);
   assert.deepEqual(e.choisis, ["Accroche 1", "Fin essai (abonne-toi)"]);
   assert.equal(e.tableau, false, "plus de tableau des versions");
+  assert.equal(e.colle, "sticky");
+  assert.deepEqual(e.ordre, ["sv-barre", "br-s br-script br-versions", "sv-bas"], "sélecteur, script, légende dessous");
+  assert.equal(e.separations, 0, "le script d'un seul bloc");
+  assert.ok(e.legende.includes(brief.versions.liste[0].legende), "légende de l'essai V1");
+  assert.equal(e.retoucheLegende, false, "la légende d'un essai se copie, elle ne se retouche pas ici");
   const v3 = brief.versions.liste[2];
-  await cdp.js(`[...document.querySelectorAll(".br-versions .vs-choix")].find((b) => b.innerText.trim() === "Accroche 3").click(); return 1;`);
-  await cdp.js(`[...document.querySelectorAll(".br-versions .vs-choix")].find((b) => b.innerText.trim() === "Fin reel normal").click(); return 1;`);
+  await cdp.js(`[...document.querySelectorAll(".sv-barre .vs-choix")].find((b) => b.innerText.trim() === "Accroche 3").click(); return 1;`);
+  e = await lire();
+  assert.ok(e.legende.includes(v3.legende), "légende de l'essai V3");
+  await cdp.js(`[...document.querySelectorAll(".sv-barre .vs-choix")].find((b) => b.innerText.trim() === "Fin reel normal").click(); return 1;`);
   e = await lire();
   assert.deepEqual(e.choisis, ["Accroche 3", "Fin reel normal"]);
-  assert.equal(e.ouverture, v3.texte);
-  assert.equal(e.fin, brief.versions.fin_normale);
-  assert.match(e.debut, new RegExp(v3.debut.cadrage));
+  assert.ok(e.texte.startsWith(v3.texte) && e.texte.endsWith(brief.versions.fin_normale), e.texte.slice(0, 80));
+  assert.match(e.debut, new RegExp(`^Début : Face caméra, ${v3.debut.cadrage}`));
   assert.ok(e.texte.includes(brief.versions.corps_debut), "le corps commun est là");
   assert.ok(!e.texte.includes(brief.versions.liste[0].texte), "pas l'accroche de V1 dans la version 3");
+  assert.ok(e.legende.includes(brief.legende.split("\n")[0].trim()), "légende du reel normal");
+  assert.equal(e.retoucheLegende, true, "la légende du reel normal se retouche");
   // Copier : le script de la version choisie, accroche + corps + fin.
   const copie = await cdp.js(`let t = null; navigator.clipboard.writeText = async (x) => { t = x; }; document.querySelector(".br-versions .br-outils button[aria-label='Copier']").click(); await new Promise((r) => setTimeout(r, 200)); return t;`);
   assert.ok(copie.startsWith(v3.texte) && copie.endsWith(brief.versions.fin_normale) && copie.includes(brief.versions.corps_debut), copie.slice(0, 80));
@@ -237,5 +249,26 @@ test("braise : brief à versions en choix et script assemblé, barre sous l'éti
   assert.ok(avant > 0, "la colonne défile");
   await cdp.js(`window.studio.vue.afficher(); return 1;`);
   assert.equal(await cdp.js(`return document.querySelector(".col-vue").scrollTop`), avant);
+  assert.deepEqual(cdp.erreurs, []);
+});
+
+// Brief à versions sans face caméra (plans et texte d'ouverture) : le début dit le plan d'ouverture, en une ligne discrète.
+test("braise : brief à versions en plans, le début est le plan d'ouverture", { skip: SANS_CHROME && "pas de Chrome" }, async () => {
+  const { s, m, fin } = await studio("yoan");
+  nettoyages.push(fin);
+  const DOS = path.join(import.meta.dirname, "..", "..", "tests-communs", "test-accroches");
+  const SLUG = "deux-types-de-coachs";
+  m.ecrire(`depot/outils/brief.py`, `#!/usr/bin/env python3\n"""Faux brief.py. VERSIONS_ESSAI"""\nimport sys\nif sys.argv[1:2] == ["lire"]:\n    print(open(${JSON.stringify(path.join(DOS, "brief-lire-plans-texte.json"))}).read())\n`);
+  m.ecrire("copie-mac/outils/zernio.py", `${FAUX}\n# TEST_ACCROCHES\n`);
+  m.contenu(SLUG, { titre: "Deux types de coachs", format: "reel" });
+  m.ecrire(`depot/contenus/${SLUG}/script.md`, fs.readFileSync(path.join(DOS, "script-versions-plans-texte.md"), "utf8"));
+  const brief = JSON.parse(fs.readFileSync(path.join(DOS, "brief-lire-plans-texte.json"), "utf8"));
+  await page(s, `#/d/${SLUG}/brief`, `return document.querySelector(".sv-barre")`);
+  const e = await cdp.js(`return { debut: document.querySelector(".br-versions .sv-debut").innerText.trim(), premier: document.querySelector(".br-versions .sv .sc-p").innerText.trim(),
+    separations: document.querySelectorAll(".br-versions .sc-acc, .br-versions .sv-fin").length }`);
+  assert.match(e.debut, /^Début : .+, (à tourner|dans ta Galerie)$/);
+  assert.ok(!/plan \d/.test(e.debut), e.debut);
+  assert.equal(e.premier, brief.versions.liste[0].texte);
+  assert.equal(e.separations, 0);
   assert.deepEqual(cdp.erreurs, []);
 });

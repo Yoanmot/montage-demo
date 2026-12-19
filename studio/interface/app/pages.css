@@ -319,20 +319,12 @@ a.logo-bascule { display: inline-grid; place-items: center; text-decoration: non
 :root[data-interface="2"] .vs-choix.choisi { background: var(--encre); color: var(--inverse); box-shadow: none; }
 :root[data-interface="2"] .vs-choix:disabled { background: none; box-shadow: inset 0 0 0 1px var(--trait-fort); }
 :root[data-interface="2"] .vs-vue { color: #FFB84D; }
-/* Brief à versions (19/12) : les choix de l'aperçu au-dessus du script assemblé de la version choisie. */
-.sv-choix { display: grid; gap: 8px; margin-bottom: 14px; }
-.sv-choix .vs-groupe + .vs-groupe { padding-top: 8px; border-top: 1px solid var(--trait); }
-.sv-meta { display: grid; gap: 6px; margin: 0 0 20px; font-size: 13px; line-height: 1.45; color: var(--encre-3); }
-.sv-meta > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; }
-.sv-meta dt { padding-top: 1px; font: 500 11px var(--chiffres); letter-spacing: .08em; text-transform: uppercase; color: var(--encre-3); }
-.sv-meta dd { margin: 0; color: var(--encre-2); }
-.sv-debut dd { display: flex; gap: 10px; align-items: flex-start; }
-.sv-debut small { font-size: inherit; color: var(--encre-3); }
-.sv-vig { width: 32px; height: 56px; flex: none; border-radius: 6px; object-fit: cover; background: rgb(0 0 0 / .3); }
-.sv-vig.vide { display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--trait-fort); color: var(--encre-3); } .sv-vig.vide .ico { width: 14px; height: 14px; }
-.sv .sc-acc { border-left: 2px solid #FFB84D; padding-left: 14px; }
-.sv .sv-fin { margin-top: 22px; padding-left: 14px; border-left: 2px solid #FFB84D; }
-.sv .sv-ouv .sc-p p { font-size: 20px; font-weight: 650; }
+/* Brief à versions (19/12, revu le soir) : un sélecteur commun (accroche, fin) collé en haut de la zone qui défile tant
+   qu'on lit le script ou la légende ; le script sur toute la largeur, d'un seul bloc, la légende de la version dessous. */
+.sv-zone { display: grid; gap: 14px; margin-bottom: 26px; }
+.sv-barre { position: sticky; top: 0; z-index: 5; display: grid; gap: 8px; padding: 10px 14px; border-radius: 16px; background: #18100A; box-shadow: var(--arete), 0 10px 24px -12px #000; }
+.sv-barre .vs-groupe + .vs-groupe { padding-top: 8px; border-top: 1px solid var(--trait); }
+.sv-debut { margin: 0 0 14px; font-size: 12.5px; line-height: 1.45; color: var(--encre-3); }
 
 /* Aperçu de montage et ses notes, miniature, fiche d'un fichier de la Galerie, mindmap, Paramètres, fichier Ressource */
 :root[data-interface="2"] .apercu, :root[data-interface="2"] .apercu-panneau, :root[data-interface="2"] .apercu-notes { border-color: transparent; border-radius: 20px; }

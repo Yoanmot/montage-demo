@@ -59,8 +59,8 @@ export function ideeDepuis(d) {
 
 // ---------- Brief ----------
 const petit = (ico, nom, fn) => el("button", { class: "bouton-icone", type: "button", title: nom, "aria-label": nom, html: icone(ico), onclick: fn });
-export function section(vue, d, k, titre, valeur, lecture, { classe = "", droite = null, lignes = 10, copie = null } = {}) {
-  const libre = !["en_cours", "en_file"].includes(d.activite) && !["programme", "publie", "abandonne"].includes(d.stade);
+export function section(vue, d, k, titre, valeur, lecture, { classe = "", droite = null, lignes = 10, copie = null, retouche = true } = {}) {
+  const libre = retouche && !["en_cours", "en_file"].includes(d.activite) && !["programme", "publie", "abandonne"].includes(d.stade);
   const corps = el("div", { class: "br-corps" }, lecture);
   const outils = el("div", { class: "br-outils" }, droite, valeur ? petit("copier", "Copier", async () => { await navigator.clipboard?.writeText(copie ? copie() : valeur).catch(() => {}); annoncer("Copié."); }) : null, libre ? petit("crayon", "Retoucher", () => editer()) : null);
   const editer = () => {
@@ -96,53 +96,65 @@ function dureeDe(b) {
   return duree ? el("span", { class: "br-duree" }, duree) : null;
 }
 
-// Brief à versions d'essai (test d'accroches, 19/12/2026) : comme l'aperçu du montage, on choisit une accroche et une fin,
-// et on lit en dessous le script complet de cette version (accroche + corps commun + fin), avec ce qu'on voit au début
-// et sa légende d'essai. Le corps vient du serveur (`versions.corps`, contrat 2.2) ; la retouche porte sur le texte
-// complet du brief, comme un script normal. Les choix restent le temps de la session (vue.choixVersions).
+// Brief à versions d'essai (test d'accroches, 19/12/2026, revu le 19/12 au soir) : un sélecteur commun (accroche, fin)
+// collé en haut de la zone qui défile, puis le script de la version choisie d'un seul bloc, comme un texte normal
+// (accroche + corps commun + fin), et dessous sa légende : celle de l'essai avec la fin essai, celle du reel normal avec la
+// fin normale (contrat 2.2). Le corps vient du serveur (`versions.corps`). La retouche du script porte sur le texte complet
+// du brief ; la légende d'un essai se copie (elle vit dans les versions, que le head of content réécrit). Les choix restent
+// le temps de la session (vue.choixVersions).
 const FINS_VERSIONS = [["essai", "Fin essai (abonne-toi)"], ["normale", "Fin reel normal"]];
 function debutVersion(x, d) {
   const debut = x.debut || {};
-  if (debut.genre === "face") return [null, `Face caméra, ${debut.cadrage || "cadrage à choisir"}`];
+  if (debut.genre === "face") return `Face caméra, ${debut.cadrage || "cadrage à choisir"}`;
   if (debut.genre === "plan") {
     const stock = (d.stock || []).find((p) => p.n === debut.plan) || null; const brief = (d.brief.plans_liste || []).find((p) => p.n === debut.plan) || null;
     const quoi = String(brief?.texte || stock?.texte || `plan ${debut.plan}`).replace(/^(Vidéo|Photo)(,[^:]*)?\s*:\s*/, "").replace(/\s*Pour\s+«[\s\S]*$/, "").split(/\s*;\s*/)[0].replace(/[.;\s]+$/, "");
-    const v = stock?.etat === "stock" && stock.fichier?.vignette_url ? stock.fichier.vignette_url : null;
-    return [v ? el("img", { class: "sv-vig", src: v, alt: "" }) : el("span", { class: "sv-vig vide", "aria-hidden": "true", html: icone("camera") }), quoi.charAt(0).toUpperCase() + quoi.slice(1), v ? "dans ta Galerie" : "à tourner"];
+    const v = stock?.etat === "stock" && stock.fichier?.vignette_url;
+    return `${quoi.charAt(0).toUpperCase() + quoi.slice(1)}, ${v ? "dans ta Galerie" : "à tourner"}`;
   }
-  return [null, "à préciser"];
+  return "à préciser";
 }
-export function scriptVersions(vue, d) {
+export function briefVersions(vue, d) {
   const b = d.brief; const v = b.versions; const liste = v.liste || [];
   vue.choixVersions ||= new Map();
   const choix = vue.choixVersions.get(d.slug) || { id: liste[0]?.id, fin: "essai" };
   if (!liste.some((x) => x.id === choix.id)) choix.id = liste[0]?.id;
-  const zone = el("div", { class: "sc sv" });
   const assembler = () => {
     const x = liste.find((y) => y.id === choix.id) || liste[0];
     const ouverture = v.levier === "tout" ? String(x.texte_ecran || "") : String(x.texte || "");
     const corps = v.levier === "tout" ? "" : v.corps != null ? v.corps : String(b.texte || "").trim();
     const fin = choix.fin === "essai" ? v.fin_essai : v.fin_normale;
-    return { x, ouverture, corps, fin, texte: [ouverture, corps, fin].filter((t) => String(t || "").trim()).join("\n\n") };
+    return { x, texte: [ouverture, corps, fin].filter((t) => String(t || "").trim()).map((t) => String(t).trim()).join("\n\n") };
   };
+  const s = vue.studio;
+  const pastille = (libelle, titre, fn) => el("button", { class: "vs-choix", type: "button", title: titre || null, onclick: fn }, libelle);
+  // Les boutons restent en place (seul l'état choisi change) : un bouton cliqué retiré de la page fait sauter le défilement
+  // dans WebKit (fenêtre du studio), comme le remplacement du texte ; on remet donc aussi le défilement après.
+  const accroches = liste.map((x, i) => [x.id, pastille(`Accroche ${Number(/\d+/.exec(x.id)?.[0]) || i + 1}`, x.famille ? x.famille.charAt(0).toUpperCase() + x.famille.slice(1) : null, () => { choix.id = x.id; dessiner(); })]);
+  const fins = FINS_VERSIONS.map(([k, nom]) => [k, pastille(nom, null, () => { choix.fin = k; dessiner(); })]);
+  const barreChoix = el("div", { class: "sv-barre" },
+    el("div", { class: "vs-groupe", role: "group", "aria-label": "Accroche" }, ...accroches.map(([, bt]) => bt)),
+    el("div", { class: "vs-groupe", role: "group", "aria-label": "Fin" }, ...fins.map(([, bt]) => bt)));
+  const zoneScript = el("div", { class: "sc sv" }); const zoneLegende = el("div", { class: "sv-bas" });
+  const marquer = (bt, oui) => { bt.classList.toggle("choisi", oui); bt.setAttribute("aria-pressed", String(oui)); };
   const dessiner = () => {
     vue.choixVersions.set(d.slug, choix);
-    const a = assembler(); const [img, debut, etat] = debutVersion(a.x, d);
-    const pastille = (libelle, choisi, fn, titre) => el("button", { class: `vs-choix${choisi ? " choisi" : ""}`, type: "button", "aria-pressed": String(choisi), title: titre || null, onclick: fn }, libelle);
-    zone.replaceChildren(
-      el("div", { class: "sv-choix" },
-        el("div", { class: "vs-groupe", role: "group", "aria-label": "Accroche" }, ...liste.map((x, i) => pastille(`Accroche ${Number(/\d+/.exec(x.id)?.[0]) || i + 1}`, x.id === a.x.id, () => { choix.id = x.id; dessiner(); }, x.famille ? x.famille.charAt(0).toUpperCase() + x.famille.slice(1) : null))),
-        el("div", { class: "vs-groupe", role: "group", "aria-label": "Fin" }, ...FINS_VERSIONS.map(([k, nom]) => pastille(nom, choix.fin === k, () => { choix.fin = k; dessiner(); })))),
-      el("dl", { class: "sv-meta" },
-        el("div", { class: "sv-debut" }, el("dt", {}, "Début"), el("dd", {}, img, el("span", {}, debut, etat ? el("small", {}, ` · ${etat}`) : null))),
-        // La légende de l'essai ; en reel normal, c'est la légende du brief (à côté) qui part.
-        el("div", {}, el("dt", {}, "Légende"), el("dd", {}, choix.fin === "essai" ? a.x.legende || "à écrire" : b.legende ? "celle du reel normal" : "à écrire"))),
-      a.ouverture ? (v.levier === "tout" ? el("div", { class: "sc-acc sv-ouv" }, ...paragraphes(a.ouverture)) : el("div", { class: "sc-acc" }, el("p", {}, a.ouverture))) : null,
-      ...paragraphes(a.corps),
-      a.fin ? el("div", { class: "sc-p sv-fin" }, el("p", {}, a.fin)) : null);
+    const a = assembler();
+    const defile = [vue.racine, document.scrollingElement].filter(Boolean).map((z) => [z, z.scrollTop]);
+    for (const [id, bt] of accroches) marquer(bt, id === a.x.id);
+    for (const [k, bt] of fins) marquer(bt, k === choix.fin);
+    // Le script d'un seul bloc ; le début en une petite ligne au-dessus.
+    zoneScript.replaceChildren(el("p", { class: "sv-debut" }, `Début : ${debutVersion(a.x, d)}`), ...paragraphes(a.texte));
+    const essai = choix.fin === "essai";
+    const leg = essai ? a.x.legende : b.legende;
+    const carteLegende = essai
+      ? (leg ? section(vue, d, "legende", "Légende", leg, el("div", { class: "lg" }, el("p", { class: "lg-c" }, el("i", {}, (s.config.prenom || "Y")[0]), s.config.compte || s.config.prenom), el("div", { html: markdown(leg) })), { classe: "br-leg", retouche: false }) : null)
+      : legende(vue, d);
+    zoneLegende.replaceChildren(...[carteLegende, !essai && b.message_auto ? el("section", { class: "br-s" }, el("header", {}, el("h2", { class: "titre-carte" }, "Mot en commentaire")), el("div", { class: "br-corps", html: markdown(b.message_auto) })) : null].filter(Boolean));
+    for (const [z, t] of defile) if (z.scrollTop !== t) z.scrollTop = t;
   };
   dessiner();
-  return section(vue, d, "texte", "Script", b.texte, zone, { classe: "br-script br-versions", lignes: 18, droite: dureeDe(b), copie: () => assembler().texte });
+  return el("div", { class: "sv-zone" }, barreChoix, section(vue, d, "texte", "Script", b.texte, zoneScript, { classe: "br-script br-versions", lignes: 18, droite: dureeDe(b), copie: () => assembler().texte }), zoneLegende);
 }
 
 // Les gestes d'un plan (comme avant) : regarder celui pris dans la Galerie, en tourner un nouveau, en prendre un autre,
@@ -206,7 +218,8 @@ export function pageBrief(vue, d) {
   if (["en_cours", "en_file"].includes(d.activite)) r.push(vue.etape("<strong>Je travaille sur ce texte</strong>", null, { cours: true }));
   if (b.sans_brief) r.push(vue.etape("<strong>Pas de brief pour ce reel</strong>"));
   // Test d'accroches : un brief à versions d'essai montre le script de la version choisie (accroche et fin au choix).
-  const sv = b.versions?.liste?.length && !b.sans_brief;
-  r.push(verifier(b), el("div", { class: "br" }, el("div", { class: "br-g" }, b.sans_brief || !b.texte ? null : sv ? scriptVersions(vue, d) : script(vue, d)), el("div", { class: "br-d" }, legende(vue, d), b.message_auto ? el("section", { class: "br-s" }, el("header", {}, el("h2", { class: "titre-carte" }, "Mot en commentaire")), el("div", { class: "br-corps", html: markdown(b.message_auto) })) : null)), b.sans_brief ? null : plans(vue, d));
+  // Sélecteur commun collé en haut, script sur toute la largeur, légende de la version en dessous.
+  const sv = b.versions?.liste?.length && !b.sans_brief && b.texte;
+  r.push(verifier(b), sv ? briefVersions(vue, d) : el("div", { class: "br" }, el("div", { class: "br-g" }, b.sans_brief || !b.texte ? null : script(vue, d)), el("div", { class: "br-d" }, legende(vue, d), b.message_auto ? el("section", { class: "br-s" }, el("header", {}, el("h2", { class: "titre-carte" }, "Mot en commentaire")), el("div", { class: "br-corps", html: markdown(b.message_auto) })) : null)), b.sans_brief ? null : plans(vue, d));
   return el("div", {}, ...r.filter(Boolean));
 }
