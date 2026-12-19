@@ -163,6 +163,11 @@ def cmd_zooms(w):
     edl = lit(w / "edl.json"); A = VT.Ancres(lit(w / "words.cut.json")["words"], edl)
     zooms, notes = [], []
     hook = next((r for r in res["elements"] if r["type"] == "hook"), None)
+    if VT.VERSIONS:   # versions d'essai : chaque accroche ouvre sur son propre zoom ordinaire (première image différente)
+        for h in (r for r in res["elements"] if r["type"] == "hook"):
+            m = next((x for x in A.mots if x["start"] >= h["de"] - 1e-3), None)
+            if m: zooms.append({"type": "rapprochement", "mot": m["r"], "pourquoi": f"ouverture de l'accroche {h['partie'][1:]} (versions d'essai)"})
+        hook = None
     if hook:   # le cadre serré du hook devient le dézoom d'ouverture du moteur (120 % vers 100 % jusqu'à la sortie du hook)
         m = next((x for x in A.mots if x["start"] >= hook["a"] - 1e-3), A.mots[-1])
         zooms.append({"type": "ouverture", "mot": m["r"], "pourquoi": "cadre serré du hook, revient à 100 % à sa sortie"})
@@ -495,8 +500,13 @@ class Calques:
             if plein: p["plein"] = dict(T1=round(e["de"] - w0, 3), T2=round(e["a"] - w0, 3))
             self.calque(f"mo{i}", w0, w1, [p], "devant", 40 if plein else 22, POLICES, True, geste=f"motion {e['gabarit']}")
         # hook : ouverture et titre derrière la tête (couche derrière, trouée par la personne), hook secondaire devant
-        for e in self.de_type("hook"):
-            Ry = STYLE["hook"]["titre"]["rythme"]; t = e["titre_t"]; lignes = []
+        # Versions d'essai : un hook par accroche, posé au début de sa partie (« de ») ; ses instants sont relatifs à
+        # son calque. Hors versions, un seul hook, à l'image 0 (rien ne change : de = 0).
+        hooks = self.de_type("hook")
+        for kh, e in enumerate(hooks):
+            de = e.get("de", 0.0)
+            suf = "" if kh == 0 else f"-{kh + 1}"
+            Ry = STYLE["hook"]["titre"]["rythme"]; t = e["titre_t"] - de; lignes = []
             for li, l in enumerate(e["lignes"]):
                 if li: t += Ry["pasLigne"] - Ry["pas"]
                 lg = []
@@ -507,22 +517,23 @@ class Calques:
                 gs = e["ouverture"]; og = []
                 dec = STYLE["sousTitres"]["debutAvantMot"] - STYLE["entrees"]["texte"]["avance"]
                 for gi, g in enumerate(gs):
-                    debut = g["lignes"][0][0][1] - dec
-                    fin = gs[gi + 1]["lignes"][0][0][1] - dec if gi + 1 < len(gs) else e["titre_t"]
-                    og.append(dict(lignes=g["lignes"], debut=round(max(0.0, debut), 3), fin=round(fin, 3)))
+                    debut = g["lignes"][0][0][1] - dec - de
+                    fin = (gs[gi + 1]["lignes"][0][0][1] - dec if gi + 1 < len(gs) else e["titre_t"]) - de
+                    lg_rel = [[[x[0], round(x[1] - de, 4), *x[2:]] for x in l] for l in g["lignes"]] if de else g["lignes"]
+                    og.append(dict(lignes=lg_rel, debut=round(max(0.0, debut), 3), fin=round(fin, 3)))
                 parts.insert(0, dict(k="hookOuverture", groupes=og))
-            m0 = self.mesure(0)
+            m0 = self.mesure(img(de))
             cible = STYLE["hook"]["camera"]["cheveuxY"]
             bmin, bmax = STYLE["hook"]["camera"].get("bornes", (-150.0, 260.0))   # 16:9 : bornes du style (titre dans le cadre)
             dy = 0.0 if not m0 else max(bmin, min(bmax, m0["cheveux"] - cible))
-            self.calque("hook-titre", 0.0, e["a"], parts, "derriere", 10, ["anton"], geste="hook (ouverture et titre derrière la tête)",
+            self.calque(f"hook-titre{suf}", de, e["a"], parts, "derriere", 10, ["anton"], geste="hook (ouverture et titre derrière la tête)",
                         suit_ouverture=True, _suivi=dict(dy=round(dy, 1)))
             if e.get("secondaire"):
                 SC = STYLE["hook"]["secondaire"]; v = SC["variante"]
                 dore = next(x for l in lignes for x in l if x[2])
                 t_sec = round(lignes[-1][-1][1] + SC["apresTitre"], 3) if v == "apres" else 0.0 if v == "presente" else SC["entree"]["t"]
                 natif = SC.get("forme", "neon") == "instagram"   # texte natif d'Instagram (défaut depuis le 2026-12-06)
-                self.calque("hook-secondaire", 0.0, e["a"], [dict(k="hookSecondaire", lignes=e["secondaire"], t=t_sec, fin=None, variante=v,
+                self.calque(f"hook-secondaire{suf}", de, e["a"], [dict(k="hookSecondaire", lignes=e["secondaire"], t=t_sec, fin=None, variante=v,
                                                                   tAllume=dore[1])], "devant", 31, ["inter"] if natif else ["satoshi"],
                             geste="hook secondaire (texte natif d'Instagram)" if natif else "hook secondaire (néon)")
         # mot derrière la tête (mesures de la tête à son entrée)
@@ -621,7 +632,7 @@ class Calques:
         ramenée dedans : corps réduit s'ils sont trop larges, titre déplacé (haut ou bas), mot recentré ou réduit par le
         haut (sa base reste derrière les cheveux). Chaque changement est dit (AVERTISSEMENT). 16:9 : rien."""
         Z = STYLE.get("zoneSure")
-        cibles = [f["id"] for f in self.fiches if f["id"] == "hook-titre" or (f["id"].startswith("md") and f["id"][2:].isdigit())]
+        cibles = [f["id"] for f in self.fiches if est_titre_hook(f["id"]) or (f["id"].startswith("md") and f["id"][2:].isdigit())]
         if not Z or not cibles: return
         lmax, hmax = Z["x1"] - Z["x0"] - 2, Z["y1"] - Z["y0"] - 2
         bilan = {}   # ident -> {quoi, taille: (avant, après), dy, dx}
@@ -635,7 +646,7 @@ class Calques:
                 x0, y0, x1, y1 = b
                 c = next(c for c in self.L if Path(c["dossier"]).name == ident)
                 f = next(f for f in self.fiches if f["id"] == ident)
-                hook = ident == "hook-titre"
+                hook = est_titre_hook(ident)
                 pts = [p for p in c["parts"] if p["k"] in (("hookTitre", "hookOuverture") if hook else ("motDerriere",))]
                 t = pts[0].get("taille") or (STYLE["hook"]["titre"]["taille"] if hook else STYLE["motDerriere"]["taille"])
                 B = bilan.setdefault(ident, dict(quoi="le titre du hook" if hook else f"le mot derrière la tête « {pts[0]['mot']} »",
@@ -691,6 +702,11 @@ class Calques:
         return miens
 
 
+def est_titre_hook(ident):
+    """« hook-titre », et en versions d'essai « hook-titre-2 »... (un par accroche)."""
+    return ident == "hook-titre" or (ident.startswith("hook-titre-") and ident[11:].isdigit())
+
+
 def preparer_clip(w, e, duree):
     """La vidéo du téléphone, prête à jouer : de « debut » (s) dans le plan de sa Galerie, accélérée « vitesse » fois, coupée
     à la durée du passage, sans son, 30 i/s, à la taille de l'écran du mockup (une fois, gardée par empreinte dans
@@ -739,7 +755,7 @@ def suivre_ouverture(w, dc, dy):
 
 def cmd_calques(w):
     res, tl = resolu(w)
-    if any(r["type"] == "hook" for r in res["elements"]) and not (w / "ouverture.json").exists() and not P.ecran_partage(w):
+    if any(r["type"] == "hook" for r in res["elements"]) and not (w / "ouverture.json").exists() and not P.ecran_partage(w) and not VT.VERSIONS:
         dire("AVERTISSEMENT ouverture.json absent : lance d'abord « yoan.py zooms » puis la brique zooms, le titre du hook suit le dézoom")
     C = Calques(w, res, tl)
     C.construire()
@@ -804,7 +820,7 @@ def cmd_sons(w):
     dire(f"PRÊT sons.json : {len(sons)} son(s){f', musique {nom_amb}' if musique else ', sans musique'}")
 
 
-def preparer_musique(w, ambiance, N):
+def preparer_musique(w, ambiance, N, sortie=None):
     """Piste musique de la vidéo coupée, préparée une fois (son/son.py du pipeline de Yoan : tempo ramené, boucle reprise
     à la 2e mesure, entrée et sortie en fondu, voix - 15 dB K hors parole, ducking de 2 dB pendant la parole), réglée sur
     la voix exacte du rendu (voix_coupee de la brique rendu). Le rendu et l'aperçu l'ajoutent telle quelle."""
@@ -813,12 +829,13 @@ def preparer_musique(w, ambiance, N):
     import numpy as np
     sys.path.insert(0, str(P.EXE / "son"))
     Mu = SON["musique"]
+    # sortie (versions d'essai) : la piste d'une version, dans son dossier (ses « sons » sont ceux du maître, partagés)
     if isinstance(ambiance, dict):   # sa musique à lui (sa Galerie) : le fichier donné par le plan, tempo inconnu
         src = Path(ambiance["fichier"])
-        sortie = w / "sons" / "musique-galerie.wav"
+        sortie = Path(sortie) if sortie else w / "sons" / "musique-galerie.wav"
     else:
         src = P.MOTEUR / "style" / Mu["ambiances"][ambiance]["fichier"]
-        sortie = w / "sons" / f"musique-{ambiance}.wav"
+        sortie = Path(sortie) if sortie else w / "sons" / f"musique-{ambiance}.wav"
     cle = hashlib.sha1(json.dumps([ambiance, N, Mu, (w / "filtre.txt").read_text(encoding="utf-8-sig"), src.stat().st_size]).encode()).hexdigest()[:12]
     meta = sortie.with_suffix(".json")
     if sortie.exists() and meta.exists() and lit(meta).get("cle") == cle:
