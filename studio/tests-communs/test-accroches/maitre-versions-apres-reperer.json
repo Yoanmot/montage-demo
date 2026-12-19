@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "maitre": "rush-montage",
+  "brief_empreinte": "sha256:c05292537f0d700d16357e2234e8a3fbfed507c6a027a5bc3f719beaecc91ca2",
+  "levier": "accroche-dite",
+  "parties": {
+    "a1": {
+      "images": [
+        0,
+        73
+      ],
+      "mots": [
+        0,
+        9
+      ]
+    },
+    "corps": {
+      "images": [
+        73,
+        510
+      ],
+      "mots": [
+        10,
+        71
+      ]
+    },
+    "a2": {
+      "images": [
+        510,
+        588
+      ],
+      "mots": [
+        72,
+        82
+      ]
+    },
+    "a3": {
+      "images": [
+        588,
+        647
+      ],
+      "mots": [
+        83,
+        90
+      ]
+    },
+    "a4": {
+      "images": [
+        647,
+        726
+      ],
+      "mots": [
+        91,
+        101
+      ]
+    },
+    "a5": {
+      "images": [
+        726,
+        824
+      ],
+      "mots": [
+        102,
+        115
+      ]
+    },
+    "fin-essai": {
+      "images": [
+        824,
+        936
+      ],
+      "mots": [
+        116,
+        131
+      ]
+    },
+    "fin-normale": {
+      "images": [
+        936,
+        988
+      ],
+      "mots": [
+        132,
+        138
+      ]
+    }
+  },
+  "manquantes": [],
+  "_source": {
+    "a1": [
+      76,
+      149
+    ],
+    "corps": [
+      151,
+      606
+    ],
+    "a2": [
+      630,
+      708
+    ],
+    "a3": [
+      732,
+      791
+    ],
+    "a4": [
+      815,
+      894
+    ],
+    "a5": [
+      918,
+      1016
+    ],
+    "fin-essai": [
+      1040,
+      1152
+    ],
+    "fin-normale": [
+      1176,
+      1228
+    ]
+  },
+  "_images_total": 988
+}

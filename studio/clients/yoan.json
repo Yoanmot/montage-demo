@@ -47,6 +47,14 @@
   "declinaisons": true,
   "tournage_par_video": true,
   "poster_calendrier": true,
+  "test_accroches": {
+    "horaires": ["09:00", "11:00", "13:00", "15:00", "17:00"],
+    "verdict": "17:30",
+    "gagnante": "18:30",
+    "min_versions": 3,
+    "essai": "MANUAL",
+    "verdict_regle": { "ecart_reste_points": 5, "ecart_temps_pct": 10, "vues_min": 150 }
+  },
   "plateformes_bientot": [],
   "veille_comptes": {"depot": "git@github.com:Yoanmot/head-of-content.git", "cle_ssh": "~/.ssh/studio_veille_yoan", "fichier": "veille/selection.json", "format": "selection"},
   "arrivees": "~/Library/Mobile Documents/com~apple~CloudDocs/Studio",

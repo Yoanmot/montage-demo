@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "fichier": "rush-reprises.mov",
+  "le": "2026-12-20T10:20:00+01:00",
+  "brief_empreinte": "sha256:c05292537f0d700d16357e2234e8a3fbfed507c6a027a5bc3f719beaecc91ca2",
+  "parties": {
+    "a1": {
+      "trouvee": true,
+      "debut": 2.66,
+      "fin": 4.84,
+      "score": 1.0
+    },
+    "corps": {
+      "trouvee": true,
+      "debut": 5.16,
+      "fin": 20.08,
+      "score": 1.0
+    },
+    "a2": {
+      "trouvee": true,
+      "debut": 24.52,
+      "fin": 26.92,
+      "score": 1.0
+    },
+    "a3": {
+      "trouvee": true,
+      "debut": 29.22,
+      "fin": 30.96,
+      "score": 1.0
+    },
+    "a4": {
+      "trouvee": true,
+      "debut": 31.98,
+      "fin": 34.38,
+      "score": 1.0
+    },
+    "a5": {
+      "trouvee": true,
+      "debut": 37.28,
+      "fin": 40.34,
+      "score": 1.0
+    },
+    "fin-essai": {
+      "trouvee": true,
+      "debut": 41.36,
+      "fin": 44.86,
+      "score": 1.0
+    },
+    "fin-normale": {
+      "trouvee": true,
+      "debut": 45.88,
+      "fin": 47.4,
+      "score": 1.0
+    }
+  }
+}

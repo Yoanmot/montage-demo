@@ -1,0 +1,70 @@
+{
+  "levier": "accroche-dite",
+  "pourquoi": "c'est un face caméra, l'accroche se joue sur la première phrase et le premier texte.",
+  "liste": [
+    {
+      "id": "v1",
+      "accroche": 1,
+      "famille": "question",
+      "texte": "Combien de clients ton tableur t'a fait perdre ce mois-ci ?",
+      "debut": {
+        "genre": "face",
+        "cadrage": "plan serré"
+      },
+      "texte_ecran": null,
+      "legende": "Ton tableur te coûte des clients. Voilà pourquoi."
+    },
+    {
+      "id": "v2",
+      "accroche": 3,
+      "famille": "chiffre",
+      "texte": "Trois clients sur dix lâchent parce que personne ne les relance.",
+      "debut": {
+        "genre": "face",
+        "cadrage": "plan large"
+      },
+      "texte_ecran": null,
+      "legende": "Trois clients sur dix partent sans prévenir. Le tableur n'y est pour rien."
+    },
+    {
+      "id": "v3",
+      "accroche": 2,
+      "famille": "contre-pied",
+      "texte": "Arrête de suivre tes clients dans un tableur.",
+      "debut": {
+        "genre": "face",
+        "cadrage": "plan de côté"
+      },
+      "texte_ecran": null,
+      "legende": "Le tableur de suivi, je le garde. Je lui ajoute une seule chose."
+    },
+    {
+      "id": "v4",
+      "accroche": 4,
+      "famille": "récit",
+      "texte": "La semaine dernière, un coach m'a montré son tableur de suivi.",
+      "debut": {
+        "genre": "face",
+        "cadrage": "plan en marchant"
+      },
+      "texte_ecran": null,
+      "legende": "Ce que j'ai vu dans le tableur d'un coach la semaine dernière."
+    },
+    {
+      "id": "v5",
+      "accroche": 5,
+      "famille": "situation du coach",
+      "texte": "Tu ouvres ton tableur le dimanche soir et tu ne sais plus qui relancer.",
+      "debut": {
+        "genre": "face",
+        "cadrage": "plan à la table"
+      },
+      "texte_ecran": null,
+      "legende": "Le dimanche soir, ton tableur ne te dit pas qui relancer."
+    }
+  ],
+  "fin_essai": "Abonne-toi si tu veux voir la suite : je montre comment je le règle chez mes clients.",
+  "fin_normale": "Commente TABLEUR et je t'envoie le modèle.",
+  "corps_debut": "Le problème, c'est pas le tableur lui-même, c'est que personne ne le",
+  "empreinte": "sha256:c05292537f0d700d16357e2234e8a3fbfed507c6a027a5bc3f719beaecc91ca2"
+}

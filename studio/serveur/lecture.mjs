@@ -21,6 +21,8 @@ import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, g
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
+import { versionsDe } from "./versions.mjs";
+import { testDe } from "./test-accroches.mjs";
 
 export function urlMedia(...segments) {
   return "/api/media/" + segments.flatMap((s) => String(s).split("/")).filter(Boolean)
@@ -660,6 +662,11 @@ export function detail(config, slug, etatLocal) {
     if (sortieAConfirmer(pub)) r.publication.a_confirmer = true;
     if (pub.statut === "failed") r.publication.refuse = true;
   }
+  // Le test d'accroches (studio de Yoan, 19/12) : posés seulement quand ils existent (détail identique ailleurs).
+  const versions = versionsDe(config, slug);
+  if (versions) r.versions = versions;
+  const test = testDe(config, slug);
+  if (test) r.test_accroches = test;
   const res = carte.ressource_slug || slug;
   if (config.apercuRessources && existe(path.join(config.depot, "site", res, "index.html"))) {
     r.ressource_url = `${config.apercuRessources.replace(/\/$/, "")}/${res}/`;

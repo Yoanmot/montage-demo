@@ -1,0 +1,111 @@
+{
+  "slug": "ton-tableur-te-fait-perdre-des-clients",
+  "format": "reel",
+  "empreinte": "sha256:c05292537f0d700d16357e2234e8a3fbfed507c6a027a5bc3f719beaecc91ca2",
+  "a_verifier": null,
+  "genre": "reel",
+  "texte": "Combien de clients ton tableur t'a fait perdre ce mois-ci ?\n\nLe problème, c'est pas le tableur lui-même, c'est que personne ne le relit au bon moment.\nUn client qui ne répond plus depuis dix jours, dans une colonne, ça ne se voit pas.\nCe qui marche chez les coachs que j'accompagne, c'est une alerte simple quand un client décroche.\nTu gardes ton tableur, tu ajoutes juste ce qui te prévient à temps.",
+  "plans": "- rien",
+  "legende": "Ton tableur n'est pas le problème. Le problème, c'est qu'il ne te prévient de rien.\n\nUn client qui décroche, ça se voit dix jours trop tard dans une colonne. Une alerte simple, au bon moment, et tu relances avant qu'il parte.\n\nCommente TABLEUR et je t'envoie le modèle.",
+  "legende_tiktok": null,
+  "accroches": [
+    {
+      "n": 1,
+      "texte": "Combien de clients ton tableur t'a fait perdre ce mois-ci ?"
+    },
+    {
+      "n": 2,
+      "texte": "Arrête de suivre tes clients dans un tableur."
+    },
+    {
+      "n": 3,
+      "texte": "Trois clients sur dix lâchent parce que personne ne les relance."
+    },
+    {
+      "n": 4,
+      "texte": "La semaine dernière, un coach m'a montré son tableur de suivi."
+    },
+    {
+      "n": 5,
+      "texte": "Tu ouvres ton tableur le dimanche soir et tu ne sais plus qui relancer."
+    }
+  ],
+  "accroche": 1,
+  "accroche_retenue": 1,
+  "message_auto": null,
+  "duree": "≈40 s, improvisé",
+  "chapitres": null,
+  "brief": true,
+  "mise_en_scene": null,
+  "mindmap": null,
+  "versions": {
+    "levier": "accroche-dite",
+    "pourquoi": "c'est un face caméra, l'accroche se joue sur la première phrase et le premier texte.",
+    "liste": [
+      {
+        "id": "v1",
+        "accroche": 1,
+        "famille": "question",
+        "texte": "Combien de clients ton tableur t'a fait perdre ce mois-ci ?",
+        "debut": {
+          "genre": "face",
+          "cadrage": "plan serré"
+        },
+        "texte_ecran": null,
+        "legende": "Ton tableur te coûte des clients. Voilà pourquoi."
+      },
+      {
+        "id": "v2",
+        "accroche": 3,
+        "famille": "chiffre",
+        "texte": "Trois clients sur dix lâchent parce que personne ne les relance.",
+        "debut": {
+          "genre": "face",
+          "cadrage": "plan large"
+        },
+        "texte_ecran": null,
+        "legende": "Trois clients sur dix partent sans prévenir. Le tableur n'y est pour rien."
+      },
+      {
+        "id": "v3",
+        "accroche": 2,
+        "famille": "contre-pied",
+        "texte": "Arrête de suivre tes clients dans un tableur.",
+        "debut": {
+          "genre": "face",
+          "cadrage": "plan de côté"
+        },
+        "texte_ecran": null,
+        "legende": "Le tableur de suivi, je le garde. Je lui ajoute une seule chose."
+      },
+      {
+        "id": "v4",
+        "accroche": 4,
+        "famille": "récit",
+        "texte": "La semaine dernière, un coach m'a montré son tableur de suivi.",
+        "debut": {
+          "genre": "face",
+          "cadrage": "plan en marchant"
+        },
+        "texte_ecran": null,
+        "legende": "Ce que j'ai vu dans le tableur d'un coach la semaine dernière."
+      },
+      {
+        "id": "v5",
+        "accroche": 5,
+        "famille": "situation du coach",
+        "texte": "Tu ouvres ton tableur le dimanche soir et tu ne sais plus qui relancer.",
+        "debut": {
+          "genre": "face",
+          "cadrage": "plan à la table"
+        },
+        "texte_ecran": null,
+        "legende": "Le dimanche soir, ton tableur ne te dit pas qui relancer."
+      }
+    ],
+    "fin_essai": "Abonne-toi si tu veux voir la suite : je montre comment je le règle chez mes clients.",
+    "fin_normale": "Commente TABLEUR et je t'envoie le modèle.",
+    "corps_debut": "Le problème, c'est pas le tableur lui-même, c'est que personne ne le",
+    "empreinte": "sha256:c05292537f0d700d16357e2234e8a3fbfed507c6a027a5bc3f719beaecc91ca2"
+  }
+}

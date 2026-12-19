@@ -39,7 +39,12 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   // « appareil » retiré le 07/12/2026 (écrit dans la config à l'installation, lu nulle part).
   const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).sort();
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, undefined);
-  assert.deepEqual(cles(y), cles(r));
+  // Le test d'accroches (19/12) : une clé chez Yoan seul. Romain n'en a pas du tout (absente = éteinte), ni son studio de test.
+  const brutDe = (c) => JSON.parse(fs.readFileSync(c.fichier, "utf8"));
+  assert.equal("test_accroches" in brutDe(r), false);
+  assert.equal("test_accroches" in brutDe(chargerClient({ id: "romain-test" })), false);
+  assert.equal(typeof brutDe(y).test_accroches, "object");
+  assert.deepEqual(cles(y).filter((k) => k !== "test_accroches"), cles(r));
   assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "choix_son", "claude", "config_claude", "contact", "couper_fin_marge_s", "declinaisons", "ecran_partage", "etiquettes", "formats", "galerie_analyse", "galerie_d_abord", "galerie_decrire", "galerie_description_souci", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
     "miniature", "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "regle_3_videos", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.

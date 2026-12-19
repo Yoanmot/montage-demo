@@ -9,6 +9,8 @@ import { morceauxDuTexte } from "./morceaux.js";
 import { rangerParVideo } from "./plan-ordre.js";
 import { nomFormat, nomRole, aCocher } from "./genres.js";
 import { Apercu } from "./apercu.js";
+import { monterBriefVersions, monterTournageVersions, selecteursApercu } from "./versions-ui.js";
+import { monterEssais } from "./essais.js";
 import { barresSemaines, etapesFormat, nombreFr } from "./graphiques.js";
 import { PERIODES, periode, resumer } from "./tableau.js";
 import { comptesParFormat } from "./etapes.js";
@@ -185,6 +187,8 @@ export class Vue {
     const etat = { occupe: enCours(d), ouChat: ouChat() };
     if (this.apercu?.slug === d.slug) {
       this.apercu.maj(a, etat);
+      // Test d'accroches (19/12) : les sélecteurs d'accroche et de fin au-dessus du lecteur.
+      if (d.versions) selecteursApercu(this.apercu, d);
       // Déjà affiché : une place, remplacée par le lecteur vivant. Sorti de la page (vue d'attente passagère) : il y
       // revient tel quel ; ses cadres se rechargent et se recalent d'eux-mêmes sur l'image courante.
       return this.racine.contains(this.apercu.racine) ? el("div", { class: "apercu-place", dataset: { slug: d.slug } }) : this.apercu.racine;
@@ -196,6 +200,7 @@ export class Vue {
       fabriquer: async () => { await this.api.fabriquer(slug); annoncer("C'est parti : ton monteur fabrique la vidéo."); this.afficher(); },
     } });
     this.apercu.maj(a, etat);
+    if (d.versions) selecteursApercu(this.apercu, d);
     globalThis.__apercuStudio = this.apercu;   // pour les vérifications par le protocole de débogage de Chrome
     return this.apercu.racine;
   }
@@ -592,7 +597,9 @@ export class Vue {
       // Un reel monté sans brief (13/12/2026) : son fichier n'a que sa légende.
       if (!yt && b.sans_brief) r.push(this.etape("<strong>Pas de brief</strong> pour ce reel : tu choisis tes plans dans « Montage ». Ici, sa légende pour Instagram."));
       if (!b.sans_brief) {
-        if (b.accroches?.length) r.push(this.accroches(d));
+        // Test d'accroches (19/12) : un brief à versions d'essai montre ses versions ; le test choisira l'accroche.
+        if (b.versions) { const z = el("div", { class: "versions-brief" }); monterBriefVersions(z, d); r.push(z); }
+        else if (b.accroches?.length) r.push(this.accroches(d));
         r.push(this.sectionModifiable(d, "texte", "Ton texte", b.texte, { aide: b.duree || null, classe: "bloc-texte", prose: "prose prose-texte", lignes: 14,
           debut: b.accroche ? b.accroches.find((a) => a.n === b.accroche)?.texte : null }));
         r.push(this.sectionModifiable(d, "plans", "Plans à tourner", b.plans, { aide: "en plus de ta vidéo face caméra", vide: "Rien à filmer en plus.", lignes: 6,
@@ -1025,6 +1032,8 @@ export class Vue {
       r.push(this.etape(`<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : ${aCocher(d.genre, Boolean(this.studio.config?.ecran_partage))}, puis envoie au montage.`, null, { aToi: true }));
     }
     if (d.medias?.apercu && (d.stade === "planche" || retouche)) r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
+    // Test d'accroches (19/12) : les vidéos d'essai, le test programmé, ses résultats.
+    if (d.versions || d.test_accroches) { const z = el("div", { class: "essais-zone" }); monterEssais(z, d, this.studio); r.push(z); }
     const grille = el("div", { class: `rushs-grille${d.format === "youtube" ? " rushs-large" : ""}` }, ...m.rushs.map((x) => this.rush(d, x, verifiable)));
     // Ajouter une vidéo du Mac (19/11) : tant que le montage n'a pas commencé, ou pendant un envoi déjà lancé.
     let ajout = this.ajouts.get(d.slug);
@@ -1964,6 +1973,8 @@ export class Vue {
           corps.push(el("div", { class: "prise-script" }, ...morceaux.map((m) => el("p", {
             class: `prise-morceau${m.accroche ? " prise-accroche" : ""}${m.partie ? " prise-partie" : ""}` }, m.texte))));
         } else corps.push(el("p", { class: "vide-doux" }, "Le texte n'est pas encore écrit."));
+        // Test d'accroches (19/12) : les accroches à dire à la suite et les deux fins, sous le texte.
+        if (b.essais) { const z = el("div", { class: "prise-essais" }); monterTournageVersions(z, b); corps.push(z); }
       } else if (b.type === "b-roll") {
         for (const m of b.mouvements || []) {
           for (const ph of m.phrases) corps.push(el("blockquote", { class: "prise-cite" }, `« ${ph.phrase} »`));

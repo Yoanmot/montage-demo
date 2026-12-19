@@ -269,6 +269,11 @@ class Studio {
     else if (type === "tournages") { this.tournages = d.tournages || []; this.arbre.dessiner(); this.vue.transverseChangee(); }
     else if (type === "changements") { this.changements = d.changements || null; this.majChat(); if (this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.transverseChangee(); }
     else if (type === "galerie") { this.vue.galerieChangee(d); }
+    // Le test d'accroches (19/12) : { slug } ; la carte ouverte se relit, et la grille de « Poster ».
+    else if (type === "versions" || type === "test_accroches") {
+      if (this.sel.genre === "dossier" && this.sel.cle === d.slug) this.vue.carteChangee(this.cartes.get(d.slug) || { slug: d.slug });
+      else if (this.sel.genre === "transverse" && this.sel.quoi === "publier") this.vue.poster?.majGrille();
+    }
     else if (type === "comptes") { if (this.sel.genre === "transverse" && this.sel.quoi === "parametres") this.vue.parametres.relire(); }
     else if (type === "stats") {
       this.stats = d;

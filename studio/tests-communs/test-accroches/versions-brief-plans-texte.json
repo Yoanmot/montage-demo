@@ -1,0 +1,46 @@
+{
+  "levier": "plan-texte",
+  "pourquoi": "un reel en plans avec texte, l'ouverture se joue sur la première image et la première ligne.",
+  "liste": [
+    {
+      "id": "v1",
+      "accroche": 1,
+      "famille": "tendance",
+      "texte": "Il y a deux types de coachs sur Instagram",
+      "debut": {
+        "genre": "plan",
+        "plan": 1
+      },
+      "texte_ecran": null,
+      "legende": "Deux types de coachs. Et un troisième que personne ne montre."
+    },
+    {
+      "id": "v2",
+      "accroche": 2,
+      "famille": "question",
+      "texte": "Toi, t'es quel type de coach ?",
+      "debut": {
+        "genre": "plan",
+        "plan": 4
+      },
+      "texte_ecran": null,
+      "legende": "Toi, t'es lequel ? Réponds franchement."
+    },
+    {
+      "id": "v3",
+      "accroche": 3,
+      "famille": "chiffre",
+      "texte": "3 jours sur un post, ou zéro personnalité ?",
+      "debut": {
+        "genre": "plan",
+        "plan": 5
+      },
+      "texte_ecran": null,
+      "legende": "Trois jours sur un post, ou un compte sans âme : il y a un entre-deux."
+    }
+  ],
+  "fin_essai": "Abonne-toi pour voir le troisième type.",
+  "fin_normale": "Commente COACH et je t'envoie ma méthode.",
+  "corps_debut": "Plan 2 : « Celui qui passe 3 jours sur un post",
+  "empreinte": "sha256:792f955b0b808b2afd72f58342397847a14adb4ffe5e69c214aa69210993661a"
+}

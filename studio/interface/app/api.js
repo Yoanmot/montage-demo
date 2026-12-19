@@ -95,9 +95,14 @@ export function creerApiServeur() {
     placer: (fichier, slug, type, arrivee = false) => appel("POST", "/api/rangement/placer", { fichier, slug, type, ...(arrivee ? { arrivee: true } : {}) }),
     relancerRangement: () => appel("POST", "/api/rangement/relancer", {}),
     recap: (elements) => appel("POST", "/api/publication/recap", { elements }),
-    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons, youtube) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
+    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons, youtube, tests) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
       ...(plateformes ? { plateformes } : {}), ...(tiktok ? { tiktok } : {}), ...(sons && Object.keys(sons).length ? { sons } : {}),
-      ...(youtube && Object.keys(youtube).length ? { youtube } : {}) }),
+      ...(youtube && Object.keys(youtube).length ? { youtube } : {}), ...(tests && Object.keys(tests).length ? { tests } : {}) }),
+    // Le test d'accroches (studio de Yoan, 19/12) : routes des lots C (versions) et D (essais), contrat test-accroches.
+    versionsVue: (slug, vue) => appel("POST", `/api/cartes/${enc(slug)}/apercu/vue`, vue),
+    versionsFabriquer: (slug) => appel("POST", `/api/cartes/${enc(slug)}/versions/fabriquer`, {}),
+    essaisVue: (slug, version) => appel("POST", `/api/cartes/${enc(slug)}/essais/vue`, { version }),
+    essaisAnnuler: (slug) => appel("POST", `/api/cartes/${enc(slug)}/essais/annuler`, {}),
     // Les sons d'Instagram (client « choix_son ») : tendances (sans mot) ou recherche, un son par son identifiant.
     sons: (q = "") => appel("GET", `/api/sons${q ? `?q=${encodeURIComponent(q)}` : ""}`),
     son: (id) => appel("GET", `/api/sons/${enc(id)}`),
@@ -230,7 +235,7 @@ function envoyerJoint(chatId, fichier, onProgres = () => {}) {
 // Flux d'événements : reconnexion automatique avec attente croissante.
 // À chaque reconnexion, l'appli recharge l'état complet (onConnexion("ok")) pour ne rien rater.
 function ecouterServeur({ onEvenement, onConnexion }) {
-  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "changements", "galerie", "conso", "comptes", "ping"];
+  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "changements", "galerie", "conso", "comptes", "versions", "test_accroches", "ping"];
   let source = null; let attente = 1000; let minuteur = null; let ferme = false; let dernierSignal = Date.now();
   let veille = null;
 

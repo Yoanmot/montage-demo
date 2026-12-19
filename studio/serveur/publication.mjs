@@ -120,11 +120,13 @@ export class Publication {
   // plateformes : { <slug>: ["instagram", "tiktok"] } cochées au clic (lot 13) ; tiktok : { <slug>: { commentaires,
   // duo, collage, consentement } }, les réglages et l'accord donnés par ce clic.
   // sons : { <slug>: { id, son_volume, voix_volume, titre } }, le son d'Instagram choisi au clic (client « choix_son »).
-  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}, youtube = {}) {
+  // tests : { <slug>: { choix, jour, legendes } }, le test d'accroches choisi au clic (19/12 ; ignoré tant que la
+  // publication ne le lit pas).
+  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}, youtube = {}, tests = {}) {
     await this.pousser();
     try {
       const r = await this.file.suivre("publication", {}, () => pub.confirmer(recapId, configBrute(this.config), { textes, quands, plateformes, tiktok,
-        sons: choixSonActif(this.config) ? sons : {}, youtube }));
+        sons: choixSonActif(this.config) ? sons : {}, youtube, tests }));
       await this.tirer();
       this.journal("publication", { recap_id: recapId, simulation: Boolean(r.simulation), n: r.resultats?.length || 0,
         plateformes: (r.resultats || []).map((x) => `${x.slug}:${(x.plateformes_choisies || []).join("+") || "aucune"}:${x.statut}`) });

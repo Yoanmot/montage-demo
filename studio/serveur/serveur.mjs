@@ -53,6 +53,8 @@ import { etiquettesActives, appliquerEtiquettes, etiquettesConnues, poserEtiquet
 import { posterCalendrierActif, plateformesBientot, lireFiltres, ecrireFiltres } from "./poster.mjs";
 import { VeilleMiniatures, miniatureActive, exigerMiniature, revenirVersion, refaireImage, ouvrirDansBlender } from "./miniature.mjs";
 import { ligneScript } from "./file.mjs";
+import { routesVersions, noteVersions } from "./versions.mjs";
+import { routesTest, testAccrochesActif, JobTestAccroches } from "./test-accroches.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -338,6 +340,13 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   const jobDeclinaisons = new JobDeclinaisons({ config, file, journal,
     outil: (script, args) => outilClic(script, args, "declinaisons"),
     ...(env.STUDIO_MAINTENANT ? { maintenant: () => new Date(env.STUDIO_MAINTENANT) } : {}) });
+  // Le test d'accroches (réglage « test_accroches » du client, studio de Yoan, 19/12) : relevés, verdict, normale gagnante.
+  const jobTestAccroches = new JobTestAccroches({ config, file, journal,
+    outil: (script, args) => outilClic(script, args, "test_accroches"),
+    maintenant: env.STUDIO_MAINTENANT ? () => new Date(env.STUDIO_MAINTENANT) : () => new Date() });
+  // Ce que reçoivent les routes des versions et du test d'accroches (versions.mjs, test-accroches.mjs).
+  const ctxAccroches = { config, env, file, pont, journal, diffuser: (e, d) => diffuser(e, d), rafraichir: () => rafraichir(),
+    outilClic, avantAction: () => avantAction(), publication, etatLocal, envoyerJson, isoZurich };
 
   // ------------------------------------------------------------ SSE
 
@@ -1126,6 +1135,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // La page « Poster » en calendrier (studio de Yoan, 04/12) : grille des semaines, tiroir des prêts, panneau
           // « Poster des contenus ». Faux (Romain) : l'ancienne page « Poster » reste.
           poster_calendrier: posterCalendrierActif(config),
+          // Le test d'accroches (studio de Yoan, 19/12) : le réglage complété, seulement quand les outils du head of
+          // content suivent ; null sinon (Romain : rien de neuf nulle part).
+          test_accroches: testAccrochesActif(config),
           // Les plateformes « bientôt » (05/12, Romain : LinkedIn) : grisées là où l'on choisit où part un contenu.
           plateformes_bientot: plateformesBientot(config),
           // Les étiquettes des contenus (studio de Yoan, 13/12) : pastille, choix dans la vue, filtre. Faux (Romain) : rien.
@@ -1447,15 +1459,16 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           const traits = traitsPropres(corps.traits);
           const zone = zoneDe(traits);
           const notes = notesApercu(dossier);
-          const note = { n: notes.reduce((x, y) => Math.max(x, Number(y.n) || 0), 0) + 1, le: isoZurich(), image,
-            instant: Math.round(image / 30 * 1000) / 1000, texte: t, zone, traits };
+          // Test d'accroches : la partie et les versions touchées par la note, et la phrase de portée pour le monteur.
+          const { note, portee } = noteVersions(config, slug, dossier, { n: notes.reduce((x, y) => Math.max(x, Number(y.n) || 0), 0) + 1,
+            le: isoZurich(), image, instant: Math.round(image / 30 * 1000) / 1000, texte: t, zone, traits });
           ecrireJson(path.join(dossier, "notes-apercu.json"), { notes: [...notes, note] });
           texte = `À ${instantLisible(image)} (image ${image}) : ${t}${zone ? " (zone entourée)" : ""}`;
           const ou = zone
             ? `Zone entourée sur l'écran (en part de la largeur et de la hauteur, depuis le coin en haut à gauche) : x de ${zone.x} à ${Math.round((zone.x + zone.l) * 1000) / 1000}, y de ${zone.y} à ${Math.round((zone.y + zone.h) * 1000) / 1000} (traits complets dans le fichier).`
             : "Pas de zone entourée.";
           envoi = `Note de correction de ${prenom} sur l'aperçu, n°${note.n} dans ${path.join(dossier, "notes-apercu.json")} : `
-            + `image ${image} de la vidéo coupée (${note.instant} s). « ${t} » ${ou}`;
+            + `image ${image} de la vidéo coupée (${note.instant} s). « ${t} » ${ou}${portee ? ` ${portee}` : ""}`;
         } else {
           if (pont.actif(chat)) throw new ErreurStudio("OCCUPE", "Ton monteur travaille encore : attends qu'il ait fini pour fabriquer la vidéo.", 409);
           texte = "C'est bon, fabrique la vidéo.";
@@ -1597,6 +1610,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         rafraichir();
         return envoyerJson(res, 200, {});
       }
+      // Le test d'accroches (studio de Yoan, 19/12) : routes des versions (aperçu à sélecteurs, fabrication), puis du test.
+      if (await routesVersions(ctxAccroches, m, p, corps, res)) return;
+      if (await routesTest(ctxAccroches, m, p, corps, res)) return;
     }
 
     // Chiffres Instagram (contrat, section 15) : le cache tout de suite ; s'il est vieux, une relecture
@@ -2074,8 +2090,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const objet = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
         // Le son d'Instagram de chaque reel (client « choix_son ») : ignoré ailleurs.
         // YouTube (11/12) : la visibilité choisie au clic, { <slug>: { visibilite } }.
+        // Le test d'accroches (19/12) : { <slug>: { choix, jour, legendes } }, transmis tel quel jusqu'à la publication.
         const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok), objet(corps.sons),
-          objet(corps.youtube));
+          objet(corps.youtube), objet(corps.tests));
         rafraichir();
         return envoyerJson(res, 200, r);
       }
@@ -2385,6 +2402,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     remiseAuPropre();
     rafraichir();
     jobDeclinaisons.demarrer(Number(env.STUDIO_DECLINAISONS_DELAI_MS) || 60e3);
+    jobTestAccroches.demarrer();
     // Reprise : un fichier entré dans la Galerie sans description (arrêt pendant un rangement) repart dans la file.
     try { if (existe(config.galerie)) apresGalerie(); } catch { /* Galerie illisible */ }
     // Reprise : une vérification de compte (Paramètres) partie avant un redémarrage est suivie jusqu'à sa réponse.
@@ -2404,6 +2422,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     clearInterval(attentes);
     clearInterval(veilleConso);
     jobDeclinaisons.arreter();
+    jobTestAccroches.arreter();
     clearTimeout(attente);
     for (const w of veilleurs) { try { w.close(); } catch { /* rien */ } }
     for (const c of clients) { try { c.end(); } catch { /* rien */ } }
@@ -2411,5 +2430,5 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     await new Promise((r) => { serveur.close(() => r()); serveur.closeAllConnections?.(); });
   }
 
-  return { serveur, ecouter, fermer, rafraichir, diffuser, publication, stats, ressources, rangerMaintenant, etatLocal, attenduPresent, jobDeclinaisons };
+  return { serveur, ecouter, fermer, rafraichir, diffuser, publication, stats, ressources, rangerMaintenant, etatLocal, attenduPresent, jobDeclinaisons, jobTestAccroches };
 }
