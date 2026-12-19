@@ -79,7 +79,7 @@ export class PageParametres {
         st.injoignable ? el("p", { class: "param-souci" }, el("span", { html: icone("attention") }), "Ton stockage en ligne ne répond pas. Ce qui est sur ton Mac reste là ; je réessaie tout seul.") : null,
         el("div", { class: "param-chiffres" },
           el("p", { class: "param-chiffre" }, el("strong", {}, "Ton stockage en ligne : "), [poidsGo(st.en_ligne_octets), phraseCout(st.cout_mois_eur)].filter(Boolean).join(", ")),
-          el("p", { class: "param-chiffre" }, el("strong", {}, "Sur ton Mac : "), phraseMac(st.sur_mac_octets, st.cache_octets))),
+          el("p", { class: "param-chiffre" }, el("strong", {}, "Sur ton Mac : "), phraseMac(st.sur_mac_octets, st.cache_max_octets ?? st.cache_octets))),
         el("p", { class: "param-aide" }, "Tes vidéos restent toutes en ligne. Sur ton Mac, je garde les plus récentes et celles de tes vidéos pas encore postées ; les autres reviennent quand tu t'en sers."),
       ] : [];
     const copie = el("button", { class: "bouton bouton-petit param-code", type: "button", html: `${icone("copier")}<span>Copier ton code d'envoi</span>` });

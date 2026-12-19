@@ -188,7 +188,7 @@ function enLigne({ migration = true, menage = true, injoignable = false } = {}) 
   Object.assign(S, { stockage: true, parametres: true, reception: [{ type: "video", taille: 0, cloud: true }] });
   S.etats = { [IDS[1]]: { local: false, en_ligne: true, envoi: null }, [IDS[2]]: { local: false, en_ligne: true, envoi: null },
     [IDS[4]]: { local: true, en_ligne: false, envoi: "en_cours" }, [IDS[6]]: { local: true, en_ligne: false, envoi: "erreur" } };
-  S.bloc = { en_ligne_octets: 412e9, sur_mac_octets: 38e9, cache_octets: 40e9, cout_mois_eur: 6.2,
+  S.bloc = { en_ligne_octets: 412e9, sur_mac_octets: 38e9, cache_octets: 37e9, cache_max_octets: 40e9, cout_mois_eur: 6.2,
     migration: migration ? { total: 100, faits: 42, octets_total: 31e9, octets_faits: 13e9, reste_min: 25, erreurs: 0 } : null,
     rapatriement: null, menage: menage ? { ids: [IDS[5], IDS[7]], octets: 9e9 } : null, injoignable };
 }
