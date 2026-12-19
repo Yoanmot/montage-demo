@@ -60,7 +60,7 @@ function requete(port, cookie, methode, chemin, { json } = {}) {
   });
 }
 
-async function studio({ m0 = null, client = "temoin-cloud" } = {}) {
+async function studio(t, { m0 = null, client = "temoin-cloud" } = {}) {
   const m = m0 || monde();
   const s = await demarrer({ env: { ...m.env, STUDIO_CLIENT: client }, silencieux: true });
   const port = s.config.port;
@@ -69,7 +69,8 @@ async function studio({ m0 = null, client = "temoin-cloud" } = {}) {
   const cookie = String(r.headers["set-cookie"]).split(";")[0];
   let arrete = false;
   const arreter = async () => { if (!arrete) { arrete = true; await s.arreter("tests"); } };
-  nettoyages.push(async () => { await arreter(); if (!m0) m.nettoyer(); });
+  // Un seul serveur interroge le faux R2 à la fois : chaque studio s'arrête à la fin de son test.
+  t.after(async () => { await arreter(); if (!m0) m.nettoyer(); });
   return { m, s, arreter, g: new Galerie(path.join(m.racine, "Galerie")), api: (methode, chemin, o) => requete(port, cookie, methode, chemin, o) };
 }
 
@@ -95,8 +96,8 @@ async function billet(id, nom, source, { etat = "recu", cree_le = new Date().toI
   return cle;
 }
 
-test("/api/etat : stockage vrai, plus de dossier iCloud ; code d'envoi ; un fichier au contrat (local, en_ligne, envoi) et le bloc stockage", async () => {
-  const { api, g } = await studio();
+test("/api/etat : stockage vrai, plus de dossier iCloud ; code d'envoi ; un fichier au contrat (local, en_ligne, envoi) et le bloc stockage", async (t) => {
+  const { api, g } = await studio(t);
   const e = await api("GET", "/api/etat");
   assert.equal(e.json.config.stockage, true);
   assert.equal(e.json.config.arrivees_icloud, null);
@@ -128,8 +129,8 @@ test("/api/etat : stockage vrai, plus de dossier iCloud ; code d'envoi ; un fich
   assert.equal(lu2.taille, 6);
 });
 
-test("arrivée de l'iPhone vue en moins de 10 s, réception pendant l'envoi (cloud: true), analyse jusqu'à l'original sur le Mac et confirmé en ligne", async () => {
-  const { api, g, m } = await studio();
+test("arrivée de l'iPhone vue en moins de 10 s, réception pendant l'envoi (cloud: true), analyse jusqu'à l'original sur le Mac et confirmé en ligne", async (t) => {
+  const { api, g, m } = await studio(t);
   const src = video(path.join(m.racine, "src", "IMG_2001.MOV"), { duree: 2 });
   await api("GET", "/api/galerie");   // la Galerie à l'écran : interrogation rapide
   await billet("20261219-120000-recp", "IMG_2000.MOV", src, { etat: "en_cours", objet: false });
@@ -151,26 +152,26 @@ test("arrivée de l'iPhone vue en moins de 10 s, réception pendant l'envoi (clo
   await r2.effacer("arrivees/20261219-120000-recp.json");
 });
 
-test("Mac éteint pendant les envois : au démarrage tout entre d'un coup, un envoi abandonné depuis plus de 2 h est effacé", async () => {
+test("Mac éteint pendant les envois : au démarrage tout entre d'un coup, un envoi abandonné depuis plus de 2 h est effacé", async (t) => {
   const m = monde();
   const src1 = video(path.join(m.racine, "src", "a.mov"), { duree: 1, taille: "320x480" });
   const src2 = video(path.join(m.racine, "src", "b.mov"), { duree: 1, taille: "320x500" });
   const il_y_a_3h = new Date(Date.now() - 3 * 3600e3).toISOString();
   // Les envois ont eu lieu pendant que le Mac était éteint (l'horloge a avancé de 3 h) : objets là, billets jamais vus.
-  await billet("20261219-080000-eteA", "IMG_3001.MOV", src1, { etat: "en_cours", cree_le: il_y_a_3h });
-  await billet("20261219-080100-eteB", "IMG_3002.MOV", src2, { cree_le: il_y_a_3h });
+  await billet("20261219-080000-etea", "IMG_3001.MOV", src1, { etat: "en_cours", cree_le: il_y_a_3h });
+  await billet("20261219-080100-eteb", "IMG_3002.MOV", src2, { cree_le: il_y_a_3h });
   await billet("20261219-080200-perd", "IMG_3003.MOV", src1, { etat: "en_cours", cree_le: il_y_a_3h, objet: false });
-  const { g } = await studio({ m0: m });
+  const { g } = await studio(t, { m0: m });
   nettoyages.push(async () => m.nettoyer());
-  await attendreQue(() => g.fiche("20261219-080000-eteA") && g.fiche("20261219-080100-eteB"), { delaiMs: 15000, pasMs: 100 });
+  await attendreQue(() => g.fiche("20261219-080000-etea") && g.fiche("20261219-080100-eteb"), { delaiMs: 15000, pasMs: 100 });
   await attendreQue(() => !faux.objets().some((o) => o.cle.startsWith("arrivees/")), { delaiMs: 10000 });
   assert.equal(g.fiche("20261219-080200-perd"), null);
   const log = fs.readFileSync(path.join(m.home, "serveur.log"), "utf8");
   assert.match(log, /galerie_cloud_abandon/);
 });
 
-test("choisir 3 fichiers dont 2 en ligne : récupérés d'abord (progression), puis les 3 liens posés ; hors ligne : 503 HORS_LIGNE, rien de posé", async () => {
-  const { api, g, m } = await studio();
+test("choisir 3 fichiers dont 2 en ligne : récupérés d'abord (progression), puis les 3 liens posés ; hors ligne : 503 HORS_LIGNE, rien de posé", async (t) => {
+  const { api, g, m } = await studio(t);
   m.contenu("trois-plans");
   const ids = ["20261202-100000-pla1", "20261202-100100-pla2", "20261202-100200-pla3"];
   await ficheEnLigne(g, ids[0], { local: true });
@@ -192,7 +193,7 @@ test("choisir 3 fichiers dont 2 en ligne : récupérés d'abord (progression), p
   try {
     const h = await api("POST", "/api/cartes/hors-ligne/galerie/choisir", { json: { ids: ["20261202-100300-hors"] } });
     assert.equal(h.statut, 503);
-    assert.equal(h.json.code, "HORS_LIGNE");
+    assert.equal(h.json.erreur, "HORS_LIGNE");
     assert.match(h.json.message, /^Pas de connexion : je la récupère dès que tu es connecté\.$/);
     assert.ok(!fs.existsSync(path.join(m.media, "hors-ligne", "b-roll")), "rien de posé");
     const gal = await api("GET", "/api/galerie");
@@ -204,26 +205,26 @@ test("choisir 3 fichiers dont 2 en ligne : récupérés d'abord (progression), p
   await attendreQue(() => fs.existsSync(path.join(g.racine, "fichiers", "20261202-100300-hors.mov")), { delaiMs: 15000 });
 });
 
-test("ménage : proposé dans GET /api/galerie, rien d'effacé sans clic ; au clic, vers la corbeille en ligne", async () => {
-  const { api, g } = await studio();
-  const vieux = await ficheEnLigne(g, "20250101-100000-menA", { ajoute_le: "2025-01-01T10:00:00+01:00" });
-  await ficheEnLigne(g, "20250101-100100-menB", { ajoute_le: "2025-01-01T10:01:00+01:00", utilisations: [{ slug: "x", type: "b-roll", le: "2025-01-02T10:00:00+01:00", source: "toi" }] });
+test("ménage : proposé dans GET /api/galerie, rien d'effacé sans clic ; au clic, vers la corbeille en ligne", async (t) => {
+  const { api, g } = await studio(t);
+  const vieux = await ficheEnLigne(g, "20250101-100000-mena", { ajoute_le: "2025-01-01T10:00:00+01:00" });
+  await ficheEnLigne(g, "20250101-100100-menb", { ajoute_le: "2025-01-01T10:01:00+01:00", utilisations: [{ slug: "x", type: "b-roll", le: "2025-01-02T10:00:00+01:00", source: "toi" }] });
   const gal = await api("GET", "/api/galerie");
-  assert.deepEqual(gal.json.stockage.menage, { ids: ["20250101-100000-menA"], octets: vieux.taille });
+  assert.deepEqual(gal.json.stockage.menage, { ids: ["20250101-100000-mena"], octets: vieux.taille });
   await new Promise((r) => setTimeout(r, 1500));
-  assert.ok(g.fiche("20250101-100000-menA"), "rien d'effacé sans clic");
+  assert.ok(g.fiche("20250101-100000-mena"), "rien d'effacé sans clic");
   assert.ok(faux.objets().some((o) => o.cle === vieux.distant.cle));
-  const refus = await api("POST", "/api/galerie/menage", { json: { ids: ["20250101-100100-menB"] } });
+  const refus = await api("POST", "/api/galerie/menage", { json: { ids: ["20250101-100100-menb"] } });
   assert.equal(refus.statut, 404, "un fichier qui n'est pas proposé ne s'efface pas par le ménage");
-  const ok = await api("POST", "/api/galerie/menage", { json: { ids: ["20250101-100000-menA"] } });
+  const ok = await api("POST", "/api/galerie/menage", { json: { ids: ["20250101-100000-mena"] } });
   assert.deepEqual(ok.json, { effaces: 1, octets: vieux.taille });
-  assert.equal(g.fiche("20250101-100000-menA"), null);
-  assert.ok(faux.objets().some((o) => o.cle === `corbeille/20250101-100000-menA/20250101-100000-menA.MOV`));
+  assert.equal(g.fiche("20250101-100000-mena"), null);
+  assert.ok(faux.objets().some((o) => o.cle === `corbeille/20250101-100000-mena/20250101-100000-mena.MOV`));
   assert.ok(!faux.objets().some((o) => o.cle === vieux.distant.cle));
 });
 
-test("témoin sans stockage : ni code d'envoi, ni champ en plus", async () => {
-  const { api } = await studio({ client: "temoin" });
+test("témoin sans stockage : ni code d'envoi, ni champ en plus", async (t) => {
+  const { api } = await studio(t, { client: "temoin" });
   assert.equal((await api("GET", "/api/stockage/code")).statut, 404);
   const e = await api("GET", "/api/etat");
   assert.equal("stockage" in e.json.config, false);

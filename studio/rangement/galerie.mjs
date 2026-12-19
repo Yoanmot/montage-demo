@@ -282,7 +282,8 @@ async function supprimer() {
   const id = o.pos[1];
   if (!ID_GALERIE.test(String(id || '')) || !galerie.fiche(id)) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
   const f0 = galerie.fiche(id);
-  if (galerieDAbord(config) && bloquantsSuppression(f0, config.depot).length) return bloque('UTILISE', bloquantsSuppression(f0, config.depot)[0]);
+  // Galerie en ligne : refusé avant toute copie en ligne (sans le réglage, le refus vient de la Galerie comme avant).
+  if (stockage && galerieDAbord(config) && bloquantsSuppression(f0, config.depot).length) return bloque('UTILISE', bloquantsSuppression(f0, config.depot)[0]);
   const enLigne = galerieDAbord(config) ? await copierEnCorbeille(f0) : null;
   let fait = false;
   try {

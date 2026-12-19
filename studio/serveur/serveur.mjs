@@ -592,6 +592,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (Date.now() - dernier > 500) { dernier = Date.now(); diffuser("galerie", { le: isoZurich(), rapatriement }); }
       } });
       journal("galerie_rapatriement", { n: absents.length, octets: rapatriement.octets_total });
+      nuageAuBesoin({ cache: true });
       return absents.length;
     } catch (e) {
       journal("galerie_rapatriement_erreur", { code: e.code || null });
@@ -604,13 +605,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   }
   // L'envoi en fond : dès qu'un original sur le Mac n'est pas confirmé en ligne, et toutes les heures (passage du cache).
   let dernierPassageNuage = 0;
-  function nuageAuBesoin() {
+  // cache : un passage du cache demandé tout de suite (après un téléchargement), même sans rien à envoyer.
+  function nuageAuBesoin({ cache = false } = {}) {
     if (!stockage) return;
     try {
       const g = galerieDe(config);
       if (nuageEnCours(g) || !r2De()) return;
       const n = arriere(g).length;
-      if (!n && Date.now() - dernierPassageNuage < (Number(env.NUAGE_CACHE_MS) || 3600e3)) return;
+      if (!n && !cache && Date.now() - dernierPassageNuage < (Number(env.NUAGE_CACHE_MS) || 3600e3)) return;
       dernierPassageNuage = Date.now();
       if (lancerNuage(config, ["envoyer"])) journal("nuage_lance", { arriere: n });
     } catch (e) { journal("nuage_impossible", { erreur: String(e.message || e).slice(0, 200) }); }
@@ -626,7 +628,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   }
   if (arrivees) {
     arrivees.on("entre", () => { apresGalerie(); rafraichir(); });
-    arrivees.on("analyse", (x) => { apresGalerie(); rafraichir(); if (!x?.image) nuageAuBesoin(); });
+    arrivees.on("analyse", (x) => { apresGalerie(); rafraichir(); if (!x?.image) nuageAuBesoin({ cache: true }); });
     arrivees.on("reception", (reception) => diffuser("galerie", { le: isoZurich(), reception }));
   }
   const rangementsTournage = new Set(); // plans dont le rangement tourne (lot 12)

@@ -244,6 +244,31 @@ test('corbeille en ligne : supprimer une fiche en ligne copie l\'objet dans corb
   assert.ok(cles('corbeille/').includes(`corbeille/${id2}/${f2.nom_origine}`));
 });
 
+test("archiver (Galerie en ligne) : les liens des contenus publiés depuis plus de 30 jours vers un original confirmé en ligne partent, rien d'autre", async () => {
+  const enL = b.fiche('20250201-100000-arc1', { octets: 3000, ajoute_le: '2025-02-01T10:00:00+01:00' });
+  b.fiche('20250201-100100-arc2', { octets: 3000, ajoute_le: '2025-02-01T10:01:00+01:00' });
+  await envoyerFiche(b.r2, g(), enL.id);
+  fs.mkdirSync(path.join(b.depot, 'publications'), { recursive: true });
+  fs.writeFileSync(path.join(b.depot, 'publications', 'registre.json'), JSON.stringify({ version: 1, publications: {
+    'vieux-reel': { statut: 'publié', publie_le: '2025-03-01T18:30:00+01:00' }, 'reel-recent': { statut: 'publié', publie_le: new Date().toISOString() } } }));
+  for (const slug of ['vieux-reel', 'reel-recent']) {
+    fs.mkdirSync(path.join(b.media, slug, 'b-roll'), { recursive: true });
+    fs.mkdirSync(path.join(b.media, slug, 'face'), { recursive: true });
+    for (const id of ['20250201-100000-arc1', '20250201-100100-arc2']) fs.linkSync(path.join(b.galerie, 'fichiers', `${id}.mov`), path.join(b.media, slug, 'b-roll', `${id}.mov`));
+    fs.writeFileSync(path.join(b.media, slug, 'face', `${slug}-monte.mp4`), 'monte');
+  }
+  const r = await lancer('archiver.mjs', []);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /^DELIE 20250201-100000-arc1.mov en ligne$/m);
+  assert.match(r.out, /^GARDE 20250201-100100-arc2.mov pas encore en ligne$/m);
+  assert.match(r.out, /^FIN archives=1 gardes=1$/m);
+  assert.ok(!fs.existsSync(path.join(b.media, 'vieux-reel', 'b-roll', '20250201-100000-arc1.mov')));
+  assert.ok(fs.existsSync(path.join(b.media, 'reel-recent', 'b-roll', '20250201-100000-arc1.mov')), 'publié depuis moins de 30 jours : gardé');
+  assert.ok(fs.existsSync(path.join(b.media, 'vieux-reel', 'face', 'vieux-reel-monte.mp4')), 'la vidéo montée reste');
+  assert.ok(fs.existsSync(path.join(b.galerie, 'fichiers', '20250201-100000-arc1.mov')), 'la Galerie garde le fichier');
+  assert.equal(b.lireFiche(enL.id).utilisations.length, 0, "rien d'autre ne change dans la fiche");
+});
+
 test('sans le réglage : nuage.mjs et cache.mjs ne font rien', async () => {
   const r = await lancer('nuage.mjs', ['envoyer'], { STUDIO_CLIENT: 'temoin' });
   assert.equal(r.code, 2);
