@@ -1461,7 +1461,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           const notes = notesApercu(dossier);
           // Test d'accroches : la partie et les versions touchées par la note, et la phrase de portée pour le monteur.
           const { note, portee } = noteVersions(config, slug, dossier, { n: notes.reduce((x, y) => Math.max(x, Number(y.n) || 0), 0) + 1,
-            le: isoZurich(), image, instant: Math.round(image / 30 * 1000) / 1000, texte: t, zone, traits });
+            le: isoZurich(), image, instant: Math.round(image / 30 * 1000) / 1000, texte: t, zone, traits, selection: corps.selection });
           ecrireJson(path.join(dossier, "notes-apercu.json"), { notes: [...notes, note] });
           texte = `À ${instantLisible(image)} (image ${image}) : ${t}${zone ? " (zone entourée)" : ""}`;
           const ou = zone

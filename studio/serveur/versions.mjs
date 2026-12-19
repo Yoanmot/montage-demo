@@ -3,30 +3,313 @@
 // la fabrication, portée d'une note de l'aperçu. Contrat : projets/perso/studio-yoan/rapports/test-accroches-contrat.md
 // (sections 2.4 à 2.8 et 2.10).
 //
-// Lot 0 (fondations) : stubs branchés, sans effet. Le lot C les remplit ; les signatures ne changent pas sans la
-// session principale.
+// Rien ici chez un client sans le réglage « test_accroches » (Romain, témoin) : versionsDe rend null, les routes ne
+// répondent pas, une note de l'aperçu part comme avant.
+import fs from "node:fs";
+import path from "node:path";
+import { lireJson, ecrireJson, existe, stat, lister, dossierMontage, isoZurich } from "./outils.mjs";
+import { executer, lireVerdict } from "./commandes.mjs";
+import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
+import { testAccroches, testAccrochesActif } from "./test-accroches.mjs";
+import { urlMedia } from "./lecture.mjs";
+import { lireVersionsBrief, cheminVersionsPy, SUFFIXE_TOURNEES } from "../rangement/versions.mjs";
 
-// `CarteDetail.versions` (contrat, section 2.10) : `null` hors test d'accroches (et toujours chez un client sans le
-// réglage : la clé n'est alors pas posée dans le détail de la carte).
+const ACCROCHE = /^a([1-5])$/;
+const ESSAI = /^v([1-5])$/;
+const NORMALE = /^n([1-5])$/;
+const FINS = ["fin-essai", "fin-normale"];
+
+const objet = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
+const plage = (x) => Array.isArray(x?.images) && x.images.length === 2 && x.images.every(Number.isInteger) && x.images[0] < x.images[1];
+
+function pidVivant(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; }
+}
+
+// Une version est à jour quand sa vidéo a été fabriquée pour son empreinte actuelle (contrat 2.5) : jamais par les dates.
+export function aJour(v) {
+  return v?.fabrication?.etat === "faite" && Boolean(v.fabrication.empreinte) && v.fabrication.empreinte === v.empreinte;
+}
+
+// Le maître du montage : le dossier « -montage » qui a ses versions (le plus récent s'il y en a plusieurs).
+export function maitreDe(montageDir) {
+  let r = null;
+  for (const e of lister(montageDir)) {
+    if (!e.isDirectory() || !e.name.endsWith("-montage")) continue;
+    const s = stat(path.join(montageDir, e.name, "versions", "versions.json"));
+    if (s && (!r || s.mtimeMs > r.t)) r = { nom: e.name, t: s.mtimeMs };
+  }
+  return r?.nom || null;
+}
+
+function lireVersionsJson(dossierMaitre) {
+  const j = lireJson(path.join(dossierMaitre, "versions", "versions.json"), null);
+  return objet(j) && objet(j.parties) && objet(j.versions) ? j : null;
+}
+
+// Toutes les versions d'essai sont faites et à jour (règle des stades : le contenu est « monté » même si la version
+// normale attend encore). Lecture seule, pour lecture.mjs.
+export function essaisFaits(montageDir) {
+  const m = maitreDe(montageDir);
+  const vj = m ? lireVersionsJson(path.join(montageDir, m)) : null;
+  if (!vj) return false;
+  const essais = Object.entries(vj.versions).filter(([k]) => ESSAI.test(k));
+  return essais.length > 0 && essais.every(([, v]) => aJour(v));
+}
+
+// Les prises tournées de tous les rushs du contenu (un fichier par rush, écrit par le rangement) : une partie est
+// tournée si un rush au moins l'a ; le plus récent l'emporte.
+function prisesTournees(faceDir) {
+  const fichiers = lister(faceDir).filter((e) => !e.isDirectory() && e.name.endsWith(SUFFIXE_TOURNEES))
+    .map((e) => lireJson(path.join(faceDir, e.name), null)).filter((j) => objet(j?.parties))
+    .sort((a, b) => String(a.le || "").localeCompare(String(b.le || "")));
+  if (!fichiers.length) return null;
+  const parties = {};
+  for (const j of fichiers) for (const [k, p] of Object.entries(j.parties)) if (p?.trouvee || !parties[k]) parties[k] = p;
+  return parties;
+}
+
+// Copie de la clé `versions` de `brief.py lire` dans MEDIA/<slug>/face/versions-brief.json (seul écrivain : le serveur),
+// refaite quand l'empreinte du brief change et à chaque montage lancé. Un brief sans versions retire la copie. Ne crée
+// jamais le dossier du contenu sauf au lancement d'un montage (`creer`).
+export function ecrireVersionsBrief(config, slug, { creer = false, versions = undefined } = {}) {
+  if (!testAccroches(config)) return null;
+  const v = versions === undefined ? lireVersionsBrief(config.depot, slug) : versions;
+  const faceDir = path.join(config.media, slug, "face");
+  const f = path.join(faceDir, "versions-brief.json");
+  if (!v) { if (existe(f)) fs.rmSync(f, { force: true }); return null; }
+  if (!existe(faceDir) && !creer) return null;
+  if (lireJson(f, null)?.empreinte !== v.empreinte) ecrireJson(f, v);
+  return f;
+}
+
+const libelleAccroche = (k) => `Accroche ${k}`;
+const LIBELLES_FINS = { "fin-essai": "Fin essai (abonne-toi)", "fin-normale": "Fin reel normal" };
+
+// `CarteDetail.versions` (contrat 2.10) : null hors test d'accroches. Tout se déduit des fichiers.
 export function versionsDe(config, slug) {
-  return null;
+  const reglage = testAccrochesActif(config);
+  if (!reglage) return null;
+  const brief = lireVersionsBrief(config.depot, slug);
+  const montageDir = dossierMontage(config.media, slug);
+  const maitre = maitreDe(montageDir);
+  if (!brief && !maitre) return null;
+  if (brief) { try { ecrireVersionsBrief(config, slug, { versions: brief }); } catch { /* copie refaite au prochain passage */ } }
+  const faceDir = path.join(config.media, slug, "face");
+  const dossierMaitre = maitre ? path.join(montageDir, maitre) : null;
+  const vj = dossierMaitre ? lireVersionsJson(dossierMaitre) : null;
+  const tournees = prisesTournees(faceDir);
+  const lireVues = (nom, cle) => { const j = dossierMaitre ? lireJson(path.join(dossierMaitre, "versions", nom), null) : null; return objet(j?.[cle]) ? j[cle] : {}; };
+  const vuesA = lireVues("vues-apercu.json", "parties");
+  // Les vidéos finales ouvertes (écrit par la route du lot D) : lu seulement, pour l'étape.
+  const vuesV = lireVues("vues-videos.json", "videos");
+  const vue = (k) => Boolean(vj?.parties?.[k]?.empreinte) && vuesA[k]?.empreinte === vj.parties[k].empreinte;
+
+  // Les accroches : celles du brief (V1 à V5), sinon celles du montage.
+  const liste = brief?.liste?.length ? brief.liste
+    : Object.keys(vj?.parties || {}).filter((k) => ACCROCHE.test(k)).sort().map((k) => ({ id: `v${k.slice(1)}` }));
+  const accroches = liste.map((x) => {
+    const k = Number(ESSAI.exec(String(x.id))?.[1]);
+    const partie = `a${k}`;
+    const p = vj?.parties?.[partie];
+    return { id: x.id, partie, numero: k, libelle: libelleAccroche(k), famille: x.famille || null, texte: x.texte || null,
+      tournee: tournees ? Boolean(tournees[partie]?.trouvee) : null,
+      montee: Boolean(p && plage(p)), images: p && plage(p) ? p.images : null, vue: vue(partie) };
+  }).filter((x) => x.numero);
+  const fins = FINS.map((id) => {
+    const p = vj?.parties?.[id];
+    return { id, libelle: LIBELLES_FINS[id], texte: (id === "fin-essai" ? brief?.fin_essai : brief?.fin_normale) || null,
+      tournee: tournees ? Boolean(tournees[id]?.trouvee) : null,
+      montee: Boolean(p && plage(p)), images: p && plage(p) ? p.images : null, vue: vue(id) };
+  });
+  const corpsP = vj?.parties?.corps;
+  const corps = { images: corpsP && plage(corpsP) ? corpsP.images : null, vue: vue("corps") };
+
+  // Les prises tournées : versions possibles = accroches trouvées (au moins min_versions) avec les deux fins.
+  let prises = null;
+  if (tournees) {
+    const n = accroches.filter((a) => a.tournee).length;
+    const nFins = fins.filter((f) => f.tournee).length;
+    prises = { accroches: n, total: accroches.length, fins: nFins, test_possible: n >= reglage.min_versions && nFins === 2,
+      normale_possible: Boolean(tournees.a1?.trouvee && tournees.corps?.trouvee && tournees["fin-normale"]?.trouvee) };
+  }
+
+  // Les vidéos (essais d'abord, puis les normales) et la fabrication.
+  const videos = [];
+  let fabrication = null;
+  if (vj) {
+    const ordre = (k) => (ESSAI.test(k) ? 0 : 1) * 10 + Number(k.slice(1));
+    for (const [id, v] of Object.entries(vj.versions).filter(([k]) => ESSAI.test(k) || NORMALE.test(k)).sort((a, b) => ordre(a[0]) - ordre(b[0]))) {
+      const ok = aJour(v);
+      let url = null;
+      if (ok && typeof v.video === "string") {
+        const abs = path.resolve(dossierMaitre, v.video);
+        const base = path.join(config.media, slug) + path.sep;
+        const s = abs.startsWith(base) ? stat(abs) : null;
+        if (s) url = urlMedia(slug, path.relative(path.join(config.media, slug), abs).split(path.sep).join("/")) + `?v=${String(v.fabrication.empreinte).slice(7, 19)}`;
+      }
+      const ouverte = ok && vuesV[id]?.empreinte === v.fabrication.empreinte;
+      videos.push({ id, essai: ESSAI.test(id), numero: Number(id.slice(1)), etat: v.fabrication?.etat || "a_faire", a_jour: ok,
+        url, ouverte, duree_s: Number.isFinite(v.fabrication?.duree_s) ? v.fabrication.duree_s : null,
+        erreur: v.fabrication?.etat === "erreur" });
+    }
+    const f = objet(vj.fabrication) ? vj.fabrication : null;
+    const enCours = Boolean(f && pidVivant(f.pid));
+    fabrication = { en_cours: enCours, faites: videos.filter((x) => x.a_jour).length, total: videos.length,
+      courante: enCours ? (videos.find((x) => x.etat === "en_cours")?.id || null) : null };
+  }
+
+  const essais = videos.filter((x) => x.essai);
+  const apercu = Boolean(dossierMaitre && existe(path.join(dossierMaitre, "apercu", "apercu.json")));
+  const aVoir = accroches.filter((a) => a.montee);
+  const toutVu = Boolean(vj) && aVoir.length > 0 && aVoir.every((a) => a.vue) && corps.vue;
+  let etape;
+  if (fabrication?.en_cours) etape = "fabrication";
+  else if (!vj || !apercu) etape = tournees ? "tournees" : "a_tourner";
+  else if (!toutVu) etape = "apercu";
+  else if (!essais.length || essais.some((x) => !x.a_jour)) etape = "a_fabriquer";
+  else if (essais.some((x) => !x.ouverte)) etape = "a_regarder";
+  else etape = "pret";
+  const pasVues = aVoir.filter((a) => !a.vue).map((a) => a.libelle.toLowerCase());
+  if (vj && !corps.vue) pasVues.push("le corps");
+  return {
+    etape, levier: brief?.levier || vj?.levier || null, pourquoi: brief?.pourquoi || null,
+    accroches, fins, corps, prises, videos, fabrication,
+    tout_vu: toutVu, a_voir: pasVues,
+    peut_fabriquer: etape === "a_fabriquer",
+  };
 }
 
-// Routes des versions (lot C) : appelée dans la route des cartes de serveur.mjs, avant `routesTest`. Rend `true` quand
-// elle a répondu, `false` sinon (la route suit son chemin habituel).
-// ctx : { config, env, file, pont, journal, diffuser, rafraichir, outilClic, avantAction, publication, etatLocal,
-// envoyerJson, isoZurich } ; m : méthode ; p : segments après /api/ ; corps : JSON lu ; res : la réponse.
-export async function routesVersions(ctx, m, p, corps, res) {
-  return false;
-}
+// ---------------------------------------------------------------- notes de l'aperçu
 
-// Copie de la clé `versions` de `brief.py lire` dans MEDIA/<slug>/face/versions-brief.json (lot C ; seul écrivain : le
-// serveur), refaite quand l'empreinte du brief change et à chaque montage lancé.
-export function ecrireVersionsBrief(config, slug) {}
+const PHRASE_PORTEE = {
+  corps: () => "Note dans le corps : vaut pour toutes les versions.",
+  "fin-essai": (n) => `Note dans la fin essai : vaut pour les ${n} essais.`,
+  "fin-normale": () => "Note dans la fin normale : vaut pour la version normale.",
+};
+
+function selectionPropre(s, partie) {
+  const accroche = Number.isInteger(s?.accroche) && s.accroche >= 1 && s.accroche <= 5 ? s.accroche
+    : ACCROCHE.test(partie) ? Number(partie.slice(1)) : null;
+  const fin = ["essai", "normale"].includes(s?.fin) ? s.fin : partie === "fin-normale" ? "normale" : partie === "fin-essai" ? "essai" : null;
+  return { accroche, fin };
+}
 
 // Une note de l'aperçu (route POST /api/cartes/:slug/apercu/notes), appelée avant son écriture dans notes-apercu.json :
 // rend la note complétée (`partie`, `versions`, `selection`, contrat 2.7) et `portee`, la phrase ajoutée au message du
-// monteur (« Note dans le corps : vaut pour toutes les versions. »), ou `null` hors versions (message inchangé).
+// monteur, ou `null` hors versions (note et message inchangés). `note.selection` (ce que l'aperçu jouait) n'est gardé
+// qu'en mode versions.
 export function noteVersions(config, slug, dossier, note) {
-  return { note, portee: null };
+  const { selection, ...base } = note || {};
+  const vj = testAccrochesActif(config) ? lireVersionsJson(dossier) : null;
+  if (!vj) return { note: base, portee: null };
+  const partie = Object.entries(vj.parties).find(([, p]) => plage(p) && base.image >= p.images[0] && base.image < p.images[1])?.[0] || null;
+  if (!partie) return { note: { ...base, partie: null, versions: [], selection: selectionPropre(selection, "") },
+    portee: "Note hors des parties repérées du montage : vérifie à quelle version elle s'applique." };
+  const versions = Object.entries(vj.versions).filter(([, v]) => Array.isArray(v?.parties) && v.parties.includes(partie)).map(([k]) => k).sort();
+  const nEssais = Object.keys(vj.versions).filter((k) => ESSAI.test(k)).length;
+  const phrase = ACCROCHE.test(partie)
+    ? `Note dans l'accroche ${partie.slice(1)} : ne change que cette accroche.`
+    : PHRASE_PORTEE[partie]?.(nEssais) || `Note dans la partie ${partie}.`;
+  return { note: { ...base, partie, versions, selection: selectionPropre(selection, partie) },
+    portee: `${phrase} (partie ${partie}, versions qui changent : ${versions.join(", ") || "aucune"} ; corrige seulement cette partie, puis recompose les versions.)` };
+}
+
+// ---------------------------------------------------------------- routes
+
+const PHRASES_FABRIQUER = {
+  CHEVAUCHE: "Un élément du montage est à cheval entre deux parties : demande à ton monteur de le reprendre, puis relance.",
+  PROGRAMMEE: "Une de ces versions est déjà programmée : annule le test pour la changer.",
+  OCCUPE: "Les vidéos sont déjà en fabrication.",
+  MOINS_DE_3: "Il faut au moins trois accroches montées pour fabriquer les essais.",
+  FIN_MANQUANTE: "Il manque une des deux fins dans le montage : demande à ton monteur de la remettre.",
+};
+
+const suivis = new Map();   // slug -> minuterie de la fabrication en fond
+
+// Suit une fabrication en fond par son PID (noté par versions.py dans versions.json) : l'interface est prévenue à chaque
+// changement du fichier, puis à la fin. Rien ne tourne quand aucune file n'est lancée.
+function suivreFabrication(ctx, slug, dossierMaitre) {
+  if (suivis.has(slug)) return;
+  const f = path.join(dossierMaitre, "versions", "versions.json");
+  let avant = stat(f)?.mtimeMs || 0;
+  const tour = () => {
+    const vj = lireVersionsJson(dossierMaitre);
+    const t = stat(f)?.mtimeMs || 0;
+    if (t !== avant) { avant = t; ctx.diffuser("versions", { slug }); }
+    if (!vj?.fabrication || !pidVivant(vj.fabrication.pid)) {
+      clearInterval(suivis.get(slug));
+      suivis.delete(slug);
+      ctx.journal?.("versions_fabrication_fin", { slug });
+      ctx.diffuser("versions", { slug });
+      ctx.rafraichir();
+    }
+  };
+  const m = setInterval(tour, Number(ctx.env?.STUDIO_VERSIONS_SUIVI_MS) || 1500);
+  m.unref?.();
+  suivis.set(slug, m);
+}
+
+async function outilVersions(config, args, delaiMs) {
+  const py = cheminVersionsPy(config);
+  if (!py) throw new ErreurStudio("OUTIL_ABSENT", "La fabrication des versions n'est pas encore installée sur ton Mac.", 503);
+  const r = await executer("python3", [py, ...args], { delaiMs, env: process.env });
+  const v = lireVerdict(r.sortie);
+  if (v?.ok) return { ...v, sortie: r.sortie };
+  if (v && !v.ok) throw new ErreurStudio(v.code, PHRASES_FABRIQUER[v.code] || MESSAGE_GENERIQUE, 409);
+  throw new ErreurStudio("ECHEC", MESSAGE_GENERIQUE, 500);
+}
+
+// Routes des versions : rend `true` quand elle a répondu, `false` sinon (chemin habituel). Éteintes sans le réglage.
+//   POST /api/cartes/:slug/apercu/vue        { partie, de, a } -> vues-apercu.json ; { vue }
+//   POST /api/cartes/:slug/versions/fabriquer {}               -> composer puis fabriquer --a-refaire --fond ; { file }
+export async function routesVersions(ctx, m, p, corps, res) {
+  const { config } = ctx;
+  if (m !== "POST" || p[0] !== "cartes" || p.length !== 4) return false;
+  const quoi = `${p[2]}/${p[3]}`;
+  if (quoi !== "apercu/vue" && quoi !== "versions/fabriquer") return false;
+  if (!testAccrochesActif(config)) return false;
+  const slug = decodeURIComponent(p[1]);
+  const montageDir = dossierMontage(config.media, slug);
+  const maitre = maitreDe(montageDir);
+  const dossierMaitre = maitre ? path.join(montageDir, maitre) : null;
+  const vj = dossierMaitre ? lireVersionsJson(dossierMaitre) : null;
+  if (!vj) throw new ErreurStudio("PAS_DE_VERSIONS", "Ce montage n'a pas encore ses versions d'essai.", 409);
+
+  if (quoi === "apercu/vue") {
+    const partie = String(corps?.partie || "");
+    const pt = vj.parties[partie];
+    const de = Number(corps?.de), a = Number(corps?.a);
+    if (!pt || !plage(pt) || !Number.isInteger(de) || !Number.isInteger(a) || de > a) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
+    // Vue = parcourue jusqu'au bout : la lecture est entrée au début de la partie (à une image près) et a atteint sa
+    // dernière image (à deux images près : la lecture peut sauter une image).
+    const complete = de <= pt.images[0] + 1 && a >= pt.images[1] - 3;
+    if (!complete) { ctx.envoyerJson(res, 200, { vue: false }); return true; }
+    const f = path.join(dossierMaitre, "versions", "vues-apercu.json");
+    const j = lireJson(f, null);
+    const parties = objet(j?.parties) ? j.parties : {};
+    if (parties[partie]?.empreinte !== pt.empreinte) {
+      parties[partie] = { le: ctx.isoZurich ? ctx.isoZurich() : isoZurich(), empreinte: pt.empreinte || null };
+      ecrireJson(f, { version: 1, parties });
+      ctx.diffuser("versions", { slug });
+    }
+    ctx.envoyerJson(res, 200, { vue: true });
+    return true;
+  }
+
+  // « Fabrique les essais »
+  if (ctx.pont?.actif?.(`${slug}:monteur`)) throw new ErreurStudio("OCCUPE", "Ton monteur travaille encore : attends qu'il ait fini pour fabriquer les essais.", 409);
+  if (objet(vj.fabrication) && pidVivant(vj.fabrication.pid)) throw new ErreurStudio("OCCUPE", "Les vidéos sont déjà en fabrication.", 409);
+  const v = versionsDe(config, slug);
+  if (!v?.tout_vu) throw new ErreurStudio("PAS_VU", `Regarde d'abord jusqu'au bout : ${(v?.a_voir || []).join(", ") || "chaque accroche et le corps"}.`, 409);
+  await outilVersions(config, ["composer", dossierMaitre], 5 * 60e3);
+  const r = await outilVersions(config, ["fabriquer", dossierMaitre, "--a-refaire", "--fond"], 60e3);
+  const file = (/^FILE\s+(\S+)/m.exec(r.sortie)?.[1] || "").split(",").filter(Boolean);
+  ctx.journal?.("versions_fabriquer", { slug, file });
+  suivreFabrication(ctx, slug, dossierMaitre);
+  ctx.diffuser("versions", { slug });
+  ctx.rafraichir();
+  ctx.envoyerJson(res, 200, { file });
+  return true;
 }

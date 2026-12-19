@@ -10,6 +10,7 @@ import { dansLePlan } from "../rangement/lib/commun.mjs";
 import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu, briefEcrit, reelSansBrief } from "./lecture.mjs";
 import { contact, clientActif } from "./client.mjs";
 import { messageDeclinaisons } from "./declinaisons.mjs";
+import { ecrireVersionsBrief } from "./versions.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
 import { messageDescription, ecrireDescriptionDeSession, noterEchecDescription, descriptionSansObjet } from "./galerie.mjs";
 import { plansEffectifs, Galerie, dossierGalerie, sonsActifs, resumeSon, galerieDAbord } from "../rangement/lib/galerie.mjs";
@@ -168,6 +169,7 @@ export function messageAction(a, config) {
       stock: stockDuMontage(config, a.slug),
       sons: sonsDuMontage(config),
       ecran: ligneEcran(config, a.slug),
+      versions: ligneVersions(config, a.slug),
     }) + demandeDuMontage(a, prenom);
   }
   if (a.type === "mise_en_page") {
@@ -185,6 +187,16 @@ export function messageAction(a, config) {
     });
   }
   return "";
+}
+
+// Test d'accroches (studio de Yoan, 19/12/2026) : un reel dont le brief a ses versions d'essai. La copie de la lecture du
+// brief est refaite au lancement du montage, à côté de sa vidéo, et le monteur suit « Versions d'essai » de ses
+// consignes. Vide sans le réglage ou sans versions (toujours chez Romain).
+function ligneVersions(config, slug) {
+  try {
+    const f = ecrireVersionsBrief(config, slug, { creer: true });
+    return f ? `\nVersions d'essai : ${f}. Ce reel se monte en un seul maître avec toutes ses accroches et ses deux fins à la suite. Suis « Versions d'essai » de tes consignes.` : "";
+  } catch { return ""; }
 }
 
 // Ce que le client a demandé pour ce montage à son head of content, qui l'envoie au montage (13/12/2026) : ses mots

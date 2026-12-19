@@ -41,12 +41,15 @@ export function debutDe(fichier, secondes, dossier) {
 // longue que ecouteS + 15 s n'est écoutée que sur ses ecouteS premières secondes (le serveur met environ 0,27 s par
 // seconde de son). Le monteur, lui, transcrit toujours la vidéo entière de son côté.
 // Renvoie { ok: true, texte } (texte vide = pas de parole) ou { ok: false, detail }.
-export async function transcrire(fichier, config, { duree = null, ecouteS = null } = {}) {
-  const coupe = Number(ecouteS) > 0 && Number(duree) > Number(ecouteS) + 15 ? Number(ecouteS) : null;
+// mots (test d'accroches, 19/12/2026) : la vidéo entière, et les mots horodatés gardés dans le cache (rend `mots`, le
+// chemin du words.json gardé) pour repérer les accroches et les fins tournées.
+export async function transcrire(fichier, config, { duree = null, ecouteS = null, mots = false } = {}) {
+  const coupe = !mots && Number(ecouteS) > 0 && Number(duree) > Number(ecouteS) + 15 ? Number(ecouteS) : null;
   const cacheDir = path.join(config.home, 'cache-rangement', 'transcriptions');
   const cache = path.join(cacheDir, `${cleFichier(fichier)}${coupe ? `-debut${coupe}` : ''}.json`);
+  const motsP = path.join(cacheDir, `${cleFichier(fichier)}.mots.json`);
   const deja = lireJson(cache, null);
-  if (deja && typeof deja.texte === 'string') return { ok: true, texte: deja.texte, cache: true };
+  if (deja && typeof deja.texte === 'string' && (!mots || fs.existsSync(motsP))) return { ok: true, texte: deja.texte, cache: true, ...(mots ? { mots: motsP } : {}) };
   const couper = cheminCouper(config);
   if (!couper) return { ok: false, detail: 'brique couper-silences introuvable' };
   const travail = fs.mkdtempSync(path.join(os.tmpdir(), 'rangement-tr-'));
@@ -72,6 +75,7 @@ export async function transcrire(fichier, config, { duree = null, ecouteS = null
     if (r.code === 0) {
       const w = lireJson(path.join(dossier, 'words.json'), null);
       texte = (w?.words || []).map((m) => String(m.text || '')).join(' ').trim();
+      if (mots && w) { fs.mkdirSync(cacheDir, { recursive: true }); fs.copyFileSync(path.join(dossier, 'words.json'), motsP); }
     } else if (r.code === 5 && /ERREUR_TRANSCRIPTION/.test(r.out)) {
       texte = '';   // le serveur n'a trouvé aucune parole
     } else {
@@ -79,7 +83,7 @@ export async function transcrire(fichier, config, { duree = null, ecouteS = null
       return { ok: false, detail: ligne.slice(0, 200) };
     }
     ecrireJson(cache, { version: 1, fichier: path.basename(fichier), ...(coupe ? { debut_s: coupe } : {}), texte, le: new Date().toISOString() });
-    return { ok: true, texte };
+    return { ok: true, texte, ...(mots && fs.existsSync(motsP) ? { mots: motsP } : {}) };
   } finally {
     fs.rmSync(travail, { recursive: true, force: true });
   }

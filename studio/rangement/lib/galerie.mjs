@@ -575,6 +575,9 @@ export class Galerie {
         this.ecrireFiche(f);
         media?.noter({ op: 'galerie_utilisation', id, slug, slide: slide ? Number(slide) : null });
       }
+      // Test d'accroches (19/12/2026) : une vidéo posée en face caméra d'un contenu ; celui qui a construit la Galerie
+      // (ligne de commande, rangement) peut y brancher le repérage des accroches tournées (en fond, sans retenir le lien).
+      if (sous === 'face' && !deja && typeof this.apresFace === 'function') { try { this.apresFace(slug, dest); } catch { /* le lien reste */ } }
       return dest;
     });
   }

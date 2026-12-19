@@ -15,6 +15,7 @@ const ECART_LECTURE = 0.12;   // en lecture, un B-roll ou une vidéo de calque n
 const AVANCE_MASQUES = 45;    // images de masque chargées d'avance
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const partieLisible = (p) => (/^a\d$/.test(p) ? `accroche ${p.slice(1)}` : p === "corps" ? "corps" : p === "fin-essai" ? "fin essai" : p === "fin-normale" ? "fin reel normal" : "");
 
 const fmt = (n) => {
   const t = n / FPS; const m = Math.floor(t / 60);
@@ -29,6 +30,9 @@ export class Apercu {
     this.d = null; this.n = 0; this.enLecture = false; this.pret = false;
     this.calques = []; this.brolls = []; this.masques = new Map(); this.traits = []; this.modeDessin = false;
     this.attente = null;
+    // Test d'accroches (19/12/2026) : les plages du maître jouées à la suite (accroche, corps, fin choisis), null sinon.
+    this.plages = null; this.iPlage = 0; this.sautVers = null; this.suiviVue = null; this.surVue = null;
+    this.selection = null; this.avantRevoir = null;
     try { this.n = Number(sessionStorage.getItem(`apercu:${slug}`)) || 0; } catch { this.n = 0; }
     this.construire();
     this.charger(url);
@@ -78,7 +82,7 @@ export class Apercu {
       el("div", { class: "apercu-outils" }, this.bNote),
       this.liste,
       el("div", { class: "apercu-fin" },
-        el("p", { class: "apercu-aide" }, "Tout est bon ? Ton monteur fabrique la vidéo finale, en une fois."),
+        this.aideFab = el("p", { class: "apercu-aide" }, "Tout est bon ? Ton monteur fabrique la vidéo finale, en une fois."),
         this.bFabriquer, this.etatFab));
     this.racine = el("div", { class: "apercu-hote", tabindex: "-1", dataset: { slug: this.slug } },
       el("div", { class: "apercu-grille" },
@@ -86,14 +90,14 @@ export class Apercu {
         notes));
 
     this.bLire.addEventListener("click", () => (this.enLecture ? this.pause() : this.lire()));
-    this.bAvant.addEventListener("click", () => { this.pause(); this.aller(this.n - 1); });
-    this.bApres.addEventListener("click", () => { this.pause(); this.aller(this.n + 1); });
-    this.curseur.addEventListener("input", () => { if (this.enLecture) this.pause(); this.aller(Number(this.curseur.value)); });
+    this.bAvant.addEventListener("click", () => { this.pause(); this.aller(this.pas(-1)); });
+    this.bApres.addEventListener("click", () => { this.pause(); this.aller(this.pas(1)); });
+    this.curseur.addEventListener("input", () => { if (this.enLecture) this.pause(); this.aller(this.versMaitre(Number(this.curseur.value))); });
     this.racine.addEventListener("keydown", (e) => {
       if (["TEXTAREA", "INPUT"].includes(e.target.tagName) || !this.pret) return;
       if (e.code === "Space") { e.preventDefault(); this.enLecture ? this.pause() : this.lire(); }
-      if (e.code === "ArrowLeft") { e.preventDefault(); this.pause(); this.aller(this.n - 1); }
-      if (e.code === "ArrowRight") { e.preventDefault(); this.pause(); this.aller(this.n + 1); }
+      if (e.code === "ArrowLeft") { e.preventDefault(); this.pause(); this.aller(this.pas(-1)); }
+      if (e.code === "ArrowRight") { e.preventDefault(); this.pause(); this.aller(this.pas(1)); }
     });
     this.bEntourer.addEventListener("click", () => this.basculerDessin());
     this.bEffacer.addEventListener("click", () => { this.traits = []; this.redessiner(); });
@@ -106,6 +110,17 @@ export class Apercu {
     this.brancherDessin();
     new ResizeObserver(() => this.taille()).observe(this.ecran);
     this.cam.addEventListener("ended", () => { this.pause(); });
+    // Le lecteur déplacé dans la page pendant la lecture (la vue se relit sur un événement du serveur, par exemple une
+    // partie notée « vue ») : le navigateur met la vidéo en pause. La lecture reprend d'elle-même dès qu'il est remis.
+    this.cam.addEventListener("pause", () => {
+      if (!this.enLecture) return;
+      const reprendre = (k) => {
+        if (!this.enLecture || !this.cam.paused || this.cam.ended) return;
+        if (this.racine.isConnected) this.cam.play().catch(() => {});
+        else if (k < 40) setTimeout(() => reprendre(k + 1), 50);
+      };
+      setTimeout(() => reprendre(0), 0);
+    });
   }
 
   // ------------------------------------------------------------------ données
@@ -131,7 +146,7 @@ export class Apercu {
     const autre = this.L !== 1080 || this.H !== 1920;
     this.ecran.style.aspectRatio = autre ? `${this.L} / ${this.H}` : "";
     this.racine.querySelector(".apercu-grille")?.classList.toggle("apercu-large", this.L > this.H);
-    this.curseur.max = String(d.images - 1);
+    this.majCurseur();
     this.ecarts.textContent = "C'est un aperçu : en pause, chaque image est celle de la vidéo finale. En lecture, une image peut sauter. La vidéo fabriquée sera plus nette"
       + (d.derriere ? ", et le contour autour de toi plus précis." : ".");
     this.masques.clear();
@@ -235,8 +250,9 @@ export class Apercu {
       this.caler(b.v, dedans, (n - b.b.debut + 0.5) / FPS, exact);
     }
     this.dessinerPersonne(n);
-    this.curseur.value = String(n);
-    this.temps.textContent = `${fmt(n)} · image ${n}`;
+    const v = this.versVirtuel(n);
+    this.curseur.value = String(v);
+    this.temps.textContent = this.plages ? fmt(v) : `${fmt(n)} · image ${n}`;
     if (!this.enLecture) { try { sessionStorage.setItem(`apercu:${this.slug}`, String(n)); } catch { /* rien */ } }
   }
 
@@ -293,7 +309,7 @@ export class Apercu {
   // Va à l'image n, en pause, exacte : la promesse se tient quand tout ce qui s'affiche est à cette image.
   aller(n) {
     if (!this.d) return Promise.resolve();
-    n = clamp(Math.round(n), 0, this.d.images - 1);
+    n = this.dansLesPlages(clamp(Math.round(n), 0, this.d.images - 1));
     const attentes = [];
     const cible = (n + 0.5) / FPS;
     const vu = (v) => new Promise((ok) => {
@@ -317,19 +333,30 @@ export class Apercu {
 
   lire() {
     if (!this.pret || this.enLecture) return;
-    if (this.n >= this.d.images - 1) this.n = 0;
+    if (this.plages) {
+      const fin = this.plages[this.plages.length - 1].fin;
+      if (this.indexPlage(this.n) < 0 || this.n >= fin - 1) this.n = this.plages[0].debut;
+      this.iPlage = this.indexPlage(this.n); this.sautVers = null;
+      // La lecture part de cette image : la première image rendue peut arriver une ou deux images plus loin.
+      this.suivreDepuis(this.plages[this.iPlage], this.n);
+    } else if (this.n >= this.d.images - 1) this.n = 0;
     this.traits = []; this.redessiner();
     if (this.modeDessin) this.basculerDessin();
     this.enLecture = true;
+    const jeton = this.jetonLecture = (this.jetonLecture || 0) + 1;   // une seule boucle d'images à la fois
     this.bLire.innerHTML = `${icone("pause")}<span>Pause</span>`;
     this.cam.currentTime = (this.n + 0.5) / FPS;
     this.cam.muted = false;
     const partir = () => {
       const rvfc = typeof this.cam.requestVideoFrameCallback === "function";
       const image = (now, meta) => {
-        if (!this.enLecture) return;
+        if (!this.enLecture || jeton !== this.jetonLecture) return;
         const n = rvfc ? Math.round(meta.mediaTime * FPS) : Math.floor(this.cam.currentTime * FPS + 1e-3);
-        if (n >= this.d.images - 1) { this.pause(); this.aller(this.d.images - 1); return; }
+        if (this.plages) {
+          const suite = this.imagePlages(n);
+          if (suite === "fin") return;
+          if (suite === "attente") { if (rvfc) this.cam.requestVideoFrameCallback(image); else requestAnimationFrame(image); return; }
+        } else if (n >= this.d.images - 1) { this.pause(); this.aller(this.d.images - 1); return; }
         this.poser(n, false);
         if (rvfc) this.cam.requestVideoFrameCallback(image); else requestAnimationFrame(image);
       };
@@ -339,6 +366,7 @@ export class Apercu {
   }
 
   pause() {
+    this.jetonRelance = (this.jetonRelance || 0) + 1;   // un départ demandé par un sélecteur (relancer) n'a plus lieu
     if (!this.enLecture) return;
     this.enLecture = false;
     this.bLire.innerHTML = `${icone("lecture")}<span>Lire</span>`;
@@ -399,7 +427,7 @@ export class Apercu {
     this.pause();
     this.bNote.disabled = true;
     try {
-      await this.actions.envoyerNote({ image: this.n, texte, traits: this.traits });
+      await this.actions.envoyerNote({ image: this.n, texte, traits: this.traits, ...(this.selection ? { selection: this.selection } : {}) });
       this.texte.value = ""; this.traits = []; this.redessiner();
       if (this.modeDessin) this.basculerDessin();
       annoncer("Ta note est partie à ton monteur.");
@@ -415,14 +443,130 @@ export class Apercu {
     const notes = a.notes || [];
     this.liste.replaceChildren(...notes.map((x) => {
       const aller = el("button", { class: "apercu-note-t", type: "button", title: "Revoir cette image" }, fmt(x.image));
-      aller.addEventListener("click", () => { this.pause(); this.aller(x.image).then(() => { this.traits = JSON.parse(JSON.stringify(x.traits || [])); this.redessiner(); }); });
+      aller.addEventListener("click", () => { this.pause(); this.avantRevoir?.(x); this.aller(x.image).then(() => { this.traits = JSON.parse(JSON.stringify(x.traits || [])); this.redessiner(); }); });
       return el("li", { class: "apercu-note" }, aller,
-        el("span", { class: "apercu-note-texte" }, x.texte, x.traits?.length ? el("span", { class: "apercu-note-zone" }, " · zone entourée") : null),
+        el("span", { class: "apercu-note-texte" }, x.texte, x.traits?.length ? el("span", { class: "apercu-note-zone" }, " · zone entourée") : null,
+          x.partie ? el("span", { class: "apercu-note-zone" }, ` · ${partieLisible(x.partie)}`) : null),
         el("span", { class: `apercu-note-etat${x.prise ? " apercu-note-faite" : ""}` }, x.prise ? "retouchée" : "envoyée"));
     }));
     this.liste.hidden = !notes.length;
+    this.occupe = occupe;
     this.bFabriquer.disabled = occupe;
     this.etatFab.textContent = occupe ? "Ton monteur travaille : attends qu'il ait fini pour fabriquer la vidéo." : "";
+  }
+
+  // ------------------------------------------------------------------ plages (test d'accroches, 19/12/2026)
+  // Les versions d'essai se vérifient sur un seul aperçu : le maître (toutes les accroches et les deux fins à la suite)
+  // joué en sautant d'une plage à l'autre. Le curseur et le temps comptent la version choisie, de son début à sa fin ;
+  // une note garde l'image du maître. Sans plages, rien ne change.
+  definirPlages(plages, { surVue = null, relancer = false, selection = null } = {}) {
+    const propres = (plages || []).filter((x) => x && Number.isInteger(x.debut) && Number.isInteger(x.fin) && x.debut < x.fin);
+    const cle = JSON.stringify(propres);
+    this.surVue = surVue; this.selection = selection;
+    if (cle === JSON.stringify(this.plages || [])) { if (relancer && this.pret) this.relancer(); return; }
+    this.plages = propres.length ? propres : null;
+    this.suiviVue = null; this.sautVers = null; this.iPlage = 0;
+    if (!this.d) return;
+    this.majCurseur();
+    if (relancer) { this.relancer(); return; }
+    if (this.plages && this.indexPlage(this.n) < 0) this.n = this.plages[0].debut;
+    if (this.pret && !this.enLecture) this.aller(this.n);
+  }
+
+  // Changer d'accroche ou de fin relance la lecture au début de la version choisie.
+  relancer() {
+    if (this.enLecture) { this.enLecture = false; this.cam.pause(); }
+    this.n = this.plages ? this.plages[0].debut : 0;
+    this.suiviVue = null;
+    // Une pause ou un autre choix entre-temps annule ce départ.
+    const jeton = this.jetonRelance = (this.jetonRelance || 0) + 1;
+    this.aller(this.n).then(() => { if (jeton === this.jetonRelance) this.lire(); });
+  }
+
+  majCurseur() {
+    if (!this.d) return;
+    this.curseur.max = String((this.plages ? this.plages.reduce((t, x) => t + x.fin - x.debut, 0) : this.d.images) - 1);
+  }
+
+  indexPlage(n) { return this.plages ? this.plages.findIndex((x) => n >= x.debut && n < x.fin) : -1; }
+
+  // Image du maître -> position dans la version jouée (et l'inverse).
+  versVirtuel(n) {
+    if (!this.plages) return n;
+    let t = 0;
+    for (const x of this.plages) {
+      if (n < x.debut) return t;
+      if (n < x.fin) return t + n - x.debut;
+      t += x.fin - x.debut;
+    }
+    return t - 1;
+  }
+  versMaitre(v) {
+    if (!this.plages) return v;
+    let t = 0;
+    for (const x of this.plages) {
+      if (v < t + x.fin - x.debut) return x.debut + Math.max(0, v - t);
+      t += x.fin - x.debut;
+    }
+    return this.plages[this.plages.length - 1].fin - 1;
+  }
+  pas(k) { return this.plages ? this.versMaitre(clamp(this.versVirtuel(this.n) + k, 0, Number(this.curseur.max))) : this.n + k; }
+  // Une image hors de la version jouée revient au début de la plage suivante (ou à la fin de la dernière).
+  dansLesPlages(n) {
+    if (!this.plages || this.indexPlage(n) >= 0) return n;
+    const suivante = this.plages.find((x) => x.debut > n);
+    return suivante ? suivante.debut : this.plages[this.plages.length - 1].fin - 1;
+  }
+
+  // En lecture : suit la plage en cours, saute à la suivante à sa fin, note les parties vues jusqu'au bout.
+  // Rend "fin" (lecture finie), "attente" (saut en cours, image d'avant le saut) ou null (image à poser).
+  imagePlages(n) {
+    if (this.sautVers !== null) {
+      if (n < this.sautVers || n >= this.plages[this.iPlage].fin) return "attente";
+      this.sautVers = null;
+    }
+    const pl = this.plages[this.iPlage];
+    if (!pl) { this.pause(); return "fin"; }
+    if (n >= pl.debut && n < pl.fin) this.noterVue(pl, n);
+    if (n >= pl.fin - 1) {
+      this.noterVue(pl, Math.max(n, pl.fin - 1));
+      const suivante = this.plages[this.iPlage + 1];
+      if (!suivante) { this.pause(); this.aller(pl.fin - 1); return "fin"; }
+      this.iPlage += 1;
+      this.sautVers = suivante.debut;
+      this.suivreDepuis(suivante, suivante.debut);
+      this.cam.currentTime = (suivante.debut + 0.5) / FPS;
+      return "attente";
+    }
+    return null;
+  }
+
+  // Le suivi d'une partie commence à l'image d'où part la lecture (début, ou saut vers la plage suivante), sauf s'il
+  // suit déjà cette partie sans interruption (reprise après une pause au même endroit).
+  suivreDepuis(pl, n) {
+    const s = this.suiviVue;
+    if (s && s.partie === pl.partie && n >= s.dernier && n - s.dernier <= 1) return;
+    this.suiviVue = { partie: pl.partie, de: n, dernier: n, envoye: false };
+  }
+
+  // Une partie est vue quand la lecture l'a parcourue de son début à sa fin, sans saut de plus d'une seconde.
+  noterVue(pl, n) {
+    const s = this.suiviVue;
+    if (!s || s.partie !== pl.partie || n < s.dernier || n - s.dernier > FPS) {
+      this.suiviVue = { partie: pl.partie, de: n, dernier: n, envoye: false };
+      return;
+    }
+    s.dernier = n;
+    if (!s.envoye && n >= pl.fin - 3) { s.envoye = true; this.surVue?.(pl.partie, s.de, n); }
+  }
+
+  // Le bouton de fabrication réglé de l'extérieur (versions d'essai : « Fabrique les essais », leur avancement).
+  reglerFabrication({ libelle = null, aide = null, actif = null, etat = null, action = null } = {}) {
+    if (libelle) this.bFabriquer.querySelector("span").textContent = libelle;
+    if (aide !== null) this.aideFab.textContent = aide;
+    if (actif !== null) this.bFabriquer.disabled = !actif;
+    if (etat !== null) this.etatFab.textContent = etat;
+    if (action) this.actions = { ...this.actions, fabriquer: action };
   }
 
   detruire() {
