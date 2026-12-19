@@ -128,7 +128,7 @@
 .pc-creneau .pc-mono { font-size: 11px; }
 .pc-creneau .ico { width: 12px; height: 12px; }
 .pc-vise { background: color-mix(in srgb, var(--encre) 7%, var(--fond)); box-shadow: inset 0 0 0 1.5px var(--encre); }
-.pc-lache { margin-top: auto; padding: 6px 7px; border-radius: var(--rayon-mini); background: var(--encre); color: var(--inverse); font-size: 11.5px; line-height: 1.3; font-weight: 600; }
+.pc-lache { pointer-events: none; margin-top: auto; padding: 6px 7px; border-radius: var(--rayon-mini); background: var(--encre); color: var(--inverse); font-size: 11.5px; line-height: 1.3; font-weight: 600; }
 
 /* ---------- Un contenu dans une case ---------- */
 .pc-ev { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 3px 7px; padding: 6px 7px 7px; border-radius: var(--rayon-petit);

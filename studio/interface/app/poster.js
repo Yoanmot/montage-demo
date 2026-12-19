@@ -424,7 +424,14 @@ export class PagePoster {
         if (q && !this.panneau) etiquette([`Lâche ici : ${NOMS_JOURS[new Date(`${jour}T12:00:00Z`).getUTCDay()]} ${Number(jour.slice(8, 10))} à `, el("span", { class: "pc-mono" }, q.slice(11))]);
       }
     });
-    n.addEventListener("dragleave", (e) => { if (!n.contains(e.relatedTarget)) { n.classList.remove("pc-vise"); n.querySelector(".pc-lache")?.remove(); } });
+    // Safari (l'appli) ne donne pas relatedTarget sur dragleave : passer sur un enfant de la case (son étiquette en bas,
+    // un post) ressemblait à une sortie et la case clignotait. On ne sort que si le pointeur a vraiment quitté la case.
+    n.addEventListener("dragleave", (e) => {
+      if (e.relatedTarget && n.contains(e.relatedTarget)) return;
+      const r = n.getBoundingClientRect();
+      if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) return;
+      n.classList.remove("pc-vise"); n.querySelector(".pc-lache")?.remove();
+    });
     n.addEventListener("drop", (e) => {
       e.preventDefault();
       n.classList.remove("pc-vise"); n.querySelector(".pc-lache")?.remove();
