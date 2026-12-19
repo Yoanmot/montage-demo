@@ -4,7 +4,7 @@
 #   /bin/bash <racine>/montage-demo/installation/cles.sh            les clés qui manquent
 #   /bin/bash <racine>/montage-demo/installation/cles.sh elevenlabs  une seule (la remplace si elle existe)
 #   (noms : elevenlabs, zernio, code, claude ; zernio-lecture pour une installation d'essai à stats_reelles ;
-#    openai seulement sur demande, jamais avec « les clés qui manquent »)
+#    openai et r2 seulement sur demande, jamais avec « les clés qui manquent »)
 #   ... | cles.sh --stdin <nom>   la valeur lue sur l'entrée standard (une ligne, jamais affichée) au lieu
 #                                 de la fenêtre : jeton de « claude setup-token » collé dans le Terminal,
 #                                 clé lue d'un .env (cles.sh --stdin zernio < <(sed -n 's/^ZERNIO_API_KEY=//p' .env))
@@ -18,6 +18,12 @@
 #                 qu'à `zernio.py stats` ; la publication reste simulée ; jamais demandée sans le nom)
 #   openai     -> <racine>/openai.env              OPENAI_API_KEY=...      (images sur demande du head of content,
 #                 outils/image.py ; vérifiée par la lecture du modèle d'images, sans rien générer)
+#   r2         -> <racine>/r2.env                  R2_COMPTE, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#                 (Galerie en ligne, contrat 18.2 ter : clé S3 « Object Read & Write » limitée au bucket du client ;
+#                 deux champs masqués, l'identifiant puis la clé secrète ; compte et bucket tirés du réglage
+#                 `stockage` du client, sinon gardés du fichier. Les autres lignes, dont ENVOI_CODE, sont gardées.
+#                 Vérifiée par une liste d'un objet du bucket. Refusée pour un client sans stockage en ligne.)
+#                 En --stdin : deux lignes, l'identifiant puis la clé secrète.
 #   code       -> <racine>/config                  CODE=...                (serveur de coupe, via couper.mjs code)
 #   claude     -> <racine>/claude.env              CLAUDE_CODE_OAUTH_TOKEN=...  (connexion du studio sans personne
 #                 devant : le jeton d'un an affiché par « claude setup-token », lancé avant dans le Terminal ;
@@ -42,6 +48,8 @@ main() {
   local CONF="$BASE/config"
   local ENV_CL="$BASE/claude.env"
   local ENV_OA="$BASE/openai.env"
+  local ENV_R2="$BASE/r2.env"
+  local SIGV4; SIGV4="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../studio/cloud/sigv4.mjs"
   umask 077
   mkdir -p "$BASE" "$CLIENT_SONS"
   # Client isolé : la session d'essai de la connexion lit sa config Claude à lui.
@@ -148,6 +156,40 @@ OSA
     esac
   }
 
+  # Réglage `stockage` du client (compte, bucket), vide s'il n'y en a pas.
+  r2_reglage() { # $1 compte | bucket
+    [ -f "${CLIENT_FICHIER:-}" ] || return 0
+    "$PY" -c 'import json, sys
+s = (json.load(open(sys.argv[1], encoding="utf-8")).get("stockage") or {})
+v = s.get(sys.argv[2]) if isinstance(s, dict) and s.get("fournisseur") == "r2" else None
+print(v if isinstance(v, str) and v.replace("-", "").isalnum() else "")' "$CLIENT_FICHIER" "$1" 2>/dev/null || true
+  }
+
+  # La clé du Mac : une liste d'un objet du bucket (rien n'est écrit). Le secret ne quitte pas node.
+  verifier_r2() {
+    local r
+    r="$(node --input-type=module -e '
+      import fs from "node:fs";
+      import { pathToFileURL } from "node:url";
+      const { presigner } = await import(pathToFileURL(process.argv[2]).href);
+      const k = Object.fromEntries(fs.readFileSync(process.argv[1], "utf8").split("\n").filter((l) => /^[A-Z0-9_]+=/.test(l))
+        .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()]));
+      const e = process.env.STUDIO_R2_ENDPOINT ? new URL(process.env.STUDIO_R2_ENDPOINT) : null;
+      try {
+        const url = await presigner({ methode: "GET", hote: e ? e.host : `${k.R2_COMPTE}.r2.cloudflarestorage.com`,
+          protocole: e ? e.protocol.replace(":", "") : "https", chemin: `/${k.R2_BUCKET}`, cleId: k.R2_ACCESS_KEY_ID,
+          secret: k.R2_SECRET_ACCESS_KEY, expire: 60, requete: { "list-type": "2", "max-keys": "1" } });
+        const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+        console.log(r.status);
+      } catch { console.log("reseau"); }
+    ' "$ENV_R2" "$SIGV4" 2>/dev/null)"
+    case "$r" in
+      200) echo "CLE_OK r2";;
+      401|403) echo "CLE_REFUSEE r2";;
+      *) echo "CLE_NON_VERIFIEE r2 ${r:-node}";;
+    esac
+  }
+
   verifier_code() {
     local r; r="$(node "$CLONE/skills/couper-silences/scripts/couper.mjs" code "$(sed -n 's/^CODE=//p' "$CONF" | tail -1)" 2>&1)"
     case "$r" in
@@ -224,7 +266,22 @@ OSA
         v="$(demander "Images : clé OpenAI" "Colle ici la clé OpenAI (elle commence par sk-), puis clique sur OK.")"
         [ -n "$v" ] || { echo "CLE_ANNULEE openai"; return; }
         v="$(nettoie "$v")"; ecrire_cle "$ENV_OA" OPENAI_API_KEY "$v"; v=""; verifier_openai;;
-      *) echo "NOM_INCONNU $1 (elevenlabs, zernio, code, claude, zernio-lecture, openai)";;
+      r2)
+        local compte bucket id
+        compte="$(r2_reglage compte)"; bucket="$(r2_reglage bucket)"
+        [ -n "$compte" ] || compte="$(sed -n 's/^R2_COMPTE=//p' "$ENV_R2" 2>/dev/null | tail -1)"
+        [ -n "$bucket" ] || bucket="$(sed -n 's/^R2_BUCKET=//p' "$ENV_R2" 2>/dev/null | tail -1)"
+        if [ -z "$compte" ] || [ -z "$bucket" ]; then echo "CLE_INTERDITE r2 (pas de stockage en ligne réglé pour ce client)"; return; fi
+        id="$(demander "Stockage en ligne : clé, 1 sur 2" "Colle ici l'identifiant de la clé (Access Key ID) que Yoan t'a donné, puis clique sur OK.")"
+        [ -n "$id" ] || { echo "CLE_ANNULEE r2"; return; }
+        v="$(demander "Stockage en ligne : clé, 2 sur 2" "Colle ici la clé secrète (Secret Access Key) qui va avec, puis clique sur OK.")"
+        [ -n "$v" ] || { id=""; echo "CLE_ANNULEE r2"; return; }
+        ecrire_cle "$ENV_R2" R2_COMPTE "$compte"
+        ecrire_cle "$ENV_R2" R2_BUCKET "$bucket"
+        ecrire_cle "$ENV_R2" R2_ACCESS_KEY_ID "$(nettoie "$id")"
+        ecrire_cle "$ENV_R2" R2_SECRET_ACCESS_KEY "$(nettoie "$v")"
+        id=""; v=""; verifier_r2;;
+      *) echo "NOM_INCONNU $1 (elevenlabs, zernio, code, claude, zernio-lecture, openai, r2)";;
     esac
     v=""
   }
@@ -243,7 +300,7 @@ OSA
   elif grep -qs '^ZERNIO_API_KEY=..*' "$ENV_ZE"; then echo "DEJA zernio"; verifier_zernio; else poser zernio; fi
   if grep -qs '^CODE=..*' "$CONF"; then echo "DEJA code"; verifier_code; else poser code; fi
   if grep -qs '^CLAUDE_CODE_OAUTH_TOKEN=..*' "$ENV_CL"; then echo "DEJA claude"; verifier_claude; else poser claude; fi
-  for f in "$ENV_EL" "$ENV_ZE" "$ENV_ZL" "$CONF" "$ENV_CL" "$ENV_OA"; do [ -f "$f" ] && chmod 600 "$f"; done
+  for f in "$ENV_EL" "$ENV_ZE" "$ENV_ZL" "$CONF" "$ENV_CL" "$ENV_OA" "$ENV_R2"; do [ -f "$f" ] && chmod 600 "$f"; done
   return 0
 }
 

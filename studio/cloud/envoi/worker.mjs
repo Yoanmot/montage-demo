@@ -1,10 +1,16 @@
-// Worker d'envoi du studio : il ne fait que signer.
+// Worker d'envoi du studio (contrat 18.2 ter) : il ne fait que signer et noter les arrivées.
 // POST /envoi (Authorization: Bearer <code d'envoi>, corps {nom, taille, type?})
-//   -> URL PUT présignée 1 h vers une clé tirée ici (arrivees/AAAA/MM/<horodatage>-<hasard>.<ext>).
+//   -> id au format de la Galerie (AAAAMMJJ-HHMMSS-xxxx, heure de Zurich), billet arrivees/<id>.json
+//      (etat "en_cours") et URL PUT présignée 1 h vers originaux/<id>/<nom nettoyé>.
+// POST /fini (Bearer, {id}) -> regarde l'objet, passe le billet à "recu" avec la taille : { ok, taille }.
+// GET /sante.
 // Le code d'envoi ne permet ni de lire, ni de lister, ni d'effacer : le Worker ne signe que des PUT,
-// vers un nom qu'il choisit lui-même.
+// vers un nom qu'il choisit lui-même. Plafond : PLAFOND_JOUR envois par jour (compteur dans le bucket).
+// Content-Type n'est PAS signé : le raccourci installé l'envoie, une signature le ferait échouer pour
+// un écart de casse ; le Mac vérifie le type à l'arrivée.
 // Secrets : ENVOI_CODE, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY. Variables : R2_COMPTE, R2_BUCKET.
-// Liaison facultative LIMITE (limite de débit Cloudflare) ; sinon limite en mémoire de l'isolat.
+// Liaison R2 GALERIE (le bucket du client). Liaison facultative LIMITE (limite de débit Cloudflare) ;
+// sinon limite en mémoire de l'isolat.
 
 import { presigner } from "../sigv4.mjs";
 
@@ -12,6 +18,8 @@ export const TAILLE_MAX = 4_900_000_000; // 4,9 Go : sous la limite d'un envoi e
 export const DUREE_URL = 3600;
 const CORPS_MAX = 4096;
 const LIMITE_MINUTE = 60;
+export const PLAFOND_JOUR = 200;
+export const ID = /^\d{8}-\d{6}-[a-z0-9]{4}$/;
 
 export const TYPES = {
   mov: "video/quicktime",
@@ -49,6 +57,9 @@ export const MESSAGES = {
   debit: "Trop d'envois d'un coup. Attends une minute et relance.",
   config: "Le service d'envoi n'est pas prêt. Préviens Yoan.",
   route: "Adresse inconnue.",
+  plafond: "Tu as déjà envoyé 200 fichiers aujourd'hui. Reprends demain, ou passe par ton Mac.",
+  absent: "Le fichier n'est pas arrivé au studio. Relance l'envoi.",
+  id: "Envoi inconnu. Relance l'envoi.",
 };
 
 function json(statut, corps) {
@@ -85,18 +96,43 @@ export function extensionDe(nom, type) {
   return null;
 }
 
-function aleaHex(n) {
+const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+function alea(n) {
   const b = crypto.getRandomValues(new Uint8Array(n));
-  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return [...b].map((x) => ALPHABET[x % 36]).join("");
 }
 
-export function cleObjet(ext, date = new Date()) {
-  const p = (x) => String(x).padStart(2, "0");
-  const a = date.getUTCFullYear();
-  const mo = p(date.getUTCMonth() + 1);
-  const horo = `${a}${mo}${p(date.getUTCDate())}-${p(date.getUTCHours())}${p(date.getUTCMinutes())}${p(date.getUTCSeconds())}`;
-  return `arrivees/${a}/${mo}/${horo}-${aleaHex(4)}.${ext}`;
+// Date et heure de Zurich : { jour: "AAAAMMJJ", heure: "HHMMSS" }.
+const FORMAT_ZURICH = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Zurich",
+  year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+export function heureZurich(date = new Date()) {
+  const p = Object.fromEntries(FORMAT_ZURICH.formatToParts(date).map((x) => [x.type, x.value]));
+  return { jour: `${p.year}${p.month}${p.day}`, heure: `${p.hour}${p.minute}${p.second}` };
 }
+
+// Identifiant au format de la Galerie : AAAAMMJJ-HHMMSS-xxxx (heure de Zurich, 4 caractères [a-z0-9]).
+export function nouvelId(date = new Date()) {
+  const { jour, heure } = heureZurich(date);
+  return `${jour}-${heure}-${alea(4)}`;
+}
+
+// Nom d'origine sans chemin, en caractères sûrs, extension gardée (ou tirée du type).
+export function nomNettoye(nom, ext) {
+  let base = String(nom || "").split(/[\\/]/).pop();
+  base = base.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const m = base.match(/^(.*)\.([A-Za-z0-9]{1,5})$/);
+  let tronc = m && m[2].toLowerCase() === ext ? m[1] : base;
+  const extension = m && m[2].toLowerCase() === ext ? m[2] : ext;
+  tronc = tronc.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/_+/g, "_").replace(/^[_-]+|[_-]+$/g, "").slice(0, 80);
+  return `${tronc || "fichier"}.${extension}`;
+}
+
+export const cleOriginal = (id, nom) => `originaux/${id}/${nom}`;
+export const cleBillet = (id) => `arrivees/${id}.json`;
+export const cleCompteur = (jour) => `compteurs/envois-${jour}.json`;
 
 async function codeValide(recu, attendu) {
   if (!recu || !attendu) return false;
@@ -130,35 +166,77 @@ export function _remettreLimite() {
   compteurs.clear();
 }
 
+// Plafond quotidien : compteur du jour dans le bucket, écrit sous condition (etag) pour que deux envois
+// simultanés ne comptent pas pour un. Rend true si l'envoi passe (et l'a compté).
+async function sousLePlafond(env, jour) {
+  const plafond = Number(env.PLAFOND_JOUR) > 0 ? Number(env.PLAFOND_JOUR) : PLAFOND_JOUR;
+  const cle = cleCompteur(jour);
+  for (let essai = 0; essai < 5; essai++) {
+    const obj = await env.GALERIE.get(cle);
+    let n = 0;
+    if (obj) {
+      try {
+        n = Number(JSON.parse(await obj.text()).n) || 0;
+      } catch {
+        n = 0;
+      }
+    }
+    if (n >= plafond) return false;
+    const corps = JSON.stringify({ n: n + 1 });
+    // Premier envoi du jour : écriture simple (au pire un envoi de moins compté, une fois par jour).
+    const ecrit = obj
+      ? await env.GALERIE.put(cle, corps, { onlyIf: { etagMatches: obj.etag } })
+      : await env.GALERIE.put(cle, corps);
+    if (ecrit) return true;
+  }
+  return false;
+}
+
+function lireCode(requete) {
+  const auth = requete.headers.get("authorization") || "";
+  return auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+}
+
+async function lireCorps(requete) {
+  const texte = await requete.text();
+  if (texte.length > CORPS_MAX) return null;
+  try {
+    const corps = JSON.parse(texte);
+    return corps && typeof corps === "object" ? corps : null;
+  } catch {
+    return null;
+  }
+}
+
 async function envoi(requete, env) {
   const ip = requete.headers.get("cf-connecting-ip") || "local";
   if (!(await autorise(env, ip))) return erreur(429, "debit");
 
-  const auth = requete.headers.get("authorization") || "";
-  const code = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!env.ENVOI_CODE || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.R2_COMPTE || !env.R2_BUCKET)
+  if (!env.ENVOI_CODE || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.R2_COMPTE || !env.R2_BUCKET || !env.GALERIE)
     return erreur(503, "config");
-  if (!(await codeValide(code, env.ENVOI_CODE))) return erreur(401, "code");
+  if (!(await codeValide(lireCode(requete), env.ENVOI_CODE))) return erreur(401, "code");
 
-  const texte = await requete.text();
-  if (texte.length > CORPS_MAX) return erreur(400, "incomplet");
-  let corps;
-  try {
-    corps = JSON.parse(texte);
-  } catch {
-    return erreur(400, "incomplet");
-  }
-  if (!corps || typeof corps !== "object") return erreur(400, "incomplet");
-
+  const corps = await lireCorps(requete);
+  if (!corps) return erreur(400, "incomplet");
   const taille = lireTaille(corps.taille);
   if (!corps.nom || taille === null) return erreur(400, "incomplet");
   if (taille === 0) return erreur(400, "vide");
   if (taille > TAILLE_MAX) return erreur(413, "lourde");
   if (corps.type && !/^(video|image)\//i.test(String(corps.type))) return erreur(415, "type");
-  const ext = extensionDe(corps.nom, corps.type);
+  const ext = extensionDe(String(corps.nom).split(/[\\/]/).pop(), corps.type);
   if (!ext) return erreur(415, "type");
 
-  const cle = cleObjet(ext);
+  const maintenant = new Date();
+  if (!(await sousLePlafond(env, heureZurich(maintenant).jour))) return erreur(429, "plafond");
+
+  let id = nouvelId(maintenant);
+  for (let i = 0; i < 5 && (await env.GALERIE.head(cleBillet(id))); i++) id = nouvelId(maintenant);
+  const nom = nomNettoye(corps.nom, ext);
+  const cle = cleOriginal(id, nom);
+  const type = TYPES[ext];
+  const billet = { version: 1, id, nom, taille, type, cle, etat: "en_cours", cree_le: maintenant.toISOString() };
+  await env.GALERIE.put(cleBillet(id), JSON.stringify(billet), { httpMetadata: { contentType: "application/json" } });
+
   const url = await presigner({
     methode: "PUT",
     hote: `${env.R2_COMPTE}.r2.cloudflarestorage.com`,
@@ -167,7 +245,41 @@ async function envoi(requete, env) {
     secret: env.R2_SECRET_ACCESS_KEY,
     expire: DUREE_URL,
   });
-  return json(200, { ok: true, url, methode: "PUT", cle, type: TYPES[ext], expire_dans: DUREE_URL });
+  return json(200, { ok: true, id, url, methode: "PUT", cle, type, expire_dans: DUREE_URL });
+}
+
+async function fini(requete, env) {
+  const ip = requete.headers.get("cf-connecting-ip") || "local";
+  if (!(await autorise(env, ip))) return erreur(429, "debit");
+  if (!env.ENVOI_CODE || !env.GALERIE) return erreur(503, "config");
+  if (!(await codeValide(lireCode(requete), env.ENVOI_CODE))) return erreur(401, "code");
+  const corps = await lireCorps(requete);
+  const id = corps && typeof corps.id === "string" ? corps.id.trim() : "";
+  if (!ID.test(id)) return erreur(400, "id");
+
+  // La clé vient du billet ; si le Mac l'a déjà lu et effacé, on cherche sous originaux/<id>/.
+  const objBillet = await env.GALERIE.get(cleBillet(id));
+  let billet = null;
+  if (objBillet) {
+    try {
+      billet = JSON.parse(await objBillet.text());
+    } catch {
+      billet = null;
+    }
+  }
+  let cle = billet && typeof billet.cle === "string" && billet.cle.startsWith(`originaux/${id}/`) ? billet.cle : null;
+  if (!cle) {
+    const liste = await env.GALERIE.list({ prefix: `originaux/${id}/`, limit: 1 });
+    cle = liste.objects[0]?.key || null;
+  }
+  const objet = cle ? await env.GALERIE.head(cle) : null;
+  if (!objet) return erreur(404, "absent");
+
+  if (billet && billet.etat !== "recu") {
+    const recu = { ...billet, etat: "recu", taille: objet.size, recu_le: new Date().toISOString() };
+    await env.GALERIE.put(cleBillet(id), JSON.stringify(recu), { httpMetadata: { contentType: "application/json" } });
+  }
+  return json(200, { ok: true, taille: objet.size });
 }
 
 export default {
@@ -177,6 +289,10 @@ export default {
     if (pathname === "/envoi") {
       if (requete.method !== "POST") return erreur(405, "route");
       return envoi(requete, env);
+    }
+    if (pathname === "/fini") {
+      if (requete.method !== "POST") return erreur(405, "route");
+      return fini(requete, env);
     }
     return erreur(404, "route");
   },
