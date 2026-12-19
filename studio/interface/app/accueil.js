@@ -68,8 +68,7 @@ function septJours(s, cs) {
     const d = plus(auj, k); const j = iso(d);
     const posts = cs.filter((c) => ["programme", "publie"].includes(c.stade) && lireQuand(c.publication_quand)?.jour === j).sort((a, b) => a.publication_quand.localeCompare(b.publication_quand));
     return el("div", { class: `j7${k ? "" : " auj"}${posts.length > 2 ? " serre" : ""}`, style: `--n:${posts.length ? Math.max(2, posts.length) : 1}` }, el("header", {}, el("span", {}, k === 0 ? "auj." : k === 1 ? "demain" : JOURS[d.getDay()].slice(0, 3)), el("strong", {}, String(d.getDate()))),
-      ...posts.map((c) => el("button", { class: "j7-post", type: "button", "data-slug": c.slug, title: c.titre, onclick: () => s.selectionner({ genre: "dossier", cle: cle(c) }) }, image(c), el("b", {}, heure(lireQuand(c.publication_quand).heure)), el("span", {}, c.titre))),
-      posts.length > 1 ? null : el("button", { class: "j7-vide", type: "button", "aria-label": `${JOURS[d.getDay()]} ${d.getDate()} : libre`, onclick: () => s.selectionner({ genre: "transverse", quoi: "publier" }), html: icone("plus") }));
+      ...posts.map((c) => el("button", { class: "j7-post", type: "button", "data-slug": c.slug, title: c.titre, onclick: () => s.selectionner({ genre: "dossier", cle: cle(c) }) }, image(c), el("b", {}, heure(lireQuand(c.publication_quand).heure)), el("span", {}, c.titre))));
   }));
 }
 

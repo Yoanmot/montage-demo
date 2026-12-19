@@ -43,7 +43,6 @@
 .j7-post b, .j7-post > span:last-of-type { position: absolute; z-index: 1; left: 8px; right: 7px; }
 .j7-post b { top: 7px; right: auto; padding: 1px 6px; border-radius: 6px; background: rgb(8 5 3 / .72); font: 600 11.5px/1.5 var(--chiffres); }
 .j7-post > span:last-of-type:not(.vig) { bottom: 7px; font-size: 12px; font-weight: 600; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.j7-vide { flex: 1; display: grid; place-items: center; border: 1px dashed var(--trait-fort); border-radius: 11px; background: none; color: var(--encre-3); } .j7-vide:hover { color: #FFB84D; border-color: var(--orange); }
 
 .ch { padding: 18px 20px 16px !important; }
 .ch-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
