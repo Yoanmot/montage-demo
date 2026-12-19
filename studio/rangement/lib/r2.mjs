@@ -92,7 +92,7 @@ export class R2 {
         const url = await this.url(methode, cle, { requete, entetes });
         r = await fetch(url, { method: methode, headers: entetes, body: corps, signal, ...(corps && typeof corps.pipe === 'function' ? { duplex: 'half' } : {}) });
       } catch (e) {
-        if (signal?.aborted) throw e;
+        if (signal?.aborted) throw new ErreurR2(`Stockage en ligne injoignable : ${e.cause?.code || e.message}`, 'RESEAU');
         derniere = new ErreurR2(`Stockage en ligne injoignable : ${e.cause?.code || e.message}`, 'RESEAU');
         continue;
       }
@@ -105,6 +105,15 @@ export class R2 {
       if (r.status < 500 && r.status !== 429) throw derniere;
     }
     throw derniere;
+  }
+
+  // Le stockage répond-il ? Une seule liste courte, sans nouvel essai, 8 s au plus : { ok, code }. Sert à dire « pas de
+  // connexion » tout de suite au lieu d'attendre la fin des nouveaux essais.
+  async joignable({ delaiMs = 8000 } = {}) {
+    try {
+      await this.requete('GET', null, { requete: { 'list-type': '2', prefix: 'arrivees/', 'max-keys': '1' }, essais: 1, signal: AbortSignal.timeout(delaiMs) });
+      return { ok: true, code: null };
+    } catch (e) { return { ok: false, code: e.code === 'REFUS' ? 'REFUS' : 'RESEAU' }; }
   }
 
   // Les objets sous un préfixe : [{ cle, taille, etag, date }].

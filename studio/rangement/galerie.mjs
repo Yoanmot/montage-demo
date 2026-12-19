@@ -36,6 +36,13 @@
 //   node galerie.mjs trier <slug> --depuis <choix.json> [--config C]      -> CORBEILLE <id> / GARDE <id> ; fin de montage
 //   node galerie.mjs ajouter ... --type <face|ecran|b-roll>                -> le type choisi par le client à l'envoi
 //
+// Galerie en ligne (studio de Yoan, réglage « stockage », contrat 18.2 ter) :
+//   node galerie.mjs entrer --distant <clé> [--billet <clé du billet>] [--id <id>] [--nom <nom>] [--arrive-le <date>]
+//                                                                          -> ENTRE <id> <type> <nom> ; DOUBLON <id> <nom> ;
+//                                                                            CORBEILLE <raison> <nom> ; LAISSE <code> <nom>
+//   poser, choisir, relier-stock : un original qui n'est plus sur le Mac est d'abord récupéré (RAPATRIE <id>) ;
+//   supprimer, trier : l'original en ligne part dans la corbeille en ligne (30 jours).
+//
 // Sortie : une ligne par effet, puis « OK ... » ; un refus : « BLOQUE <CODE> <phrase> » et le code 2.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,6 +56,9 @@ import { Galerie, dossierGalerie, ID_GALERIE, validerDescription, ecart, postes,
   galerieDAbord, tournageAuMoment, jourDe, TYPES_VIDEO, bloquantsSuppression, avecExercices, sousDossierPour, chercherGalerie, seDecrit } from './lib/galerie.mjs';
 import { typeParDescription } from './lib/type-description.mjs';
 import { lancerReperageEnFond } from './versions.mjs';
+import { R2, stockageDe } from './lib/r2.mjs';
+import { entrerDepuisLeNuage } from './lib/arrivee-distante.mjs';
+import { cleCorbeille, journalNuage } from './lib/nuage.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const bloque = (code, phrase) => { say(`BLOQUE ${code} ${phrase}`); return 2; };
@@ -57,7 +67,8 @@ function args(argv) {
   const o = { pos: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre', '--type', '--plan'].includes(a)) o[a.slice(2)] = argv[++i];
+    if (['--config', '--pour', '--slug', '--slide', '--depuis', '--par', '--action', '--debut', '--fin', '--cherche', '--nom', '--genre', '--type', '--plan', '--distant', '--billet', '--id'].includes(a)) o[a.slice(2)] = argv[++i];
+    else if (a === '--arrive-le') o.arriveLe = argv[++i];
     else if (a === '--envoi') o.envoi = true;
     else if (a === '--a-ranger') o.aRanger = true;
     else if (a === '--sans-tournage') o.sansTournage = true;
@@ -93,6 +104,23 @@ const partage = brollsPartages(config);
 // Sans la règle des 3 vidéos (Yoan 06/12/2026, Romain 07/12/2026) : aucun plan n'est bloqué ni écarté par elle.
 const regle = regle3Videos(config);
 const contenuExiste = (slug) => SLUG.test(slug) && fs.existsSync(path.join(config.depot, 'contenus', slug));
+
+// Galerie en ligne : les originaux de ces fichiers qui ne sont plus sur le Mac sont récupérés avant d'être posés (jamais
+// un lien vers rien). Sans le réglage « stockage » : rien (un fichier absent reste refusé comme avant).
+const stockage = stockageDe(config);
+let r2Ici = null;
+const r2 = () => {
+  r2Ici ||= stockage ? R2.depuis(config) : null;
+  if (!r2Ici) throw Object.assign(new Error('pas de clé'), { code: 'HORS_LIGNE' });
+  return r2Ici;
+};
+async function rapatrierSiBesoin(ids) {
+  if (!stockage) return;
+  const absents = [...new Set(ids)].filter((x) => { const f = galerie.fiche(x); return f?.distant && !fs.existsSync(galerie.chemin(f)); });
+  if (!absents.length) return;
+  await galerie.rapatrier(r2(), absents);
+  for (const x of absents) say(`RAPATRIE ${x}`);
+}
 
 function lister() {
   const sorties = postes(config.depot);
@@ -184,7 +212,7 @@ function photosDeLaSlide(slug, n) {
   return noms.map(lienVersId).filter((l) => l && l.slide === n).map((l) => l.id);
 }
 
-function poser() {
+async function poser() {
   const [, slug, id] = o.pos;
   if (!contenuExiste(slug)) return bloque('CONTENU', 'je ne trouve pas ce contenu');
   if (!ID_GALERIE.test(String(id || '')) || !galerie.fiche(id)) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
@@ -199,6 +227,7 @@ function poser() {
     if (!e.reutilisable) return bloque(e.raison === 'reserve' ? 'RESERVE' : 'RECENT', e.raison === 'reserve'
       ? 'ce plan sert déjà à un autre contenu pas encore posté' : `ce plan est passé dans une vidéo trop récente : attends encore ${e.attendre} vidéo${e.attendre > 1 ? 's' : ''}`);
   }
+  await rapatrierSiBesoin([id]);
   return avecVerrouMedia(() => {
     const media = new Media(config.media);
     media.galerie = galerie;
@@ -233,15 +262,39 @@ function retirer() {
   });
 }
 
-function supprimer() {
+// Galerie en ligne : avant la Corbeille, l'original en ligne est copié dans `corbeille/` (rien n'est encore effacé) ;
+// après, l'objet d'origine est effacé ; un refus (utilisé) retire la copie. Rend la clé de la copie, ou null.
+async function copierEnCorbeille(f) {
+  if (!stockage || !f?.distant?.cle) return null;
+  const vers = cleCorbeille(f.id, f.nom_origine || path.basename(f.distant.cle));
+  await r2().copier(f.distant.cle, vers);
+  return vers;
+}
+async function finirCorbeille(f, vers, fait) {
+  if (!vers) return;
+  if (fait) {
+    await r2().effacer(f.distant.cle);
+    journalNuage(galerie, 'corbeille_en_ligne', { id: f.id, de: f.distant.cle, vers, taille: f.taille || 0 });
+  } else await r2().effacer(vers).catch(() => {});
+}
+
+async function supprimer() {
   const id = o.pos[1];
   if (!ID_GALERIE.test(String(id || '')) || !galerie.fiche(id)) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
-  return avecVerrouMedia(() => {
+  const f0 = galerie.fiche(id);
+  // Galerie en ligne : refusé avant toute copie en ligne (sans le réglage, le refus vient de la Galerie comme avant).
+  if (stockage && galerieDAbord(config) && bloquantsSuppression(f0, config.depot).length) return bloque('UTILISE', bloquantsSuppression(f0, config.depot)[0]);
+  const enLigne = galerieDAbord(config) ? await copierEnCorbeille(f0) : null;
+  let fait = false;
+  try {
+    return avecVerrouMedia(() => {
     try {
-      // Galerie d'abord (studio de Yoan) : jamais d'effacement définitif, le fichier part dans la Corbeille du Mac.
+      // Galerie d'abord (studio de Yoan) : jamais d'effacement définitif, le fichier part dans la Corbeille du Mac
+      // (Galerie en ligne : dans la corbeille en ligne).
       if (galerieDAbord(config)) {
-        const r = galerie.mettreALaCorbeille(id, { mediaRacine: config.media, depot: config.depot, corbeille: config.corbeille });
-        say(`CORBEILLE ${id} octets=${r.taille}`);
+        const r = galerie.mettreALaCorbeille(id, { mediaRacine: config.media, depot: config.depot, corbeille: config.corbeille, enLigne });
+        fait = true;
+        say(`CORBEILLE ${id} octets=${r.taille}${enLigne ? ' en_ligne=1' : ''}`);
         say(`OK id=${id}`);
         return 0;
       }
@@ -254,6 +307,7 @@ function supprimer() {
       throw e;
     }
   });
+  } finally { await finirCorbeille(f0, enLigne, fait); }
 }
 
 function decrire() {
@@ -314,9 +368,10 @@ function plans() {
   return 0;
 }
 
-function relier() {
+async function relier() {
   const slug = o.pos[1];
   if (!contenuExiste(slug)) return bloque('CONTENU', 'je ne trouve pas ce contenu');
+  await rapatrierSiBesoin((plansEffectifs(config, slug, { galerie }) || []).filter((p) => p.etat === 'stock').map((p) => p.stock.id));
   return avecVerrouMedia(() => {
     const faits = relierStock(config, slug, { galerie });
     faits.forEach(say);
@@ -357,7 +412,19 @@ function regler() {
 // quel, rattaché au plan de tournage en cours à son arrivée (sinon à son jour). Seulement un fichier posé directement
 // dans le dossier d'arrivée, une vidéo ou une photo, jamais un téléchargement venu d'internet. Le serveur ne le donne
 // qu'une fois arrivé en entier (arriveesPertinentes).
+async function entrerDistant() {
+  if (!galerieDAbord(config)) return bloque('TYPE', "la Galerie d'abord n'est pas réglée pour ce studio");
+  if (!stockage) return bloque('TYPE', "la Galerie en ligne n'est pas réglée pour ce studio");
+  const plan = o.plan && /^[A-Za-z0-9-]{1,64}$/.test(o.plan) ? o.plan : o.sansTournage ? null : undefined;
+  const r = await entrerDepuisLeNuage({ config, galerie, r2: r2(), cle: o.distant, billet: o.billet || null, id: o.id || null,
+    nom: o.nom || null, arriveLe: o.arriveLe || null, plan });
+  say(r.ligne);
+  say(r.code === 'ENTRE' ? `OK id=${r.id}` : 'OK n=0');
+  return 0;
+}
+
 function entrer() {
+  if (o.distant) return entrerDistant();
   if (!galerieDAbord(config)) return bloque('TYPE', "la Galerie d'abord n'est pas réglée pour ce studio");
   const sources = o.pos.slice(1);
   if (!sources.length) return bloque('FICHIER', 'je ne trouve pas ce fichier');
@@ -429,11 +496,12 @@ function changerType() {
 
 // Le choix du client dans « Choisir dans la Galerie » (onglet Montage) : chaque fichier est posé dans le contenu, au
 // dossier de son type (face/, ecran/, b-roll/, photos/), par lien. Son choix : la règle des 3 vidéos ne bloque pas.
-function choisir() {
+async function choisir() {
   const [, slug, ...ids] = o.pos;
   if (!contenuExiste(slug)) return bloque('CONTENU', 'je ne trouve pas ce contenu');
   if (!ids.length || ids.some((x) => !ID_GALERIE.test(x) || !galerie.fiche(x))) return bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
   if (ids.some((x) => galerie.fiche(x).type === 'son')) return bloque('TYPE', "un son se demande au monteur");
+  await rapatrierSiBesoin(ids);
   return avecVerrouMedia(() => {
     const media = new Media(config.media);
     media.galerie = galerie;
@@ -455,7 +523,7 @@ function choisir() {
 // La fin de montage (Galerie d'abord) : pour chaque fichier du contenu, « garder » (il reste dans la Galerie) ou
 // « supprimer » (il part dans la Corbeille du Mac, récupérable). Un fichier dont se sert un autre contenu pas encore
 // posté n'est jamais supprimé (« GARDE <id> utilise <slug> »). Le bilan est écrit dans STUDIO_HOME/fin-montage/<slug>.json.
-function trier() {
+async function trier() {
   const slug = o.pos[1];
   if (!contenuExiste(slug)) return bloque('CONTENU', 'je ne trouve pas ce contenu');
   let choix;
@@ -463,6 +531,14 @@ function trier() {
   if (!choix || typeof choix !== 'object') return bloque('USAGE', 'choix illisibles');
   const ids = Object.keys(choix);
   if (ids.some((x) => !ID_GALERIE.test(x) || !['garder', 'supprimer'].includes(choix[x]))) return bloque('USAGE', 'choix illisibles');
+  // Galerie en ligne : les originaux en ligne de ce qui part sont d'abord copiés dans la corbeille en ligne.
+  const copies = new Map();
+  for (const x of ids) {
+    const f = choix[x] === 'supprimer' ? galerie.fiche(x) : null;
+    if (f && !bloquantsSuppression(f, config.depot).filter((s) => s !== slug).length) { const v = await copierEnCorbeille(f); if (v) copies.set(x, { f, v }); }
+  }
+  const faits = new Set();
+  try {
   return avecVerrouMedia(() => {
     const media = new Media(config.media);
     media.galerie = galerie;
@@ -476,7 +552,8 @@ function trier() {
         if (choix[x] === 'garder') { bilan.push({ ...base, choix: 'garder' }); say(`GARDE ${x}`); continue; }
         const autres = bloquantsSuppression(f, config.depot).filter((s) => s !== slug);
         if (autres.length) { bilan.push({ ...base, choix: 'garder', utilise: autres[0] }); say(`GARDE ${x} utilise ${autres[0]}`); continue; }
-        const r = galerie.mettreALaCorbeille(x, { mediaRacine: config.media, depot: config.depot, corbeille: config.corbeille, pour: slug, media });
+        const r = galerie.mettreALaCorbeille(x, { mediaRacine: config.media, depot: config.depot, corbeille: config.corbeille, pour: slug, media, enLigne: copies.get(x)?.v || null });
+        faits.add(x);
         bilan.push({ ...base, choix: 'corbeille' });
         say(`CORBEILLE ${x} ${r.taille}`);
       }
@@ -487,6 +564,7 @@ function trier() {
     say(`OK slug=${slug} corbeille=${bilan.filter((b) => b.choix === 'corbeille').length} garde=${bilan.filter((b) => b.choix === 'garder').length}`);
     return 0;
   });
+  } finally { for (const [x, { f, v }] of copies) await finirCorbeille(f, v, faits.has(x)); }
 }
 
 // Chercher avec les mots du client (06/12/2026) : ce qu'il voit dans le plan ou ce qu'il y entend, sans le titre exact.
@@ -578,19 +656,19 @@ try {
   if (cmd === 'lister') code = lister();
   else if (cmd === 'montrer') { const f = galerie.fiche(o.pos[1]); code = f ? (say(JSON.stringify(f, null, 2)), 0) : bloque('INCONNU', "ce fichier n'est plus dans ta Galerie"); }
   else if (cmd === 'ajouter') code = ajouter();
-  else if (cmd === 'poser') code = poser();
+  else if (cmd === 'poser') code = await poser();
   else if (cmd === 'retirer') code = retirer();
-  else if (cmd === 'supprimer') code = supprimer();
+  else if (cmd === 'supprimer') code = await supprimer();
   else if (cmd === 'decrire') code = decrire();
   else if (cmd === 'plan') code = plan();
   else if (cmd === 'plans') code = plans();
-  else if (cmd === 'relier-stock') code = relier();
+  else if (cmd === 'relier-stock') code = await relier();
   else if (cmd === 'sons') code = sons();
   else if (cmd === 'son') code = regler();
-  else if (cmd === 'entrer') code = entrer();
+  else if (cmd === 'entrer') code = await entrer();
   else if (cmd === 'type') code = changerType();
-  else if (cmd === 'choisir') code = choisir();
-  else if (cmd === 'trier') code = trier();
+  else if (cmd === 'choisir') code = await choisir();
+  else if (cmd === 'trier') code = await trier();
   else if (cmd === 'chercher') code = chercher();
   else if (cmd === 'rattraper') code = rattraper();
   else if (cmd === 'reindexer') { galerie.sousVerrou(() => {}); say(`OK fichiers=${galerie.index().fichiers.length} le=${isoZurich()}`); code = 0; }
@@ -598,6 +676,9 @@ try {
 } catch (e) {
   process.stderr.write(`erreur : ${e.stack || e.message}\n`);
   if (e.code === 'OCCUPE') code = bloque('OCCUPE', 'la Galerie est occupée, réessaie dans un instant');
+  // Galerie en ligne : l'original n'est plus sur le Mac et le stockage en ligne ne répond pas (ou pas de clé).
+  else if (e.code === 'HORS_LIGNE' || e.code === 'RESEAU') code = bloque('HORS_LIGNE', 'pas de connexion au stockage en ligne');
+  else if (e.code === 'DISTANT') code = bloque('DISTANT', "ce fichier est en ligne : il faut d'abord le récupérer");
   // Supprimé entre la vérification et l'écriture (une suppression passée juste avant) : un refus clair, pas un plantage.
   else if (e.code === 'INCONNU') code = bloque('INCONNU', "ce fichier n'est plus dans ta Galerie");
   else code = 1;

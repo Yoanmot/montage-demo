@@ -9,6 +9,12 @@
 //    première phrase pour une face caméra), sauf un type déjà choisi par le client ; puis l'empreinte du fichier.
 // Sortie : « IMAGE <id> », « ANALYSE <id> <type> <raison> », puis « OK id=<id> » ; une erreur est notée dans la fiche
 // (analyse.etat = « erreur ») et le type reste celui de l'arrivée.
+//
+// Galerie en ligne (réglage « stockage », contrat 18.2 ter) : une arrivée de l'iPhone n'est pas encore sur le Mac. La
+// vignette et le visage se prennent d'abord sur une URL signée (ffmpeg ne lit que quelques Mo), « IMAGE » ; puis
+// l'original est téléchargé (reprise, taille vérifiée, « TELECHARGE »), son empreinte est sa relecture en ligne (un
+// doublon part à la corbeille en ligne : « DOUBLON <id> <autre> ») et la suite se fait comme avant sur le fichier local.
+// Toute vidéo reçoit enfin sa version légère (legeres/<id>.mp4).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,6 +22,8 @@ import { lireConfig, isoZurich, sha256, sonder } from './lib/commun.mjs';
 import { Galerie, dossierGalerie } from './lib/galerie.mjs';
 import { imagePhoto, transcrire } from './lib/sens.mjs';
 import { imagesDuMilieu, visages, typeParLeNom, typeDeVideo, premierePhrase, compterMots, formatEcranDeTelephone } from './lib/analyse.mjs';
+import { R2, stockageDe } from './lib/r2.mjs';
+import { assurerLegere, journalNuage, versCorbeilleEnLigne } from './lib/nuage.mjs';
 
 const say = (l) => process.stdout.write(l + '\n');
 const argv = process.argv.slice(2);
@@ -25,14 +33,66 @@ const config = lireConfig(iConfig >= 0 ? argv[iConfig + 1] : undefined);
 const g = new Galerie(dossierGalerie(config));
 const ECOUTE_S = 20;
 
+const stockage = stockageDe(config);
+
+// Galerie en ligne : la première moitié de l'analyse sur l'original en ligne, puis son téléchargement. Rend les images et
+// le visage déjà vus (la suite ne les refait pas), ou null quand l'analyse s'arrête là (doublon).
+async function distante(f0, travail) {
+  const r2 = R2.depuis(config);
+  if (!r2) throw Object.assign(new Error('pas de clé du stockage en ligne'), { code: 'HORS_LIGNE' });
+  let vu = null;
+  if (f0.type !== 'photo' && !(f0.vignettes || []).length) {
+    const url = await r2.urlLecture(f0.distant.cle, { expire: 3600 });
+    const images = await imagesDuMilieu(url, f0.duree_s, travail);
+    const vignette = path.join(g.vignettesD, `${id}.jpg`);
+    fs.mkdirSync(g.vignettesD, { recursive: true });
+    if (images[0]) { fs.copyFileSync(images[0].jpg, `${vignette}.tmp`); fs.renameSync(`${vignette}.tmp`, vignette); }
+    const parNom = typeParLeNom(f0.nom_origine, 'video');
+    const vis = parNom.sur ? null : await visages(f0.nom_origine, images.map((x) => x.jpg));
+    g.completer(id, (f) => {
+      f.vignettes = images[0] ? [path.relative(g.racine, vignette)] : [];
+      f.vignette_t = images[0]?.t ?? null;
+      if (vis) f.visage = vis.erreur ? { erreur: vis.erreur } : { vu: vis.vu, part: vis.part, images: vis.images, mesurees: vis.mesurees };
+      f.analyse = { etat: 'image', le: isoZurich() };
+    });
+    say(`IMAGE ${id}`);
+    vu = { images, vis };
+  }
+  g.completer(id, (f) => { f.analyse = { etat: 'telechargement', le: isoZurich() }; });
+  await g.rapatrier(r2, [id]);
+  say(`TELECHARGE ${id}`);
+  const f1 = g.fiche(id);
+  const e = f1.empreinte || `sha256:${await sha256(g.chemin(f1))}`;
+  // Le même fichier déjà dans la Galerie (envoyé deux fois) : la fiche qui existe sert, celle-ci part.
+  const autre = g.fiches().find((x) => x.id !== id && x.empreinte === e);
+  if (autre) {
+    const vers = await versCorbeilleEnLigne(r2, f1.distant.cle, id, f1.nom_origine);
+    g.sousVerrou(() => {
+      fs.rmSync(g.chemin(f1), { force: true });
+      for (const v of f1.vignettes || []) fs.rmSync(path.join(g.racine, v), { force: true });
+      fs.rmSync(path.join(g.fichesD, `${id}.json`), { force: true });
+    });
+    journalNuage(g, 'arrivee_doublon', { id, autre: autre.id, vers });
+    say(`DOUBLON ${id} ${autre.id}`);
+    return null;
+  }
+  g.completer(id, (f) => { f.empreinte = e; f.taille = fs.statSync(g.chemin(f)).size; f.distant = { ...f.distant, verifie: e, verifie_le: isoZurich() }; });
+  return vu || { images: null, vis: undefined };
+}
+
 async function analyser() {
   const f0 = g.fiche(id);
   if (!f0) { say(`ABSENT ${id}`); return 0; }
   const chemin = g.chemin(f0);
-  if (!fs.existsSync(chemin)) { say(`ABSENT ${id}`); return 0; }
-  g.completer(id, (f) => { f.analyse = { etat: 'en_cours', le: isoZurich() }; });
+  const enLigneSeulement = !fs.existsSync(chemin);
+  if (enLigneSeulement && !(stockage && f0.distant?.cle)) { say(`ABSENT ${id}`); return 0; }
   const travail = fs.mkdtempSync(path.join(os.tmpdir(), 'galerie-analyse-'));
+  let deja = null;
   try {
+    if (enLigneSeulement) {
+      deja = await distante(f0, travail);
+      if (!deja) return 0;
+    } else g.completer(id, (f) => { f.analyse = { etat: 'en_cours', le: isoZurich() }; });
     fs.mkdirSync(g.vignettesD, { recursive: true });
     const vignette = path.join(g.vignettesD, `${id}.jpg`);
     if (f0.type === 'photo') {
@@ -41,21 +101,23 @@ async function analyser() {
       g.completer(id, (f) => { f.vignettes = img ? [path.relative(g.racine, vignette)] : []; f.analyse = { etat: 'faite', le: isoZurich() }; });
       say(`ANALYSE ${id} photo photo`);
     } else {
-      const images = await imagesDuMilieu(chemin, f0.duree_s, travail);
-      if (images[0]) { fs.copyFileSync(images[0].jpg, `${vignette}.tmp`); fs.renameSync(`${vignette}.tmp`, vignette); }
+      const images = deja?.images || await imagesDuMilieu(chemin, f0.duree_s, travail);
+      if (images[0] && !deja?.images) { fs.copyFileSync(images[0].jpg, `${vignette}.tmp`); fs.renameSync(`${vignette}.tmp`, vignette); }
       let parNom = typeParLeNom(f0.nom_origine, 'video');
       // Un écran de téléphone renommé se reconnaît à son image (pas d'appareil photo, forme de l'écran) : pas de regard,
       // les visages qu'on y voit sont ceux des autres (06/12/2026).
       const infos = parNom.sur ? null : sonder(chemin);
       if (!parNom.sur && formatEcranDeTelephone(infos)) parNom = { type: 'b-roll', raison: 'ecran_telephone', sur: true };
-      const vis = parNom.sur ? null : await visages(chemin, images.map((x) => x.jpg));
-      g.completer(id, (f) => {
-        f.vignettes = images[0] ? [path.relative(g.racine, vignette)] : [];
-        f.vignette_t = images[0]?.t ?? null;
-        if (vis) f.visage = vis.erreur ? { erreur: vis.erreur } : { vu: vis.vu, part: vis.part, images: vis.images, mesurees: vis.mesurees };
-        f.analyse = { etat: 'image', le: isoZurich() };
-      });
-      say(`IMAGE ${id}`);
+      const vis = deja?.images ? (deja.vis ?? null) : parNom.sur ? null : await visages(chemin, images.map((x) => x.jpg));
+      if (!deja?.images) {
+        g.completer(id, (f) => {
+          f.vignettes = images[0] ? [path.relative(g.racine, vignette)] : [];
+          f.vignette_t = images[0]?.t ?? null;
+          if (vis) f.visage = vis.erreur ? { erreur: vis.erreur } : { vu: vis.vu, part: vis.part, images: vis.images, mesurees: vis.mesurees };
+          f.analyse = { etat: 'image', le: isoZurich() };
+        });
+        say(`IMAGE ${id}`);
+      }
       // Le début transcrit : pour le titre d'une face caméra, et pour savoir s'il parle quand on voit son visage (ou
       // quand Vision n'a pas pu regarder). Un plan sans visage ni un écran de l'enregistreur ne s'écoute pas.
       const muette = !config.ecouteAjout && f0.origine?.genre === 'ajout' && !f0.origine?.tournage && f0.type_par !== 'toi';
@@ -80,9 +142,15 @@ async function analyser() {
       });
       say(`ANALYSE ${id} ${fin?.type || t.type} ${t.raison}`);
     }
-    // L'empreinte (doublons) : tout le fichier est lu, en dernier.
-    const e = `sha256:${await sha256(chemin)}`;
-    g.completer(id, (f) => { f.empreinte = e; });
+    // L'empreinte (doublons) : tout le fichier est lu, en dernier (déjà faite pour un original téléchargé).
+    if (!deja) {
+      const e = `sha256:${await sha256(chemin)}`;
+      g.completer(id, (f) => { f.empreinte = e; });
+    }
+    // Galerie en ligne : la version légère, pour regarder et décrire quand l'original n'est plus sur le Mac.
+    if (stockage && f0.type !== 'photo' && f0.type !== 'son') {
+      if (await assurerLegere(g, id)) say(`LEGERE ${id}`);
+    }
     say(`OK id=${id}`);
     return 0;
   } catch (e) {
