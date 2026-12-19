@@ -1,6 +1,6 @@
 // Test d'accroches, lot C (19/12/2026) : les prises tournées d'un reel à versions d'essai. Un rush face caméra posé dans
 // le contenu (choix dans la Galerie, chemin de Yoan) part en repérage en fond : transcription avec les mots horodatés
-// (cache du rangement), repérage par la brique des versions (ici un faux versions.py qui rend la fixture), fichier
+// (cache du rangement, ici la fixture words-rush-3.json), repérage par la vraie brique des versions (lot B), fichier
 // <stem>.versions-tournees.json écrit à côté du rush. Le lien n'attend pas. Chez un client sans le réglage, ou pour un
 // brief sans versions : rien ne part.
 import { test, after } from 'node:test';
@@ -15,7 +15,6 @@ import { outil } from '../lib/commun.mjs';
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const STUDIO = path.resolve(ICI, '../..');
 const FIXTURES = path.join(STUDIO, 'tests-communs', 'test-accroches');
-const FAUX_VERSIONS = path.join(STUDIO, 'serveur', 'tests', 'faux-versions.py');
 const SLUG = 'ton-tableur-te-fait-perdre-des-clients';
 const R = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'versions-reperage-')));
 after(() => { if (!process.env.GARDER) fs.rmSync(R, { recursive: true, force: true }); });
@@ -42,10 +41,9 @@ print(open(${JSON.stringify(path.join(FIXTURES, versions ? 'brief-lire-face.json
 `);
   ecrire(path.join(home, 'studio.config.json'), JSON.stringify({ version: 1, depot_hoc: depot, media, galerie: path.join(racine, 'Galerie'),
     arrivees: path.join(racine, 'arrivees'), skills: path.join(racine, 'skills') }));
-  const journal = path.join(racine, 'faux-versions.jsonl');
   const env = { ...process.env, STUDIO_CLIENT: client, STUDIO_HOME: home, HOME: path.join(racine, 'maison'),
     RANGEMENT_COUPER: path.join(ICI, 'faux-couper.mjs'), FAUX_COUPER_TEXTES: JSON.stringify({}),
-    STUDIO_VERSIONS_PY: FAUX_VERSIONS, FAUX_VERSIONS_TOURNEES: path.join(FIXTURES, 'versions-tournees-3.json'), FAUX_VERSIONS_JOURNAL: journal };
+    FAUX_COUPER_MOTS: path.join(FIXTURES, 'words-rush-3.json') };
   // Une vidéo face caméra dans la Galerie (une seconde, image et son).
   const video = path.join(media, '_a-ranger', 'IMG_0001.MOV');
   fs.mkdirSync(path.dirname(video), { recursive: true });
@@ -59,8 +57,7 @@ print(open(${JSON.stringify(path.join(FIXTURES, versions ? 'brief-lire-face.json
   assert.ok(id, a.stdout + a.stderr);
   const t = galerie('type', id, 'face');
   assert.equal(t.status, 0, t.stdout + t.stderr);
-  const appels = () => { try { return fs.readFileSync(journal, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).args); } catch { return []; } };
-  return { racine, media, home, env, id, galerie, appels };
+  return { racine, media, home, env, id, galerie };
 }
 
 test('Galerie, choix du rush face : le repérage part en fond et écrit les prises tournées à côté du rush', async () => {
@@ -72,16 +69,16 @@ test('Galerie, choix du rush face : le repérage part en fond et écrit les pris
   const sortie = path.join(w.media, SLUG, 'face', `${w.id}.versions-tournees.json`);
   const j = await attendre(() => { try { return JSON.parse(fs.readFileSync(sortie, 'utf8')); } catch { return null; } });
   assert.equal(j.fichier, `${w.id}.mov`);
+  // Le vrai repérage sur la transcription du rush : les parties attendues (fixture), à 0,05 s près (score non comparé).
   const attendu = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'versions-tournees-3.json'), 'utf8'));
-  assert.deepEqual(j.parties, attendu.parties);
-  // L'appel à la brique : les mots horodatés gardés dans le cache du rangement, la lecture du brief, le rush, la sortie.
-  const [args] = w.appels();
-  assert.equal(args[0], 'reperer');
-  const opt = (n) => args[args.indexOf(n) + 1];
-  assert.equal(opt('--source'), path.join(w.media, SLUG, 'face', `${w.id}.mov`));
-  assert.equal(opt('--sortie'), sortie);
-  assert.ok(opt('--mots').startsWith(path.join(w.home, 'cache-rangement', 'transcriptions')));
-  assert.ok(fs.existsSync(opt('--mots')), 'les mots restent dans le cache');
+  assert.deepEqual(Object.keys(j.parties).sort(), Object.keys(attendu.parties).sort());
+  for (const [k, p] of Object.entries(attendu.parties)) {
+    assert.equal(j.parties[k].trouvee, p.trouvee, k);
+    if (p.trouvee) for (const c of ['debut', 'fin']) assert.ok(Math.abs(j.parties[k][c] - p[c]) <= 0.05, `${k}.${c} ${j.parties[k][c]} / ${p[c]}`);
+  }
+  // Les mots horodatés restent dans le cache du rangement (le monteur les retrouvera).
+  const cache = path.join(w.home, 'cache-rangement', 'transcriptions');
+  assert.ok(fs.readdirSync(cache).some((n) => n.endsWith('.mots.json')), 'les mots restent dans le cache');
   assert.ok(Date.now() - t0 < 15000);
   // Le fichier n'est pas une vidéo : la Galerie ne le voit pas comme un rush.
   assert.ok(!fs.readdirSync(path.join(w.media, SLUG, 'face')).some((n) => n.endsWith('.versions-tournees.json.mov')));
@@ -93,7 +90,6 @@ test('chez un client sans le réglage, ou pour un brief sans versions : aucun re
     const r = w.galerie('choisir', SLUG, w.id);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     await dormir(1200);
-    assert.deepEqual(w.appels(), [], nom);
     assert.deepEqual(fs.readdirSync(path.join(w.media, SLUG, 'face')).filter((n) => n.endsWith('.versions-tournees.json')), [], nom);
   }
 });
@@ -108,7 +104,7 @@ test('repérer en ligne de commande : refus clairs (pas de versions, brique abse
   assert.match(r.stdout, /^BLOQUE SANS_VERSIONS /m);
   const v = monter('cli-2');
   r = spawnSync(process.execPath, [path.join(STUDIO, 'rangement', 'versions.mjs'), 'reperer', SLUG, path.join(v.racine, 'absent.mov'), '--config', path.join(v.home, 'studio.config.json')],
-    { env: { ...v.env, STUDIO_VERSIONS_PY: path.join(v.racine, 'rien.py') }, encoding: 'utf8' });
+    { env: v.env, encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stdout, /^BLOQUE (OUTIL_ABSENT|FICHIER) /m);
 });

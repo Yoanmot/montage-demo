@@ -136,12 +136,13 @@ with open(os.path.join(M, "words.cut.json"), "w", encoding="utf-8") as f:
 HTML = ('<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent;}'
         '#root{position:relative;width:1080px;height:1920px;overflow:hidden;}#t{position:absolute;left:90px;right:90px;top:%dpx;'
         'font:700 72px sans-serif;color:#fff;background:#000;padding:24px;text-align:center;}</style></head>'
-        '<body><div id="root"><div id="t">%s</div></div></body></html>\n')
+        '<body><div id="root" data-composition-id="root" data-width="1080" data-height="1920" data-start="0" data-duration="%s">'
+        '<div id="t">%s</div></div></body></html>\n')
 calques = [
     {"id": "hook0", "source": "animations", "dossier": "calques/hook0", "debut": images["a1"][0], "images": 45, "couche": "devant", "ordre": 60,
-     "sons_suggeres": [], "html": HTML % (300, "Combien de clients ?")},
+     "sons_suggeres": [], "html": HTML % (300, "1.5", "Combien de clients ?")},
     {"id": "cta0", "source": "animations", "dossier": "calques/cta0", "debut": images["fin-normale"][0] + 5, "images": 30, "couche": "devant", "ordre": 60,
-     "sons_suggeres": [], "html": HTML % (1300, "Commente TABLEUR")},
+     "sons_suggeres": [], "html": HTML % (1300, "1", "Commente TABLEUR")},
 ]
 for c in calques:
     open(os.path.join(M, c["dossier"], "index.html"), "w", encoding="utf-8").write(c.pop("html"))
@@ -151,7 +152,7 @@ ecrire(os.path.join(M, "calques.json"), {"calques": calques})
 # Zooms (au mot de words.cut.json) : l'ouverture de l'accroche 2, un mot au milieu du corps.
 c0, c1 = mots_partie["corps"]
 ecrire(os.path.join(M, "zooms.json"), {"zooms": [
-    {"type": "eclair", "mot": mots_partie["a2"][0], "pourquoi": "ouverture de l'accroche 2 (fixture)"},
+    {"type": "rapprochement", "mot": mots_partie["a2"][0], "pourquoi": "ouverture de l'accroche 2 (fixture : un éclair au premier mot d'une partie tomberait sur une coupe)"},
     {"type": "eclair", "mot": (c0 + c1) // 2, "pourquoi": "un mot du corps (fixture)"}], "_source": "fixture test-accroches"})
 ecrire(os.path.join(M, "sons.json"), {"sons": [
     {"fichier": os.path.join(M, "sons", "bip.wav"), "image": images["a3"][0] + 3, "niveau": {"rms_db_sous_voix": 10.0},

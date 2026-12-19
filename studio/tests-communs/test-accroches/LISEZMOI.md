@@ -20,6 +20,14 @@ Tout est synthétique : aucune donnée réelle, aucun appel Zernio.
 - `script-versions-fausses.md` : un cas par `BLOQUE` de `versions.py verifier` (contrat 2.2). Chaque cas commence par la ligne
   `=== CAS <CODE> : <ce qui est faux> ===` suivie du `script.md` complet ; un seul défaut par cas (le reste = le brief face).
   Codes : MOINS_DE_3, FAMILLES, V1_TEXTE, FIN_MANQUANTE, DEBUTS_PAREILS, LEGENDES_PAREILLES, MOT_DANS_ESSAI.
+- `script-versions-fausses-face-plus.md` (lot A) : même forme, sur le brief face : LEVIER (deux cas), NUMEROS, TROP,
+  ACCROCHE (numéro inconnu, numéro en double), DEBUT, LEGENDE_MANQUANTE, MOT_DANS_ESSAI (un lien), FIN_DANS_TEXTE,
+  FIN_ESSAI (pas d'« abonne-toi »), VOUVOIEMENT (fin normale en « Commentez ... vous », accroche en « Arrêtez ... vos »).
+- `script-versions-fausses-plans-texte.md` (lot A) : même forme, sur le brief en plans avec texte (`genre:
+  plans-texte`) : POURQUOI, LEVIER (« accroche dite » sans parole), ACCROCHE (« plan seul » avec des accroches
+  différentes), DEBUT (plan inconnu), DEBUTS_PAREILS (même plan), TEXTE_MANQUANT.
+- Codes sans fixture de texte (tirés de l'état) : SANS_VERSIONS (pas de section), REEL_NORMAL (`etat.json`
+  `test_accroches: "non"`), FORMAT (pas un reel), TIRET_LONG.
 - `brief-lire-face.json`, `brief-lire-plans-texte.json` : la sortie attendue de `brief.py lire <slug>` sur ces briefs (sortie
   actuelle de l'outil + la clé `versions`). `empreinte` = sha256 du `script.md` à l'octet près (le fichier tel quel, dans un
   dossier `contenus/<slug>/` avec l'`etat.json` ci-dessus). `corps_debut` = les 12 premiers mots (coupés aux espaces,
@@ -43,6 +51,9 @@ Tout est synthétique : aucune donnée réelle, aucun appel Zernio.
 - `maitre-versions-apres-reperer.json` : ce que `versions.py reperer` doit écrire (`parties` : `images` [début, fin) du maître
   coupé, 988 images en tout ; `mots` [premier, dernier] inclus dans words.cut.json). Sans `empreinte` (calculée par
   versions.py, non comparée). `_source` et `_images_total` : hors contrat, pour vérifier les rendus.
+- Corrigé à la fusion (19/12) pour que le maître se rende pour de vrai : le zoom d'ouverture de l'accroche 2 est un
+  `rapprochement` (un éclair au premier mot d'une partie tombe sur une coupe, la brique zooms le refuse), et les deux calques
+  HTML portent `data-composition-id`, `data-width`, `data-height`, `data-start` et `data-duration` (HyperFrames).
 
 ## États de la fabrication (lot C en entrée, sortie de `versions.py etat --format json` du lot B)
 - `versions-etat-compose.json`, `-fabrication-2-sur-6.json`, `-tout-fait.json`, `-v3-perimee.json` : versions.json + `a_jour`

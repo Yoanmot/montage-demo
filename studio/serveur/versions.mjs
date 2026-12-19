@@ -224,6 +224,9 @@ const PHRASES_FABRIQUER = {
   OCCUPE: "Les vidéos sont déjà en fabrication.",
   MOINS_DE_3: "Il faut au moins trois accroches montées pour fabriquer les essais.",
   FIN_MANQUANTE: "Il manque une des deux fins dans le montage : demande à ton monteur de la remettre.",
+  OUVERTURE: "Le début du montage ne peut pas servir aux essais tel quel : demande à ton monteur de le reprendre, puis relance.",
+  FILTRE: "Le montage a été retouché d'une façon que les essais ne savent pas reprendre : demande à ton monteur de le refaire, puis relance.",
+  PAS_REPERE: "Les accroches et les fins ne sont pas encore repérées dans le montage : demande à ton monteur de finir, puis relance.",
 };
 
 const suivis = new Map();   // slug -> minuterie de la fabrication en fond
@@ -254,7 +257,10 @@ function suivreFabrication(ctx, slug, dossierMaitre) {
 async function outilVersions(config, args, delaiMs) {
   const py = cheminVersionsPy(config);
   if (!py) throw new ErreurStudio("OUTIL_ABSENT", "La fabrication des versions n'est pas encore installée sur ton Mac.", 503);
-  const r = await executer("python3", [py, ...args], { delaiMs, env: process.env });
+  // STUDIO_DEPOT : versions.py y lit le test programmé (publications/essais/<slug>.json) et refuse de changer une
+  // version déjà programmée (BLOQUE PROGRAMMEE).
+  const env = config.depot ? { ...process.env, STUDIO_DEPOT: config.depot } : process.env;
+  const r = await executer("python3", [py, ...args], { delaiMs, env });
   const v = lireVerdict(r.sortie);
   if (v?.ok) return { ...v, sortie: r.sortie };
   if (v && !v.ok) throw new ErreurStudio(v.code, PHRASES_FABRIQUER[v.code] || MESSAGE_GENERIQUE, 409);
