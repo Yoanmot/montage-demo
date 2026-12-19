@@ -3,7 +3,16 @@
 // fenêtre par-dessus. Ce qui s'affiche vient du serveur (fichiers), jamais de la mémoire du modèle.
 
 import { el, icone, annoncer, markdown, texteBrut, copier, quandLisible, jourCourt, dateCourte, dateEnJour, heure, aujourdhui, ajouterJours, prochainJourParDefaut, pluriel, previens } from "./outils.js";
-import { NOMS_FICHIERS, ICONES_FICHIERS, ACTIONS_LOT, cle, libre, fichierParDefaut, ouChat, ouArbre, titreTournage } from "./commun.js";
+import { NOMS_FICHIERS, ICONES_FICHIERS, ACTIONS_LOT, cle, libre, fichierParDefaut, ouChat, ouArbre, titreTournage, BRAISE } from "./commun.js";
+// L'interface « braise » (studio de Yoan, réglage "interface": "2", 19/12/2026) : ses vues remplacent celles d'avant
+// seulement sous BRAISE ; sans le réglage, rien ne change.
+import { accueil as accueilBraise } from "./accueil.js";
+import { vueTournages as tournagesBraise, vuePlan as planBraise } from "./tournages.js";
+import { cadre as cadreBraise, pageIdee, ideeDepuis, pageBrief } from "./fiche.js";
+import { Galerie as GalerieBraise, Choix as ChoixBraise } from "./galerie-vue.js";
+import { vueRessources as ressourcesBraise } from "./ressources-vue.js";
+import { pageCarrousel, pageYoutube } from "./fiche-formats.js";
+import { Calendrier as CalendrierBraise } from "./calendrier-vue.js";
 import { recapDans, liensPlateformes, erreurReponses } from "./programmer.js";
 import { morceauxDuTexte } from "./morceaux.js";
 import { rangerParVideo } from "./plan-ordre.js";
@@ -72,9 +81,9 @@ export class Vue {
     this.ajoutsPlan = new Map(); // plan -> AjoutGalerie (ajout depuis la page d'un tournage, Galerie d'abord)
     this.faitReplie = new Map(); // plan -> bloc « Fait » replié (vidéo par vidéo ; affichage seulement, rien d'écrit)
     // La Galerie (lot 15) : sa vue, et ce qui reste ouvert d'un affichage à l'autre (sélecteurs, envois d'une slide).
-    this.galerie = new VueGalerie(this);
+    this.galerie = BRAISE ? new GalerieBraise(this) : new VueGalerie(this);
     this.parametres = new PageParametres(this);
-    this.poster = new PagePoster(this);
+    this.poster = BRAISE ? new CalendrierBraise(this) : new PagePoster(this);
     this.ouvertsGalerie = new Map();   // clé (slide ou plan) -> "selecteur" | "ajout"
     this.ajoutsSlides = new Map();     // `${slug}:${n}` -> AjoutGalerie
   }
@@ -264,6 +273,7 @@ export class Vue {
 
   // ---------- Le cadre d'un fichier : chemin, titre, étiquettes, réglages ----------
   cadre(c, fichier, corps) {
+    if (BRAISE) return cadreBraise(this, c, fichier, corps);
     const s = this.studio;
     const chemin = el("nav", { class: "vue-chemin", "aria-label": "Où tu es" },
       el("button", { type: "button", onclick: () => s.selectionner({ genre: "accueil" }) }, "Studio"),
@@ -365,6 +375,9 @@ export class Vue {
 
   // La prochaine étape, en haut du fichier : une phrase et le bouton qui la fait.
   etape(texte, bouton, { aToi = false, cours = false } = {}) {
+    // Interface « braise » : la phrase en gras suffit, sauf quand la suite dit ce qui a raté ou ce qui manque.
+    const gras = BRAISE && /^<strong>(.*?)<\/strong>/.exec(texte);
+    if (gras && !/refus|raté|ne l'a pas|Attention|renvoyer|abouti|erreur|souci|pas pu|n'arrive|manque|bloqu|impossible|introuvable/.test(texte)) texte = `<strong>${gras[1].replace(/\.$/, "")}</strong>`;
     return el("div", { class: `etape${aToi ? " a-toi" : ""}${cours ? " en-cours" : ""}` },
       cours ? el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")) : null,
       el("p", { html: texte }), bouton || null);
@@ -419,7 +432,7 @@ export class Vue {
 
   bloc(titre, contenu, { aide, outils, classe = "" } = {}) {
     return el("section", { class: `bloc ${classe}` },
-      el("header", { class: "bloc-tete" }, el("h3", {}, titre, aide ? el("span", { class: "aide" }, aide) : null), outils ? el("div", { class: "bloc-outils" }, ...outils) : null),
+      el("header", { class: "bloc-tete" }, el("h3", {}, titre, aide && !BRAISE ? el("span", { class: "aide" }, aide) : null), outils ? el("div", { class: "bloc-outils" }, ...outils) : null),
       contenu);
   }
 
@@ -506,6 +519,13 @@ export class Vue {
         el("p", { class: "vide-doux refus-note" }, "Elle disparaît pour de bon. Si elle peut servir plus tard, mets-la plutôt de côté."));
       raison.focus();
     });
+    if (BRAISE) {
+      // L'idée en une page : l'accroche en grand, l'angle, pourquoi maintenant ; la vidéo d'origine en une ligne.
+      const lien = src.type === "outlier" ? `D'après une vidéo${src.compte ? ` de ${src.compte}` : ""}${src.lien ? ` · <${src.lien}>` : ""}` : null;
+      return this.cadre(c, "idee", el("div", {}, c.declinaison ? this.blocDeclinaison(c) : null,
+        pageIdee({ accroche: c.accroche, angle: c.angle, pourquoi: c.pourquoi_maintenant }),
+        lien ? el("div", { class: "id-src", html: markdown(lien) }) : null, choix));
+    }
     const corps = el("div", {},
       this.etape(deCote
         ? "<strong>Une idée mise de côté.</strong> Garde-la quand c'est le moment, remets-la dans tes idées, ou supprime-la."
@@ -554,6 +574,11 @@ export class Vue {
       etape = this.etape("Le brief de ce contenu est écrit.", this.aller(d, "brief", "Ouvrir le brief", "brief"));
     }
     const idee = d.textes?.idee ? sansTitre(d.textes.idee) : "";
+    if (BRAISE) {
+      if (d.stade !== "gardee") etape = null;
+      const page = ideeDepuis(d);
+      if (page) return el("div", {}, etape, page);
+    }
     return el("div", {}, etape,
       idee ? el("div", { class: "prose", html: markdown(idee) }) : el("p", { class: "vide-doux" }, "Pas encore de fiche pour cette idée."));
   }
@@ -561,6 +586,9 @@ export class Vue {
   // ---------- Brief ----------
   vueBrief(d) {
     const b = d.brief;
+    if (BRAISE && b && d.format === "reel") return pageBrief(this, d);
+    if (BRAISE && b && d.format === "youtube") return pageYoutube(this, d);
+    if (BRAISE && b?.modifiable && !b.illisible && d.format === "carrousel" && Array.isArray(b.slides)) return pageCarrousel(this, d);
     if (!b) return el("p", { class: "vide-doux" }, `Pas encore de brief : demande-le dans le chat ${ouChat()}.`);
     const r = [];
     const reel = estVideo(d.format);
@@ -1028,7 +1056,7 @@ export class Vue {
     } else if ((d.fichiers || []).includes("video")) {
       r.push(this.etape("<strong>Ta vidéo est montée.</strong>", this.aller(d, "video", "Voir la vidéo montée", "video")));
       if (gda) { const f = this.finMontage(d); if (f) r.push(f); }
-    } else if (gda && !m.rushs.length) {
+    } else if (gda && !m.rushs.length && (!BRAISE || montageLance)) {
       r.push(this.etape(`<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : ${aCocher(d.genre, Boolean(this.studio.config?.ecran_partage))}, puis envoie au montage.`, null, { aToi: true }));
     }
     if (d.medias?.apercu && (d.stade === "planche" || retouche)) r.push(this.bloc("L'aperçu de ta vidéo", this.hoteApercu(d)));
@@ -1043,7 +1071,7 @@ export class Vue {
     }
     const avecAjout = ajout && (ajout.actif || (!montageLance && !enCours(d)));
     const blocRushs = this.bloc(gda ? "Les fichiers de cette vidéo" : "Tes vidéos rangées", el("div", {},
-      m.rushs.length ? grille : el("p", { class: "vide-doux" }, gda ? "Aucun fichier pour l'instant : choisis-les dans ta Galerie." : "Aucune vidéo rangée pour l'instant."),
+      m.rushs.length ? grille : BRAISE && gda ? null : el("p", { class: "vide-doux" }, gda ? "Aucun fichier pour l'instant : choisis-les dans ta Galerie." : "Aucune vidéo rangée pour l'instant."),
       avecAjout ? ajout.racine : null),
       { aide: pluriel(m.rushs.length, "fichier", "fichiers"), classe: avecAjout ? "bloc-ajout" : "" });
     if (avecAjout) ajout.brancher(blocRushs);
@@ -1054,11 +1082,11 @@ export class Vue {
       const ouvert = this.ouvertsGalerie.has(cle) ? this.ouvertsGalerie.get(cle) === "selecteur" : !m.rushs.length;
       const bt = el("button", { class: `bouton ${ouvert ? "" : "bouton-plein"} bouton-petit`, type: "button", "aria-expanded": String(ouvert), html: `${icone("galerie")}<span>Choisir dans la Galerie</span>` });
       bt.addEventListener("click", () => { this.ouvertsGalerie.set(cle, ouvert ? "ferme" : "selecteur"); this.afficher(); });
-      const z = el("div", { class: "gal-montage" }, bt);
+      const z = el("div", { class: "gal-montage" }, BRAISE && ouvert ? null : bt);
       if (ouvert) {
         let c = this.choix.get(d.slug);
         if (!c) {
-          c = new ChoixGalerie({ api: this.api, studio: this.studio, pour: d.slug, tournage: d.tournage_id || null,
+          c = new (BRAISE ? ChoixBraise : ChoixGalerie)({ api: this.api, studio: this.studio, pour: d.slug, tournage: d.tournage_id || null,
             apres: () => { this.ouvertsGalerie.set(cle, "ferme"); this.choix.delete(d.slug); this.afficher(); },
             fermer: () => { this.ouvertsGalerie.set(cle, "ferme"); this.afficher(); } });
           this.choix.set(d.slug, c);
@@ -1245,6 +1273,8 @@ export class Vue {
   // Galerie qui a servi, garder ou supprimer (Corbeille du Mac). Face caméra et écran sur « Supprimer », b-rolls et
   // photos sur « Garder » ; un fichier encore utilisé par une autre vidéo pas postée ne se supprime pas (on le dit).
   finMontage(d) {
+    // Interface « braise » : plus de tri des fichiers sous la vidéo montée (Yoan, 18/12/2026).
+    if (BRAISE) return null;
     const fin = d.fin_montage;
     if (!fin) return null;
     if (fin.fait) {
@@ -1296,6 +1326,11 @@ export class Vue {
 
   // Télécharger la vidéo montée (19/11), pour la poster soi-même depuis l'appli Instagram.
   telechargement(d) {
+    if (BRAISE) {
+      const t = el("button", { class: "bouton", type: "button", html: `${icone("telecharger")}<span>Télécharger</span>` });
+      t.addEventListener("click", async () => { t.disabled = true; try { await this.api.telecharger(d.slug); annoncer("Elle est dans tes Téléchargements."); } catch (e) { annoncer(e.message, "erreur"); } t.disabled = false; });
+      return el("div", { class: "telechargement" }, t);
+    }
     const yt = d.format === "youtube";
     const b = el("button", { class: "bouton", type: "button", html: `${icone("telecharger")}<span>Télécharger la vidéo</span>` });
     const info = el("p", { class: "vide-doux", role: "status" }, yt ? (this.studio.config?.youtube ? "Pour la garder sur ton Mac : elle va dans Téléchargements." : "Elle va dans Téléchargements : tu la mets toi-même sur ta chaîne YouTube.") : "Pour la poster toi-même : elle va dans Téléchargements, puis tu l'envoies sur ton iPhone par AirDrop.");
@@ -1539,6 +1574,7 @@ export class Vue {
   // ---------- Vue d'ensemble (lot 10) : les chiffres Instagram en graphiques, puis les contenus par format ----------
   // Ce qui attend le client est déjà dans l'arborescence (étiquettes, compteur orange) : pas de doublon ici.
   vueAccueil() {
+    if (BRAISE) return accueilBraise(this);
     const s = this.studio;
     const formats = comptesParFormat([...s.cartes.values()]);
     return el("article", { class: "vue vue-accueil" },
@@ -1654,10 +1690,11 @@ export class Vue {
     const s = this.studio;
     return [el("nav", { class: "vue-chemin", "aria-label": "Où tu es" },
       el("button", { type: "button", onclick: () => s.selectionner({ genre: "accueil" }) }, "Studio"), el("span", { html: icone("fleche") }), el("span", { class: "courant" }, titre)),
-    el("header", { class: "vue-tete" }, el("div", {}, el("h1", { class: "vue-titre" }, titre), sous ? el("p", { class: "vide-doux", style: "margin-top:8px" }, sous) : null))];
+    el("header", { class: "vue-tete" }, el("div", {}, el("h1", { class: "vue-titre" }, titre), sous && !BRAISE ? el("p", { class: "vide-doux", style: "margin-top:8px" }, sous) : null))];
   }
 
   vueTournages() {
+    if (BRAISE) return tournagesBraise(this);
     const s = this.studio;
     const tournables = [...s.cartes.values()].filter((c) => c.slug && estVideo(c.format) && ["script_ecrit", "valide", "tournage_prevu"].includes(c.stade))
       .sort((a, b) => ["valide", "script_ecrit", "tournage_prevu"].indexOf(a.stade) - ["valide", "script_ecrit", "tournage_prevu"].indexOf(b.stade) || a.titre.localeCompare(b.titre, "fr"));
@@ -1781,10 +1818,10 @@ export class Vue {
     const icloud = dossierICloud(this.studio.config);
     const fenetre = icloud
       ? (fini ? `Tournage fermé : ce que tu enregistres maintenant dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, sans tournage. Sauf une vidéo filmée pendant le tournage et enregistrée en retard : elle va avec ce tournage.`
-        : f?.ouverte_le ? `Tournage ouvert : ce que tu enregistres dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, jusqu'à « Valider la fin du tournage ».`
+        : f?.ouverte_le ? `Tournage ouvert : ce que tu enregistres dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, jusqu'à « ${BRAISE ? "Terminer" : "Valider la fin du tournage"} ».`
           : `Dès ta première prise cochée${ecranPartage ? " (ou « Préparer ton écran de tournage »)" : ""}, ce que tu enregistres dans ton dossier ${icloud} d'iCloud Drive va dans ta Galerie, avec ce tournage.`)
       : fini ? "Tournage fermé : ce que tu reçois maintenant ne va plus dans ta Galerie, sauf une vidéo filmée pendant le tournage et envoyée en retard."
-      : f?.ouverte_le ? "Tournage ouvert : ce que tu reçois sur ton Mac va dans ta Galerie, jusqu'à « Valider la fin du tournage »."
+      : f?.ouverte_le ? `Tournage ouvert : ce que tu reçois sur ton Mac va dans ta Galerie, jusqu'à « ${BRAISE ? "Terminer" : "Valider la fin du tournage"} ».`
         : `Dès ta première prise cochée${ecranPartage ? " (ou « Préparer ton écran de tournage »)" : ""}, ce que tu reçois sur ton Mac va dans ta Galerie.`;
     const fichiers = g?.fichiers || [];
     const pluriels = { face: ["face caméra", "faces caméra"], ecran: ["écran", "écrans"], "b-roll": ["b-roll", "b-rolls"], photo: ["photo", "photos"], son: ["son", "sons"] };
@@ -1888,6 +1925,7 @@ export class Vue {
   // AirDrop) fait vérifier les fichiers arrivés ; « Valider la fin du tournage » range tout. Les coches et
   // la vérification sont écrites par le serveur, jamais par le modèle.
   async vuePlan(jeton) {
+    if (BRAISE) return planBraise(this, jeton);
     const s = this.studio;
     const id = s.sel.id;
     const resume = s.tournages.find((x) => x.id === id);
@@ -2118,6 +2156,7 @@ export class Vue {
 
   // La liste (sans id), ou une ressource seule qui n'a pas de dossier de contenu (id = son slug).
   async vueRessources(jeton, id) {
+    if (BRAISE) return ressourcesBraise(this, jeton, id);
     const s = this.studio;
     let liste;
     try { liste = this.noterEtatsRessources((await this.api.ressources()).ressources || []); }

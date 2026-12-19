@@ -3,7 +3,7 @@
 // fichiers, qui apparaissent au fil des étapes (contrat, section 14, lot 10).
 
 import { el, icone, jourCourt } from "./outils.js";
-import { cle, NOMS_FICHIERS, ICONES_FICHIERS, fichierParDefaut } from "./commun.js";
+import { cle, NOMS_FICHIERS, ICONES_FICHIERS, fichierParDefaut, BRAISE } from "./commun.js";
 import { position } from "./etapes.js";
 import { groupesArbre, lireQuand } from "./programmes.js";
 import { infoFormat, plateformeDe, svgFormat } from "./formats.js";
@@ -39,7 +39,7 @@ function barreMontage(a) {
 }
 
 // Ce que dit un fichier à côté de son nom, selon le stade du dossier.
-function etatFichier(c, f, etatsRessources = null) {
+export function etatFichier(c, f, etatsRessources = null) {
   const s = c.stade;
   if (f === "idee" && s === "proposee") return ["à garder ?", true];
   if (f === "idee" && s === "de_cote") return ["en réserve", false];
@@ -156,7 +156,10 @@ export class Arbre {
     const ent = [];
     const entree = (quoi, libelle, ico, nb, urgente) => {
       const choisi = s.sel.genre === (quoi === "accueil" ? "accueil" : "transverse") && (quoi === "accueil" || s.sel.quoi === quoi);
-      const n = el("div", { class: `entree${urgente ? " urgente" : ""}`, role: "treeitem", tabindex: "0", "aria-selected": String(choisi), dataset: { nav: `t:${quoi}` } },
+      // Interface « braise » : les entrées sont des boutons de la barre du haut, plus des lignes de l'arborescence.
+      const n = BRAISE ? el("button", { class: `entree${urgente ? " urgente" : ""}`, type: "button", "aria-selected": String(choisi), "aria-current": choisi ? "page" : null, dataset: { nav: `t:${quoi}` } },
+        el("span", { html: icone(ico) }), el("span", {}, libelle), nb ? el("span", { class: "entree-nb" }, String(nb)) : null)
+        : el("div", { class: `entree${urgente ? " urgente" : ""}`, role: "treeitem", tabindex: "0", "aria-selected": String(choisi), dataset: { nav: `t:${quoi}` } },
         el("span", { html: icone(ico) }), el("span", {}, libelle), nb ? el("span", { class: "entree-nb" }, String(nb)) : null);
       n.addEventListener("click", () => s.selectionner(quoi === "accueil" ? { genre: "accueil" } : { genre: "transverse", quoi }));
       ent.push(n);
@@ -166,12 +169,14 @@ export class Arbre {
     entree("publier", "Poster", "envoi", cs.filter((c) => estProgrammable(c)).length || null);
     entree("tournage", "Tournages", "camera", s.tournages.filter((t) => t.en_cours || t.a_finir).length || null);
     // Seulement pour un client qui a un site de ressources gratuites (studio de Yoan).
-    if (s.config.ressources) entree("ressources", "Ressources gratuites", "cadeau");
+    if (s.config.ressources) entree("ressources", BRAISE ? "Ressources" : "Ressources gratuites", "cadeau");
     // La Galerie (lot 15) remplace « À ranger » : toujours là. Compteur orange seulement pour une vidéo à placer (une
     // face caméra pas reconnue, ou une vidéo arrivée après la fin d'un tournage) : les photos et les b-rolls entrent
     // seuls dans la Galerie, ils n'attendent rien de lui.
     const aPlacer = s.a_ranger.filter((f) => f.type !== "photo" && f.type !== "b-roll" && f.libelle !== "ta photo").length;
     entree("galerie", "Galerie", "galerie", aPlacer || null, aPlacer > 0);
+    const nav = BRAISE && document.querySelector(".nav-braise");
+    if (nav) { nav.replaceChildren(...ent); return ""; }
     return el("div", { class: "entrees", role: "group", "aria-label": "Vues d'ensemble" }, ...ent);
   }
 
@@ -187,7 +192,7 @@ export class Arbre {
     const recent = this.arrivees.has(k) && Date.now() - this.arrivees.get(k) < 10 * 60 * 1000;
     const fmt = infoFormat(c.format);
     const ligne = el("div", {
-      class: `ligne dossier f-${c.format} p-${plateformeDe(c)}${nouveau ? " nouveau" : ""}${recent ? " recent" : ""}`, role: "treeitem", tabindex: "0",
+      class: `ligne dossier f-${c.format} p-${plateformeDe(c)}${nouveau ? " nouveau" : ""}${recent ? " recent" : ""}${BRAISE && choisiDossier ? " choisi" : ""}`, role: "treeitem", tabindex: "0",
       "aria-expanded": String(ouvert), "aria-selected": String(choisiDossier && !ouvert), dataset: { nav: `d:${k}` },
       "aria-label": `${c.titre}, ${fmt.un}, ${etiquetteDe(s, c) ? `étiquette ${c.etiquette}, ` : ""}${c.a_toi ? "attend ta réponse" : avancementConnu(c) ? `montage en cours, ${avancementConnu(c).pourcentage} %` : c.libelle}`,
     });

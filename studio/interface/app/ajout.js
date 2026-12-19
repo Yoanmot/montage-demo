@@ -4,6 +4,7 @@
 // La zone vit d'un affichage à l'autre (un envoi continue quand la vue se recharge) : une zone par contenu.
 
 import { el, icone, annoncer } from "./outils.js";
+import { BRAISE } from "./commun.js";
 
 const VIDEOS = [".mov", ".mp4", ".m4v", ".hevc"];
 const PHOTOS = [".jpg", ".jpeg", ".heic", ".heif", ".png", ".dng"];
@@ -81,7 +82,7 @@ export class AjoutVideos {
     const choisir = el("button", { class: "bouton bouton-petit", type: "button", disabled: this.envoi ? true : null, html: `${icone("plus")}<span>Ajouter une vidéo</span>` });
     choisir.addEventListener("click", () => this.input.click());
     const tete = el("div", { class: "ajout-tete" }, choisir,
-      el("span", { class: "ajout-note" }, this.mots.note));
+      BRAISE ? null : el("span", { class: "ajout-note" }, this.mots.note));
     const a = this.racine;
     a.replaceChildren(this.input, tete);
     if (!this.lignes.length) return;

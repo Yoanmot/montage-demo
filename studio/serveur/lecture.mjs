@@ -1115,6 +1115,8 @@ export function listeTournages(config, lu = lireDepot(config.depot)) {
         // Sans les contenus dont toutes les prises ont été sautées (fin validée) : ils n'ont pas été tournés ici.
         id, cree_le: t.cree_le || null, contenus: contenusDuPlan(config, t, suivi), duree_estimee_min: t.duree_estimee_min ?? null,
         valide, en_cours: !valide && t.contenus.some((s) => !videosFace(config, s).length),
+        // Le nombre de prises cochées (carte du tournage, interface « braise » seulement, 19/12/2026).
+        ...(String(config.client?.interface ?? "") === "2" ? { tournes: Array.isArray(suivi?.coches) ? suivi.coches.length : 0 } : {}),
         // Validé mais pas fini de ranger (rien trouvé, fichier encore en réception, échec) : il reste en vue.
         ...(aFinir(suivi) ? { a_finir: true } : {}),
       };

@@ -1,0 +1,128 @@
+/* Interface « braise » (studio de Yoan, réglage "interface": "2" de son fichier client, 19/12/2026). Chargée par le
+   serveur après les autres feuilles, seulement pour ce réglage : sans lui, rien ici ne s'applique.
+   Sombre seulement. Halo ambre au fond, panneaux et cards translucides avec une arête claire en haut ; l'ambre plein
+   et lumineux reste réservé à ce qui se fait maintenant. Navigation en haut, contenus seuls à gauche. */
+@font-face { font-family: "Anton"; src: url("themes/polices/anton-latin.woff2") format("woff2"); font-display: swap; }
+
+:root[data-interface="2"] {
+  --surface: #110B07; --fond: #160F0A; --fond-2: rgb(255 226 190 / .05); --fond-3: rgb(255 226 190 / .11);
+  --encre: #FBF3E7; --encre-2: #CDBFAE; --encre-3: #A39483; --zero: #8C7E6F;
+  --trait: rgb(255 232 205 / .09); --trait-fort: rgb(255 232 205 / .17); --trait-champ: rgb(255 232 205 / .34); --inverse: #1A0F05;
+  --orange: #FFA31A; --orange-encre: #FFB84D; --orange-pale: rgb(255 150 20 / .13); --sur-orange: #1D0E00;
+  --rayon: 14px; --rayon-petit: 10px; --rayon-mini: 6px;
+  --titres: "Anton", "Satoshi", sans-serif; --titres-graisse: 400; --titres-interlettrage: .005em; --titre-taille: 38px;
+  --ig-fond: none; --yt-fond: none; --ig-bord: var(--trait); --yt-bord: var(--trait);
+  --arbre-l: 292px; --chat-l: 348px;
+  --feu: linear-gradient(135deg, #FFC45E 0%, #FFA31A 42%, #E9780C 100%);
+  --verre: linear-gradient(168deg, rgb(255 236 214 / .095) 0%, rgb(255 226 190 / .035) 38%, rgb(255 190 120 / .02) 100%), rgb(17 11 7 / .62);
+  --arete: inset 0 1px 0 rgb(222 238 250 / .17), inset 0 0 0 1px rgb(255 232 205 / .075);
+  --ombre-verre: 0 18px 40px -22px rgb(0 0 0 / .9);
+  --lueur: 0 6px 22px -6px rgb(255 140 20 / .6);
+}
+:root[data-interface="2"] body {
+  background:
+    radial-gradient(circle, rgb(255 190 120 / .12) 1px, transparent 1.4px) 0 0 / 30px 30px,
+    radial-gradient(900px 560px at 12% -8%, rgb(222 112 12 / .50), transparent 70%),
+    radial-gradient(760px 620px at 96% 108%, rgb(176 74 8 / .42), transparent 70%),
+    radial-gradient(1100px 500px at 60% -30%, rgb(120 52 8 / .35), transparent 70%), #080503;
+}
+:root[data-interface="2"] .app { background: none; }
+
+/* ---------- Barre ---------- */
+:root[data-interface="2"] .barre { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); min-height: 68px; padding: 0 16px; background: none; border: 0; }
+.barre-gauche { display: flex; align-items: center; gap: 12px; }
+:root[data-interface="2"] .marque { gap: 11px; }
+.logo-tuile { width: 40px; height: 40px; padding: 6px; border-radius: 12px; background: var(--verre); box-shadow: var(--arete), 0 0 26px -6px rgb(255 140 20 / .55); }
+.logo-tuile svg { display: block; width: 100%; height: 100%; }
+.logo-mot { font-family: "Anton"; font-size: 25px; line-height: 1; letter-spacing: .035em; text-transform: uppercase; color: var(--encre); }
+.logo-bascule { height: 26px; padding: 0 10px; border: 1px dashed var(--trait-fort); border-radius: 99px; background: none; color: var(--encre-3); font: 500 11px var(--chiffres); }
+.logo-bascule:hover { color: var(--encre); border-color: var(--orange); }
+.nav-braise { display: flex; gap: 2px; padding: 4px; border-radius: 99px; background: var(--verre); box-shadow: var(--arete), var(--ombre-verre); }
+:root[data-interface="2"] .entree { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: none; font-size: 13.5px; white-space: nowrap; color: var(--encre-2); transition: background-color .2s, color .2s; }
+:root[data-interface="2"] .entree[aria-selected="true"] { background: var(--encre); color: var(--inverse); }
+:root[data-interface="2"] .entree[aria-selected="true"]::after { content: none; }
+:root[data-interface="2"] .entree[aria-selected="true"] .entree-nb { color: inherit; }
+:root[data-interface="2"] .entree .entree-nb { margin: 0; }
+:root[data-interface="2"] .entree.urgente .entree-nb { background: var(--feu); color: var(--sur-orange); border-radius: 99px; }
+:root[data-interface="2"] .barre-droite { gap: 12px; min-width: 0; }
+:root[data-interface="2"] .file-bouton { border-radius: 99px; background: var(--verre); border-color: transparent; box-shadow: var(--arete); }
+:root[data-interface="2"] .file-bouton.a-toi { background: var(--feu); box-shadow: var(--lueur), inset 0 1px 0 rgb(255 255 255 / .45); font-size: 13px; }
+:root[data-interface="2"] .file-bouton.a-toi:hover { background: var(--feu); filter: brightness(1.07); }
+:root[data-interface="2"] .file-n { border-radius: 99px; color: #FFC45E; }
+:root[data-interface="2"] .sync { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+:root[data-interface="2"] .pop { background: #1A120C; box-shadow: var(--arete), 0 24px 60px -12px #000; }
+
+/* ---------- Panneaux ---------- */
+:root[data-interface="2"] .colonnes { gap: 12px; padding: 0 12px 12px; }
+:root[data-interface="2"] .col-arbre, :root[data-interface="2"] .col-chat { border: 0; border-radius: 20px; background: var(--verre); box-shadow: var(--arete), var(--ombre-verre); overflow: hidden; }
+:root[data-interface="2"] .col-vue { background: none; border-radius: 20px; scrollbar-width: thin; }
+:root[data-interface="2"] .vue { padding: 18px 22px 44px; max-width: 1180px; }
+:root[data-interface="2"] .vue-accueil { padding: 0 2px 40px; }
+
+/* ---------- Contenus, à gauche ---------- */
+:root[data-interface="2"] .filtre-format.segment, :root[data-interface="2"] .tb-periodes, :root[data-interface="2"] .segment { background: rgb(0 0 0 / .28); border: 0; border-radius: 13px; box-shadow: inset 0 1px 3px rgb(0 0 0 / .5); }
+:root[data-interface="2"] .filtre-format button, :root[data-interface="2"] .tb-periode { border-radius: 10px; }
+:root[data-interface="2"] .filtre-format button[aria-pressed="true"], :root[data-interface="2"] .tb-periode[aria-pressed="true"], :root[data-interface="2"] .segment button[aria-pressed="true"] { background: rgb(255 226 190 / .13); color: var(--encre); box-shadow: inset 0 1px 0 rgb(222 238 250 / .2); }
+:root[data-interface="2"] .filtre-format button[data-format="tous"] { font-weight: 400; font-size: 14px; }
+:root[data-interface="2"] .groupe-tete { background: none; }
+:root[data-interface="2"] .groupe-tete span:not(.compte):not(.groupe-nb) { font: 500 11.5px var(--chiffres); letter-spacing: .1em; text-transform: uppercase; color: var(--encre-2); }
+:root[data-interface="2"] .ligne, :root[data-interface="2"] .ligne.p-instagram, :root[data-interface="2"] .ligne.p-youtube { position: relative; border: 0; border-radius: 13px; background: rgb(255 226 190 / .045); box-shadow: inset 0 0 0 1px rgb(255 232 205 / .06); transition: background-color .2s; }
+:root[data-interface="2"] .ligne:hover, :root[data-interface="2"] .ligne.p-youtube:hover { background: radial-gradient(180px circle at var(--x, 50%) var(--y, 50%), rgb(255 163 26 / .2), transparent 70%), rgb(255 226 190 / .07); }
+:root[data-interface="2"] .ligne.choisi { background: linear-gradient(120deg, rgb(255 150 20 / .24), rgb(255 150 20 / .05)); box-shadow: inset 0 0 0 1px rgb(255 175 70 / .42); }
+:root[data-interface="2"] .ligne .progression i, :root[data-interface="2"] .ligne .barre-montage { border-radius: 2px; }
+:root[data-interface="2"] .ligne .progression i.fait, :root[data-interface="2"] .ligne .barre-montage i { background: linear-gradient(90deg, #E9780C, #FFB84D); }
+:root[data-interface="2"] .ligne .tag-stade { background: rgb(0 0 0 / .32); color: var(--encre-2); }
+:root[data-interface="2"] .tag-a-toi { background: var(--feu); color: var(--sur-orange); }
+:root[data-interface="2"] .tag-cours { background: rgb(255 163 26 / .16); color: #FFC97A; }
+:root[data-interface="2"] .fichier[aria-selected="true"] { background: rgb(255 226 190 / .1); }
+
+/* ---------- Cards ---------- */
+.b-carte, :root[data-interface="2"] .tb-carte {
+  position: relative; min-width: 0; padding: 16px 18px; border: 0; border-radius: 20px;
+  background: radial-gradient(260px circle at var(--x, -200px) var(--y, -200px), rgb(255 163 26 / .1), transparent 70%), var(--verre);
+  box-shadow: var(--arete), var(--ombre-verre);
+}
+/* ---------- Chiffres ---------- */
+:root[data-interface="2"] .bloc-tete { border: 0; padding-bottom: 4px; }
+:root[data-interface="2"] .bloc-tete h3, :root[data-interface="2"] .vue-accueil .bloc-tete h3 { font-family: "Anton"; font-weight: 400; font-size: 21px; letter-spacing: .015em; }
+:root[data-interface="2"] .vue-titre-simple { font-weight: 400; font-size: 28px; }
+:root[data-interface="2"] .tb-grille { gap: 12px; }
+:root[data-interface="2"] .tb-titre { font: 500 12px var(--chiffres); letter-spacing: .08em; }
+:root[data-interface="2"] .tb-total strong, :root[data-interface="2"] .tb-abonnes strong, :root[data-interface="2"] .etp-n { font-family: "Anton"; font-weight: 400; letter-spacing: 0; }
+:root[data-interface="2"] .tb-total strong { font-size: 40px; }
+:root[data-interface="2"] .etp-n { font-size: 30px; }
+:root[data-interface="2"] .evolution.hausse { color: #FFB84D; }
+:root[data-interface="2"] .sem-barre { fill: rgb(255 232 205 / .24); }
+:root[data-interface="2"] .sem-barre.sem-pic { fill: #FFA31A; filter: drop-shadow(0 0 9px rgb(255 150 20 / .6)); }
+:root[data-interface="2"] .sem-barre.sem-en-cours { fill: rgb(255 163 26 / .12); stroke: #FFA31A; }
+:root[data-interface="2"] .etapes-formats { padding: 4px 18px; border-radius: 20px; background: var(--verre); box-shadow: var(--arete); }
+:root[data-interface="2"] .etapes:last-child { border: 0; }
+:root[data-interface="2"] .etp:not(.zero) .etp-tiret { background: linear-gradient(90deg, #E9780C, #FFB84D); }
+
+/* ---------- Pages ---------- */
+:root[data-interface="2"] .vue-titre { font-weight: 400; line-height: 1.1; }
+:root[data-interface="2"] .bouton { border-radius: 99px; background: rgb(255 226 190 / .07); border-color: transparent; box-shadow: var(--arete); }
+:root[data-interface="2"] .bouton:hover:not(:disabled) { background: rgb(255 226 190 / .14); }
+:root[data-interface="2"] .bouton-discret { background: none; box-shadow: none; }
+:root[data-interface="2"] .bouton-plein:not(:disabled), :root[data-interface="2"] .bouton-accent:not(:disabled) { background: var(--feu); color: var(--sur-orange); box-shadow: var(--lueur), inset 0 1px 0 rgb(255 255 255 / .45); }
+:root[data-interface="2"] .bouton-plein:hover:not(:disabled), :root[data-interface="2"] .bouton-accent:hover:not(:disabled) { background: var(--feu); filter: brightness(1.07); }
+:root[data-interface="2"] .champ { background-color: rgb(0 0 0 / .3); }
+
+/* ---------- Chat ---------- */
+:root[data-interface="2"] .chat-tete { border-color: var(--trait); }
+:root[data-interface="2"] .chat-portee { font: 500 11.5px var(--chiffres); letter-spacing: .1em; }
+:root[data-interface="2"] .chat-tete h2 { font-weight: 400; font-size: 22px; line-height: 1.15; letter-spacing: .01em; }
+:root[data-interface="2"] .msg-romain .bulle { border-radius: 16px 16px 4px 16px; background: linear-gradient(135deg, rgb(255 170 60 / .27), rgb(224 112 12 / .2)); color: var(--encre); box-shadow: inset 0 1px 0 rgb(255 222 170 / .3); }
+:root[data-interface="2"] .msg-activite .trait { background: var(--orange); opacity: .7; }
+:root[data-interface="2"] .chat-a-toi { border-radius: 12px; box-shadow: inset 0 0 0 1px rgb(255 163 26 / .36); }
+:root[data-interface="2"] .chat-a-toi::after { content: none; }
+:root[data-interface="2"] .chat-champ { background: rgb(0 0 0 / .32); border-radius: 14px; }
+:root[data-interface="2"] .chat-joindre { border-radius: 99px; }
+:root[data-interface="2"] .chat-envoyer, :root[data-interface="2"] .chat-stop { border-radius: 99px; }
+
+@media (max-width: 1720px) { .sync > span:not(:has(svg)), .sync-texte { display: none; } }
+@media (max-width: 1400px) {  :root[data-interface="2"] .entree { padding: 0 11px; gap: 6px; } :root[data-interface="2"] { --arbre-l: 262px; --chat-l: 310px; } }
+@media (max-width: 1240px) { .logo-bascule { display: none; } .nav-braise .ico { display: none; } }
+@media (max-width: 860px) { :root[data-interface="2"] .barre { grid-template-columns: 1fr; gap: 8px; padding: 10px 12px; } .nav-braise { overflow-x: auto; } .b-date { font-size: 58px; } }
+
+:root[data-interface="2"] .pc-panneau { border: 0; border-radius: 20px; background: var(--verre); box-shadow: var(--arete), var(--ombre-verre); overflow: hidden; }

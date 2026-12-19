@@ -8,14 +8,18 @@ import { Chat } from "./chat.js";
 import { Arbre } from "./arbre.js";
 import { Vue } from "./vue.js";
 import { Rangement } from "./rangement.js";
-import { NOMS_ACTION, cle, fichierParDefaut, ETROIT, ouArbre } from "./commun.js";
+import { NOMS_ACTION, cle, fichierParDefaut, ETROIT, ouArbre, BRAISE } from "./commun.js";
 import { formatsActifs, svgFormat, basculerFormat } from "./formats.js";
 import { etiquettesDuFiltre, basculerEtiquette, filtreAJour } from "./etiquettes.js";
 import { relierYoutube } from "./calendrier.js";
+import { monterBraise } from "./braise.js";
+import { brancherListes } from "./liste.js";
+import { brancherMenus } from "./menu.js";
 
 const params = new URLSearchParams(location.search);
 const MAQUETTE = params.get("maquette") === "1";
-if (["light", "dark"].includes(params.get("theme"))) document.documentElement.dataset.theme = params.get("theme");
+// L'interface « braise » est sombre tout le temps : ?theme= n'y change rien.
+if (!BRAISE && ["light", "dark"].includes(params.get("theme"))) document.documentElement.dataset.theme = params.get("theme");
 
 // Lot 12 : hors ligne, le bandeau ne promet plus que les changements partiront au retour (les boutons qui
 // enregistrent échouent sans internet, et le chat aussi). Il dit ce qui attend la connexion.
@@ -80,6 +84,8 @@ class Studio {
   }
 
   monterBarre() {
+    // Interface « braise » : le logo, la navigation en haut, le clic droit sur un contenu, les listes déroulantes du studio.
+    if (BRAISE) { monterBraise(); brancherMenus(this); brancherListes(); }
     this.q(".marque").addEventListener("click", () => this.selectionner({ genre: "accueil" }));
     // Paramètres (04/12/2026) : un bouton discret en haut à droite, montré seulement si le client a quelque chose à régler.
     this.q(".param-bouton")?.addEventListener("click", () => this.selectionner({ genre: "transverse", quoi: "parametres" }));
@@ -135,7 +141,7 @@ class Studio {
       // Le code du studio a changé (mise à jour, retour arrière) : la page se recharge pour parler au bon serveur.
       if (this.version && e.version && e.version !== this.version) { this.rechargerQuandLibre(); return; }
       if (e.version) this.version = e.version;
-      this.q(".prenom").textContent = this.config.prenom || "";
+      if (this.q(".prenom")) this.q(".prenom").textContent = this.config.prenom || "";
       this.q(".app").classList.remove("non-connecte");
       this.toutDessiner();
     } catch (err) {
@@ -285,6 +291,7 @@ class Studio {
 
   // ---------- Sélection (et adresse de la page, pour retrouver où on était) ----------
   selectionner(sel, { ouvrir = true } = {}) {
+    if (BRAISE) this.q(".col-vue").scrollTop = 0;
     if (sel.genre === "dossier") {
       const c = this.cartes.get(sel.cle);
       if (!c && !sel.attendGarde) sel = { genre: "accueil" };
@@ -326,7 +333,7 @@ class Studio {
     if (this.sel.fichier === "montage" || this.sel.fichier === "video") {
       return { id: `${c.slug}:monteur`, portee: "Ton monteur", ico: "ciseaux", titre: c.titre, monteur: true,
         sous: "Ce qui va ou pas dans le montage de cette vidéo.", invite: "Par exemple : la 4 plus courte",
-        vide: "Je monte ta vidéo quand tu cliques « Envoyer au montage ». Tu peux aussi me dire ici ce que tu veux avant." };
+        vide: BRAISE ? "Dis-moi ce que tu veux pour le montage." : "Je monte ta vidéo quand tu cliques « Envoyer au montage ». Tu peux aussi me dire ici ce que tu veux avant." };
     }
     return { id: `${c.slug}:hoc`, portee: "Chat de ce contenu", ico: "dossier", titre: c.titre,
       sous: "Ton texte, ta légende, tes questions sur ce contenu seulement.",

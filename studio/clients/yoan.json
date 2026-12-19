@@ -10,6 +10,7 @@
   },
   "port": 4748,
   "theme": "yoan",
+  "interface": "2",
   "formats": ["reel", "carrousel", "youtube"],
   "miniature": true,
   "etiquettes": true,
