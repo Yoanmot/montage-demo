@@ -10,6 +10,11 @@ preview_urls = false
 R2_COMPTE = "__COMPTE__"
 R2_BUCKET = "__BUCKET__"
 
+# Le bucket du client : billets d'arrivée, regard sur les objets envoyés, compteur du plafond quotidien.
+[[r2_buckets]]
+binding = "GALERIE"
+bucket_name = "__BUCKET__"
+
 # Limite de débit : 60 demandes d'URL par minute et par adresse.
 [[ratelimits]]
 name = "LIMITE"
