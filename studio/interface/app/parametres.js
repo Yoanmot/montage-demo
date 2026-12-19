@@ -2,7 +2,8 @@
 // retirer. Tout ce qu'elle montre vient des fichiers, relus par l'outil du head of content à chaque ouverture
 // (contrat, section 19) ; rien n'est gardé de mémoire ici, sauf ce que la personne est en train de taper.
 // Classes préfixées « param- » : aucune n'est partagée avec le reste de l'interface.
-import { el, icone, annoncer, pluriel } from "./outils.js";
+import { el, icone, annoncer, pluriel, copier } from "./outils.js";
+import { enLigne, phraseCout, phraseMac } from "./nuage.js";
 
 const fNombre = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const espace = (t) => t.replace(/[  ]/g, " ");
@@ -33,6 +34,13 @@ function probleme(t) {
 }
 
 // L'ordre de la liste : les derniers ajoutés d'abord, puis par ordre alphabétique.
+// « 412 Go », « 1,2 To ».
+export function poidsGo(o) {
+  const n = Number(o) || 0;
+  if (n >= 1e12) return `${espace(fNombre.format(Math.round(n / 1e11) / 10))} To`;
+  return `${espace(new Intl.NumberFormat("fr-FR", { maximumFractionDigits: n < 1e10 ? 1 : 0 }).format(n / 1e9))} Go`;
+}
+
 export function trierComptes(liste) {
   return [...liste].sort((a, b) => String(b.depuis || "").localeCompare(String(a.depuis || "")) || a.handle.localeCompare(b.handle, "fr"));
 }
@@ -45,14 +53,50 @@ export class PageParametres {
 
   async rendre(jeton) {
     let v;
+    // Galerie en ligne (réglage « stockage ») : sa place et son coût viennent de la lecture de la Galerie.
+    const nuage = enLigne(this.vue.studio.config) ? this.api.galerie().then((d) => d.stockage || null, () => ({ erreur: true })) : null;
     try { v = await this.api.comptesVeille(); }
-    catch (e) { return el("article", { class: "vue param-vue" }, ...this.vue.entete("Paramètres"), el("p", { class: "recap-erreur" }, e.message)); }
+    catch (e) {
+      this.stockage = nuage ? await nuage : undefined;
+      if (nuage && jeton !== this.vue.jeton) return null;
+      return el("article", { class: "vue param-vue" }, ...this.vue.entete("Paramètres"), ...[this.stockage !== undefined ? this.blocStockage(this.stockage) : null].filter(Boolean), el("p", { class: "recap-erreur" }, e.message));
+    }
+    this.stockage = nuage ? await nuage : undefined;
     if (jeton !== this.vue.jeton) return null;
     this.v = v;
     return this.page(v);
   }
 
-  page(v) { return el("article", { class: "vue param-vue" }, ...this.vue.entete("Paramètres"), this.blocComptes(v)); }
+  page(v) { return el("article", { class: "vue param-vue" }, ...this.vue.entete("Paramètres"), ...[this.stockage !== undefined ? this.blocStockage(this.stockage) : null].filter(Boolean), this.blocComptes(v)); }
+
+  // La Galerie en ligne : la place prise en ligne et son coût du mois, la place sur le Mac, le raccourci de l'iPhone et son
+  // code (copié dans le presse-papiers, jamais affiché).
+  blocStockage(st) {
+    const lignes = st?.erreur ? [el("p", { class: "param-etat" }, "Je n'arrive pas à lire ta Galerie pour l'instant. Réessaie dans un moment.")]
+      : st ? [
+        st.injoignable ? el("p", { class: "param-souci" }, el("span", { html: icone("attention") }), "Ton stockage en ligne ne répond pas. Ce qui est sur ton Mac reste là ; je réessaie tout seul.") : null,
+        el("div", { class: "param-chiffres" },
+          el("p", { class: "param-chiffre" }, el("strong", {}, "Ton stockage en ligne : "), [poidsGo(st.en_ligne_octets), phraseCout(st.cout_mois_eur)].filter(Boolean).join(", ")),
+          el("p", { class: "param-chiffre" }, el("strong", {}, "Sur ton Mac : "), phraseMac(st.sur_mac_octets, st.cache_octets))),
+        el("p", { class: "param-aide" }, "Tes vidéos restent toutes en ligne. Sur ton Mac, je garde les plus récentes et celles de tes vidéos pas encore postées ; les autres reviennent quand tu t'en sers."),
+      ] : [];
+    const copie = el("button", { class: "bouton bouton-petit param-code", type: "button", html: `${icone("copier")}<span>Copier ton code d'envoi</span>` });
+    copie.addEventListener("click", async () => {
+      copie.disabled = true;
+      try {
+        const { code } = await this.api.codeEnvoi();
+        if (!code || !(await copier(code))) throw new Error("Je n'ai pas réussi à le copier. Réessaie.");
+        annoncer("Ton code d'envoi est copié : colle-le dans le raccourci « Envoyer au studio », sur ton iPhone.");
+      } catch (e) { annoncer(e.message, "erreur"); }
+      copie.disabled = false;
+    });
+    return el("section", { class: "param-bloc param-stockage", "aria-labelledby": "param-stockage-titre" },
+      el("h2", { class: "param-titre", id: "param-stockage-titre" }, "Ta Galerie en ligne"),
+      ...lignes.filter(Boolean),
+      el("h3", { class: "param-sous-titre" }, "Envoyer de ton iPhone"),
+      el("p", { class: "param-intro" }, "Sur ton iPhone, dans Photos : sélectionne tes vidéos, Partager, «\u00a0Envoyer au studio\u00a0». Elles arrivent dans ta Galerie, même si ton Mac est éteint. Garde l'écran allumé pendant l'envoi."),
+      el("div", { class: "param-code-ligne" }, copie, el("p", { class: "param-aide" }, "La première fois, le raccourci te demande ce code : colle-le. Il ne s'affiche jamais ici.")));
+  }
 
   // Relit les fichiers (après une action, ou quand le serveur dit qu'une vérification est revenue).
   relire() { if (this.vue.studio.sel.quoi === "parametres") this.vue.afficher(); }
