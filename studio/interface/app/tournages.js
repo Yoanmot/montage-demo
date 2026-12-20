@@ -10,8 +10,13 @@ import { monterTournageVersions } from "./versions-ui.js";
 const MOIS = ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
+// Toujours quatre cases de même largeur : jusqu'à quatre vidéos, les cases libres restent vides ; au-delà, trois vidéos
+// et « + N » à la place de la quatrième (Yoan, 20/12/2026).
 function pellicule(s, slugs) {
-  return el("div", { class: "pel", "aria-hidden": "true" }, ...slugs.slice(0, 6).map((k, i) => el("span", { class: "pel-i" }, image(s.cartes.get(k) || { format: "reel" }), el("b", {}, String(i + 1)))), ...Array.from({ length: Math.max(0, 4 - slugs.length) }, () => el("span", { class: "pel-vide" })));
+  const plein = slugs.length > 4;
+  const vues = slugs.slice(0, plein ? 3 : 4).map((k, i) => el("span", { class: "pel-i" }, image(s.cartes.get(k) || { format: "reel" }), el("b", {}, String(i + 1))));
+  const fin = plein ? [el("span", { class: "pel-plus" }, `+ ${slugs.length - 3}`)] : Array.from({ length: 4 - slugs.length }, () => el("span", { class: "pel-vide" }));
+  return el("div", { class: "pel", "aria-hidden": "true" }, ...vues, ...fin);
 }
 function carte(vue, t, grand) {
   const s = vue.studio; const d = new Date(t.cree_le); const titres = t.contenus;
