@@ -365,3 +365,39 @@ a.logo-bascule { display: inline-grid; place-items: center; text-decoration: non
 /* Les boutons « Oui, effacer / supprimer » sous braise : le fond translucide des boutons laissait leur texte sombre sur du sombre. */
 :root[data-interface="2"] .bouton-danger:not(:disabled) { background: var(--rouge); color: #1F0A06; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3); }
 :root[data-interface="2"] .bouton-danger:hover:not(:disabled) { background: var(--rouge); filter: brightness(1.06); }
+
+/* L'aperçu d'un reel à versions à 1512 px et moins (21/12/2026). Le panneau des corrections est une card : son titre ne
+   touche plus son bord. Les sélecteurs tiennent sur une ligne quand il y a la place. Le lecteur se règle sur la hauteur de la
+   fenêtre : les sélecteurs, l'image et la barre de lecture se voient ensemble. La barre de lecture prend toute la largeur
+   du lecteur (elle n'avait que 95 px à côté des trois boutons), avec une piste visible sur le fond sombre. */
+:root[data-interface="2"] .apercu-panneau { padding: 16px 18px 18px; }
+:root[data-interface="2"] .vs-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 12px 14px; }
+:root[data-interface="2"] .vs-tete, :root[data-interface="2"] .vs-aide { flex: 1 1 100%; }
+:root[data-interface="2"] .vs-aide { font-size: 12.5px; line-height: 1.45; }
+/* --haut : la hauteur prise au-dessus de l'image et sous elle (sélecteurs, barre de lecture, marges). Les sélecteurs passent
+   sur deux lignes avec quatre accroches et plus, ou quand la zone se resserre (fenêtre plus étroite). */
+:root[data-interface="2"] .apercu-hote { --haut-base: 330px; --haut-plus: 0px; --haut: calc(var(--haut-base) + var(--haut-plus)); }
+:root[data-interface="2"] .apercu-hote:has(.vs-groupe[aria-label="Accroche"] .vs-choix:nth-child(4)) { --haut-plus: 46px; }
+@media (max-width: 1400px) { :root[data-interface="2"] .apercu-hote { --haut-base: 376px; } }
+@media (max-width: 1150px) { :root[data-interface="2"] .apercu-hote { --haut-base: 420px; } }
+:root[data-interface="2"] .apercu-grille:not(.apercu-large) { grid-template-columns: minmax(0, min(360px, max(240px, calc((100dvh - var(--haut)) * 9 / 16)))) minmax(0, 1fr); }
+@media (max-width: 1100px) {
+  :root[data-interface="2"] .apercu-grille:not(.apercu-large) { grid-template-columns: minmax(0, 1fr); }
+  :root[data-interface="2"] .apercu-grille:not(.apercu-large) .apercu-colonne { max-width: min(400px, max(240px, calc((100dvh - var(--haut)) * 9 / 16))); }
+}
+:root[data-interface="2"] .apercu-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+:root[data-interface="2"] .apercu-barre .apercu-temps { order: -2; flex: 1 1 100%; margin-bottom: -6px; text-align: right; font-size: 12.5px; }
+:root[data-interface="2"] .apercu-curseur { order: -1; flex: 1 1 100%; }
+:root[data-interface="2"] .apercu-curseur { -webkit-appearance: none; appearance: none; height: 26px; margin: 0; background: transparent; cursor: pointer; }
+:root[data-interface="2"] .apercu-curseur::-webkit-slider-runnable-track { height: 6px; border-radius: 99px;
+  background: linear-gradient(90deg, #FFA31A 0 var(--avance, 0%), rgb(255 232 205 / .22) var(--avance, 0%) 100%); }
+:root[data-interface="2"] .apercu-curseur::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 0;
+  border-radius: 50%; background: #FBF3E7; box-shadow: 0 0 0 3px rgb(255 163 26 / .35), 0 2px 6px rgb(0 0 0 / .6); }
+:root[data-interface="2"] .apercu-curseur:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; border-radius: 6px; }
+
+/* Le champ du chat sur toute la largeur de la colonne, les boutons dessous (21/12/2026) : à côté du trombone, de la Galerie
+   et d'« Envoyer », il n'avait plus que 106 px et son exemple passait sur trois lignes. */
+:root[data-interface="2"] .chat-ligne { flex-wrap: wrap; }
+:root[data-interface="2"] .chat-champ { flex: 1 0 100%; order: -1; }
+:root[data-interface="2"] .chat-champ:placeholder-shown { min-height: 44px; }
+:root[data-interface="2"] .chat-envoyer, :root[data-interface="2"] .chat-stop { margin-left: auto; }

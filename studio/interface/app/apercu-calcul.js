@@ -54,3 +54,34 @@ export function planA(d, n) {
   const flou = (d.flous || []).find((f) => n >= f.debut && n < f.fin) || null;
   return { ...z, dx, dy, flou };
 }
+
+// Test d'accroches (19/12/2026) : les plages du maître jouées à la suite, dans l'ordre de la version (accroche, corps, fin),
+// qui n'est pas celui du maître (accroche 2 : 433-755, puis le corps 322-433). Position dans la version jouée <-> image du
+// maître. Chaque plage se cherche par son contenu, jamais en supposant les plages rangées (21/12/2026 : le temps et le
+// curseur restaient à 0 pendant tout le corps des accroches 2 et suivantes).
+export function indexPlage(plages, n) { return plages.findIndex((x) => n >= x.debut && n < x.fin); }
+
+// Une image hors de la version jouée revient au début de la plage suivante dans le maître (ou à la fin de la dernière).
+export function dansLesPlages(plages, n) {
+  if (indexPlage(plages, n) >= 0) return n;
+  const suivante = plages.find((x) => x.debut > n);
+  return suivante ? suivante.debut : plages[plages.length - 1].fin - 1;
+}
+
+export function versVirtuel(plages, n) {
+  let t = 0;
+  for (const x of plages) {
+    if (n >= x.debut && n < x.fin) return t + n - x.debut;
+    t += x.fin - x.debut;
+  }
+  return versVirtuel(plages, dansLesPlages(plages, n));
+}
+
+export function versMaitre(plages, v) {
+  let t = 0;
+  for (const x of plages) {
+    if (v < t + x.fin - x.debut) return x.debut + Math.max(0, v - t);
+    t += x.fin - x.debut;
+  }
+  return plages[plages.length - 1].fin - 1;
+}
