@@ -8,7 +8,9 @@
 // qui sert aussi les fichiers ajoutés depuis le studio. Pour un billet :
 //  - « en_cours » sans objet : en réception ({ type, taille, cloud: true }) ; sans objet depuis plus de 2 h : envoi
 //    abandonné, billet effacé, ligne au journal ;
-//  - objet présent (à la bonne taille, ou billet « recu ») : il entre (`galerie.mjs entrer --distant <clé>`), le tournage
+//  - objet présent : il entre (un envoi par PUT n'existe en ligne qu'une fois complet ; la taille du billet est celle que
+//    le raccourci annonce, arrondie et lue sur l'original de Photos, jamais comparée : le 21/12/2026, 17 vidéos
+//    ont été abandonnées pour cette comparaison) : il entre (`galerie.mjs entrer --distant <clé>`), le tournage
 //    se lit sur sa date de prise ; doublon et objet refusé (pas un média, trop gros) partent à la corbeille en ligne.
 // Ancien format du lot 0 (`arrivees/AAAA/MM/<x>.<ext>`, sans billet) : traité comme une arrivée.
 // Une analyse émet « analyse » dès la vignette prise à distance (ligne IMAGE), puis à la fin.
@@ -124,7 +126,7 @@ export class ArriveesCloud extends ArriveesGalerie {
               continue;
             }
             const h = await r2.regarder(b.cle).catch(() => null);
-            if (h && (b.etat === "recu" || b.taille == null || Number(b.taille) === h.taille)) {
+            if (h) {
               if (vus[o.cle] && vus[o.cle] === o.etag) continue;
               prets.push({ cle: b.cle, billet: o.cle, etagVu: o.etag, id: b.id || null, nom: b.nom || path.basename(b.cle), arrive: b.recu_le || h.date || null });
             } else if (maintenant - cree > ABANDON_MS) {

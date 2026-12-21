@@ -89,10 +89,10 @@ async function ficheEnLigne(g, id, { local = false, ajoute_le = "2026-12-01T10:0
   return g.fiche(id);
 }
 
-async function billet(id, nom, source, { etat = "recu", cree_le = new Date().toISOString(), objet = true } = {}) {
+async function billet(id, nom, source, { etat = "recu", cree_le = new Date().toISOString(), objet = true, taille = null } = {}) {
   const cle = `originaux/${id}/${nom}`;
   if (objet) await r2.ecrire(cle, fs.readFileSync(source), { type: "video/quicktime" });
-  await r2.ecrire(`arrivees/${id}.json`, JSON.stringify({ version: 1, id, nom, taille: fs.statSync(source).size, type: "video/quicktime", cle, etat, cree_le }));
+  await r2.ecrire(`arrivees/${id}.json`, JSON.stringify({ version: 1, id, nom, taille: taille ?? fs.statSync(source).size, type: "video/quicktime", cle, etat, cree_le }));
   return cle;
 }
 
@@ -168,6 +168,17 @@ test("Mac éteint pendant les envois : au démarrage tout entre d'un coup, un en
   assert.equal(g.fiche("20261219-080200-perd"), null);
   const log = fs.readFileSync(path.join(m.home, "serveur.log"), "utf8");
   assert.match(log, /galerie_cloud_abandon/);
+});
+
+test("taille annoncée par le raccourci différente de l'objet (arrondie, lue sur l'original de Photos) : la vidéo entre quand même, même après 2 h", async (t) => {
+  const { g, m } = await studio(t);
+  const src = video(path.join(m.racine, "src", "IMG_8189.mov"), { duree: 1, taille: "320x460" });
+  const src2 = video(path.join(m.racine, "src", "IMG_8190.mov"), { duree: 1, taille: "320x440" });
+  const il_y_a_3h = new Date(Date.now() - 3 * 3600e3).toISOString();
+  // Cas du 21/12/2026 : billet « en_cours » (le raccourci n'appelle pas /fini), taille annoncée environ deux fois l'objet.
+  await billet("20261221-153255-tail", "IMG_8189.mov", src, { etat: "en_cours", taille: 41700000 });
+  await billet("20261221-153256-taiv", "IMG_8190.mov", src2, { etat: "en_cours", taille: 41700000, cree_le: il_y_a_3h });
+  await attendreQue(() => g.fiche("20261221-153255-tail") && g.fiche("20261221-153256-taiv"), { delaiMs: 15000, pasMs: 100 });
 });
 
 test("choisir 3 fichiers dont 2 en ligne : récupérés d'abord (progression), puis les 3 liens posés ; hors ligne : 503 HORS_LIGNE, rien de posé", async (t) => {
