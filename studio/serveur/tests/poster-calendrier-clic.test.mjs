@@ -141,7 +141,7 @@ before(async () => {
   port = s.config.port;
   const portC = await libre();
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-poster-"));
-  chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
+  chrome = spawn(CHROME, ["--headless=new", "--mute-audio", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
     "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "about:blank"], { detached: true, stdio: "ignore" });
   // Arrêt par groupe de processus, attendu, puis le profil retiré (Chrome écrit encore dedans quelques instants).
   nettoyages.push(async () => {

@@ -66,7 +66,7 @@ before(async () => {
   if (SANS_CHROME) return;
   const portC = await libre();
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-mindmap-"));
-  chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
+  chrome = spawn(CHROME, ["--headless=new", "--mute-audio", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
     "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
     // Le cadre isolé (bac à sable) vit sinon dans un processus à part, hors de l'arbre des cadres lu par le test.
     "--disable-features=IsolateSandboxedIframes", "about:blank"], { detached: true, stdio: "ignore" });
