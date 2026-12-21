@@ -62,6 +62,18 @@ export function rushUtileAuTest(config, slug) {
   return !["programmé", "publié", "envoyé"].includes(st);
 }
 
+// Les vidéos d'un reel à versions en fabrication (PID de versions.py vivant), ou null : la carte du dossier passe « en
+// cours » avec sa barre (21/12/2026 : Yoan avait lancé ses essais et la carte restait « aperçu à valider »).
+export function fabricationVersions(config, slug) {
+  if (!testAccrochesActif(config)) return null;
+  const montageDir = dossierMontage(config.media, slug);
+  const maitre = maitreDe(montageDir);
+  const vj = maitre ? lireVersionsJson(path.join(montageDir, maitre)) : null;
+  if (!objet(vj?.fabrication) || !pidVivant(vj.fabrication.pid)) return null;
+  const ids = Object.keys(vj.versions).filter((k) => ESSAI.test(k) || NORMALE.test(k));
+  return { faites: ids.filter((k) => aJour(vj.versions[k])).length, total: ids.length };
+}
+
 // Toutes les versions d'essai sont faites et à jour (règle des stades : le contenu est « monté » même si la version
 // normale attend encore). Lecture seule, pour lecture.mjs.
 export function essaisFaits(montageDir) {

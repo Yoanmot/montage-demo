@@ -194,7 +194,7 @@ export class Arbre {
     const ligne = el("div", {
       class: `ligne dossier f-${c.format} p-${plateformeDe(c)}${nouveau ? " nouveau" : ""}${recent ? " recent" : ""}${BRAISE && choisiDossier ? " choisi" : ""}`, role: "treeitem", tabindex: "0",
       "aria-expanded": String(ouvert), "aria-selected": String(choisiDossier && !ouvert), dataset: { nav: `d:${k}` },
-      "aria-label": `${c.titre}, ${fmt.un}, ${etiquetteDe(s, c) ? `étiquette ${c.etiquette}, ` : ""}${c.a_toi ? "attend ta réponse" : avancementConnu(c) ? `montage en cours, ${avancementConnu(c).pourcentage} %` : c.libelle}`,
+      "aria-label": `${c.titre}, ${fmt.un}, ${etiquetteDe(s, c) ? `étiquette ${c.etiquette}, ` : ""}${c.a_toi ? "attend ta réponse" : avancementConnu(c) ? `${avancementConnu(c).etape === "essais" ? "essais" : "montage"} en cours, ${avancementConnu(c).pourcentage} %` : c.libelle}`,
     });
     const chevron = el("button", { class: "chevron", type: "button", tabindex: "-1", "aria-label": ouvert ? "Fermer le dossier" : "Ouvrir le dossier", html: icone("fleche") });
     chevron.addEventListener("click", (e) => { e.stopPropagation(); this.basculer(k); });
@@ -241,7 +241,7 @@ export class Arbre {
     else if (c.activite === "en_cours") {
       // Pendant un montage : son pourcentage (l'étape est dans la barre et dans le chat du monteur).
       const a = avancementConnu(c);
-      r.push(el("span", { class: "tag tag-cours", ...(a ? { title: a.detail ? `${a.libelle}, ${a.detail}` : a.libelle } : {}) }, a ? `montage ${a.pourcentage} %` : "en cours"));
+      r.push(el("span", { class: "tag tag-cours", ...(a ? { title: a.detail ? `${a.libelle}, ${a.detail}` : a.libelle } : {}) }, a ? `${a.etape === "essais" ? "essais" : "montage"} ${a.pourcentage} %` : "en cours"));
     }
     else if (c.activite === "en_file") r.push(el("span", { class: "tag tag-file" }, "en attente"));
     else if (c.activite === "erreur") r.push(el("span", { class: "tag tag-erreur", title: c.erreur_message || "" }, "souci"));

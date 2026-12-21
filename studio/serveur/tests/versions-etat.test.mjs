@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { monde } from "./aide.mjs";
-import { versionsDe, noteVersions, ecrireVersionsBrief, essaisFaits, aJour, rushUtileAuTest } from "../versions.mjs";
+import { versionsDe, noteVersions, ecrireVersionsBrief, essaisFaits, aJour, rushUtileAuTest, fabricationVersions } from "../versions.mjs";
 import { stade } from "../stades.mjs";
 import { essaisDeLaPrise } from "../tournage.mjs";
 import { SLUG, MAITRE, fixture, outilsAccroches, contenuAVersions, maitre, toutVoir } from "./versions-faux.mjs";
@@ -90,10 +90,13 @@ test("chaque fixture d'état : étape, vidéos à jour, avancement, adresses des
   assert.equal(v.etape, "fabrication");
   assert.deepEqual(v.fabrication, { en_cours: true, faites: 2, total: 6, courante: "v3" });
   assert.equal(v.peut_fabriquer, false);
+  // La carte du dossier passe « en cours » avec où en sont les vidéos (21/12/2026).
+  assert.deepEqual(fabricationVersions(config, SLUG), { faites: 2, total: 6 });
   // Le PID mort (arrêt du Mac pendant la file) : plus « en fabrication », les versions pas faites restent à fabriquer.
   vj.fabrication.pid = 999999;
   m.json(`Contenu/${SLUG}/face/${MAITRE}/versions/versions.json`, vj);
   assert.equal(versionsDe(config, SLUG).etape, "a_fabriquer");
+  assert.equal(fabricationVersions(config, SLUG), null);
 
   // Tout fait : les vidéos à regarder ; leurs adresses sous le contenu, changées avec l'empreinte fabriquée.
   ({ vj } = maitre(m, "versions-etat-tout-fait.json"));

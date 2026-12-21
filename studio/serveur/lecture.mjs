@@ -21,7 +21,7 @@ import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, g
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
-import { versionsDe, essaisFaits, corpsDesVersions } from "./versions.mjs";
+import { versionsDe, essaisFaits, corpsDesVersions, fabricationVersions } from "./versions.mjs";
 import { lireVersionsBrief } from "../rangement/versions.mjs";
 import { testDe, carteTest, testAccrochesActif } from "./test-accroches.mjs";
 
@@ -355,6 +355,9 @@ export function quandPublication(pub) {
 function carteContenu(config, slug, depotLu, etatLocal) {
   const { contenu, fichiers, etat, idee } = instantane(config, slug, depotLu);
   const r = stade(contenu, fichiers, etatLocal);
+  // Essais d'un test d'accroches en fabrication : en cours, avec où en sont les vidéos.
+  const fv = r.activite ? null : fabricationVersions(config, slug);
+  if (fv) r.activite = "en_cours";
   const dossier = path.join(config.depot, "contenus", slug);
   const titre = etat?.titre || titreMarkdown(idee)
     || titreMarkdown(lireTexte(path.join(dossier, "script.md"), ""))
@@ -373,7 +376,8 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     activite: r.activite,
     a_toi: r.a_toi,
     // Le monteur travaille : où en est le montage (barre de la carte et du chat du monteur), déduit de ses fichiers.
-    ...(etatLocal?.montages?.[slug] ? { avancement: avancementMontage(config.media, slug, etatLocal.montages[slug]) } : {}),
+    ...(etatLocal?.montages?.[slug] ? { avancement: avancementMontage(config.media, slug, etatLocal.montages[slug]) }
+      : fv ? { avancement: { etape: "essais", libelle: "Essais en fabrication", detail: `${fv.faites} sur ${fv.total}`, pourcentage: fv.total ? Math.round((100 * fv.faites) / fv.total) : 0 } } : {}),
     ...(r.activite === "erreur" ? { erreur_message: r.erreur_message || `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.` } : {}),
     jour_prevu: etat?.jour_prevu || null,
     semaine: null,
