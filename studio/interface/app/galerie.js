@@ -414,7 +414,7 @@ export class ChoixGalerie {
     const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Fermer");
     non.addEventListener("click", () => this.fermer?.());
     const vide = !d.fichiers.length && this.types ? "Pas encore de plan ni de photo dans ta Galerie."
-      : !d.fichiers.length ? (enLigne(this.studio?.config) ? `Ta Galerie est vide. Sur ton iPhone, ${ENVOI_IPHONE.charAt(0).toLowerCase()}${ENVOI_IPHONE.slice(1)}. Tes vidéos arrivent ici toutes seules.`
+      : !d.fichiers.length ? (enLigne(this.studio?.config) ? `Ta Galerie est vide. ${ENVOI_IPHONE}. Tes vidéos arrivent ici toutes seules.`
         : dossierICloud(this.studio?.config) ? `Ta Galerie est vide : ${enregistreDans(this.studio.config)}, elles arrivent ici toutes seules.` : "Ta Galerie est vide : envoie tes vidéos par AirDrop, elles arrivent ici toutes seules.")
       : !visibles.length ? (f.q ? "Rien ne correspond à ta recherche." : "Rien de ce genre dans ce tournage.") : null;
     this.racine.replaceChildren(
@@ -574,7 +574,7 @@ export class VueGalerie {
         el("div", { class: "gal-vide-idees", "aria-label": "Ce qui resservira le plus" },
           ...["Ton lieu de travail et ton matériel", "Tes repas et ta cuisine", "Tes trajets et tes sorties", "Tes carnets et tes programmes", "Les lieux où tu coaches"].map((t) => el("span", {}, t))),
         el("div", { class: "gal-boutons gal-centre" }, gros),
-        el("p", { class: "doux" }, this.gda && enLigne(this.studio.config) ? "Ou glisse-les ici, ou envoie-les de ton iPhone. Dans Photos : Partager, Envoyer au studio. Ils arrivent ici tout seuls."
+        el("p", { class: "doux" }, this.gda && enLigne(this.studio.config) ? "Ou glisse-les ici, ou envoie-les de ton iPhone : touche Envoyer au studio et choisis-les. Ils arrivent ici tout seuls."
           : this.gda ? (dossierICloud(this.studio.config) ? `Ou glisse-les ici, ou ${enregistreDans(this.studio.config)} : ils arrivent ici tout seuls.` : "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac : ils arrivent ici tout seuls.")
           : "Ou glisse-les ici, ou envoie-les par AirDrop sur ce Mac. Pas tes vidéos face caméra : elles vont dans leur reel."),
         this.sons ? el("p", { class: "doux" }, "Tes sons aussi (bruitages, musiques) : glisse-les ici, ils serviront au montage.") : null,

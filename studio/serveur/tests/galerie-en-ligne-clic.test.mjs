@@ -289,7 +289,7 @@ test("Galerie en ligne : Paramètres, chiffres et code d'envoi copié sans être
   const t = await texte();
   assert.ok(t.includes("Ton stockage en ligne : 412 Go, environ 6 € ce mois-ci"), t);
   assert.ok(t.includes("Sur ton Mac : 38 Go sur 40"), t);
-  assert.ok(t.replace(/\u00a0/g, " ").includes("Partager, « Envoyer au studio »"), t);
+  assert.ok(t.replace(/\u00a0/g, " ").includes("touche « Envoyer au studio » (sur ton écran d'accueil) et choisis tes vidéos"), t);
   await cdp.js(`Object.defineProperty(navigator, "clipboard", { value: { writeText: async (x) => { window.__copie = x; } }, configurable: true }); return 1;`);
   await cdp.js(`[...document.querySelectorAll(".param-stockage button")].find((b) => b.innerText.includes("Copier ton code d'envoi")).click(); return 1;`);
   await cdp.attendre(`return window.__copie`);
@@ -306,7 +306,7 @@ test("Galerie en ligne : plan de tournage et brief disent « Envoyer au studio �
   enLigne({ migration: false, menage: false }); S.reception = [];
   await aller(s, "#/t/tournage/2026-12-19-1000", `return document.querySelector(".prise-envoi .prise-idee")`);
   const carte = await cdp.js(`return document.querySelector(".prise-envoi").innerText`);
-  assert.ok(carte.includes("Dans Photos : Partager, Envoyer au studio"), carte);
+  assert.ok(carte.includes("Sur ton iPhone, touche Envoyer au studio et choisis tes vidéos"), carte);
   assert.ok(carte.includes("ce que tu envoies au studio va dans ta Galerie"), carte);
   const page = await texte();
   assert.ok(!/iCloud|AirDrop|Téléchargements/.test(page), page);
@@ -315,11 +315,11 @@ test("Galerie en ligne : plan de tournage et brief disent « Envoyer au studio �
   try {
     await aller(s, "#/t/galerie", `return document.querySelector(".gal-depot") && document.querySelectorAll(".gal-carte .nuage-signe").length === 8`);
     const t = await texte();
-    assert.ok(t.includes("Dans Photos : Partager, Envoyer au studio. Ce que tu envoies de ton iPhone arrive ici tout seul"), t);
+    assert.ok(t.includes("Sur ton iPhone, touche Envoyer au studio et choisis tes vidéos. Ce que tu envoies de ton iPhone arrive ici tout seul"), t);
     assert.ok(!/iCloud|AirDrop/.test(t), t);
     await aller(s, "#/d/reel-plan/brief", `return document.querySelector(".vue")?.innerText.includes("À tourner.")`);
     const b = await texte();
-    assert.ok(b.includes("Après, sur ton iPhone : dans Photos : Partager, Envoyer au studio."), b);
+    assert.ok(b.includes("Après, sur ton iPhone, touche Envoyer au studio et choisis tes vidéos."), b);
   } finally { delete process.env.STUDIO_INTERFACE; }
   assert.deepEqual(cdp.erreurs, []);
 });

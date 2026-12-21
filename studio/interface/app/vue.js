@@ -621,7 +621,7 @@ export class Vue {
         el("button", { class: "bouton", type: "button", html: `${icone("ciseaux")}<span>Choisir mes fichiers</span>`, onclick: () => this.studio.selectionner({ genre: "dossier", cle: d.slug, fichier: "montage" }) }))
         : this.etape(`<strong>À tourner.</strong> Il est dans ton plan « ${t ? titreTournage(t, this.studio.tournages) : "de tournage"} ». ${this.studio.config?.galerie_d_abord
         ? (enLigne(this.studio.config)
-          ? `Après, sur ton iPhone : ${ENVOI_IPHONE.charAt(0).toLowerCase()}${ENVOI_IPHONE.slice(1)}. Tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage ».`
+          ? `Après, ${ENVOI_IPHONE.charAt(0).toLowerCase()}${ENVOI_IPHONE.slice(1)}. Tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage ».`
           : dossierICloud(this.studio.config)
           ? `Après, enregistre tes vidéos dans Fichiers, dossier ${dossierICloud(this.studio.config)} d'iCloud Drive : tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage ».`
           : "Après, envoie tout sur ton Mac par AirDrop : tout arrive dans ta Galerie, et tu choisis les fichiers de cette vidéo dans son onglet « Montage ».")
@@ -1882,7 +1882,7 @@ export class Vue {
       el("div", { class: "prise-tete" }, el("span", { class: "prise-sans-case", "aria-hidden": "true" }), el("span", { class: "prise-idee" }, nuage ? ENVOI_IPHONE : icloud
         ? `Enregistre tes vidéos et tes photos dans Fichiers, dossier ${icloud} d'iCloud Drive` : "Envoie tes vidéos et tes photos sur ton Mac")),
       el("p", { class: "prise-note" }, nuage
-        ? `Sur ton iPhone : sélectionne tes vidéos et tes photos, Partager, « Envoyer au studio »${ecranPartage ? ". Les vidéos de ton enregistreur : glisse-les ici, ou « Ajouter »" : ""}. Tout arrive ici tout seul, même si ton Mac est éteint, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage ».`
+        ? `Sur ton iPhone, touche « Envoyer au studio » et choisis tes vidéos et tes photos${ecranPartage ? ". Les vidéos de ton enregistreur : glisse-les ici, ou « Ajouter »" : ""}. Tout arrive ici tout seul, même si ton Mac est éteint, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage ».`
         : icloud
         ? `Sur ton iPhone : sélectionne-les, « Enregistrer dans Fichiers », dossier ${icloud} d'iCloud Drive${ecranPartage ? ". Mets-y aussi les vidéos de ton enregistreur" : ""}. Tout arrive ici tout seul, et dans ta Galerie. Tu choisis ensuite les fichiers de chaque vidéo, dans son onglet « Montage ».`
         : ecranPartage

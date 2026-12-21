@@ -6,8 +6,10 @@ import { el, icone, annoncer, pluriel } from "./outils.js";
 import { poids, titreDe } from "./galerie.js";
 
 export const enLigne = (config) => Boolean(config?.stockage);
-// Comment envoyer ses vidéos de l'iPhone (le raccourci « Envoyer au studio » dans la feuille de partage de Photos).
-export const ENVOI_IPHONE = "Dans Photos : Partager, Envoyer au studio";
+// Comment envoyer ses vidéos de l'iPhone : le raccourci « Envoyer au studio » se lance depuis son icône et ouvre le
+// sélecteur de Raccourcis. Jamais par Partager dans Photos : Photos y convertit les vidéos (H.264, deux fois moins de
+// débit, 21/12/2026).
+export const ENVOI_IPHONE = "Sur ton iPhone, touche Envoyer au studio et choisis tes vidéos";
 export const HORS_LIGNE = "Pas de connexion : je la récupère dès que tu es connecté.";
 
 // ---------- Un fichier : sur le Mac ou seulement en ligne ----------

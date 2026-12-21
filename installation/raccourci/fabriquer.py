@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Fabrique le raccourci iOS « Envoyer au studio » et le signe (shortcuts sign --mode anyone).
 
-Menu Partager (vidéos et photos, plusieurs à la fois) : pour chaque fichier, demande une URL d'envoi
+Lancé depuis son icône (écran d'accueil ou appli Raccourcis), il ouvre le sélecteur de Raccourcis (vidéos et
+photos, plusieurs à la fois) : pour chaque fichier, demande une URL d'envoi
 au Worker du client (POST /envoi, code d'envoi en en-tête), puis envoie le fichier par PUT directement
-dans le stockage en ligne. Affiche « Envoyé au studio » avec les noms, ou l'erreur en français.
+dans le stockage en ligne, et le signale fini (POST /fini : le billet prend la taille réelle). Affiche « Envoyé au studio » avec les noms, ou l'erreur en français.
+
+Jamais par le menu Partager de Photos : Photos y remet au raccourci une copie convertie (H.264, environ deux
+fois moins de débit, HDR perdu), alors que le sélecteur de Raccourcis donne l'original (essai du 21/12/2026 sur
+IMG_8189 : 18,5 Mo H.264 9,6 Mb/s par Partager, 41,7 Mo HEVC 21,7 Mb/s par le sélecteur).
 
 Le code d'envoi est une question d'import : le fichier générique n'en contient aucun.
 Avec --code-depuis <r2.env>, la question est pré-remplie avec ENVOI_CODE (fichier personnel du client,
@@ -75,7 +80,7 @@ def condition(groupe, mode, **params):
 
 def construire(worker, code_defaut=""):
     worker = worker.rstrip("/")
-    A = {k: u() for k in ("code", "nom", "ext", "taille", "rep", "err", "url", "type", "put", "putx", "nb")}
+    A = {k: u() for k in ("code", "choix", "nom", "ext", "taille", "rep", "err", "url", "id", "type", "put", "putx", "nomtxt", "nb")}
     boucle, g_vide, g_err, g_put = u(), u(), u(), u()
     actions = [
         # 0 : le code d'envoi (question d'import)
@@ -85,11 +90,12 @@ def construire(worker, code_defaut=""):
         action("showresult", Text=texte("Pas de code d'envoi dans ce raccourci. Réinstalle-le avec le code donné par le studio.")),
         action("exit"),
         condition(g_vide, 2),
+        action("selectphoto", UUID=A["choix"], WFSelectMultiplePhotos=True),
         action("notification", WFNotificationActionTitle="Envoi au studio",
                WFNotificationActionBody="Garde l'écran allumé et reste ici jusqu'à la fin de l'envoi.",
                WFNotificationActionSound=False),
         action("repeat.each", GroupingIdentifier=boucle, WFControlFlowMode=0,
-               WFInput=piece({"Type": "ExtensionInput"})),
+               WFInput=piece(sortie(A["choix"], "Photos"))),
         action("getitemname", UUID=A["nom"], WFInput=piece(var("Repeat Item"))),
         action("properties.files", UUID=A["ext"], WFContentItemPropertyName="File Extension",
                WFInput=piece(var("Repeat Item"))),
@@ -111,6 +117,8 @@ def construire(worker, code_defaut=""):
         condition(g_err, 2),
         action("getvalueforkey", UUID=A["url"], WFGetDictionaryValueType="Value", WFDictionaryKey="url",
                WFInput=piece(sortie(A["rep"], "Contenu de l'URL"))),
+        action("getvalueforkey", UUID=A["id"], WFGetDictionaryValueType="Value", WFDictionaryKey="id",
+               WFInput=piece(sortie(A["rep"], "Contenu de l'URL"))),
         action("getvalueforkey", UUID=A["type"], WFGetDictionaryValueType="Value", WFDictionaryKey="type",
                WFInput=piece(sortie(A["rep"], "Contenu de l'URL"))),
         action("downloadurl", UUID=A["put"], WFURL=texte(sortie(A["url"], "Valeur du dictionnaire")),
@@ -124,7 +132,11 @@ def construire(worker, code_defaut=""):
                                         ". Le stockage a refusé le fichier. Relance-la ; si ça recommence, préviens Yoan.")),
         action("exit"),
         condition(g_put, 2),
-        action("appendvariable", WFVariableName="Envoyes", WFInput=piece(sortie(A["nom"], "Nom"))),
+        action("downloadurl", WFURL=f"{worker}/fini", WFHTTPMethod="POST", ShowHeaders=True,
+               WFHTTPHeaders=dico([("Authorization", texte("Bearer ", var("Code")))]),
+               WFHTTPBodyType="JSON", WFJSONValues=dico([("id", texte(sortie(A["id"], "Valeur du dictionnaire")))])),
+        action("gettext", UUID=A["nomtxt"], WFTextActionText=texte(sortie(A["nom"], "Nom"))),
+        action("appendvariable", WFVariableName="Envoyes", WFInput=piece(sortie(A["nomtxt"], "Texte"))),
         action("repeat.each", GroupingIdentifier=boucle, WFControlFlowMode=2),
         action("showresult", Text=texte("Envoyé au studio :\n", var("Envoyes"))),
     ]
@@ -133,7 +145,7 @@ def construire(worker, code_defaut=""):
         "WFWorkflowClientVersion": "2605.0.4",
         "WFWorkflowMinimumClientVersion": 900,
         "WFWorkflowMinimumClientVersionString": "900",
-        "WFWorkflowHasShortcutInputVariables": True,
+        "WFWorkflowHasShortcutInputVariables": False,
         "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4282601983, "WFWorkflowIconGlyphNumber": 61440},
         "WFWorkflowImportQuestions": [{
             "ActionIndex": 0,
@@ -142,9 +154,9 @@ def construire(worker, code_defaut=""):
             "ParameterKey": "WFTextActionText",
             "Text": "Ton code d'envoi (le studio te le donne). Sans lui, rien ne part.",
         }],
-        "WFWorkflowInputContentItemClasses": ["WFAVAssetContentItem", "WFImageContentItem", "WFPhotoMediaContentItem", "WFGenericFileContentItem"],
+        "WFWorkflowInputContentItemClasses": [],
         "WFWorkflowOutputContentItemClasses": [],
-        "WFWorkflowTypes": ["ActionExtension"],
+        "WFWorkflowTypes": [],
         "WFQuickActionSurfaces": [],
         "WFWorkflowHasOutputFallback": False,
     }

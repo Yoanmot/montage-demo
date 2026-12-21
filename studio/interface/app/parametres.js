@@ -96,7 +96,7 @@ export class PageParametres {
       el("h2", { class: "param-titre", id: "param-stockage-titre" }, "Ta Galerie en ligne"),
       ...lignes.filter(Boolean),
       el("h3", { class: "param-sous-titre" }, "Envoyer de ton iPhone"),
-      el("p", { class: "param-intro" }, "Sur ton iPhone, dans Photos : sélectionne tes vidéos, Partager, «\u00a0Envoyer au studio\u00a0». Elles arrivent dans ta Galerie, même si ton Mac est éteint. Garde l'écran allumé pendant l'envoi."),
+      el("p", { class: "param-intro" }, "Sur ton iPhone, touche «\u00a0Envoyer au studio\u00a0» (sur ton écran d'accueil) et choisis tes vidéos. Jamais par Partager dans Photos : Photos les réduit. Elles arrivent dans ta Galerie, même si ton Mac est éteint. Garde l'écran allumé pendant l'envoi."),
       el("div", { class: "param-code-ligne" }, copie, el("p", { class: "param-aide" }, "La première fois, le raccourci te demande ce code : colle-le. Il ne s'affiche jamais ici.")));
   }
 
