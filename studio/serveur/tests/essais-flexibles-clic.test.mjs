@@ -2,8 +2,8 @@
 // braise) dans WebKit (moteur de la fenêtre du studio) et Chrome (22/12/2026). Simulation seulement : zernio.py et
 // ressource.py sont des faux qui notent leurs appels (et le plan des essais). Navigateurs sans son. Éprouvé :
 //   1. « Vidéo finale » : le fichier s'appelle ainsi ; chaque version (5 essais avec leur accroche, le reel normal) a son
-//      lecteur et « Télécharger » ; la lecture de l'essai 2 le coche « vue » côté serveur (compte pour « Programmer le
-//      test ») ; « Télécharger » de l'essai 2 dépose « <titre> - essai 2.mp4 » (cette vidéo-là) ; un reel sans versions
+//      lecteur et « Télécharger » ; la lecture de l'essai 2 le coche « vue » côté serveur (une information, jamais une
+//      condition) ; « Télécharger » de l'essai 2 dépose « <titre> - essai 2.mp4 » (cette vidéo-là) ; un reel sans versions
 //      montre sa vidéo et « Télécharger ».
 //   2. Récapitulatif : chaque essai a son jour et son heure (proposés aux horaires du réglage) ; un essai changé de jour et
 //      d'heure, le verdict recalculé sous les yeux ; un essai dans le passé bloque le bouton avec sa raison ; le clic
@@ -12,6 +12,11 @@
 //      proposé d'office le jour du test (le jour n'est plus « pris »), avec une ligne qui dit que les essais partent aussi
 //      ce jour-là sans le gêner, et programmé là (simulation).
 //   4. Sans braise (témoin, comme Romain) : « Vidéo montée » et « Télécharger la vidéo », comme avant.
+//   5. Aucune vidéo d'essai ouverte (22/12/2026, « ça me regarde si je n'ai pas tout regardé ») : l'onglet Montage dit
+//      « 0 sur 5 vues. » et allume « Programmer le reel d'essai », qui ouvre Poster avec « Reel d'essai en 5 versions »
+//      choisi, sans raison ; le clic programme (simulation, zernio.py essais sans --envoyer).
+//   6. Le bloc d'un reel d'essai au calendrier, 5 versions le même jour puis 8 (fictives), à 1512 et 820 px (plus petite
+//      fenêtre du studio) : aucun élément ne sort du bloc, le bloc ne sort pas de sa case.
 // Captures (1512 px) dans STUDIO_CAPTURES si donné. Playwright dans PLAYWRIGHT_DIR (/tmp/pw-webkit) ; absent : sauté.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -83,6 +88,7 @@ const AUJ = C.jourDe();
 const J1 = C.prochainJourHabituel(["mardi", "jeudi", "dimanche"], C.plusJours(AUJ, 2));
 const J2 = C.plusJours(J1, 1);
 const QUANDS_TEST = [`${J1} 09:00`, `${J1} 11:30`, `${J2} 08:00`, `${J1} 15:00`, `${J2} 20:15`];
+const QUANDS_UN_JOUR = ["09:00", "11:00", "13:00", "15:00", "17:00"].map((h) => `${J1} ${h}`);
 
 function video(f, couleur) {
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -96,12 +102,12 @@ function vues(ids) {
   m.json(`Contenu/${SLUG}/face/rush-montage/versions/vues-videos.json`, { version: 1,
     videos: Object.fromEntries(ids.map((k) => [k, { le: "2026-12-20T18:00:00Z", empreinte: v[k].fabrication.empreinte }])) });
 }
-function testProgramme(on) {
+function testProgramme(on, quands = QUANDS_TEST) {
   const f = path.join(m.depot, "publications", "essais", `${SLUG}.json`);
   if (!on) { fs.rmSync(f, { force: true }); return; }
   const d = fixture("essais-programme.json");
   d.jour = J1;
-  d.versions = d.versions.map((v, i) => ({ ...v, quand: QUANDS_TEST[i], statut: "programmé" }));
+  d.versions = d.versions.map((v, i) => ({ ...v, quand: quands[i], statut: "programmé" }));
   m.json(`depot/publications/essais/${SLUG}.json`, d);
 }
 
@@ -259,6 +265,84 @@ for (const moteur of ["webkit", "chrome"]) {
     } finally { await b.close(); }
   });
 
+  test(`${moteur} : aucune vidéo d'essai ouverte : « Programmer le reel d'essai » allumé, Poster le programme (simulation)`, { skip: sauter, timeout: 120000 }, async () => {
+    testProgramme(false);
+    fs.rmSync(path.join(maitre, "versions", "vues-videos.json"), { force: true });
+    fs.rmSync(journal, { force: true });
+    const { b, p, erreurs } = await page(moteur, `#/d/${SLUG}/montage`);
+    try {
+      const zone = p.locator(".essais-zone .ta-zone");
+      await zone.waitFor({ timeout: 20000 });
+      const texte = await zone.innerText();
+      propre(texte);
+      assert.match(texte, /0 sur 5 vues\./);
+      assert.doesNotMatch(texte, /s'allume|à ouvrir|Ouvre chacune|Regarde/);
+      const bouton = zone.getByRole("button", { name: "Programmer le reel d'essai" });
+      assert.equal(await bouton.isDisabled(), false, "allumé sans aucune vidéo ouverte");
+      await capture(p, `${moteur}-montage-rien-ouvert.png`);
+      await bouton.click();
+      await p.waitForSelector(".ta-recap .ta-q-jour", { timeout: 30000 });
+      const radio = p.locator(".ta-recap input[type=radio]").first();
+      assert.equal(await radio.isDisabled(), false);
+      assert.equal(await radio.isChecked(), true, "« Reel d'essai en 5 versions » choisi d'office");
+      const recap = await p.locator(".ta-recap").innerText();
+      assert.match(recap, /Reel d'essai en 5 versions/);
+      assert.doesNotMatch(recap, /Ouvre d'abord|ouvertes/);
+      assert.equal(await p.locator(".ta-recap .ta-raison").count(), 0, "aucune raison sous le choix");
+      await capture(p, `${moteur}-recap-rien-ouvert.png`);
+      await p.waitForFunction(() => !document.querySelector(".recap-boutons .bouton-accent").disabled, null, { timeout: 10000 });
+      await p.locator(".recap-boutons .bouton-accent").click();
+      const alerte = p.locator(`.pc-alerte[data-slug="${SLUG}"]`);
+      await alerte.locator(".ta-envoi").waitFor({ timeout: 30000 });
+      assert.match(await alerte.locator(".recap-resultats").innerText(), /Simulation, rien n'est parti/);
+      const plan = appels().find((a) => a.outil === "zernio.py" && a.argv[0] === "essais")?.plan;
+      assert.equal(plan?.versions?.length, 5, "les 5 versions partent");
+      assert.ok(!appels().some((a) => a.argv.includes("--envoyer")));
+      assert.equal(fs.existsSync(path.join(maitre, "versions", "vues-videos.json")), false, "rien n'a été ouvert");
+      await alerte.getByRole("button", { name: "Compris" }).click();
+      assert.deepEqual(erreurs, []);
+    } finally { await b.close(); testProgramme(false); }
+  });
+
+  test(`${moteur} : le bloc d'un reel d'essai au calendrier, 5 puis 8 versions le même jour, à 1512 et 820 px : rien ne déborde`, { skip: sauter, timeout: 120000 }, async () => {
+    testProgramme(true, QUANDS_UN_JOUR);
+    const { b, p, erreurs } = await page(moteur, "#/t/publier");
+    // Chaque descendant dans le bloc, le bloc dans sa case ; l'étiquette « Reel d'essai » (posée exprès à cheval sur le
+    // haut du bloc) dans la case. n : barres ajoutées jusqu'à n (versions fictives).
+    const mesurer = (n) => p.$eval(`.pc-case[data-jour="${J1}"] .pc-ev-test`, (bloc, n) => {
+      const mini = bloc.querySelector(".pc-ev-versions .ta-mini");
+      for (let i = mini.children.length; i < n; i++) mini.append(mini.lastElementChild.cloneNode(true));
+      const B = bloc.getBoundingClientRect(), C = bloc.closest(".pc-case").getBoundingClientRect();
+      const hors = [];
+      for (const x of bloc.querySelectorAll("*")) {
+        const q = x.getBoundingClientRect();
+        if (!q.width && !q.height) continue;
+        const cadre = x.classList.contains("pc-ev-mark") ? { ...C.toJSON(), bottom: Infinity } : B;
+        if (q.left < cadre.left - 0.5 || q.right > cadre.right + 0.5 || q.top < cadre.top - 0.5 || q.bottom > cadre.bottom + 0.5) hors.push(`${x.className || x.tagName} ${Math.round(q.right - cadre.right)}`);
+      }
+      if (B.left < C.left - 0.5 || B.right > C.right + 0.5) hors.push("bloc hors de sa case");
+      return { barres: mini.children.length, hors };
+    }, n);
+    try {
+      await p.waitForSelector(`.pc-case[data-jour="${J1}"] .pc-ev-test`, { timeout: 20000 });
+      for (const largeur of [1512, 820]) {
+        await p.setViewportSize({ width: largeur, height: 950 });
+        await p.waitForTimeout(300);
+        await p.locator(`.pc-case[data-jour="${J1}"]`).scrollIntoViewIfNeeded();
+        let r = await mesurer(0);
+        assert.equal(r.barres, 5);
+        assert.deepEqual(r.hors, [], `${largeur} px, 5 versions`);
+        await capture(p, `${moteur}-bloc-5-versions-${largeur}.png`);
+        r = await mesurer(8);
+        assert.equal(r.barres, 8);
+        assert.deepEqual(r.hors, [], `${largeur} px, 8 versions`);
+        await p.evaluate(() => window.studio.vue.poster?.majGrille());
+        await p.waitForTimeout(300);
+      }
+      assert.deepEqual(erreurs, []);
+    } finally { await b.close(); testProgramme(false); }
+  });
+
   test(`${moteur} : Poster avec un test programmé, un bloc par jour (ses versions regroupées) ; un reel normal proposé et programmé le jour du test`, { skip: sauter, timeout: 120000 }, async () => {
     vues(["v1", "v2", "v3", "v4", "v5", "n1"]);
     testProgramme(true);
@@ -268,7 +352,7 @@ for (const moteur of ["webkit", "chrome"]) {
       await p.waitForSelector(".pc-ev-test", { timeout: 20000 });
       // Un bloc par jour (22/12/2026) : ses versions de ce jour, sa plage d'heures, ses mini-barres.
       const essais = await p.$$eval(".pc-ev-test", (l) => l.map((x) => ({ jour: x.closest(".pc-case").dataset.jour, texte: x.innerText.replace(/\s+/g, " "),
-        plage: x.querySelector(".pc-ev-ligne .pc-mono")?.textContent, cles: x.dataset.cles, barres: x.querySelectorAll(".ta-mb").length })));
+        plage: x.querySelector(".pc-ev-ligne .pc-mono")?.textContent.replace(/\u00a0/g, " "), cles: x.dataset.cles, barres: x.querySelectorAll(".ta-mb").length })));
       assert.deepEqual(essais.map((x) => [x.jour, x.plage, x.texte.match(/\d versions/)?.[0], x.cles, x.barres]).sort(), [
         [J1, "9 h → 15 h", "3 versions", ["v1", "v2", "v4"].map((v) => `t:${SLUG}:${v}`).join(" "), 3],
         [J2, "8 h → 20 h 15", "2 versions", ["v3", "v5"].map((v) => `t:${SLUG}:${v}`).join(" "), 2]].sort());

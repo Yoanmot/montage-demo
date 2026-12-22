@@ -133,15 +133,13 @@ function sousTitre(t) {
   return "";
 }
 
-// Le bouton « Programmer la V3 en reel normal » : allumé quand sa vidéo est faite, à jour et ouverte.
+// Le bouton « Programmer la V3 en reel normal » : allumé quand sa vidéo est faite et à jour (ouverte ou pas).
 function boutonGagnante(t, programmer) {
   if (t.etape !== "resultat" || !t.verdict) return null;
   const b = el("button", { class: "bouton bouton-accent", type: "button", disabled: t.gagnante_prete ? null : true },
     el("span", { html: icone("envoi") }), `Programmer la ${V(t.verdict.gagnante)} en reel normal`);
   if (programmer) b.addEventListener("click", () => programmer());
-  const raison = t.gagnante_prete ? null : t.normale?.a_jour
-    ? `Ouvre d'abord la vidéo de la ${V(t.verdict.gagnante)} en reel normal dans le dossier du contenu : c'est elle qui partira.`
-    : `La vidéo de la ${V(t.verdict.gagnante)} en reel normal se fabrique : le bouton s'allume dès qu'elle est prête et que tu l'as ouverte.`;
+  const raison = t.gagnante_prete ? null : `La vidéo de la ${V(t.verdict.gagnante)} en reel normal se fabrique encore.`;
   return el("div", { class: "ta-actions" }, b, raison ? el("p", { class: "ta-raison doux" }, raison) : null);
 }
 
@@ -236,17 +234,18 @@ export function monterEssais(zone, d, studio) {
   const t = d?.test_accroches;
   if (!t) return;
   const versPoster = () => studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug });
-  if (t.etape === "a_regarder" || t.etape === "pret") {
+  // Prêt : les vidéos d'essai faites et à jour. « Programmer » est allumé tout de suite, vues ou pas (22/12/2026) ; ce qui
+  // est vu reste une information (« vue » sous chaque vidéo, « N sur M vues »).
+  if (t.etape === "pret") {
     const ouvertes = t.versions.filter((v) => v.ouverte).length;
-    const b = el("button", { class: "bouton bouton-accent", type: "button", disabled: t.etape === "pret" ? null : true },
+    const b = el("button", { class: "bouton bouton-accent", type: "button" },
       el("span", { html: icone("envoi") }), "Programmer le reel d'essai");
     b.addEventListener("click", versPoster);
     zone.replaceChildren(el("section", { class: "ta-zone" },
       el("h3", { class: "ta-titre" }, "Tes vidéos d'essai, telles qu'elles partiront"),
-      el("p", { class: "ta-sous" }, `Ouvre chacune, en entier ou en survolant : « Programmer le reel d'essai » s'allume quand les ${t.versions.length} sont vues. ${ouvertes} sur ${t.versions.length} vues.`),
+      el("p", { class: "ta-sous" }, `${ouvertes} sur ${t.versions.length} vues.`),
       el("div", { class: "ta-videos" }, ...t.versions.map((v) => lecteur(v, studio, d.slug, V(v.id)))),
-      el("div", { class: "ta-actions" }, b,
-        t.etape === "pret" ? null : el("p", { class: "ta-raison doux" }, `Encore ${pluriel(t.versions.length - ouvertes, "vidéo", "vidéos")} à ouvrir.`))));
+      el("div", { class: "ta-actions" }, b)));
     return;
   }
   if (!["programme", "en_test", "resultat", "gagnante_postee"].includes(t.etape)) return;
@@ -254,7 +253,7 @@ export function monterEssais(zone, d, studio) {
   // « Programmer la V3 en reel normal » : le récapitulatif pré-rempli à l'heure de la gagnante (TJ du 19/12/2026 : depuis
   // le dossier, il s'ouvrait à l'heure habituelle).
   const corps = corpsTest(t, { programmer: () => studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug, vers_quand: t.gagnante_quand }), annuler });
-  // Résultat : la vidéo de la gagnante en reel normal, à ouvrir avant de la programmer.
+  // Résultat : la vidéo de la gagnante en reel normal, à regarder si Yoan le veut.
   if (t.etape === "resultat" && t.normale?.video_url) {
     corps.splice(corps.length - 1, 0, el("div", { class: "ta-videos ta-videos-une" },
       lecteur({ ...t.normale, id: t.normale.version, texte: t.versions.find((v) => v.id === t.verdict?.gagnante)?.texte }, studio, d.slug,
@@ -403,8 +402,8 @@ export function nomVersion(x, normales = 1) {
 }
 
 // Chaque version telle qu'elle partira : les essais (avec leur accroche), puis le reel normal, chacun avec son lecteur et
-// « Télécharger » (cette version seule). La lecture qui démarre coche la vidéo « vue », comme dans l'onglet Montage :
-// c'est ce qui allume « Programmer le test ». d.versions vient du serveur (versionsDe) ; rien n'est retenu ici.
+// « Télécharger » (cette version seule). La lecture qui démarre coche la vidéo « vue », comme dans l'onglet Montage : une
+// information pour Yoan, jamais une condition pour programmer. d.versions vient du serveur (versionsDe) ; rien n'est retenu ici.
 export function videosFinales(d, studio) {
   const vs = d?.versions?.videos || [];
   if (!vs.some((x) => x.essai)) return null;

@@ -12,6 +12,7 @@
 //   - les sélecteurs ne proposent que les versions qui existent (reel normal avec l'accroche 1 seulement) ;
 //   - une note posée dans une version part avec l'image du maître ; « Revoir cette image » ramène sa version ;
 //   - les parties vues : la version jouée jusqu'au bout note son accroche, le corps et sa fin, en images du maître ;
+//     rien de vu en entier, « Fabrique les essais » est allumé (22/12/2026, aucune condition « tout vu ») ;
 //   - glisser sur la barre : elle reste sous le doigt, rien ne la ramène ;
 //   - aperçu d'une version pas encore prêt : écran couvert, le maître n'est jamais chargé ;
 //   - à 1512 x 950 : carte des corrections, champ du chat, barre de lecture et repères visibles avec le lecteur entier.
@@ -208,6 +209,14 @@ for (const moteur of ["webkit", "chrome"]) {
     const { b, p, erreurs } = await page(moteur);
     try {
       await attendreVersion(p, "v1");
+      // Rien n'est vu en entier : « Fabrique les essais » est allumé quand même (22/12/2026), sans phrase qui demande de
+      // tout regarder ; le compte des accroches vues reste dit.
+      const fab = p.locator(".apercu-fabriquer");
+      assert.match(await fab.innerText(), /Fabrique les essais/);
+      assert.equal(await fab.isDisabled(), false);
+      const texte = await p.innerText(".col-vue");
+      assert.doesNotMatch(texte, /Regarde encore|Regarde d'abord|jusqu'au bout/);
+      assert.match(texte, /\d accroches? vues? sur \d/);
       // Repères : accroche, corps, fin, à la largeur de leur durée.
       const rep = await p.$$eval(".apercu-repere", (l) => l.map((x) => [x.textContent, Math.round(x.getBoundingClientRect().width)]));
       assert.deepEqual(rep.map((x) => x[0]), ["Accroche 1", "Corps", "Fin essai"]);

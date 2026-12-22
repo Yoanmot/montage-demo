@@ -64,21 +64,24 @@ test("moins de 3 accroches ou une fin manquante : pas de test possible, le reel 
 
 test("chaque fixture d'état : étape, vidéos à jour, avancement, adresses des vidéos", () => {
   const { m, config } = preparer();
-  // Composé, rien de vu : l'aperçu à sélecteurs.
+  // Composé, rien de vu : à fabriquer quand même (22/12/2026, « ça me regarde si je n'ai pas tout regardé ») ; ce qui
+  // n'est pas vu reste dit (tout_vu, a_voir), sans rien bloquer.
   let { vj } = maitre(m, "versions-etat-compose.json");
   let v = versionsDe(config, SLUG);
-  assert.equal(v.etape, "apercu");
+  assert.equal(v.etape, "a_fabriquer");
+  assert.equal(v.peut_fabriquer, true);
   assert.equal(v.tout_vu, false);
   assert.deepEqual(v.corps.images, [73, 510]);
   assert.deepEqual(v.accroches.map((a) => a.images), [[0, 73], [510, 588], [588, 647], [647, 726], [726, 824]]);
   assert.deepEqual(v.a_voir, ["accroche 1", "accroche 2", "accroche 3", "accroche 4", "accroche 5", "le corps"]);
   assert.deepEqual(v.videos.map((x) => x.id), ["v1", "v2", "v3", "v4", "v5", "n1"]);
   assert.ok(v.videos.every((x) => !x.a_jour && x.url === null));
-  // Tout vu : à fabriquer.
+  // Tout vu : pareil, à fabriquer.
   toutVoir(m, vj);
   v = versionsDe(config, SLUG);
   assert.equal(v.etape, "a_fabriquer");
   assert.equal(v.peut_fabriquer, true);
+  assert.equal(v.tout_vu, true);
 
   // En fabrication 2 sur 6 : le PID noté est vivant.
   ({ vj } = maitre(m, "versions-etat-fabrication-2-sur-6.json"));
@@ -98,24 +101,27 @@ test("chaque fixture d'état : étape, vidéos à jour, avancement, adresses des
   assert.equal(versionsDe(config, SLUG).etape, "a_fabriquer");
   assert.equal(fabricationVersions(config, SLUG), null);
 
-  // Tout fait : les vidéos à regarder ; leurs adresses sous le contenu, changées avec l'empreinte fabriquée.
+  // Tout fait : prêt, aucune vidéo ouverte ; leurs adresses sous le contenu, changées avec l'empreinte fabriquée.
   ({ vj } = maitre(m, "versions-etat-tout-fait.json"));
   for (const [k, x] of Object.entries(vj.versions)) m.ecrire(path.relative(m.racine, path.resolve(m.media, SLUG, "face", MAITRE, x.video)), `video ${k}`);
   v = versionsDe(config, SLUG);
-  assert.equal(v.etape, "a_regarder");
+  assert.equal(v.etape, "pret");
+  assert.ok(v.videos.every((x) => !x.ouverte));
   assert.equal(v.videos[0].url, `/api/media/${SLUG}/face/${MAITRE}/versions/v1/rush-v1.mp4?v=${vj.versions.v1.empreinte.slice(7, 19)}`);
   assert.equal(v.videos[5].url.split("?")[0], `/api/media/${SLUG}/face/rush-monte.mp4`);
   assert.equal(essaisFaits(path.join(m.media, SLUG, "face")), true);
-  // Les 5 essais ouverts (écrit par la route du lot D) : prêt. La normale n'est pas exigée.
+  // Les 5 essais ouverts (écrit par la route du lot D) : toujours prêt, l'information « ouverte » suit.
   m.json(`Contenu/${SLUG}/face/${MAITRE}/versions/vues-videos.json`, { version: 1, videos: Object.fromEntries(
     ["v1", "v2", "v3", "v4", "v5"].map((k) => [k, { le: "2026-12-20T16:00:00+01:00", empreinte: vj.versions[k].fabrication.empreinte }])) });
-  assert.equal(versionsDe(config, SLUG).etape, "pret");
+  v = versionsDe(config, SLUG);
+  assert.equal(v.etape, "pret");
+  assert.deepEqual(v.videos.map((x) => x.ouverte), [true, true, true, true, true, false]);
 
   // V3 périmée (son accroche corrigée) : à fabriquer, et sa vidéo n'est plus montrée ni ouverte.
   ({ vj } = maitre(m, "versions-etat-v3-perimee.json"));
   assert.equal(aJour(vj.versions.v3), false);
-  // L'accroche 3 corrigée se revoit d'abord dans l'aperçu.
-  assert.equal(versionsDe(config, SLUG).etape, "apercu");
+  // L'accroche 3 corrigée n'est pas encore revue : dit (a_voir), mais à fabriquer tout de suite.
+  assert.equal(versionsDe(config, SLUG).etape, "a_fabriquer");
   assert.deepEqual(versionsDe(config, SLUG).a_voir, ["accroche 3"]);
   toutVoir(m, vj);
   v = versionsDe(config, SLUG);
@@ -129,7 +135,8 @@ test("vues de l'aperçu : une partie vue ne l'est plus quand son empreinte chang
   const { vj } = maitre(m);
   toutVoir(m, vj, { sauf: ["corps"] });
   let v = versionsDe(config, SLUG);
-  assert.equal(v.etape, "apercu");
+  assert.equal(v.etape, "a_fabriquer");
+  assert.equal(v.tout_vu, false);
   assert.deepEqual(v.a_voir, ["le corps"]);
   toutVoir(m, vj);
   assert.equal(versionsDe(config, SLUG).tout_vu, true);
@@ -137,10 +144,10 @@ test("vues de l'aperçu : une partie vue ne l'est plus quand son empreinte chang
   vj.parties.a3.empreinte = "sha256:" + "3".repeat(64);
   m.json(`Contenu/${SLUG}/face/${MAITRE}/versions/versions.json`, vj);
   v = versionsDe(config, SLUG);
-  assert.equal(v.etape, "apercu");
+  assert.equal(v.etape, "a_fabriquer");
   assert.deepEqual(v.accroches.map((a) => a.vue), [true, true, false, true, true]);
   assert.deepEqual(v.a_voir, ["accroche 3"]);
-  // Une accroche manquante (pas montée) ne bloque pas la fabrication.
+  // Une accroche manquante (pas montée) ne compte pas dans « tout vu ».
   delete vj.parties.a5; vj.manquantes = ["a5"];
   vj.parties.a3.empreinte = fixture("versions-etat-compose.json").parties.a3.empreinte;
   m.json(`Contenu/${SLUG}/face/${MAITRE}/versions/versions.json`, vj);

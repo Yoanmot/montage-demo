@@ -320,7 +320,11 @@ a.logo-bascule { display: inline-grid; place-items: center; text-decoration: non
 :root[data-interface="2"] .ta-mb::after { background: rgb(255 232 205 / .5); }
 :root[data-interface="2"] .ta-mb-chiffre { background: rgb(255 232 205 / .1); box-shadow: none; }
 :root[data-interface="2"] .ta-mb-tete::after { background: var(--feu, #FFA31A); box-shadow: 0 0 6px rgb(255 150 20 / .6); }
-:root[data-interface="2"] .cal .pc-ev-versions { grid-column: 2; margin-top: 3px; }
+:root[data-interface="2"] .cal .pc-ev-versions { grid-column: 1 / -1; margin-top: 3px; }
+/* Le bloc d'un reel d'essai (22/12/2026, 5 versions qui débordaient de la case du 23) : « 5 versions » et ses barres sur
+   toute la largeur du bloc, sous la vignette ; la plage d'heures passe à la ligne entre ses deux heures quand la case est
+   étroite (plus petite fenêtre du studio). */
+:root[data-interface="2"] .cal .pc-ev-test .pc-ev-ligne { white-space: normal; min-width: 0; }
 :root[data-interface="2"] .vb-tableau, :root[data-interface="2"] .vb-fin { border: 0; border-radius: 20px; background: var(--verre); box-shadow: var(--arete); }
 :root[data-interface="2"] .vb-ligne { border-top-color: var(--trait); }
 :root[data-interface="2"] .vb-tete { background: rgb(0 0 0 / .22); font: 500 11.5px var(--chiffres); letter-spacing: .08em; color: var(--encre-3); }

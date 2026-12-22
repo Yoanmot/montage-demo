@@ -171,7 +171,7 @@ export function quandsLisibles(versions) {
   return `${t.slice(0, -1).join(', ')} et ${t[t.length - 1]}`;
 }
 
-// L'état complet du test d'un contenu (contrat, section 2.10, à partir de « a_regarder »), ou null : réglage éteint, ni
+// L'état complet du test d'un contenu (contrat, section 2.10, à partir de « pret »), ou null : réglage éteint, ni
 // fichier d'essais ni versions d'essai fabriquées. Les étapes d'avant (à tourner... fabrication) sont celles des
 // versions (serveur/versions.mjs, lot C).
 export function etatTest(config, slug, maintenant = new Date()) {
@@ -245,16 +245,17 @@ export function etatTest(config, slug, maintenant = new Date()) {
   else if (actif && (essais.statut === 'en_test' || essais.statut === 'releve' || partis > 0)) o.etape = 'en_test';
   else if (actif) o.etape = 'programme';
   else {
-    // Pas de test en cours (aucun, annulé ou refusé) : prêt quand chaque essai est fait, à jour et ouvert.
+    // Pas de test en cours (aucun, annulé ou refusé) : prêt quand chaque essai est fait et à jour. Ouvert ou pas, c'est
+    // Yoan qui décide (22/12/2026) : « ouverte » reste une information sur chaque version, jamais une condition.
     if (essais) o.precedent = { statut: essais.statut, jour: essais.jour };
     if (!vj || fabEnCours || !ids.length) return essais ? { ...o, etape: null } : null;
     if (!versions.every((v) => v.a_jour)) return essais ? { ...o, etape: null } : null;
-    o.etape = versions.every((v) => v.ouverte) ? 'pret' : 'a_regarder';
+    o.etape = 'pret';
   }
   o.peut_annuler = ['programme', 'en_test'].includes(o.etape) && versions.some((v) => v.statut === 'programmé'
     && (dateZurich(v.quand)?.getTime() || 0) > maintenant.getTime() + 5 * 60 * 1000);
-  // « Programmer la V3 en reel normal » : la normale gagnante est fabriquée, à jour et ouverte.
-  o.gagnante_prete = o.etape === 'resultat' && o.normale.a_jour && o.normale.ouverte;
+  // « Programmer la V3 en reel normal » : la normale gagnante est fabriquée et à jour (ouverte ou pas).
+  o.gagnante_prete = o.etape === 'resultat' && o.normale.a_jour;
   if (o.etape === 'resultat') o.gagnante_quand = o.heures?.gagnante || `${jourPlus(essais.jour, 1)} ${reglage.gagnante}`;
   return o;
 }
@@ -292,26 +293,23 @@ export function elementTest(el, demande, config, maintenant = new Date()) {
     // La gagnante repart en reel normal : la vidéo nK (videoMontee la prend), la légende, le mot et la ressource habituels.
     el.test = { possible: false, gagnante: t.verdict?.gagnante || null, normale: t.normale.version, net: t.verdict?.net ?? null };
     if (t.etape === 'resultat' && !t.gagnante_prete) {
-      el.messages.push(t.normale.a_jour ? `Ouvre d'abord la vidéo de la ${t.verdict.gagnante.toUpperCase()} en reel normal dans le dossier du contenu : c'est elle qui partira.`
-        : `La vidéo de la ${t.verdict.gagnante.toUpperCase()} en reel normal se fabrique encore : attends qu'elle soit prête.`);
+      el.messages.push(`La vidéo de la ${t.verdict.gagnante.toUpperCase()} en reel normal se fabrique encore : attends qu'elle soit prête.`);
       el.bloque = true;
       el.bloque_commun = true;
     }
     return el;
   }
-  if (t.etape !== 'pret' && t.etape !== 'a_regarder') return el;
+  if (t.etape !== 'pret') return el;
   const r = t.reglage;
   const dem = demande && typeof demande.test === 'object' && demande.test ? demande.test : {};
   const jour = /^\d{4}-\d{2}-\d{2}$/.test(dem.jour || '') ? dem.jour : jourPropose(config, el.slug, { horaires: r.horaires }, t.n, maintenant);
   // Chaque essai a son jour et son heure (22/12/2026) : ceux que l'interface a déjà choisis, sinon le jour du test aux
   // horaires du réglage.
   const quands = dem.quands && typeof dem.quands === 'object' ? dem.quands : {};
-  const possible = t.etape === 'pret' && t.n >= r.min_versions;
+  const possible = t.n >= r.min_versions;
   el.test = {
     possible,
-    raison: possible ? null : t.n < r.min_versions
-      ? `Il faut au moins ${r.min_versions} versions pour un reel d'essai : celui-ci part en une seule version.`
-      : `Ouvre d'abord les ${t.n} vidéos d'essai dans le dossier du contenu (${t.versions.filter((v) => v.ouverte).length} sur ${t.n} ouvertes) : ce sont elles qui partiront.`,
+    raison: possible ? null : `Il faut au moins ${r.min_versions} versions pour un reel d'essai : celui-ci part en une seule version.`,
     choix: possible && dem.choix !== 'normal' ? 'test' : 'normal',
     jour, horaires: r.horaires, verdict: r.verdict, gagnante: r.gagnante, min_versions: r.min_versions,
     verdict_apres_min: r.verdict_apres_min, gagnante_apres_min: r.gagnante_apres_min,

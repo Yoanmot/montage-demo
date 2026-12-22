@@ -129,9 +129,8 @@ function etatFabrication(v, occupe) {
   const f = v.fabrication;
   if (f?.en_cours) return { actif: false, etat: `Essais en fabrication, ${f.faites} sur ${f.total}.` };
   if (occupe) return { actif: false, etat: "Ton monteur travaille : attends qu'il ait fini pour fabriquer les essais." };
-  if (!v.tout_vu) return { actif: false, etat: v.a_voir?.length ? `Regarde encore jusqu'au bout : ${v.a_voir.join(", ")}.` : "" };
   if (v.videos?.some((x) => x.erreur)) return { actif: true, etat: "Une vidéo n'a pas pu se fabriquer : relance." };
-  if (v.etape === "a_regarder" || v.etape === "pret") return { actif: false, etat: "Tes vidéos d'essai sont prêtes." };
+  if (v.etape === "pret") return { actif: false, etat: "Tes vidéos d'essai sont prêtes." };
   return { actif: Boolean(v.peut_fabriquer), etat: "" };
 }
 
@@ -196,8 +195,8 @@ export function selecteursApercu(apercu, d) {
       el("div", { class: "vs-groupe", role: "group", "aria-label": "Accroche" }, ...accroches),
       el("div", { class: "vs-groupe", role: "group", "aria-label": "Fin" }, ...fins),
       el("p", { class: "vs-aide" }, v.corps?.vide
-        ? "Chaque version se joue d'un bout à l'autre : regarde chaque accroche jusqu'au bout. Une note ne change que la version où tu l'écris."
-        : "Chaque version se joue d'un bout à l'autre : regarde chaque accroche jusqu'au bout. Une note dans une accroche ne change que celle-là ; une note dans le corps vaut pour toutes."));
+        ? "Chaque version se joue d'un bout à l'autre. Une note ne change que la version où tu l'écris."
+        : "Chaque version se joue d'un bout à l'autre. Une note dans une accroche ne change que celle-là ; une note dans le corps vaut pour toutes."));
   };
   dessiner();
   appliquer(false);

@@ -103,13 +103,28 @@ beforeEach(() => {
 const IG = { [SLUG]: ['instagram'] };
 
 describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
-  test('vidéos pas toutes ouvertes : test proposé mais éteint, avec la raison', async () => {
+  // 22/12/2026 (Yoan : « ça me regarde si je n'ai pas regardé toutes les versions ») : ouvertes ou pas, le reel d'essai
+  // se programme ; aucune raison, aucun refus.
+  test('vidéos pas toutes ouvertes : reel d\'essai proposé et allumé, sans raison', async () => {
     toutOuvrir(['v1', 'v2']);
     const r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
     const t = r.elements[0].test;
-    assert.equal(t.possible, false);
-    assert.equal(t.choix, 'normal');
-    assert.match(t.raison, /Ouvre d'abord les 5 vidéos d'essai .*\(2 sur 5 ouvertes\)/);
+    assert.equal(t.possible, true);
+    assert.equal(t.choix, 'test');
+    assert.equal(t.raison, null);
+  });
+
+  test('aucune vidéo ouverte : le reel d\'essai se programme (simulation), cinq versions', async () => {
+    assert.equal(fs.existsSync(path.join(maitre, 'versions', 'vues-videos.json')), false);
+    const r = await recap([{ slug: SLUG, quand: 'maintenant', test: { choix: 'test', jour: '2099-01-05' } }], config);
+    assert.equal(r.elements[0].test.possible, true);
+    assert.ok(!/Ouvre|ouvertes/.test(r.elements[0].messages.join(' ')));
+    const c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05' } } });
+    const x = c.resultats[0];
+    assert.equal(x.statut, 'simulation', x.message);
+    assert.equal(x.essais_envoi.length, 5);
+    const e = appels().find((y) => y.argv[0] === 'essais');
+    assert.ok(e && !e.argv.includes('--envoyer'), 'simulation : rien ne part');
   });
 
   test('tout ouvert : « Tester les 5 accroches » par défaut, horaires 9 h à 17 h, légendes du brief', async () => {
@@ -216,11 +231,12 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     const x = r.elements[0];
     assert.deepEqual(x.test, { possible: false, gagnante: 'v3', normale: 'n3', net: true });
     assert.match(x.video_url, /rush-monte-2\.mp4$/);
-    // Pas encore ouverte : elle ne part pas.
+    // Pas encore ouverte : elle part quand même (22/12/2026), aucun message qui l'en empêche.
     toutOuvrir(['v1', 'v2', 'v3', 'v4', 'v5']);
     oublierRecaps();
     const r2 = await recap([{ slug: SLUG, quand: '2099-01-06 18:30' }], config);
-    assert.match(r2.elements[0].messages.join(' '), /Ouvre d'abord la vidéo de la V3 en reel normal/);
+    assert.ok(!/Ouvre d'abord/.test(r2.elements[0].messages.join(' ')));
+    assert.notEqual(r2.elements[0].bloque_commun, true);
   });
 
   test('client témoin sans le réglage : aucun champ, aucun appel d\'essai, même récapitulatif', async () => {

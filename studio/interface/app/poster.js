@@ -511,7 +511,9 @@ export class PagePoster {
       // Les versions d'un reel d'essai le même jour : un seul bloc (22/12/2026), « 9 h → 17 h », « 5 versions » et ses
       // mini-barres. Un clic ouvre sa ligne dans le bandeau.
       const n = e.membres.length;
-      const plage = e.heure && e.heure_fin && e.heure_fin !== e.heure ? `${heureLisible(e.heure)} → ${heureLisible(e.heure_fin)}` : heureLisible(e.heure);
+      // Insécables dans chaque heure : une case étroite coupe la plage entre ses deux heures, jamais dans « 17 h ».
+      const hl = (h) => heureLisible(h).replace(/ /g, "\u00a0");
+      const plage = e.heure && e.heure_fin && e.heure_fin !== e.heure ? `${hl(e.heure)} → ${hl(e.heure_fin)}` : hl(e.heure);
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, plage));
       const t = this.studio.cartes.get(e.slug)?.test_accroches;
       apres = el("span", { class: "pc-ev-versions" }, el("span", {}, pluriel(n, "version", "versions")),
