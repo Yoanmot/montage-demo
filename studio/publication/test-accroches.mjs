@@ -13,6 +13,7 @@ import { developper } from './carrousels.mjs';
 import { clientActif, contact } from '../serveur/client.mjs';
 import { testAccrochesActif } from '../serveur/test-accroches.mjs';
 import { dateZurich, quandLisible, enSimulation, lancerZernio } from './publication.mjs';
+import { ecartsReglage, heuresDuTest, estQuand, erreurQuandEssai } from '../interface/app/essais-heures.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -116,31 +117,58 @@ export function heuresLisibles(hs) {
 // Les horaires d'un test de n versions : les n premiers du réglage.
 export function horairesDe(reglage, n) { return reglage.horaires.slice(0, Math.max(1, Math.min(n, reglage.horaires.length))); }
 
-// Le jour proposé : le premier jour dont le premier horaire est à plus de 30 minutes, sans autre test et sans reel
-// programmé aux horaires du test.
+// Ce qui est déjà pris autour d'un test (22/12/2026 : chaque essai a son jour et son heure) : le jour de chaque autre test
+// en cours (un test par jour, règle de zernio.py : le jour d'un test est celui de son premier essai) et chaque minute où
+// part déjà autre chose (un post programmé du registre, un essai programmé d'un autre test). Un post normal le même jour
+// qu'un essai ne gêne pas : seule la même minute est refusée.
+export function occupations(config, slug) {
+  const jours = new Map();
+  const minutes = new Map();
+  const depot = racines(config).depot || '';
+  const titre = (s) => lireJson(path.join(depot, 'contenus', s, 'etat.json'))?.titre || s;
+  for (const [s, d] of tousLesEssais(config)) {
+    if (s === slug || !STATUTS_ACTIFS.includes(d.statut) || d.statut === 'normale_programmee') continue;
+    if (d.jour) jours.set(d.jour, titre(s));
+    for (const v of d.versions || []) if (v.statut === 'programmé' && estQuand(v.quand)) minutes.set(v.quand, titre(s));
+  }
+  const reg = lireJson(path.join(depot, 'publications', 'registre.json'), {});
+  for (const [s, e] of Object.entries(reg?.publications || {})) {
+    if (s === slug) continue;
+    const q = String(e?.prevu_le || '').replace('T', ' ').slice(0, 16);
+    if (e?.statut === 'programmé' && estQuand(q)) minutes.set(q, titre(s));
+  }
+  return { jours, minutes };
+}
+
+// Le jour proposé : le premier jour dont le premier horaire est à plus de 30 minutes, sans autre test, et dont aucun
+// horaire du test ne tombe à la minute d'un post déjà programmé.
 export function jourPropose(config, slug, reglage, n, maintenant = new Date()) {
   const hs = horairesDe(reglage, n);
-  const pris = joursPris(config, slug, hs);
+  const { jours, minutes } = occupations(config, slug);
   let j = jourZurich(maintenant);
   for (let i = 0; i < 60; i++, j = jourPlus(j, 1)) {
     const d = dateZurich(`${j} ${hs[0]}`);
     if (!d || d.getTime() < maintenant.getTime() + 30 * 60 * 1000) continue;
-    if (!pris.has(j)) return j;
+    if (!jours.has(j) && !hs.some((h) => minutes.has(`${j} ${h}`))) return j;
   }
   return jourPlus(jourZurich(maintenant), 1);
 }
 
-// Les jours qui ne peuvent pas recevoir ce test : un autre test actif, ou un post programmé à un des horaires.
-export function joursPris(config, slug, hs) {
-  const pris = new Set();
-  for (const [s, d] of tousLesEssais(config)) if (s !== slug && STATUTS_ACTIFS.includes(d.statut) && d.statut !== 'normale_programmee' && d.jour) pris.add(d.jour);
-  const reg = lireJson(path.join(racines(config).depot || '', 'publications', 'registre.json'), {});
-  for (const [s, e] of Object.entries(reg?.publications || {})) {
-    if (s === slug) continue;
-    const q = String(e?.prevu_le || '');
-    if (e?.statut === 'programmé' && hs.includes(q.slice(11, 16))) pris.add(q.slice(0, 10));
-  }
-  return pris;
+// Les heures d'un test programmé (fichier des essais) : premier essai, dernier, verdict, gagnante proposée. Les essais
+// qui ne sont pas partis (refusés, annulés) ne retardent pas le verdict. null sans aucune heure lisible.
+export function heuresEssais(essais, ecarts) {
+  const vs = (essais?.versions || []).filter((v) => estQuand(v.quand));
+  const vivants = vs.filter((v) => !['failed', 'annulé'].includes(v.statut));
+  return heuresDuTest((vivants.length ? vivants : vs).map((v) => v.quand), ecarts);
+}
+
+// « lundi 5 janvier à 9 h, 11 h et 13 h » (un seul jour) ; sinon chaque essai : « V1 lundi 5 janvier à 9 h, V2 mardi 6
+// janvier à 11 h et V3 ... ».
+export function quandsLisibles(versions) {
+  const jours = [...new Set(versions.map((v) => v.quand.slice(0, 10)))];
+  if (jours.length === 1) return `${jourLisible(jours[0])} à ${heuresLisibles(versions.map((v) => v.quand.slice(11)))}`;
+  const t = versions.map((v) => `${v.id.toUpperCase()} ${jourLisible(v.quand.slice(0, 10))} à ${heureLisible(v.quand.slice(11))}`);
+  return `${t.slice(0, -1).join(', ')} et ${t[t.length - 1]}`;
 }
 
 // L'état complet du test d'un contenu (contrat, section 2.10, à partir de « a_regarder »), ou null : réglage éteint, ni
@@ -181,7 +209,9 @@ export function etatTest(config, slug, maintenant = new Date()) {
   });
   const n = versions.length;
   const hs = horairesDe(reglage, n);
-  const o = { reglage: { verdict: reglage.verdict, gagnante: reglage.gagnante, horaires: hs, min_versions: reglage.min_versions }, versions, n };
+  const ecarts = ecartsReglage(reglage);
+  const o = { reglage: { verdict: reglage.verdict, gagnante: reglage.gagnante, horaires: hs, min_versions: reglage.min_versions,
+    verdict_apres_min: ecarts.verdict_apres_min, gagnante_apres_min: ecarts.gagnante_apres_min }, versions, n };
 
   // La normale (n1 sans test, nK après le verdict).
   const nId = essais?.normale?.version || (essais?.verdict?.gagnante ? `n${essais.verdict.gagnante.slice(1)}` : 'n1');
@@ -201,8 +231,10 @@ export function etatTest(config, slug, maintenant = new Date()) {
       o.verdict = { gagnante: v.gagnante, net: Boolean(v.net), critere: v.critere, phrase: v.phrase, manques: v.manques || [],
         le: v.le, classement: v.classement || [] };
     }
-    const lendemain = jourPlus(essais.jour, 1);
-    o.verdict_prevu = `${lendemain} ${reglage.verdict}`;
+    // Verdict quand le dernier essai a ses 24 h (essais à leur propre jour et heure, 22/12/2026) ; un fichier sans heures
+    // garde l'ancien calcul (le lendemain du jour du test, à l'heure du réglage).
+    o.heures = heuresEssais(essais, ecarts);
+    o.verdict_prevu = o.heures?.verdict || `${jourPlus(essais.jour, 1)} ${reglage.verdict}`;
   }
   const partis = versions.filter((v) => v.statut === 'publié').length;
   const vivants = versions.filter((v) => ['programmé', 'publié', 'envoyé'].includes(v.statut)).length;
@@ -223,10 +255,7 @@ export function etatTest(config, slug, maintenant = new Date()) {
     && (dateZurich(v.quand)?.getTime() || 0) > maintenant.getTime() + 5 * 60 * 1000);
   // « Programmer la V3 en reel normal » : la normale gagnante est fabriquée, à jour et ouverte.
   o.gagnante_prete = o.etape === 'resultat' && o.normale.a_jour && o.normale.ouverte;
-  if (o.etape === 'resultat') {
-    const lendemain = jourPlus(essais.jour, 1);
-    o.gagnante_quand = `${lendemain} ${reglage.gagnante}`;
-  }
+  if (o.etape === 'resultat') o.gagnante_quand = o.heures?.gagnante || `${jourPlus(essais.jour, 1)} ${reglage.gagnante}`;
   return o;
 }
 
@@ -274,6 +303,9 @@ export function elementTest(el, demande, config, maintenant = new Date()) {
   const r = t.reglage;
   const dem = demande && typeof demande.test === 'object' && demande.test ? demande.test : {};
   const jour = /^\d{4}-\d{2}-\d{2}$/.test(dem.jour || '') ? dem.jour : jourPropose(config, el.slug, { horaires: r.horaires }, t.n, maintenant);
+  // Chaque essai a son jour et son heure (22/12/2026) : ceux que l'interface a déjà choisis, sinon le jour du test aux
+  // horaires du réglage.
+  const quands = dem.quands && typeof dem.quands === 'object' ? dem.quands : {};
   const possible = t.etape === 'pret' && t.n >= r.min_versions;
   el.test = {
     possible,
@@ -282,8 +314,9 @@ export function elementTest(el, demande, config, maintenant = new Date()) {
       : `Ouvre d'abord les ${t.n} vidéos d'essai dans le dossier du contenu (${t.versions.filter((v) => v.ouverte).length} sur ${t.n} ouvertes) : ce sont elles qui partiront.`,
     choix: possible && dem.choix !== 'normal' ? 'test' : 'normal',
     jour, horaires: r.horaires, verdict: r.verdict, gagnante: r.gagnante, min_versions: r.min_versions,
+    verdict_apres_min: r.verdict_apres_min, gagnante_apres_min: r.gagnante_apres_min,
     versions: t.versions.map((v, i) => ({ id: v.id, accroche: v.accroche, famille: v.famille, accroche_texte: v.texte,
-      quand: `${jour} ${r.horaires[i]}`, legende: v.legende || '', video_url: v.video_url, video: v.video })),
+      quand: estQuand(quands[v.id]) ? quands[v.id] : `${jour} ${r.horaires[i]}`, legende: v.legende || '', video_url: v.video_url, video: v.video })),
   };
   return el;
 }
@@ -324,7 +357,8 @@ export function essaisSimules(sortie) {
 }
 
 // Au clic de confirmation : envoie le test (choix « test ») ou rend la main au chemin habituel (choix « normal »).
-// choix : `tests[slug]` du clic ({ choix, jour, legendes }) ; opts : ceux de confirmer (executer, maintenant, simulation,
+// choix : `tests[slug]` du clic ({ choix, jour, quands, legendes } ; quands : { v1: "AAAA-MM-JJ HH:MM", ... }, l'heure de
+// chaque essai choisie par Yoan, sinon le jour aux horaires du réglage) ; opts : ceux de confirmer (executer, maintenant, simulation,
 // temporaires). Rend le résultat du test pour ce contenu ({ statut, message, ... }), ou `null` quand le chemin habituel
 // s'applique.
 export async function confirmerTest(el, choix, config, opts = {}) {
@@ -334,13 +368,23 @@ export async function confirmerTest(el, choix, config, opts = {}) {
   const simulation = opts.simulation ?? enSimulation(config);
   const executer = opts.executer || ((args, o) => lancerZernio(config, args, o));
   const t = el.test;
-  const jour = /^\d{4}-\d{2}-\d{2}$/.test(choix.jour || '') ? choix.jour : t.jour;
-  const premier = dateZurich(`${jour} ${t.horaires[0]}`);
-  if (!premier || premier.getTime() < maintenant.getTime() + 10 * 60 * 1000) {
-    return { statut: 'bloque', message: "Pas programmé : le premier essai de ce jour-là est déjà passé, ou dans moins de 10 minutes. Choisis un autre jour." };
+  const jourChoisi = /^\d{4}-\d{2}-\d{2}$/.test(choix.jour || '') ? choix.jour : t.jour;
+  // L'heure de chaque essai (22/12/2026) : celle choisie au récapitulatif, sinon le jour choisi à l'horaire du réglage.
+  const qs = choix.quands && typeof choix.quands === 'object' ? choix.quands : {};
+  const quands = t.versions.map((v, i) => (estQuand(qs[v.id]) ? qs[v.id] : `${jourChoisi} ${t.horaires[i]}`));
+  for (const [i, q] of quands.entries()) {
+    if (erreurQuandEssai(q, maintenant.getTime())) {
+      return { statut: 'bloque', message: `Pas programmé : l'essai ${i + 1} (${estQuand(q) ? quandLisible(q) : 'sans heure'}) est déjà passé, ou part dans moins de 10 minutes. Choisis une heure plus tard.` };
+    }
   }
-  if (joursPris(config, el.slug, t.horaires).has(jour)) {
-    return { statut: 'bloque', message: `Pas programmé : ${jourLisible(jour)} a déjà un test ou un reel aux heures des essais. Choisis un autre jour.` };
+  const h = heuresDuTest(quands, t);
+  const jour = h.jour;
+  const { jours, minutes } = occupations(config, el.slug);
+  if (jours.has(jour)) {
+    return { statut: 'bloque', message: `Pas programmé : le test de « ${jours.get(jour)} » commence déjà ${jourLisible(jour)}. Mets le premier essai un autre jour.` };
+  }
+  for (const [i, q] of quands.entries()) {
+    if (minutes.has(q)) return { statut: 'bloque', message: `Pas programmé : l'essai ${i + 1} part ${quandLisible(q)}, à la même minute que « ${minutes.get(q)} ». Change son heure.` };
   }
   const legendes = choix.legendes && typeof choix.legendes === 'object' ? choix.legendes : {};
   const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'studio-essais-'));
@@ -356,7 +400,7 @@ export async function confirmerTest(el, choix, config, opts = {}) {
     vues.add(cle);
     const f = path.join(d, `legende-${v.id}.txt`);
     fs.writeFileSync(f, leg + '\n');
-    versions.push({ id: v.id, accroche: v.accroche, famille: v.famille, texte: v.accroche_texte, quand: `${jour} ${t.horaires[i]}`,
+    versions.push({ id: v.id, accroche: v.accroche, famille: v.famille, texte: v.accroche_texte, quand: quands[i],
       video: v.video, legende_fichier: f, legende: leg });
   }
   // Les légendes retouchées s'enregistrent dans le brief (brief.py ecrire, versions_legendes), en vrai seulement.
@@ -371,8 +415,8 @@ export async function confirmerTest(el, choix, config, opts = {}) {
   const plan = path.join(d, 'plan.json');
   fs.writeFileSync(plan, JSON.stringify({ jour, essai: 'MANUAL', versions: versions.map(({ legende, ...v }) => v) }, null, 2));
   const n = versions.length;
-  const quand = `${jourLisible(jour)} à ${heuresLisibles(t.horaires)}`;
-  const verdict = `${jourLisible(jourPlus(jour, 1))} vers ${heureLisible(t.verdict)}`;
+  const quand = quandsLisibles(versions);
+  const verdict = `${jourLisible(h.verdict.slice(0, 10))} vers ${heureLisible(h.verdict.slice(11))}`;
   const base = { test: { jour, versions: versions.map((v) => ({ id: v.id, quand: v.quand })) }, plateformes_choisies: ['instagram'] };
   if (simulation) {
     const { sortie } = await executer(['essais', el.slug, '--plan', plan], { ecriture: false });
@@ -411,7 +455,7 @@ const PHRASES = {
   DEJA_EN_TEST: 'Un test est déjà prévu pour ce reel : annule-le d\'abord.',
   MOT_DANS_ESSAI: "Un essai ne montre ni mot en commentaire ni lien : retire-les de sa légende.",
   LEGENDES_PAREILLES: 'Chaque essai a besoin de sa propre légende.',
-  QUAND_PASSE: "Le premier essai de ce jour-là est déjà passé : choisis un autre jour.",
+  QUAND_PASSE: "Un essai est déjà passé, ou part dans moins de 10 minutes : change son heure.",
   VIDEO: "Une vidéo d'essai est introuvable : refabrique les essais.",
 };
 function messageBloque(sortie) {

@@ -143,12 +143,24 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
   const slugsCartes = new Set();
   for (const c of cartes) {
     if (c.slug) slugsCartes.add(c.slug);
-    // Test d'accroches (19/12/2026) : un seul bloc le jour du test, jamais un élément par essai.
+    // Test d'accroches : chaque essai à son jour et à son heure (22/12/2026 : Yoan les choisit un par un). Un essai annulé
+    // ou refusé ne part pas : il n'est pas montré. Un test sans heure par essai (fichier d'avant) garde son bloc unique.
     const ta = c.test_accroches;
     if (ta?.jour && TEST_AU_CALENDRIER.includes(ta.etape)) {
-      const hs = ta.horaires || [];
-      elements.push({ genre: "test", cle: `t:${c.slug}`, slug: c.slug, titre: c.titre, format: "reel", jour: ta.jour, heure: hs[0] || null,
-        plateformes: ["instagram"], etape: ta.etape, texte: texteTest(ta) });
+      const avecHeure = (ta.versions || []).filter((v) => lireQuand(v.quand)?.heure);
+      const n = ta.n || ta.versions?.length || 0;
+      if (avecHeure.length) {
+        for (const v of avecHeure.filter((x) => !["failed", "annulé"].includes(x.statut))) {
+          const q = lireQuand(v.quand);
+          const k = Number(String(v.id).slice(1)) || 0;
+          elements.push({ genre: "test", cle: `t:${c.slug}:${v.id}`, slug: c.slug, titre: c.titre, format: "reel", jour: q.jour, heure: q.heure,
+            plateformes: ["instagram"], etape: ta.etape, essai: v.id, parti: v.statut === "publié", texte: `essai ${k} sur ${n}` });
+        }
+      } else {
+        const hs = ta.horaires || [];
+        elements.push({ genre: "test", cle: `t:${c.slug}`, slug: c.slug, titre: c.titre, format: "reel", jour: ta.jour, heure: hs[0] || null,
+          plateformes: ["instagram"], etape: ta.etape, texte: texteTest(ta) });
+      }
     }
     if (c.slug && nouveaux.has(c.slug)) {
       const q = lireQuand(nouveaux.get(c.slug));
@@ -179,7 +191,7 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
       format: p.type === "carrousel" ? "carrousel" : "reel", jour: q.jour, heure: q.heure, plateformes: ["instagram"], vues: typeof p.vues === "number" ? p.vues : null, lien: p.lien || null });
   }
   const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre === "parti" ? "programme"
-    : e.genre === "test" ? (["programme", "en_test"].includes(e.etape) ? "programme" : "publie") : e.genre);
+    : e.genre === "test" ? (["programme", "en_test"].includes(e.etape) && !e.parti ? "programme" : "publie") : e.genre);
   const visibles = elements.filter((e) => (!debut || e.jour >= debut) && (!fin || e.jour <= fin)
     && (e.genre === "nouveau" || !sans.statuts.includes(statutDe(e)))
     && (e.genre === "nouveau" || !sans.formats.includes(e.format))
@@ -188,13 +200,18 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
   visibles.sort((a, b) => String(a.heure || "99").localeCompare(String(b.heure || "99")) || ordre[a.genre] - ordre[b.genre] || String(a.titre).localeCompare(String(b.titre), "fr"));
   const jours = new Map();
   const parSemaine = new Map();
+  const testsDeSemaine = new Map(); // lundi -> slugs : un test compte une fois par semaine, quel que soit son nombre d'essais
   for (const e of visibles) {
     if (!jours.has(e.jour)) jours.set(e.jour, []);
     jours.get(e.jour).push(e);
     if (e.genre === "parti") continue;
     const l = lundiDe(e.jour);
     const s = parSemaine.get(l) || { vues: null, publies: 0, programmes: 0, declinaisons: 0, nouveaux: 0, tests: 0 };
-    if (e.genre === "test") s.tests += 1;
+    if (e.genre === "test") {
+      const vus = testsDeSemaine.get(l) || new Set();
+      if (!vus.has(e.slug)) { vus.add(e.slug); s.tests += 1; }
+      testsDeSemaine.set(l, vus);
+    }
     if (e.genre === "publie") { s.publies += 1; if (typeof e.vues === "number") s.vues = (s.vues || 0) + e.vues; }
     if (e.genre === "programme") s.programmes += 1;
     if (e.genre === "declinaison") s.declinaisons += 1;
@@ -275,12 +292,18 @@ export function appliquerLot(elements, { mode = "habituels", heures = {}, joursH
   return r;
 }
 
-// Un jour où une déclinaison est prévue : un avertissement, jamais un blocage.
+// Un jour où une déclinaison est prévue : un avertissement, jamais un blocage. Un jour d'essais d'un test d'accroches
+// (22/12/2026) : une information, pour dire que le post part quand même normalement.
 export function avertissementJour(jour, cartes = []) {
   const d = cartes.filter((c) => c.stade === "proposee" && c.declinaison?.poster_vers === jour);
-  if (!d.length) return null;
   const t = d.map((c) => `« ${c.titre} »`).join(" et ");
-  return `${d.length > 1 ? "Des déclinaisons sont prévues" : "Une déclinaison est prévue"} ce jour-là (${t}). Tu peux garder ce jour, ou en choisir un autre pour ne pas poster deux fois.`;
+  const decl = d.length ? `${d.length > 1 ? "Des déclinaisons sont prévues" : "Une déclinaison est prévue"} ce jour-là (${t}). Tu peux garder ce jour, ou en choisir un autre pour ne pas poster deux fois.` : null;
+  const essais = cartes.filter((c) => ["programme", "en_test"].includes(c.test_accroches?.etape))
+    .flatMap((c) => (c.test_accroches.versions || []).filter((v) => v.statut === "programmé" && lireQuand(v.quand)?.jour === jour).map((v) => lireQuand(v.quand).heure))
+    .sort();
+  const h = essais.map((x) => heureCourte(x));
+  const test = essais.length ? `Ce jour-là, ${essais.length > 1 ? `${essais.length} essais de ton test d'accroches partent aussi (${h.slice(0, -1).join(", ")} et ${h[h.length - 1]})` : `un essai de ton test d'accroches part aussi (${h[0]})`} : ${essais.length > 1 ? "ils ne vont" : "il ne va"} qu'aux gens qui ne te suivent pas, ton post part normalement.` : null;
+  return [decl, test].filter(Boolean).join(" ") || null;
 }
 
 // « 3 contenus, du mardi 8 au dimanche 13 déc. »

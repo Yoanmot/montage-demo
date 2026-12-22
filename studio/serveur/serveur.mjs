@@ -41,7 +41,7 @@ import { vignetteReel, apercuRessource } from "./vignettes.mjs";
 import { fichierAutre } from "./autres.mjs";
 import { aUneMindmap, construireMindmap, reponseMindmap } from "./mindmap.mjs";
 import { nomJoint, genreJoint, refusJoint, dossierJoints, placerJoint, ligneJoints, JOINTS_PAR_MESSAGE } from "./joints.mjs";
-import { telechargerVideo, telechargerSlides } from "./telecharger.mjs";
+import { telechargerVideo, telechargerSlides, telechargerVersion } from "./telecharger.mjs";
 import {
   vueGalerie, ficheGalerie, galerieSansChemins, outilGalerie, messagePlansAjoutes, aDecrire, retoucherDescription, galerieDe, cheminVignette, ID_GALERIE,
   phraseFormat, reglerSon, finDeMontage, galerieDuPlan,
@@ -1282,6 +1282,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         return envoyerJson(res, 200, {});
       }
       if (m === "POST" && p[2] === "telecharger" && p.length === 3) {
+        // Une seule version d'un reel à versions ({ version: "v2" }), chez un client qui a le test d'accroches (22/12/2026).
+        if (corps.version !== undefined && corps.version !== null && testAccrochesActif(config)) {
+          const titre = [...cartes.values()].find((c) => c.slug === slug)?.titre || null;
+          const v = await telechargerVersion(config, slug, corps.version, { titre, montrer: process.env.STUDIO_SANS_FINDER !== "1" });
+          if (!v) throw new ErreurStudio("INTROUVABLE", "Cette version n'est pas encore fabriquée.", 404);
+          journal("video_telechargee", { slug, version: corps.version, nom: v.nom });
+          return envoyerJson(res, 200, { nom: v.nom });
+        }
         const r = await telechargerVideo(config, slug, { montrer: process.env.STUDIO_SANS_FINDER !== "1" });
         if (!r) throw new ErreurStudio("INTROUVABLE", "Pas encore de vidéo montée pour ce contenu.", 404);
         journal("video_telechargee", { slug, nom: r.nom });

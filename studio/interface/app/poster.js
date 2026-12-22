@@ -27,7 +27,7 @@ import {
 } from "./calendrier.js";
 
 // Test d'accroches (19/12/2026) : les tests en cours ont leur carte au-dessus de la grille (une par test, jamais une par
-// essai), et un seul bloc au calendrier le jour du test.
+// essai) ; au calendrier, chaque essai à son jour et à son heure (22/12/2026).
 const TESTS_EN_BANDE = ["programme", "en_test", "resultat"];
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -82,11 +82,11 @@ export class PagePoster {
     return this.filtres;
   }
   auj() { return jourDe(); }
-  // Les jours déjà pris par un post programmé (le bloc « pour les N » ne met jamais deux posts le même jour).
+  // Les jours déjà pris par un post programmé (le bloc « pour les N » ne met jamais deux posts le même jour). Un jour
+  // d'essais d'un test d'accroches n'est pas pris (22/12/2026, Yoan veut poster un reel normal à côté) : les essais ne
+  // sont montrés qu'aux gens qui ne le suivent pas, ils ne prennent pas la place d'un post.
   joursPris() {
-    return new Set([...this.cartes().filter((c) => c.stade === "programme").map((c) => lireQuand(c.publication_quand)?.jour),
-      // Un jour de test d'accroches est pris aussi (5 essais ce jour-là).
-      ...this.cartes().filter((c) => ["programme", "en_test"].includes(c.test_accroches?.etape)).map((c) => c.test_accroches.jour)].filter(Boolean));
+    return new Set(this.cartes().filter((c) => c.stade === "programme").map((c) => lireQuand(c.publication_quand)?.jour).filter(Boolean));
   }
   config() { return this.studio.config || {}; }
 
@@ -486,8 +486,10 @@ export class PagePoster {
         pls.length ? el("span", { class: "pc-ev-plat" }, ...pls.map((x) => el("i", {}, x))) : null);
       etiquette = `programmé à ${e.heure || ""}${e.plateformes?.length ? `, ${e.plateformes.map((p) => PLATEFORMES.find((x) => x.id === p)?.nom).join(" et ")}` : ""}${e.souci ? `, ${e.souci}` : ""}${e.deplace ? ", irait ici si tu confirmes" : ""}`;
     } else if (e.genre === "test") {
-      ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", {}, e.texte));
-      etiquette = `test d'accroches, ${e.texte}`;
+      // Un essai à son heure (22/12/2026), ou le bloc unique d'un test d'avant.
+      ligne = e.essai ? el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""), el("span", {}, e.parti ? `${e.texte}, parti` : e.texte))
+        : el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", {}, e.texte));
+      etiquette = `test d'accroches, ${e.texte}${e.essai ? ` à ${e.heure || ""}${e.parti ? ", parti" : ""}` : ""}`;
     } else if (e.genre === "declinaison") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", {}, `à poster vers le ${Number(e.jour.slice(8, 10))}`));
       etiquette = `déclinaison prévue, à poster vers le ${Number(e.jour.slice(8, 10))}`;

@@ -8,7 +8,7 @@ import { marqueFormat } from "./accueil.js";
 import { boutonReference, ouvrirEtiquette, fenetre } from "./menu.js";
 import { Selecteur, phraseEcart } from "./galerie.js";
 import { etatFichier } from "./arbre.js";
-const NOMS = { ...NOMS_FICHIERS, idee: "Idée", video: "Vidéo", ressource: "Ressource", autres: "Fichiers" };
+const NOMS = { ...NOMS_FICHIERS, idee: "Idée", video: "Vidéo finale", ressource: "Ressource", autres: "Fichiers" };
 
 // L'étiquette : une pastille à côté du format. Elle s'ajoute ou se change par le clic droit, ou en cliquant dessus.
 function etiquette(vue, c) {

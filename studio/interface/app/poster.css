@@ -395,10 +395,24 @@
 .rp-mode-test .rp-sans-test, .rp-mode-test .rp-bloc-instagram, .rp-mode-test .rp-bloc-tiktok { display: none !important; }
 .ta-envoi dt { font-family: inherit; font-weight: 650; }
 .ta-q { color: var(--encre-2); }
+.ta-recap-quand { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.ta-recap-quand .champ { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+.ta-q-erreur { margin: 0; }
+/* La « Vidéo finale » d'un reel à versions (22/12/2026) : chaque version, son lecteur et son téléchargement. */
+.vf-versions { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; max-width: 980px; }
+.vf-version { margin: 0; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; min-width: 0; }
+.vf-version .ta-video { max-height: 420px; }
+.vf-version figcaption { display: grid; gap: 4px; align-content: start; font-size: 13px; color: var(--encre-2); }
+.vf-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.vf-tete strong { color: var(--encre); font-size: 14px; }
+.vf-texte { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.4; }
+.vf-attente { aspect-ratio: 9 / 16; display: grid; place-items: center; text-align: center; padding: 12px; border: 1px dashed var(--trait-fort); border-radius: var(--rayon-petit); font-size: 13px; color: var(--encre-3); }
+.vf-version .bouton { justify-self: start; }
 @media (max-width: 600px) {
   .ta-carte, .ta-zone { padding: 12px; }
   .ta-etapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ta-rangee { grid-template-columns: 26px minmax(0, 1fr) auto; }
   .ta-rangee .ta-barre { grid-column: 2 / -1; grid-row: 2; }
   .ta-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vf-versions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }

@@ -89,7 +89,8 @@ export function creerApiServeur() {
     noteApercu: (slug, note) => appel("POST", `/api/cartes/${enc(slug)}/apercu/notes`, note),
     garderVideo: (slug) => appel("POST", `/api/cartes/${enc(slug)}/apercu/garder`, {}),
     fabriquer: (slug) => appel("POST", `/api/cartes/${enc(slug)}/apercu/fabriquer`, {}),
-    telecharger: (slug) => appel("POST", `/api/cartes/${enc(slug)}/telecharger`, {}),
+    // version (« v2 », « n1 »...) : une seule version d'un reel à versions (test d'accroches, 22/12/2026).
+    telecharger: (slug, version = null) => appel("POST", `/api/cartes/${enc(slug)}/telecharger`, version ? { version } : {}),
     // Une slide (n, à partir de 1) ou toutes dans un zip (n absent) : déposées dans Téléchargements.
     telechargerSlides: (slug, n = null) => appel("POST", `/api/cartes/${enc(slug)}/slides/telecharger`, n ? { slide: n } : {}),
     placer: (fichier, slug, type, arrivee = false) => appel("POST", "/api/rangement/placer", { fichier, slug, type, ...(arrivee ? { arrivee: true } : {}) }),

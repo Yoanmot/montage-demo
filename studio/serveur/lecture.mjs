@@ -510,6 +510,9 @@ function fichiersDuDossier(config, slug, format, f, { pret = false } = {}) {
   // Un reel aussi (13/12/2026, un trend monté avec les plans de sa Galerie) : chez un client à Galerie d'abord seulement.
   if (rushs || f.planche || (f.face || []).some(estMonte) || ((pret || format === "youtube" || format === "reel") && galerieDAbord(config))) r.push("montage");
   if ((f.face || []).some(estMonte)) r.push("video");
+  // Test d'accroches (22/12/2026) : la « Vidéo finale » montre chaque version, dès que les essais sont faits (la version
+  // normale, fabriquée en dernier, peut attendre encore).
+  else if (format === "reel" && f.essais_faits && testAccrochesActif(config)) r.push("video");
   return r;
 }
 

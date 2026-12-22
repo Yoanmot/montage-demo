@@ -107,16 +107,22 @@ test("témoin éteint : aucun état, aucune clé dans la carte ; le même monde 
   assert.equal(c2.test_accroches.etape, "pret");
 });
 
-test("calendrier : un seul bloc le jour du test, « 5 essais, 9 h à 17 h » ; pas prêt pendant le test", () => {
+test("calendrier : chaque essai à son heure (22/12/2026), un test compté une fois par semaine ; pas prêt pendant le test", () => {
   const { config, essais } = mondeTest();
   essais("essais-en-test-3-sur-5.json");
   const c = { slug: SLUG, titre: "Ton tableur", format: "reel", stade: "monte", test_accroches: carteTest(config, SLUG, new Date("2026-12-21T14:00:00+01:00")) };
   assert.equal(estPret(c), false);
   const { jours, parSemaine } = elementsCalendrier({ cartes: [c], debut: "2026-12-14", fin: "2026-12-27" });
   const tout = [...jours.values()].flat();
-  assert.equal(tout.length, 1);
-  assert.deepEqual([tout[0].genre, tout[0].jour, tout[0].heure, tout[0].texte], ["test", "2026-12-21", "09:00", "5 essais, 9 h à 17 h"]);
+  assert.deepEqual(tout.map((e) => [e.genre, e.jour, e.heure, e.texte, e.parti]), [
+    ["test", "2026-12-21", "09:00", "essai 1 sur 5", true], ["test", "2026-12-21", "11:00", "essai 2 sur 5", true],
+    ["test", "2026-12-21", "13:00", "essai 3 sur 5", true], ["test", "2026-12-21", "15:00", "essai 4 sur 5", false],
+    ["test", "2026-12-21", "17:00", "essai 5 sur 5", false]]);
   assert.equal(parSemaine.get("2026-12-21").tests, 1);
+  // Un test d'avant sans heure par essai garde son bloc unique.
+  const vieux = { ...c, test_accroches: { ...c.test_accroches, versions: c.test_accroches.versions.map(({ quand, ...v }) => v) } };
+  const v = [...elementsCalendrier({ cartes: [vieux], debut: "2026-12-14", fin: "2026-12-27" }).jours.values()].flat();
+  assert.deepEqual(v.map((e) => [e.jour, e.heure, e.texte]), [["2026-12-21", "09:00", "5 essais, 9 h à 17 h"]]);
   assert.equal(texteTest({ horaires: ["09:00", "11:00", "13:00"], n: 3 }), "3 essais, 9 h à 13 h");
   // Résultat prêt : prêt seulement quand la gagnante en reel normal est faite et ouverte.
   essais("essais-verdict-net.json");

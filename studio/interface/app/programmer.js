@@ -37,7 +37,7 @@ import { apercuPost } from "./carrousel-vue.js";
 import { pastillesBientot } from "./bientot.js";
 import { MODES_JOURS, appliquerLot, heureHabituelle, resumeLot, quandCourt } from "./calendrier.js";
 import { idDuLien, VOLUMES_DEFAUT, volume, duree, phraseDuree, brancherMelange } from "./son-instagram.js";
-import { blocTestRecap, envoiEssais, jourLisible as jourTest } from "./essais.js";
+import { blocTestRecap, envoiEssais, premierQuandTest, joursTestTexte } from "./essais.js";
 
 const VERDICTS = {
   OK: { cls: "ok", texte: "Prêt à partir" },
@@ -194,7 +194,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
     if (panneau) {
       // Un reel en test d'accroches part le jour du test, au premier essai (TJ du 19/12/2026 : le résumé disait son quand
       // habituel).
-      const quandDe = (e) => (enTest(e) ? `${ctx.testsEtat?.get(e.slug)?.jour || e.test.jour} ${e.test.horaires?.[0] || "09:00"}` : quands.get(e.slug));
+      const quandDe = (e) => (enTest(e) ? premierQuandTest(e, ctx.testsEtat?.get(e.slug)) : quands.get(e.slug));
       const r = resumeLot(restants.map(quandDe).filter((q) => q && q !== "maintenant"));
       lotResume.textContent = r ? (r.endsWith(".") ? r : `${r}.`) : "";
       lotResume.hidden = !r;
@@ -208,7 +208,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       : `${pluriel(n, "publication", "publications")}. Rien ne part tant que tu n'as pas cliqué.`;
     // Le récapitulatif dit clairement où chaque contenu part.
     ouListe.replaceChildren(...restants.map((e) => el("li", {}, el("strong", {}, e.titre), " : ",
-      enTest(e) ? el("span", {}, `Instagram, ${e.test.versions.length} reels d'essai ${jourTest(ctx.testsEtat.get(e.slug)?.jour || e.test.jour)}`)
+      enTest(e) ? el("span", {}, `Instagram, ${e.test.versions.length} reels d'essai ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`)
       : plats(e).length ? el("span", {}, `${ou(plats(e))}, ${quands.get(e.slug) === "maintenant" ? "tout de suite" : quandLisible(quands.get(e.slug))}${sonSur(e) ? `, avec le son « ${sonSur(e).titre} » sur Instagram` : ""}`)
         : el("span", { class: "rp-ou-vide" }, "pas encore choisi"))));
     ouListe.hidden = !restants.length;
@@ -223,7 +223,8 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       const essai = choixEssai.has(e.slug) ? choixEssai.get(e.slug) : e.reel_essai?.choix || null;
       // « Aucune ressource » part en texte vide : sans rien, le serveur reprendrait la ressource reliée au contenu.
       if (e.type === "youtube") return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, visibilite: ctx.visibilites.get(e.slug) || e.plateformes?.youtube?.visibilite || "public" };
-      const test = e.test && ctx.testsEtat.get(e.slug) ? { test: { choix: ctx.testsEtat.get(e.slug).choix, jour: ctx.testsEtat.get(e.slug).jour } } : {};
+      const te = e.test && ctx.testsEtat.get(e.slug);
+      const test = te ? { test: { choix: te.choix, jour: te.jour, ...(te.quands ? { quands: { ...te.quands } } : {}) } } : {};
       return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, ...(Array.isArray(recap.ressources) ? { ressource: r || "" } : r ? { ressource: r } : {}), ...(essai ? { essai } : {}), ...test };
     });
     if (!elements.length) { conteneur.replaceChildren(); fermer?.(); return; }
@@ -600,8 +601,7 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
     const mot = rs ? motRetouche || (rs === e.ressource && e.message_dm?.mot) || (Array.isArray(ressources) ? ressources.find((r) => r.slug === rs)?.mot : null) || e.mot || null : null;
     const change = ctx.lotQuands.has(e.slug) && ctx.lotQuands.get(e.slug) !== q;
     if (ctx.tests.get(e.slug)?.mode() === "test") {
-      const j = ctx.testsEtat.get(e.slug)?.jour || e.test.jour;
-      resume.replaceChildren(el("span", { class: "pc-mono" }, "test"), el("span", {}, `${e.test.versions.length} essais ${jourTest(j)}`), el("span", {}, "Instagram seul"));
+      resume.replaceChildren(el("span", { class: "pc-mono" }, "test"), el("span", {}, `${e.test.versions.length} essais ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`), el("span", {}, "Instagram seul"));
       return;
     }
     resume.replaceChildren(...[

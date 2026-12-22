@@ -234,6 +234,46 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     assert.ok(!appels().some((y) => y.argv[0] === 'essais'));
   });
 
+  // 22/12/2026 : chaque essai a son jour et son heure, choisis par Yoan au récapitulatif.
+  const QUANDS = { v1: '2099-01-05 09:00', v2: '2099-01-06 11:00', v3: '2099-01-05 13:30', v4: '2099-01-07 08:15', v5: '2099-01-05 17:00' };
+  test('essais à leur jour et heure : le plan, les requêtes et le message suivent chaque essai ; verdict 24 h 30 après le dernier', async () => {
+    toutOuvrir();
+    const r = await recap([{ slug: SLUG, quand: 'maintenant', test: { choix: 'test', jour: '2099-01-05', quands: QUANDS } }], config);
+    assert.deepEqual(r.elements[0].test.versions.map((v) => v.quand), Object.values(QUANDS), 'les heures choisies restent à la revérification');
+    const c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', quands: QUANDS } } });
+    const x = c.resultats[0];
+    assert.equal(x.statut, 'simulation', x.message);
+    assert.deepEqual(x.essais_envoi.map((e) => [e.id, e.quand]), Object.entries(QUANDS));
+    assert.match(x.message, /les 5 essais partiraient V1 lundi 5 janvier à 9 h, V2 mardi 6 janvier à 11 h, V3 lundi 5 janvier à 13 h 30, V4 mercredi 7 janvier à 8 h 15 et V5 lundi 5 janvier à 17 h/);
+    assert.match(x.message, /Verdict jeudi 8 janvier vers 8 h 45/);
+    assert.equal(x.test.jour, '2099-01-05', 'jour du test = jour du premier essai');
+    const plan = appels().find((y) => y.argv[0] === 'essais');
+    assert.ok(plan && !plan.argv.includes('--envoyer'));
+  });
+
+  test('un essai dans le passé : refusé avant tout envoi, avec son numéro', async () => {
+    toutOuvrir();
+    const r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
+    const c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', quands: { ...QUANDS, v3: '2020-01-05 13:00' } } } });
+    assert.equal(c.resultats[0].statut, 'bloque');
+    assert.match(c.resultats[0].message, /l'essai 3 \(dimanche 5 janvier à 13 h 00\) est déjà passé/);
+    assert.ok(!appels().some((y) => y.argv[0] === 'essais'));
+  });
+
+  test('un post normal programmé le même jour : accepté ; à la même minute qu\'un essai : refusé', async () => {
+    toutOuvrir();
+    ecrire(path.join(depot, 'contenus', 'autre-reel', 'etat.json'), JSON.stringify({ version: 1, titre: 'Un autre reel', format: 'reel' }));
+    ecrire(path.join(depot, 'publications', 'registre.json'), JSON.stringify({ version: 1, publications: { 'autre-reel': { statut: 'programmé', prevu_le: '2099-01-05 18:30' } } }));
+    let r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
+    let c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', quands: QUANDS } } });
+    assert.equal(c.resultats[0].statut, 'simulation', c.resultats[0].message);
+    oublierRecaps();
+    r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
+    c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', quands: { ...QUANDS, v5: '2099-01-05 18:30' } } } });
+    assert.equal(c.resultats[0].statut, 'bloque');
+    assert.match(c.resultats[0].message, /l'essai 5 part lundi 5 janvier à 18 h 30, à la même minute que « Un autre reel »/);
+  });
+
   test('requêtes simulées lues dans la sortie de zernio.py', () => {
     const s = 'REQUETE v2-3-post POST http://x/v1/posts  (en-tête Idempotency-Key: k)\n{\n  "content": "Légende",\n  "platforms": [\n    {\n      "platform": "instagram",\n      "platformSpecificData": {\n        "trialParams": {\n          "graduationStrategy": "MANUAL"\n        }\n      }\n    }\n  ],\n  "scheduledFor": "2099-01-05T11:00:00"\n}\nSIMULATION_OK essais=1\n';
     assert.deepEqual(essaisSimules(s), [{ id: 'v2', quand: '2099-01-05 11:00', legende: 'Légende', essai: 'MANUAL', mot: false }]);

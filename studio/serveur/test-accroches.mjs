@@ -7,7 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { etatTest, tousLesEssais, maitreDe, noterVue, jourPlus, racines } from "../publication/test-accroches.mjs";
+import { etatTest, tousLesEssais, maitreDe, noterVue, jourPlus, racines, heuresEssais } from "../publication/test-accroches.mjs";
+import { ecartsReglage } from "../interface/app/essais-heures.js";
 import { dateZurich, lancerZernio } from "../publication/publication.mjs";
 import { configBrute } from "./publication.mjs";
 import { cheminVersionsPy } from "../rangement/versions.mjs";
@@ -174,10 +175,14 @@ export class JobTestAccroches {
             const r = await this.zernio(["essais-releve", slug, "--maintenant", iso, "--pousser"], { timeoutMs: 120000 });
             faits.push({ slug, quoi: "releve", code: r.code });
             journal("essais_releve", { slug, code: r.code, ligne: derniere(r.sortie) });
-            const lendemain = jourPlus(d.jour, 1);
-            const heure = dateZurich(`${lendemain} ${reglage.verdict}`);
+            // Le verdict tombe quand le dernier essai a ses 24 h (chaque essai à son heure, 22/12/2026). zernio.py refuse
+            // avant « --heure » le lendemain du jour du test (jour du premier essai) : on lui donne l'heure du verdict, qui
+            // tombe ce lendemain-là ou plus tard, jamais avant.
+            const h = heuresEssais(d, ecartsReglage(reglage));
+            const quandVerdict = h?.verdict || `${jourPlus(d.jour, 1)} ${reglage.verdict}`;
+            const heure = dateZurich(quandVerdict);
             if (heure && now.getTime() >= heure.getTime()) {
-              const v = await this.zernio(["essais-verdict", slug, "--heure", reglage.verdict,
+              const v = await this.zernio(["essais-verdict", slug, "--heure", quandVerdict.slice(11),
                 "--ecart-reste", String(reglage.verdict_regle.ecart_reste_points), "--ecart-temps", String(reglage.verdict_regle.ecart_temps_pct),
                 "--vues-min", String(reglage.verdict_regle.vues_min), "--maintenant", iso, "--pousser"], { timeoutMs: 120000 });
               faits.push({ slug, quoi: "verdict", code: v.code });

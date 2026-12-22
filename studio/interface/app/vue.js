@@ -19,7 +19,7 @@ import { rangerParVideo } from "./plan-ordre.js";
 import { nomFormat, nomRole, aCocher } from "./genres.js";
 import { Apercu } from "./apercu.js";
 import { monterBriefVersions, monterTournageVersions, selecteursApercu } from "./versions-ui.js";
-import { monterEssais } from "./essais.js";
+import { monterEssais, videosFinales } from "./essais.js";
 import { barresSemaines, etapesFormat, nombreFr } from "./graphiques.js";
 import { PERIODES, periode, resumer } from "./tableau.js";
 import { comptesParFormat } from "./etapes.js";
@@ -1065,7 +1065,7 @@ export class Vue {
       // Pas encore d'aperçu à montrer : on attend (la planche interne du monteur ne se montre jamais, 19/11).
       r.push(this.etape(`Ton monteur prépare l'aperçu de ta vidéo. Il s'affiche ici dès qu'il est prêt.`, null, { cours: true }));
     } else if ((d.fichiers || []).includes("video")) {
-      r.push(this.etape("<strong>Ta vidéo est montée.</strong>", this.aller(d, "video", "Voir la vidéo montée", "video")));
+      r.push(this.etape("<strong>Ta vidéo est montée.</strong>", this.aller(d, "video", BRAISE ? "Voir la vidéo finale" : "Voir la vidéo montée", "video")));
       if (gda) { const f = this.finMontage(d); if (f) r.push(f); }
     } else if (gda && !m.rushs.length && (!BRAISE || montageLance)) {
       r.push(this.etape(`<strong>Choisis les fichiers de cette vidéo.</strong> Tout ce que tu as filmé est dans ta Galerie : ${aCocher(d.genre, Boolean(this.studio.config?.ecran_partage))}, puis envoie au montage.`, null, { aToi: true }));
@@ -1179,6 +1179,14 @@ export class Vue {
   // (préparation, puis quand). La légende se retouche dans le brief.
   vueVideo(d) {
     const m = d.medias || {};
+    // Reel à versions (test d'accroches, 22/12/2026) : chaque version, son lecteur et son téléchargement, à la place de la
+    // seule vidéo normale. d.versions n'existe que chez un client qui a le test d'accroches.
+    const versions = videosFinales(d, this.studio);
+    if (versions) {
+      return el("div", {}, this.etapePublication(d),
+        m.apercu?.retouche ? this.etape("<strong>Ce sont les versions d'avant tes corrections.</strong> Les corrections sont dans l'aperçu, pas encore dans ces vidéos.", this.aller(d, "montage", "Voir l'aperçu", "film")) : null,
+        versions, this.finMontage(d));
+    }
     return el("div", {}, this.etapePublication(d),
       m.video_montee && m.apercu?.retouche ? this.etape("<strong>C'est la version d'avant tes corrections.</strong> Les corrections sont dans l'aperçu, pas encore dans cette vidéo.", this.aller(d, "montage", "Voir l'aperçu", "film")) : null,
       m.video_montee ? el("video", { class: `video video-seule${d.format === "youtube" ? " video-large" : ""}`, src: m.video_montee, controls: true, preload: "metadata", playsinline: true,

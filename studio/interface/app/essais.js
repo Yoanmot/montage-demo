@@ -5,6 +5,7 @@
 // Tout ce qui est montré se déduit de ce que le serveur lit dans les fichiers (CarteDetail.test_accroches, ou le
 // résumé de la carte) : rien n'est retenu ici.
 import { el, icone, pluriel, annoncer } from "./outils.js";
+import { estQuand, heuresDuTest, erreurQuandEssai, joursDesEssais } from "./essais-heures.js";
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -20,12 +21,37 @@ const plus1 = (j) => { const d = new Date(`${j}T12:00:00Z`); d.setUTCDate(d.getU
 const V = (id) => `V${String(id).slice(1)}`;
 const pc = (x) => `${String(Math.round(x * 10) / 10).replace(".", ",")} %`;
 
-// « 5 essais lundi 21 décembre, 9 h à 17 h »
+// « 9 h, 11 h et 13 h »
+export function heuresListe(hs) {
+  const t = hs.map(heure);
+  return t.length > 1 ? `${t.slice(0, -1).join(", ")} et ${t[t.length - 1]}` : t[0] || "";
+}
+// Les jours des essais : « lundi 21 décembre », ou « du lundi 21 au mardi 22 décembre » quand ils s'étalent.
+export function joursEssaisTexte(quands) {
+  const js = joursDesEssais(quands);
+  if (!js.length) return "";
+  if (js.length === 1) return jourLisible(js[0]);
+  const a = js[0], b = js[js.length - 1];
+  return `du ${a.slice(0, 7) === b.slice(0, 7) ? jourCourt(a) : jourLisible(a)} au ${jourLisible(b)}`;
+}
+
+// « 5 essais lundi 21 décembre, 9 h, 11 h, 13 h, 15 h et 17 h » ; étalés sur plusieurs jours : « 3 essais du lundi 21 au
+// mercredi 23 décembre ». Les heures viennent des essais eux-mêmes (22/12/2026), sinon du réglage.
 export function resumeEssais(t) {
+  const qs = (t.versions || []).map((v) => v.quand).filter(estQuand).sort();
   const hs = t.horaires || t.reglage?.horaires || [];
   const n = t.n || t.versions?.length || hs.length;
+  if (qs.length) {
+    const js = joursDesEssais(qs);
+    return js.length === 1 ? `${pluriel(n, "essai", "essais")} ${jourLisible(js[0])}, ${heuresListe(qs.map((q) => q.slice(11)))}` : `${pluriel(n, "essai", "essais")} ${joursEssaisTexte(qs)}`;
+  }
   return `${pluriel(n, "essai", "essais")}${t.jour ? ` ${jourLisible(t.jour)}` : ""}${hs.length ? `, ${heure(hs[0])} à ${heure(hs[hs.length - 1])}` : ""}`;
 }
+// Le verdict prévu, lisible : « mardi 22 décembre à 17 h 30 ».
+const verdictLisible = (t) => {
+  const v = String(t.verdict_prevu || "");
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v) ? `${jourLisible(v.slice(0, 10))} à ${heure(v.slice(11))}` : `${jourLisible(plus1(t.jour))} à ${heure(t.reglage?.verdict || "17:30")}`;
+};
 
 // Le texte du bloc calendrier : « 5 essais, 9 h à 17 h ».
 export function texteBlocCalendrier(t) {
@@ -43,11 +69,12 @@ function etapes(etape) {
 function rangees(t) {
   const max = Math.max(1, ...t.versions.map((v) => (typeof v.reste === "number" ? v.reste : 0)));
   const g = t.verdict?.gagnante;
+  const plusieursJours = joursDesEssais(t.versions.map((v) => v.quand)).length > 1;
   return el("ul", { class: "ta-rangees" }, ...t.versions.map((v) => {
     const gagne = g === v.id;
     const etat = typeof v.reste === "number" ? `${pc(v.reste)} restent`
       : v.statut === "publié" ? "parti, chiffres à 24 h"
-        : v.statut === "programmé" ? `part à ${heure(String(v.quand || "").slice(11))}`
+        : v.statut === "programmé" ? `part ${plusieursJours ? `${jourCourt(String(v.quand).slice(0, 10))} ` : ""}à ${heure(String(v.quand || "").slice(11))}`
           : v.statut === "failed" ? "pas parti" : v.statut === "annulé" ? "annulé" : "";
     return el("li", { class: `ta-rangee${gagne ? " ta-gagne" : ""}` },
       el("span", { class: "ta-v" }, V(v.id)),
@@ -59,8 +86,8 @@ function rangees(t) {
 
 // Ce qui dit l'étape en une phrase, sous le titre.
 function sousTitre(t) {
-  if (t.etape === "programme") return `${resumeEssais(t)}. Verdict ${jourLisible(plus1(t.jour))} à ${heure(t.reglage?.verdict || String(t.verdict_prevu || "").slice(11) || "17:30")}.`;
-  if (t.etape === "en_test") return `En test, ${t.partis} sur ${t.vivants || t.versions.length} ${t.partis > 1 ? "parties" : "partie"}. Verdict ${jourLisible(plus1(t.jour))} à ${heure(String(t.verdict_prevu || "").slice(11) || "17:30")}.`;
+  if (t.etape === "programme") return `${resumeEssais(t)}. Verdict ${verdictLisible(t)}.`;
+  if (t.etape === "en_test") return `En test, ${t.partis} sur ${t.vivants || t.versions.length} ${t.partis > 1 ? "parties" : "partie"}. Verdict ${verdictLisible(t)}.`;
   if (t.etape === "resultat") return `Test du ${jourLisible(t.jour)} : le résultat est prêt.`;
   if (t.etape === "gagnante_postee") return `Test du ${jourLisible(t.jour)} : la ${V(t.verdict?.gagnante || "v1")} est repartie en reel normal.`;
   return "";
@@ -192,10 +219,24 @@ export function erreurLegende(t) {
 }
 
 let numero = 0;
+// Le premier essai d'un reel en mode test (« AAAA-MM-JJ HH:MM ») : là où la grille de Poster le montre pendant le réglage.
+export function premierQuandTest(e, etat) {
+  const qs = (e.test?.versions || []).map((v) => etat?.quands?.[v.id] || v.quand).filter(estQuand).sort();
+  return qs[0] || `${etat?.jour || e.test?.jour} ${e.test?.horaires?.[0] || "09:00"}`;
+}
+// Les jours de ses essais, lisibles (« lundi 22 décembre », « du lundi 22 au mardi 23 décembre »).
+export function joursTestTexte(e, etat) {
+  return joursEssaisTexte((e.test?.versions || []).map((v) => etat?.quands?.[v.id] || v.quand)) || jourLisible(etat?.jour || e.test?.jour);
+}
+
+// Chaque essai a son jour et son heure (22/12/2026, demande de Yoan) : proposés aux horaires du réglage, changeables un par
+// un ; « Tous les essais le » change le jour de tous d'un coup (chacun garde son heure). Pas dans le passé (10 minutes au
+// moins, comme l'outil de publication). Le verdict se recalcule sous les yeux : 24 heures après le dernier essai.
 export function blocTestRecap(e, ctx, auChangement) {
   const t = e.test;
   const id = `ta-${++numero}`;
   const etat = ctx.testsEtat?.get(e.slug) || { choix: t.possible ? t.choix || "test" : "normal", jour: t.jour, legendes: {} };
+  etat.quands ||= Object.fromEntries((t.versions || []).map((v) => [v.id, v.quand]));
   ctx.testsEtat?.set(e.slug, etat);
   const radio = (v, texte, aide, off) => {
     const r = el("input", { type: "radio", name: id, value: v, id: `${id}-${v}`, checked: etat.choix === v ? true : null, disabled: off ? true : null });
@@ -203,48 +244,82 @@ export function blocTestRecap(e, ctx, auChangement) {
     return el("label", { class: `ta-choix${off ? " ta-choix-grise" : ""}`, for: r.id }, r, el("span", {}, el("strong", {}, texte), el("span", { class: "doux" }, aide)));
   };
   const n = t.versions?.length || 0;
-  const jour = el("input", { type: "date", class: "champ champ-date", value: etat.jour, "aria-label": "Jour du test" });
-  jour.addEventListener("change", () => { etat.jour = jour.value; maj(); auChangement?.(); });
+  const tous = el("input", { type: "date", class: "champ champ-date", id: `${id}-tous`, value: etat.jour || "" });
   const lignes = (t.versions || []).map((v, i) => {
     const err = el("p", { class: "recap-champ-erreur", role: "alert", hidden: true });
+    const errQ = el("p", { class: "recap-champ-erreur ta-q-erreur", role: "alert", hidden: true });
     const z = el("textarea", { class: "champ recap-texte ta-legende", rows: "3", "aria-label": `Légende de la ${V(v.id)}` });
     z.value = etat.legendes[v.id] ?? v.legende ?? "";
-    const q = el("span", { class: "ta-q" });
+    const k = Number(String(v.id).slice(1)) || i + 1;
+    const jourE = el("input", { type: "date", class: "champ champ-date ta-q-jour", "aria-label": `Jour de l'essai ${k}` });
+    const heureE = el("input", { type: "time", class: "champ champ-heure ta-q-heure", step: "60", "aria-label": `Heure de l'essai ${k}` });
+    const poser = () => { const q = String(etat.quands[v.id] || ""); jourE.value = q.slice(0, 10); heureE.value = q.slice(11, 16); };
+    const lire = () => {
+      etat.quands[v.id] = /^\d{4}-\d{2}-\d{2}$/.test(jourE.value) && /^\d{2}:\d{2}/.test(heureE.value) ? `${jourE.value} ${heureE.value.slice(0, 5)}` : "";
+      maj(); auChangement?.();
+    };
+    jourE.addEventListener("change", lire);
+    heureE.addEventListener("change", lire);
     const verif = () => {
       const x = etat.choix === "test" ? erreurLegende(z.value) : null;
       err.textContent = x || ""; err.hidden = !x;
       if (x) ctx.erreurs.set(`${e.slug}:essai-${v.id}`, x); else ctx.erreurs.delete(`${e.slug}:essai-${v.id}`);
+      const y = etat.choix === "test" ? erreurQuandEssai(etat.quands[v.id], Date.now()) : null;
+      errQ.textContent = y || ""; errQ.hidden = !y;
+      jourE.toggleAttribute("aria-invalid", Boolean(y)); heureE.toggleAttribute("aria-invalid", Boolean(y));
+      if (y) ctx.erreurs.set(`${e.slug}:essai-quand-${v.id}`, y); else ctx.erreurs.delete(`${e.slug}:essai-quand-${v.id}`);
     };
     z.addEventListener("input", () => { if (z.value.trim() !== String(v.legende || "").trim()) etat.legendes[v.id] = z.value; else delete etat.legendes[v.id]; verif(); ctx.maj?.(); });
-    return { v, i, verif, q, noeud: el("li", { class: "ta-recap-v" },
+    poser();
+    return { v, i, verif, poser, noeud: el("li", { class: "ta-recap-v" },
       v.video_url ? el("video", { class: "ta-recap-video", src: v.video_url, controls: true, preload: "metadata", width: "72", height: "128" }) : null,
       el("div", { class: "ta-recap-infos" },
-        el("p", { class: "ta-recap-tete" }, el("strong", {}, V(v.id)), q, el("span", { class: "ta-recap-acc" }, `« ${v.accroche_texte || ""} »`)),
+        el("p", { class: "ta-recap-tete" }, el("strong", {}, V(v.id)), el("span", { class: "ta-recap-acc" }, `« ${v.accroche_texte || ""} »`)),
+        el("div", { class: "ta-recap-quand" }, el("span", { class: "doux" }, "Part le"), jourE, el("span", { class: "doux" }, "à"), heureE),
+        errQ,
         el("label", { class: "visuel-cache", for: `${id}-l-${v.id}` }, `Légende de la ${V(v.id)}`), z, err)) };
   });
+  tous.addEventListener("change", () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tous.value)) return;
+    etat.jour = tous.value;
+    for (const l of lignes) {
+      const h = String(etat.quands[l.v.id] || "").slice(11, 16) || t.horaires?.[l.i] || "09:00";
+      etat.quands[l.v.id] = `${tous.value} ${h}`;
+      l.poser();
+    }
+    maj(); auChangement?.();
+  });
   const listeV = el("ol", { class: "ta-recap-liste" }, ...lignes.map((l) => l.noeud));
-  const resume = el("p", { class: "ta-recap-resume" });
+  const resume = el("p", { class: "ta-recap-resume", role: "status" });
   const detail = el("div", { class: "ta-recap-detail" },
-    el("div", { class: "ta-recap-jour" }, el("label", {}, "Jour du test "), jour, el("span", { class: "doux" }, ` un essai toutes les deux heures, ${heure(t.horaires?.[0])} à ${heure(t.horaires?.[n - 1])}`)),
+    el("div", { class: "ta-recap-jour" }, el("label", { for: tous.id }, "Tous les essais le "), tous,
+      el("span", { class: "doux" }, " chacun garde son heure ; tu peux aussi changer le jour et l'heure de chaque essai plus bas.")),
     resume,
     el("p", { class: "ta-recap-note doux" }, "Reels d'essai montrés seulement aux gens qui ne te suivent pas, sans mot en commentaire. Instagram ne les passe jamais en reel normal tout seul : la gagnante repart en reel normal quand tu le décides."),
     listeV);
   function maj() {
-    for (const l of lignes) { l.q.textContent = `${heure(t.horaires?.[l.i])}`; l.verif(); }
-    resume.textContent = etat.jour ? `Les ${n} essais partent ${jourLisible(etat.jour)} ; verdict ${jourLisible(plus1(etat.jour))} à ${heure(t.verdict)}.` : "Choisis le jour du test.";
+    for (const l of lignes) l.verif();
+    const qs = lignes.map((l) => etat.quands[l.v.id]);
+    const ok = qs.every(estQuand);
+    const h = ok ? heuresDuTest(qs, t) : null;
+    if (h) etat.jour = h.jour;
+    const js = joursDesEssais(qs);
+    resume.textContent = !h ? "Choisis le jour et l'heure de chaque essai."
+      : `Les ${n} essais partent ${js.length === 1 ? `${jourLisible(js[0])} à ${heuresListe([...qs].sort().map((q) => q.slice(11)))}` : joursEssaisTexte(qs)}. Verdict ${jourLisible(h.verdict.slice(0, 10))} à ${heure(h.verdict.slice(11))}, quand le dernier essai a ses 24 heures.`;
     detail.hidden = etat.choix !== "test";
-    // Page « Poster » : la grille montre ce contenu le jour du test, au premier essai (ou à son heure habituelle).
-    if (ctx.panneau?.auQuand) ctx.panneau.auQuand(e.slug, etat.choix === "test" && etat.jour ? `${etat.jour} ${t.horaires?.[0] || "09:00"}` : ctx.quands.get(e.slug));
+    // Page « Poster » : la grille montre ce contenu au premier essai (ou à son heure habituelle).
+    if (ctx.panneau?.auQuand) ctx.panneau.auQuand(e.slug, etat.choix === "test" ? premierQuandTest(e, etat) : ctx.quands.get(e.slug));
     ctx.majTest?.get(e.slug)?.();
   }
   const noeud = el("fieldset", { class: "ta-recap" },
     el("legend", { class: "rp-bloc-titre" }, "Test d'accroches"),
-    radio("test", `Tester les ${n} accroches`, ` · ${n} reels d'essai le même jour, verdict le lendemain`, !t.possible),
+    radio("test", `Tester les ${n} accroches`, ` · ${n} reels d'essai, chacun au jour et à l'heure que tu choisis ; verdict 24 heures après le dernier`, !t.possible),
     t.possible ? null : el("p", { class: "ta-raison doux" }, t.raison),
     radio("normal", "Reel normal", " · la V1 avec ta fin habituelle, comme d'habitude", false),
     detail);
   maj();
-  return { noeud, mode: () => etat.choix, valeur: () => ({ choix: etat.choix, jour: etat.jour, legendes: { ...etat.legendes } }), maj };
+  return { noeud, mode: () => etat.choix,
+    valeur: () => ({ choix: etat.choix, jour: etat.jour, quands: { ...etat.quands }, legendes: { ...etat.legendes } }), maj };
 }
 
 // Résultats du clic : ce qui partirait, essai par essai (simulation).
@@ -254,4 +329,55 @@ export function envoiEssais(r) {
     el("dt", {}, `${V(x.id)}, ${jourCourt(x.quand.slice(0, 10))} à ${heure(x.quand.slice(11))}`),
     el("dd", {}, x.legende, el("span", { class: "doux" }, x.essai === "MANUAL" ? " (reel d'essai, aucun mot en commentaire)" : "")),
   ]));
+}
+
+// ---------- La « Vidéo finale » d'un reel à versions (22/12/2026, demande de Yoan) ----------
+
+// Le nom d'une version pour Yoan : « Essai 2 », « Reel normal » (ou « Reel normal, accroche 3 » après un verdict).
+export function nomVersion(x, normales = 1) {
+  if (x.essai) return `Essai ${x.numero}`;
+  return normales > 1 || x.numero !== 1 ? `Reel normal, accroche ${x.numero}` : "Reel normal";
+}
+
+// Chaque version telle qu'elle partira : les essais (avec leur accroche), puis le reel normal, chacun avec son lecteur et
+// « Télécharger » (cette version seule). La lecture qui démarre coche la vidéo « vue », comme dans l'onglet Montage :
+// c'est ce qui allume « Programmer le test ». d.versions vient du serveur (versionsDe) ; rien n'est retenu ici.
+export function videosFinales(d, studio) {
+  const vs = d?.versions?.videos || [];
+  if (!vs.some((x) => x.essai)) return null;
+  const textes = new Map((d.test_accroches?.versions || []).map((v) => [Number(String(v.id).slice(1)), v.texte]).filter(([, t]) => t));
+  for (const a of d.versions.accroches || []) if (a.texte) textes.set(a.numero, a.texte);
+  const normales = vs.filter((x) => !x.essai).length;
+  const fig = (x) => {
+    const nom = nomVersion(x, normales);
+    const texte = textes.get(x.numero);
+    const vue = el("span", { class: `ta-vue${x.ouverte ? " ta-vue-oui" : ""}` }, x.ouverte ? [el("span", { html: icone("coche") }), "vue"] : "pas encore vue");
+    let media;
+    if (x.url) {
+      media = el("video", { class: "ta-video", src: x.url, controls: true, preload: "metadata", playsinline: true, "aria-label": nom });
+      media.addEventListener("play", () => {
+        if (x.ouverte) return;
+        x.ouverte = true;
+        vue.className = "ta-vue ta-vue-oui"; vue.replaceChildren(el("span", { html: icone("coche") }), "vue");
+        studio?.api?.essaisVue?.(d.slug, x.id).catch(() => {});
+      }, { once: true });
+    } else {
+      media = el("p", { class: "vf-attente" }, x.erreur ? "Pas réussie : refabrique-la depuis l'onglet Montage." : ["en_file", "en_cours"].includes(x.etat) ? "En fabrication." : "Pas encore fabriquée.");
+    }
+    const b = el("button", { class: "bouton bouton-petit", type: "button", disabled: x.url ? null : true, html: `${icone("telecharger")}<span>Télécharger</span>`,
+      "aria-label": `Télécharger ${nom.charAt(0).toLowerCase()}${nom.slice(1)}` });
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { const r = await studio.api.telecharger(d.slug, x.id); annoncer(`« ${r.nom} » est dans tes Téléchargements.`); }
+      catch (e) { annoncer(e.message, "erreur"); }
+      b.disabled = false;
+    });
+    return el("figure", { class: "vf-version", dataset: { version: x.id } }, media,
+      el("figcaption", {}, el("span", { class: "vf-tete" }, el("strong", {}, nom), x.url ? vue : null),
+        texte ? el("span", { class: "vf-texte" }, `« ${texte} »`) : null),
+      b);
+  };
+  return el("section", { class: "vf-zone", "aria-label": "Les versions de ta vidéo" },
+    el("p", { class: "ta-sous" }, `${pluriel(vs.filter((x) => x.essai).length, "essai", "essais")} et ${normales > 1 ? "tes reels normaux" : "ton reel normal"}, tels qu'ils partiront. Chaque vidéo se télécharge seule.`),
+    el("div", { class: "vf-versions" }, ...vs.map(fig)));
 }
