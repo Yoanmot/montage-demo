@@ -320,10 +320,22 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   Une accroche qu'il n'a pas dite : dis-le-lui en une phrase (« l'accroche 4 n'est pas dans ta vidéo »), le test se fait
   avec les autres (trois au moins).
 - **Le plan** : un hook par accroche (son `jusqua` dans l'accroche ; le validateur le pose au début de sa partie), un
-  titre et un hook secondaire à chaque fois différents, tirés de cette accroche. Pas d'autre zoom dans une accroche :
-  `yoan.py zooms` pose le zoom d'ouverture de chacune (la première image de chaque version est différente). Aucun geste
+  seul texte tiré de cette accroche (règle 3 plus bas). Pas d'autre zoom dans une accroche que son cadrage d'ouverture
+  (règle 2 plus bas ; `yoan.py zooms` pose le zoom d'ouverture de chacune). Aucun geste
   ne traverse une frontière de partie (pas de faisceau sur la coupe entre deux parties) ; un CTA au plus par fin, la fin
   essai sans mot à commenter. `yoan.py valider` le contrôle.
+- **Chaque accroche se distingue au montage, pas au tournage** (Yoan, 22/12/2026 : changer la caméra à chaque accroche
+  est pénible ; il tourne simple, même plan pour toutes). Le corps est le même dans tous les essais : ce sont les
+  premières secondes qui évitent des essais trop semblables (contenu en double pour Instagram). Trois règles, dans
+  chaque accroche :
+  1. **La phrase testée se lit dès la première image** : le texte de l'accroche est déjà posé à l'image 0, en entier ou
+     ses premiers mots, jamais un écran sans texte qui s'écrit ensuite mot à mot.
+  2. **Un cadrage d'ouverture différent par accroche, recadré au montage** (zoom d'ouverture et ancre) : par exemple
+     plan large, serré sur Yoan, serré sur l'autre personne, plan moyen décentré, serré bas. Deux accroches ne
+     s'ouvrent jamais sur le même cadre ; le cadre revient au plan normal avant le corps.
+  3. **Un seul texte par accroche** : la phrase testée. Pas de deuxième titre qui dit autre chose en même temps (le
+     titre du bas ou le hook secondaire ne s'ajoutent pas dans une accroche) : chaque essai ne teste qu'une phrase.
+  Le reste (étiquettes, étalonnage, sons) reste identique d'une accroche à l'autre.
 - **Un seul aperçu**, celui du montage entier : Yoan choisit l'accroche et la fin à regarder dans son studio.
 - **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `python3 "$SK/versions/scripts/versions.py"
   composer "<nom>-montage"` jusqu'au vert, après l'aperçu. `BLOQUE CHEVAUCHE` : l'élément cité traverse une frontière,
