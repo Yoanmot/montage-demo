@@ -7,6 +7,8 @@
 // répondent pas, une note de l'aperçu part comme avant.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
 import { lireJson, ecrireJson, existe, stat, lister, dossierMontage, isoZurich } from "./outils.mjs";
 import { executer, lireVerdict } from "./commandes.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
@@ -22,6 +24,9 @@ const FINS = ["fin-essai", "fin-normale"];
 
 const objet = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 const plage = (x) => Array.isArray(x?.images) && x.images.length === 2 && x.images.every(Number.isInteger) && x.images[0] < x.images[1];
+// Une partie repérée mais vide (22/12/2026 : le corps d'un reel en texte à l'écran, dont chaque accroche est une vidéo
+// entière) : rien à y regarder.
+const vide = (x) => Array.isArray(x?.images) && x.images.length === 2 && x.images.every(Number.isInteger) && x.images[0] === x.images[1];
 
 function pidVivant(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -153,7 +158,7 @@ export function versionsDe(config, slug) {
   const vuesA = lireVues("vues-apercu.json", "parties");
   // Les vidéos finales ouvertes (écrit par la route du lot D) : lu seulement, pour l'étape.
   const vuesV = lireVues("vues-videos.json", "videos");
-  const vue = (k) => Boolean(vj?.parties?.[k]?.empreinte) && vuesA[k]?.empreinte === vj.parties[k].empreinte;
+  const vue = (k) => vide(vj?.parties?.[k]) || (Boolean(vj?.parties?.[k]?.empreinte) && vuesA[k]?.empreinte === vj.parties[k].empreinte);
 
   // Les accroches : celles du brief (V1 à V5), sinon celles du montage.
   const liste = brief?.liste?.length ? brief.liste
@@ -173,7 +178,7 @@ export function versionsDe(config, slug) {
       montee: Boolean(p && plage(p)), images: p && plage(p) ? p.images : null, vue: vue(id) };
   });
   const corpsP = vj?.parties?.corps;
-  const corps = { images: corpsP && plage(corpsP) ? corpsP.images : null, vue: vue("corps") };
+  const corps = { images: corpsP && plage(corpsP) ? corpsP.images : null, vue: vue("corps"), vide: vide(corpsP) };
 
   // Les prises tournées : versions possibles = accroches trouvées (au moins min_versions) avec les deux fins.
   let prises = null;
@@ -211,6 +216,7 @@ export function versionsDe(config, slug) {
 
   const essais = videos.filter((x) => x.essai);
   const apercu = Boolean(dossierMaitre && existe(path.join(dossierMaitre, "apercu", "apercu.json")));
+  const apercus = vj ? apercusDesVersions(config, slug, dossierMaitre, vj) : null;
   const aVoir = accroches.filter((a) => a.montee);
   const toutVu = Boolean(vj) && aVoir.length > 0 && aVoir.every((a) => a.vue) && corps.vue;
   let etape;
@@ -227,7 +233,86 @@ export function versionsDe(config, slug) {
     accroches, fins, corps, prises, videos, fabrication,
     tout_vu: toutVu, a_voir: pasVues,
     peut_fabriquer: etape === "a_fabriquer",
+    ...(apercus ? { apercus: apercus.liste, apercus_etat: apercus.etat } : {}),
   };
+}
+
+// ---------------------------------------------------------------- un aperçu par version (22/12/2026)
+// Chaque version (accroche + corps + fin) a son aperçu à elle, joué d'un bout à l'autre : versions/<id>/apercu/, fait par
+// versions.py (composer, ou `apercus` en rattrapage) depuis l'aperçu du maître. Ses adresses sont relatives au maître :
+// le lecteur garde la même base. Un aperçu est prêt quand il a été fait pour l'empreinte actuelle de sa version et pour
+// l'aperçu actuel du maître (même règle que apercu_a_jour de versions.py) ; sinon, aucune adresse : jamais un aperçu
+// d'avant ni celui du maître entier.
+const ALGO_APERCU = "apercu-version/1";
+
+function empreinteFichier(f) {
+  try { return crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"); } catch { return null; }
+}
+
+function apercusDesVersions(config, slug, dossierMaitre, vj) {
+  const fm = path.join(dossierMaitre, "apercu", "apercu.json");
+  const empM = existe(fm) ? empreinteFichier(fm) : null;
+  const base = path.join(config.media, slug);
+  const ordre = (k) => (ESSAI.test(k) ? 0 : 1) * 10 + Number(k.slice(1));
+  const liste = Object.entries(vj.versions).filter(([k]) => ESSAI.test(k) || NORMALE.test(k)).sort((a, b) => ordre(a[0]) - ordre(b[0]))
+    .map(([id, v]) => {
+      const f = path.join(dossierMaitre, "versions", id, "apercu", "apercu.json");
+      const a = empM ? lireJson(f, null) : null;
+      const s = a?.source;
+      const camera = typeof a?.camera?.fichier === "string" ? path.resolve(dossierMaitre, a.camera.fichier) : null;
+      const pret = Boolean(a && s?.algo === ALGO_APERCU && s.empreinte === v?.empreinte && s.maitre === empM
+        && camera && camera.startsWith(dossierMaitre + path.sep) && existe(camera));
+      const t = pret ? Math.round(stat(f)?.mtimeMs || 0) : 0;
+      return { id, accroche: Number(id.slice(1)), fin: ESSAI.test(id) ? "essai" : "normale", images: Number.isInteger(v?.images) ? v.images : null,
+        url: pret ? `${urlMedia(slug, path.relative(base, f).split(path.sep).join("/"))}?v=${t}` : null };
+    });
+  const manque = liste.some((x) => !x.url);
+  let etat = "pret";
+  if (manque) etat = !empM ? "sans_apercu" : rattraperApercus(config, slug, dossierMaitre, `${empM}:${Math.round(stat(path.join(dossierMaitre, "versions", "versions.json"))?.mtimeMs || 0)}`);
+  return { liste, etat };
+}
+
+// Rattrapage (un montage composé avant le 22/12/2026, ou un aperçu de version raté) : au premier affichage, le studio
+// lance `versions.py apercus` en fond (son groupe de processus, 10 min au plus), une fois à la fois par contenu, puis
+// prévient l'interface. Pas pendant que le monteur travaille : son `composer` fait les aperçus. Un rattrapage fini n'est pas
+// relancé tant que rien ne change (aperçu du maître, versions.json) : s'il manque encore un aperçu, c'est une erreur, dite
+// à l'écran. Rend l'état affiché : en_preparation, monteur, erreur.
+const rattrapages = new Map();   // slug -> PID
+const finis = new Map();         // slug -> signature du dernier rattrapage fini
+const ctxApercus = new WeakMap();   // config du serveur -> ce que reçoivent ses routes (un studio par config)
+
+export function brancherApercusVersions(ctx) { ctxApercus.set(ctx.config, ctx); }
+
+function rattraperApercus(config, slug, dossierMaitre, signature) {
+  if (rattrapages.has(slug)) return "en_preparation";
+  if (finis.get(slug) === signature) return "erreur";
+  const ctx = ctxApercus.get(config);
+  if (!ctx) return "en_preparation";
+  if (ctx.pont?.actif?.(`${slug}:monteur`)) return "monteur";
+  const py = cheminVersionsPy(config);
+  if (!py) return "erreur";
+  const env = { ...process.env, ...(config.depot ? { STUDIO_DEPOT: config.depot } : {}), ...(config.client?.id ? { STUDIO_CLIENT: config.client.id } : {}) };
+  let p;
+  try { p = spawn("python3", [py, "apercus", dossierMaitre], { detached: true, stdio: ["ignore", "pipe", "pipe"], env }); } catch { return "erreur"; }
+  rattrapages.set(slug, p.pid);
+  let sortie = "";
+  p.stdout.on("data", (b) => { sortie += b; });
+  p.stderr.on("data", (b) => { sortie += b; });
+  const minuterie = setTimeout(() => { try { process.kill(-p.pid, "SIGTERM"); } catch { /* fini */ } }, Number(ctx.env?.STUDIO_APERCUS_DELAI_MS) || 10 * 60e3);
+  minuterie.unref?.();
+  const fin = (code) => {
+    clearTimeout(minuterie);
+    if (rattrapages.get(slug) !== p.pid) return;
+    rattrapages.delete(slug);
+    finis.set(slug, signature);
+    ctx.journal?.("versions_apercus", { slug, code, fin: String(sortie).trim().split("\n").pop()?.slice(0, 200) || "" });
+    ctx.diffuser("versions", { slug });
+    ctx.rafraichir();
+  };
+  p.on("error", () => fin(-1));
+  p.on("close", (code) => fin(code));
+  ctx.journal?.("versions_apercus_lance", { slug, pid: p.pid });
+  return "en_preparation";
 }
 
 // ---------------------------------------------------------------- notes de l'aperçu

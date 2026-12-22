@@ -4,6 +4,7 @@ communes, pour les tests du studio et le bac à sable (STUDIO_VERSIONS_PY=<ce fi
 
   reperer --mots M --brief B --source S --sortie O   copie FAUX_VERSIONS_TOURNEES (fixture versions-tournees-*.json) dans O
   composer <maître> [--versions ...]                 OK composees=N (ou BLOQUE FAUX_VERSIONS_BLOQUE)
+  apercus <maître>                                   OK apercus faits=0 deja=0 (rien d'écrit ; BLOQUE avec FAUX_VERSIONS_BLOQUE=apercus:X)
   fabriquer <maître> --a-refaire [--fond]            file en fond : chaque version passe en_cours puis faite (FAUX_VERSIONS_DUREE s
                                                      par version, vidéo copiée de FAUX_VERSIONS_VIDEO si posée) ; PID noté
                                                      dans versions.json (fabrication.pid)
@@ -107,6 +108,13 @@ def main():
             print("BLOQUE %s versions de test" % bloque.split(":", 1)[1])
             return 2
         print("OK composees=%d changees=0" % len(lire(f)["versions"]))
+        return 0
+    if cmd == "apercus":
+        if bloque and bloque.startswith("apercus:"):
+            print("AVERTISSEMENT APERCU v1 %s versions de test" % bloque.split(":", 1)[1])
+            print("BLOQUE APERCU faits=0 erreurs=v1")
+            return 2
+        print("OK apercus faits=0 deja=0")
         return 0
     if cmd == "fabriquer":
         if bloque and bloque.startswith("fabriquer:"):

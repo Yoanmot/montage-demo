@@ -333,12 +333,17 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   2. **Un cadrage d'ouverture différent par accroche, recadré au montage** (zoom d'ouverture et ancre) : par exemple
      plan large, serré sur Yoan, serré sur l'autre personne, plan moyen décentré, serré bas. Deux accroches ne
      s'ouvrent jamais sur le même cadre ; le cadre revient au plan normal avant le corps.
+     Un cadre serré montre toujours la personne qui dit la phrase de l'accroche (jamais celle qui écoute : on croirait
+     que c'est elle qui parle ; 22/12/2026, accroche 2 de « Deux coachs »).
   3. **Un seul texte par accroche** : la phrase testée. Pas de deuxième titre qui dit autre chose en même temps (le
      titre du bas ou le hook secondaire ne s'ajoutent pas dans une accroche) : chaque essai ne teste qu'une phrase.
   Le reste (étiquettes, étalonnage, sons) reste identique d'une accroche à l'autre.
-- **Un seul aperçu**, celui du montage entier : Yoan choisit l'accroche et la fin à regarder dans son studio.
-- **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `python3 "$SK/versions/scripts/versions.py"
-  composer "<nom>-montage"` jusqu'au vert, après l'aperçu. `BLOQUE CHEVAUCHE` : l'élément cité traverse une frontière,
+- **L'aperçu** : tu prépares celui du montage entier (`apercu.py`), comme d'habitude ; `composer` en tire l'aperçu de
+  chaque version (sa vidéo à elle, son son à elle), que Yoan regarde séparément dans son studio, une version à la fois.
+- **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `STUDIO_CLIENT=yoan python3
+  "$SK/versions/scripts/versions.py" composer "<nom>-montage"` jusqu'au vert, après l'aperçu. Une ligne
+  `AVERTISSEMENT APERCU <version> ...` : l'aperçu de cette version n'a pas pu se faire ; relance `apercu.py` puis
+  `composer`, et dis-le-lui en une phrase si ça persiste. `BLOQUE CHEVAUCHE` : l'élément cité traverse une frontière,
   pose-le dans une seule partie. `BLOQUE PROGRAMMEE` : le test est déjà programmé, tu ne changes rien et tu lui dis qu'il
   faut annuler le test dans son studio pour corriger cette version.
 - **Une note** dit sa portée (« Note dans l'accroche 3 : ne change que cette accroche. », « Note dans le corps : vaut pour

@@ -212,6 +212,101 @@ M = V.Maitre(sys.argv[2]); sys.stdout.write(V.filtre_depuis(M.segs))`, path.dirn
   } finally { m.fin(); }
 });
 
+// ------------------------------------------------------------------------------------------------ aperçu par version
+// 22/12/2026 : chaque version a son aperçu (versions/<id>/apercu/), tiré de celui du maître : sa vidéo ne contient que ses
+// parties, dans son ordre (vérifié image par image contre la vidéo légère du maître, et à la couleur de fond de chaque
+// partie), son nombre d'images est celui de la version, son son est le sien ; composer ne refait que ceux qui changent.
+const FFPROBE = FF.replace(/ffmpeg$/, 'ffprobe');
+function images(f, l = 36, h = 64) {
+  const r = spawnSync(FF, ['-v', 'error', '-i', f, '-vf', `scale=${l}:${h}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 5e8 });
+  assert.equal(r.status, 0, String(r.stderr));
+  const t = l * h * 3, out = [];
+  for (let i = 0; i + t <= r.stdout.length; i += t) out.push(r.stdout.subarray(i, i + t));
+  return out;
+}
+const ecart = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+// Couleur du fond (coin haut gauche, hors mire) : moyenne d'un carré de 3 x 3 px sur l'image réduite.
+const fond = (im, l = 36) => { const c = [0, 0, 0]; for (let y = 1; y < 4; y++) for (let x = 1; x < 4; x++) for (let k = 0; k < 3; k++) c[k] += im[(y * l + x) * 3 + k] / 9; return c; };
+
+test('aperçu par version : images du maître dans l\'ordre de la version, aucune d\'une autre partie, son de la version ; refait seulement quand il change', () => {
+  const m = maitre();
+  try {
+    assert.equal(v(['reperer', m.M, '--brief', path.join(m.face, 'versions-brief.json')]).code, 0);
+    // sans aperçu du maître : rien (composer reste vert)
+    let r = v(['composer', m.M]);
+    assert.equal(r.derniere, 'OK composees=6 changees=6', r.sortie);
+    assert.match(r.sortie, /^APERCU aucun/m);
+    const a = spawnSync('/usr/bin/python3', [path.join(SK, 'rendu', 'scripts', 'apercu.py'), m.M], { encoding: 'utf8', env: env(), timeout: 600000 });
+    assert.equal(a.status, 0, a.stdout + a.stderr);
+    r = v(['composer', m.M]);   // les couches de l'aperçu du maître entrent dans les empreintes : toutes changent
+    assert.match(r.derniere, /^OK composees=6 changees=\d$/, r.sortie);
+    for (const id of ['v1', 'v2', 'v3', 'v4', 'v5', 'n1']) assert.match(r.sortie, new RegExp(`^APERCU ${id} fait`, 'm'));
+    const e = lire(path.join(m.M, 'versions', 'versions.json'));
+    const A0 = lire(path.join(m.M, 'apercu', 'apercu.json'));
+    const maitreIm = images(path.join(m.M, A0.camera.fichier));
+    assert.equal(maitreIm.length, A0.images);
+    const P = m.attendu.parties;
+    // la couleur de fond de chaque partie, lue dans la vidéo légère du maître (étalonnage compris)
+    const refs = Object.fromEntries(Object.entries(P).map(([p, x]) => [p, fond(maitreIm[Math.floor((x.images[0] + x.images[1]) / 2)])]));
+    const proche = (c) => Object.entries(refs).map(([p, r0]) => [p, r0.reduce((t, w, i) => t + (w - c[i]) ** 2, 0)]).sort((x, y) => x[1] - y[1])[0][0];
+    for (const [id, x] of Object.entries(e.versions)) {
+      const ap = lire(path.join(m.M, 'versions', id, 'apercu', 'apercu.json'));
+      assert.equal(ap.images, x.images, id);
+      assert.equal(ap.version_id, id);
+      assert.match(ap.camera.fichier, new RegExp(`^versions/${id}/apercu/camera-[0-9a-f]{12}\\.mp4$`));
+      assert.equal(ap.source.empreinte, x.empreinte);
+      const f = path.join(m.M, ap.camera.fichier);
+      const n = Number(execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-count_frames', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', f], { encoding: 'utf8' }).trim());
+      assert.equal(n, x.images, `${id} : ${n} images pour ${x.images}`);
+      const duree = Number(execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).trim());
+      assert.ok(Math.abs(duree - x.images / 30) < 0.05, `${id} : son de ${duree} s pour ${x.images / 30} s`);
+      // parties : accroche, corps, fin, à la suite, avec leur image de départ dans le maître
+      let o = 0;
+      assert.deepEqual(ap.parties, x.parties.map((p) => { const L = P[p].images[1] - P[p].images[0]; const r0 = { partie: p, debut: o, fin: o + L, maitre: P[p].images[0] }; o += L; return r0; }));
+      const vi = images(f);
+      for (const q of ap.parties) {
+        for (let k = q.debut; k < q.fin; k++) {
+          const j = q.maitre + k - q.debut;
+          assert.equal(proche(fond(vi[k])), q.partie, `${id} image ${k} : fond d'une autre partie que ${q.partie}`);
+          const d0 = ecart(vi[k], maitreIm[j]);
+          assert.ok(d0 < 6, `${id} image ${k} : écart ${d0.toFixed(1)} avec l'image ${j} du maître`);
+          for (const jj of [j - 1, j + 1]) if (jj >= q.maitre && jj < q.maitre + q.fin - q.debut) assert.ok(d0 <= ecart(vi[k], maitreIm[jj]), `${id} image ${k} : plus proche de l'image ${jj} du maître que de ${j}`);
+        }
+      }
+      // calques recalés : le hook de l'accroche 1 au début de v1 et n1, le CTA dans la fin normale de n1
+      const cal = Object.fromEntries(ap.calques.map((c) => [c.id, c.debut]));
+      if (id === 'v1') assert.deepEqual(cal, { hook0: 0 });
+      if (id === 'n1') assert.deepEqual(cal, { hook0: 0, cta0: ap.parties[2].debut + 5 });
+      if (id === 'v2') assert.deepEqual(cal, {});
+    }
+    // le son de la v2 commence par le bip de l'accroche 2 (494 Hz), celui de la v1 par celui de l'accroche 1 (440 Hz)
+    const pic = (id) => Number(py(`import sys, subprocess, numpy as np
+r = subprocess.run([sys.argv[1], "-v", "error", "-i", sys.argv[2], "-t", "0.6", "-ac", "1", "-ar", "8000", "-f", "f32le", "-"], capture_output=True)
+x = np.frombuffer(r.stdout, np.float32); f = np.fft.rfftfreq(len(x), 1 / 8000); s = np.abs(np.fft.rfft(x * np.hanning(len(x))))
+b = (f > 300) & (f < 900); print(round(float(f[b][np.argmax(s[b])])))`, FF, path.join(m.M, lire(path.join(m.M, 'versions', id, 'apercu', 'apercu.json')).camera.fichier)).trim());
+    assert.ok(Math.abs(pic('v2') - 494) <= 6, `v2 : ${pic('v2')} Hz`);
+    assert.ok(Math.abs(pic('v1') - 440) <= 6, `v1 : ${pic('v1')} Hz`);
+    // stable : rien ne change sans changement
+    r = v(['composer', m.M]);
+    for (const id of ['v1', 'v2', 'n1']) assert.match(r.sortie, new RegExp(`^APERCU ${id} deja`, 'm'));
+    // une accroche touchée : seuls les aperçus de ses versions sont refaits
+    const h = path.join(m.M, 'calques', 'hook0', 'index.html');
+    fs.writeFileSync(h, fs.readFileSync(h, 'utf8').replace('Combien de clients ?', 'Combien de clients perdus ?'));
+    r = v(['composer', m.M]);
+    assert.equal(r.derniere, 'OK composees=6 changees=2', r.sortie);
+    for (const id of ['v1', 'n1']) assert.match(r.sortie, new RegExp(`^APERCU ${id} fait`, 'm'));
+    for (const id of ['v2', 'v3', 'v4', 'v5']) assert.match(r.sortie, new RegExp(`^APERCU ${id} deja`, 'm'));
+    // un aperçu de version perdu (contenu composé avant le 22/12) : le rattrapage le refait, les autres restent
+    fs.rmSync(path.join(m.M, 'versions', 'v3', 'apercu'), { recursive: true });
+    r = v(['apercus', m.M]);
+    assert.equal(r.derniere, 'OK apercus faits=1 deja=5', r.sortie);
+    // l'aperçu du maître d'avant les coupes : rien n'est fait, et le dit
+    const a2 = lire(path.join(m.M, 'apercu', 'apercu.json')); a2.images += 1; ecrire(path.join(m.M, 'apercu', 'apercu.json'), a2);
+    r = v(['apercus', m.M]);
+    assert.equal(r.code, 2); assert.match(r.sortie, /AVERTISSEMENT APERCU MAITRE_PERIME/);
+  } finally { m.fin(); }
+});
+
 // Masques d'une accroche tournée après le corps (v2 : l'accroche 2 vient d'après le corps dans le rush). Le graphe des
 // masques de rendu.py s'arrête à la fin du calque ; son son, laissé jusqu'au bout, faisait tomber ffmpeg 8 sur
 // « Assertion best_input >= 0 » (vu sur la v3 d'un vrai montage, reproduit ici sur la v2 synthétique avec son zoom).

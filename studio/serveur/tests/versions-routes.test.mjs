@@ -59,16 +59,24 @@ function monVersions() {
   process.env.FAUX_VERSIONS_DUREE = "0.15";
   process.env.STUDIO_VERSIONS_SUIVI_MS = "100";
   process.env.FAUX_CLAUDE_JOURNAL = m.journalClaude;
-  const appels = () => { try { return fs.readFileSync(journal, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).args); } catch { return []; } };
-  return { m, appels };
+  const tous = () => { try { return fs.readFileSync(journal, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).args); } catch { return []; } };
+  // Le rattrapage des aperçus par version (lancé à l'affichage, 22/12/2026) est compté à part.
+  const appels = () => tous().filter((a) => a[0] !== "apercus");
+  return { m, appels, tous };
 }
 
 test("allumé : détail, parties vues, « Fabrique les essais » (refus puis file en fond), note avec sa portée, ligne du montage", async () => {
-  const { m, appels } = monVersions();
+  const { m, appels, tous } = monVersions();
   const { dossier, vj } = maitre(m);
   const { s, api } = await studio(m, "temoin-accroches");
   let d = (await api(`/api/cartes/${SLUG}`)).json;
   assert.equal(d.versions.etape, "apercu");
+  // Montage composé sans aperçu par version : aucune adresse (jamais le maître entier), rattrapage lancé une fois.
+  assert.deepEqual(d.versions.apercus.map((x) => [x.id, x.accroche, x.fin, x.url]),
+    [["v1", 1, "essai", null], ["v2", 2, "essai", null], ["v3", 3, "essai", null], ["v4", 4, "essai", null], ["v5", 5, "essai", null], ["n1", 1, "normale", null]]);
+  assert.equal(d.versions.apercus_etat, "en_preparation");
+  await attendreQue(() => tous().some((a) => a[0] === "apercus"));
+  assert.deepEqual(tous().filter((a) => a[0] === "apercus"), [["apercus", dossier]]);
   assert.equal(d.brief.versions.liste.length, 5, "le brief montre ses versions (lecture de brief.py)");
   assert.equal(d.stade, "planche");
 

@@ -100,14 +100,29 @@ export function monterTournageVersions(zone, prise) {
 }
 
 // ---------------------------------------------------------------- aperçu à sélecteurs
+// Un aperçu par version (22/12/2026) : les sélecteurs (accroche, fin) choisissent une version qui existe (v.apercus, lu dans
+// versions.json par le serveur), et le lecteur joue son aperçu à elle, d'un bout à l'autre. Avant, un seul aperçu (le
+// maître, toutes les parties à la suite) sautait d'une partie à l'autre en pleine lecture.
 
-function plagesDe(v, sel) {
-  const a = v.accroches.find((x) => x.numero === sel.accroche && x.images);
-  const f = v.fins.find((x) => x.id === `fin-${sel.fin}` && x.images);
-  if (!a || !v.corps?.images || !f) return null;
-  return [{ partie: a.partie, debut: a.images[0], fin: a.images[1] },
-    { partie: "corps", debut: v.corps.images[0], fin: v.corps.images[1] },
-    { partie: f.id, debut: f.images[0], fin: f.images[1] }];
+const PHRASES_ATTENTE = {
+  en_preparation: "Je prépare l'aperçu de cette version, c'est l'affaire de quelques secondes.",
+  monteur: "Ton monteur prépare cette version : son aperçu arrive dès qu'il a fini.",
+  sans_apercu: "Ton monteur prépare l'aperçu.",
+  erreur: "L'aperçu de cette version n'a pas pu se préparer. Demande à ton monteur de le refaire.",
+};
+
+// Les parties d'une version, en images de la version : [{ partie, debut, fin, maitre }] (accroche, corps, fin, à la suite).
+function partiesDe(v, x) {
+  const a = v.accroches.find((y) => y.numero === x.accroche);
+  const f = v.fins.find((y) => y.id === `fin-${x.fin}`);
+  const r = [];
+  let o = 0;
+  for (const [partie, images] of [[a?.partie, a?.images], ["corps", v.corps?.images], [f?.id, f?.images]]) {
+    if (!partie || !images) continue;
+    r.push({ partie, debut: o, fin: o + images[1] - images[0], maitre: images[0] });
+    o += images[1] - images[0];
+  }
+  return r;
 }
 
 function etatFabrication(v, occupe) {
@@ -120,28 +135,40 @@ function etatFabrication(v, occupe) {
   return { actif: Boolean(v.peut_fabriquer), etat: "" };
 }
 
-// Aperçu du montage : pose les sélecteurs (accroche, fin) sur le lecteur `apercu` (instance d'Apercu) et règle la
-// lecture des plages de la sélection (d.versions).
+// Aperçu du montage : pose les sélecteurs (accroche, fin) sur le lecteur `apercu` (instance d'Apercu) et lui fait jouer
+// l'aperçu de la version choisie (d.versions).
 export function selecteursApercu(apercu, d) {
   const v = d.versions;
   if (!apercu || !v) return;
-  const montees = v.accroches.filter((x) => x.images);
-  if (!montees.length || !v.corps?.images) return;
+  const lecture = (v.apercus || []).filter((x) => Number.isInteger(x.accroche) && ["essai", "normale"].includes(x.fin));
+  // Parties pas encore repérées dans le montage : un montage ordinaire, l'aperçu du maître tel quel.
+  if (!lecture.length && !v.accroches.some((x) => x.images)) return;
+  const existe = (sel) => lecture.find((x) => x.accroche === sel.accroche && x.fin === sel.fin) || null;
+  const premiere = () => ({ accroche: (lecture.find((x) => x.fin === "essai") || lecture[0])?.accroche ?? 1,
+    fin: lecture.some((x) => x.fin === "essai") || !lecture.length ? "essai" : "normale" });
   let ui = apercu.versionsUi;
   if (!ui) {
-    ui = apercu.versionsUi = { sel: { accroche: montees[0].numero, fin: "essai" }, racine: el("div", { class: "vs-barre", role: "group", "aria-label": "Version à regarder" }) };
+    ui = apercu.versionsUi = { sel: premiere(), racine: el("div", { class: "vs-barre", role: "group", "aria-label": "Version à regarder" }) };
     apercu.racine.prepend(ui.racine);
   }
-  if (!montees.some((x) => x.numero === ui.sel.accroche)) ui.sel.accroche = montees[0].numero;
+  if (lecture.length && !existe(ui.sel)) ui.sel = premiere();
   const slug = d.slug;
   const appliquer = (relancer) => {
-    const plages = plagesDe(v, ui.sel);
-    apercu.definirPlages(plages, {
-      relancer, selection: { accroche: ui.sel.accroche, fin: ui.sel.fin },
+    const x = existe(ui.sel);
+    return apercu.choisirVersion({
+      id: x?.id || null, url: x?.url || null, relancer,
+      attente: PHRASES_ATTENTE[v.apercus_etat] || PHRASES_ATTENTE[lecture.length ? "en_preparation" : "sans_apercu"],
+      selection: { accroche: ui.sel.accroche, fin: ui.sel.fin, ...(x ? { version: x.id } : {}) },
       surVue: (partie, de, a) => { api()?.versionsVue(slug, { partie, de, a }).catch(() => {}); },
     });
   };
-  const choisir = (cle, valeur) => { ui.sel[cle] = valeur; dessiner(); appliquer(true); };
+  // Une accroche sans version pour la fin choisie (le reel normal n'existe qu'avec l'accroche 1 tant que le test n'a pas
+  // désigné de gagnante) : la fin passe à celle qui existe.
+  const choisir = (cle, valeur) => {
+    ui.sel = { ...ui.sel, [cle]: valeur };
+    if (cle === "accroche" && !existe(ui.sel)) ui.sel.fin = ui.sel.fin === "essai" ? "normale" : "essai";
+    dessiner(); appliquer(true);
+  };
   const dessiner = () => {
     const bouton = (libelle, vue, choisi, desactive, surClic, titre) => {
       const b = el("button", { class: `vs-choix${choisi ? " choisi" : ""}${vue ? " vs-deja-vue" : ""}`, type: "button", "aria-pressed": String(choisi),
@@ -149,29 +176,48 @@ export function selecteursApercu(apercu, d) {
       if (!desactive) b.addEventListener("click", surClic);
       return b;
     };
-    const accroches = v.accroches.map((x) => bouton(x.libelle, x.vue, x.numero === ui.sel.accroche, !x.images,
-      () => choisir("accroche", x.numero), x.images ? (x.texte ? cite(x.texte) : null) : "Pas dans ce montage"));
-    const fins = v.fins.map((x) => bouton(x.libelle, x.vue, x.id === `fin-${ui.sel.fin}`, !x.images,
-      () => choisir("fin", x.id === "fin-essai" ? "essai" : "normale"), x.texte ? cite(x.texte) : null));
-    const vues = v.accroches.filter((x) => x.images && x.vue).length;
+    const accroches = v.accroches.map((x) => {
+      const a = lecture.some((y) => y.accroche === x.numero);
+      return bouton(x.libelle, x.vue, x.numero === ui.sel.accroche, !a, () => choisir("accroche", x.numero),
+        a ? (x.texte ? cite(x.texte) : null) : "Pas dans ce montage");
+    });
+    const fins = v.fins.map((x) => {
+      const fin = x.id === "fin-essai" ? "essai" : "normale";
+      const a = Boolean(existe({ accroche: ui.sel.accroche, fin }));
+      return bouton(x.libelle, x.vue, fin === ui.sel.fin, !a, () => choisir("fin", fin),
+        a ? (x.texte ? cite(x.texte) : null) : x.images ? "Pas avec cette accroche : le reel normal se regarde avec l'accroche 1" : "Pas dans ce montage");
+    });
+    const montees = v.accroches.filter((x) => lecture.some((y) => y.accroche === x.numero));
+    const vues = montees.filter((x) => x.vue).length;
     ui.racine.replaceChildren(
       el("div", { class: "vs-tete" }, el("span", { class: "vs-titre" }, "Quelle version regarder"),
-        el("span", { class: `vs-corps${v.corps.vue ? " vu" : ""}` }, `corps commun : ${v.corps.vue ? "vu" : "pas encore vu en entier"}`),
+        v.corps?.vide ? null : el("span", { class: `vs-corps${v.corps?.vue ? " vu" : ""}` }, `corps commun : ${v.corps?.vue ? "vu" : "pas encore vu en entier"}`),
         el("span", { class: "vs-compte" }, `${vues} accroche${vues > 1 ? "s" : ""} vue${vues > 1 ? "s" : ""} sur ${montees.length}`)),
       el("div", { class: "vs-groupe", role: "group", "aria-label": "Accroche" }, ...accroches),
       el("div", { class: "vs-groupe", role: "group", "aria-label": "Fin" }, ...fins),
-      el("p", { class: "vs-aide" }, "Regarde une fois la version complète, puis chaque accroche jusqu'au bout. Une note dans une accroche ne change que celle-là ; une note dans le corps vaut pour toutes."));
+      el("p", { class: "vs-aide" }, v.corps?.vide
+        ? "Chaque version se joue d'un bout à l'autre : regarde chaque accroche jusqu'au bout. Une note ne change que la version où tu l'écris."
+        : "Chaque version se joue d'un bout à l'autre : regarde chaque accroche jusqu'au bout. Une note dans une accroche ne change que celle-là ; une note dans le corps vaut pour toutes."));
   };
   dessiner();
   appliquer(false);
-  // « Revoir cette image » d'une note : la version qui contient sa partie.
-  apercu.avantRevoir = (note) => {
+  // Une note (image du maître, sa partie) se revoit dans la version qui contient sa partie : celle qu'on regarde si elle la
+  // contient, sinon la première qui la contient ; à son image dans cette version.
+  apercu.noteEnVersion = (note) => {
     const p = String(note?.partie || "");
-    if (/^a\d$/.test(p) && montees.some((x) => x.partie === p)) ui.sel.accroche = Number(p.slice(1));
-    else if (p === "fin-essai" || p === "fin-normale") ui.sel.fin = p.slice(4);
-    else return;
-    dessiner(); appliquer(false);
+    const cands = [ui.sel, ...lecture.map((x) => ({ accroche: x.accroche, fin: x.fin }))].filter(existe);
+    for (const sel of cands) {
+      const x = partiesDe(v, sel).find((q) => (p ? q.partie === p : note.image >= q.maitre && note.image < q.maitre + q.fin - q.debut));
+      if (x && note.image >= x.maitre && note.image < x.maitre + x.fin - x.debut) return { sel, n: x.debut + note.image - x.maitre };
+    }
+    return null;
   };
+  apercu.avantRevoir = (sel) => {
+    if (sel.accroche === ui.sel.accroche && sel.fin === ui.sel.fin) return Promise.resolve();
+    ui.sel = { ...sel }; dessiner();
+    return appliquer(false);
+  };
+  apercu.dessinerNotes();
   const f = etatFabrication(v, Boolean(apercu.occupe));
   apercu.reglerFabrication({
     libelle: "Fabrique les essais",

@@ -942,13 +942,15 @@ def decontamine(lignes, cam, masque, p, OW, on="1"):
 
 
 # ------------------------------------------------------------------------------------------------ audio
-def voix_coupee(ff, w, info, total, C, cache):
+def voix_coupee(ff, w, info, total, C, cache, filtre=None):
     """La voix de la vidéo coupée telle que le rendu la pose : piste coupée de l'original, mono, loudnorm en deux passes
     (-16 LUFS mesurés sur un canal, crête -1,5 dBTP, LRA 11), 48 kHz, exactement la durée de la vidéo coupée.
-    Partagée avec l'écoute des sons (sound-design/scripts/ecoute.py) : l'écoute mesure le même mix que le rendu."""
+    Partagée avec l'écoute des sons (sound-design/scripts/ecoute.py) : l'écoute mesure le même mix que le rendu.
+    filtre : un graphe des coupes donné à la place de filtre.txt (l'aperçu d'une version d'essai : le même son, sans
+    décoder l'image de l'original) ; il pose [a] et [v]. Sans lui, rien ne change."""
     import numpy as np
     V = C["SONS"]["voix"]
-    filtre = (w / "filtre.txt").read_text(encoding="utf-8-sig").strip()
+    filtre = filtre.strip() if filtre else (w / "filtre.txt").read_text(encoding="utf-8-sig").strip()
     ln = f"loudnorm=I={V['lufs']}:TP={V['crete']}:LRA=11"
     Path(cache).mkdir(parents=True, exist_ok=True)
     gp = Path(cache) / "voix-graphe.txt"
@@ -1020,7 +1022,7 @@ def limite_crete(x, plafond_db, np):
     return y, float(-20 * np.log10(g.min())), touche
 
 
-def bande_son(ff, w, info, total, sons, C, biblio, cache, musique=None):
+def bande_son(ff, w, info, total, sons, C, biblio, cache, musique=None, filtre_voix=None):
     """Voix (voix_coupee) + sons de sons.json aux niveaux mesurés (repris de mix21.py du labo). Écrit
     rendu-cache/audio.wav (48 kHz stéréo 24 bits) ; renvoie les mesures.
     musique (clé « musique » de sons.json, null chez Romain) : { "fichier": piste déjà réglée sous la voix, de la durée
@@ -1031,7 +1033,7 @@ def bande_son(ff, w, info, total, sons, C, biblio, cache, musique=None):
     except ImportError as e:
         echec(7, f"OUTIL_MANQUANT audio : {e} (pip3 install numpy scipy).")
     N = total * SR // FPS
-    v = voix_coupee(ff, w, info, total, C, cache)
+    v = voix_coupee(ff, w, info, total, C, cache, filtre=filtre_voix)
 
     # Sonie K pondérée (UIT-R BS.1770), copie de kpond.py du labo
     B1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]; A1 = [1.0, -1.69065929318241, 0.73248077421585]
