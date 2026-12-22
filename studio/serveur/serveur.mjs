@@ -1210,7 +1210,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           // « Poster des contenus ». Faux (Romain) : l'ancienne page « Poster » reste.
           poster_calendrier: posterCalendrierActif(config),
           // « Plusieurs vidéos au montage » (22/12/2026) : faux chez Yoan, qui donne un brief différent à chaque montage.
-          montages_en_lot: config.client?.montages_en_lot !== false,
+          // Seulement quand il est coupé : rien de neuf dans la réponse chez Romain.
+          ...(config.client?.montages_en_lot === false ? { montages_en_lot: false } : {}),
           // Le test d'accroches (studio de Yoan, 19/12) : le réglage complété, seulement quand les outils du head of
           // content suivent ; null sinon (Romain : rien de neuf nulle part).
           test_accroches: testAccrochesActif(config),
