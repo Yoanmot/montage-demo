@@ -256,6 +256,9 @@ export function calculer(media, slug, tour) {
     if (i < courante) fait += poids(i);
     else if (i === courante) fait += poids(i) * part(i);
   }
+  // Tout est écrit (aperçu ou vidéo) mais le tour n'est pas fini : le monteur relit et répond. Jamais « 100 % » tant
+  // que le montage est en cours (22/12/2026 : Yoan voyait « montage 100 % » encore en cours, sans comprendre).
+  if (courante > fin) return { etape: "finitions", libelle: "Je relis et je te réponds", detail: null, pourcentage: 99 };
   const etape = ETAPES[Math.min(courante, fin)];
   const detail = etape.id === "animations" && compte ? `${Math.min(anims.faites, anims.prevues)} sur ${anims.prevues}` : null;
   return { etape: etape.id, libelle: etape.libelle, detail, pourcentage: Math.max(0, Math.min(100, Math.round((100 * fait) / total))) };

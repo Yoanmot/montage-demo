@@ -241,7 +241,7 @@ export class Arbre {
     else if (c.activite === "en_cours") {
       // Pendant un montage : son pourcentage (l'étape est dans la barre et dans le chat du monteur).
       const a = avancementConnu(c);
-      r.push(el("span", { class: "tag tag-cours", ...(a ? { title: a.detail ? `${a.libelle}, ${a.detail}` : a.libelle } : {}) }, a ? `${a.etape === "essais" ? "essais" : "montage"} ${a.pourcentage} %` : "en cours"));
+      r.push(el("span", { class: "tag tag-cours", ...(a ? { title: a.detail ? `${a.libelle}, ${a.detail}` : a.libelle } : {}) }, a ? (a.etape === "finitions" ? "finitions" : `${a.etape === "essais" ? "essais" : "montage"} ${a.pourcentage} %`) : "en cours"));
     }
     else if (c.activite === "en_file") r.push(el("span", { class: "tag tag-file" }, "en attente"));
     else if (c.activite === "erreur") r.push(el("span", { class: "tag tag-erreur", title: c.erreur_message || "" }, "souci"));
