@@ -13,6 +13,10 @@ import { dateZurich, lancerZernio } from "../publication/publication.mjs";
 import { configBrute } from "./publication.mjs";
 import { cheminVersionsPy } from "../rangement/versions.mjs";
 
+// Le texte d'une accroche tel que Yoan le lit : sans l'indication de qui la dit (« [à gauche] », consigne de tournage du
+// brief), apparue dans Poster le 22/12/2026.
+const sansLocuteur = (t) => (typeof t === "string" ? t.replace(/^\s*\[[^\]\n]{1,40}\]\s*/, "") : t);
+
 // Les défauts du réglage « test_accroches » du fichier du client (contrat, section 2.1).
 export const DEFAUTS_TEST_ACCROCHES = Object.freeze({
   horaires: Object.freeze(["09:00", "11:00", "13:00", "15:00", "17:00"]),
@@ -88,7 +92,7 @@ export function carteTest(config, slug, maintenant = new Date()) {
     etape: t.etape, jour: t.jour || null, horaires: t.reglage.horaires, verdict_prevu: t.verdict_prevu || null, n: t.n,
     partis: t.partis, vivants: t.vivants, peut_annuler: t.peut_annuler, gagnante_prete: t.gagnante_prete,
     gagnante_quand: t.gagnante_quand || null,
-    versions: t.versions.map((v) => ({ id: v.id, texte: v.texte, statut: v.statut, quand: v.quand, reste: v.reste, vues: v.vues })),
+    versions: t.versions.map((v) => ({ id: v.id, texte: sansLocuteur(v.texte), statut: v.statut, quand: v.quand, reste: v.reste, vues: v.vues })),
     verdict: t.verdict ? { gagnante: t.verdict.gagnante, net: t.verdict.net, critere: t.verdict.critere, phrase: t.verdict.phrase } : null,
     normale: { version: t.normale.version, a_jour: t.normale.a_jour, ouverte: t.normale.ouverte },
   };

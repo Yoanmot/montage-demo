@@ -17,6 +17,10 @@ import { urlMedia } from "./lecture.mjs";
 import { lireVersionsBrief, cheminVersionsPy, SUFFIXE_TOURNEES } from "../rangement/versions.mjs";
 import { lireEssais } from "../publication/test-accroches.mjs";
 
+// Le texte d'une accroche tel que Yoan le lit : sans l'indication de qui la dit (« [à gauche] », consigne de tournage du
+// brief), apparue dans Poster le 22/12/2026.
+const sansLocuteur = (t) => (typeof t === "string" ? t.replace(/^\s*\[[^\]\n]{1,40}\]\s*/, "") : t);
+
 const ACCROCHE = /^a([1-5])$/;
 const ESSAI = /^v([1-5])$/;
 const NORMALE = /^n([1-5])$/;
@@ -167,7 +171,7 @@ export function versionsDe(config, slug) {
     const k = Number(ESSAI.exec(String(x.id))?.[1]);
     const partie = `a${k}`;
     const p = vj?.parties?.[partie];
-    return { id: x.id, partie, numero: k, libelle: libelleAccroche(k), famille: x.famille || null, texte: x.texte || null,
+    return { id: x.id, partie, numero: k, libelle: libelleAccroche(k), famille: x.famille || null, texte: sansLocuteur(x.texte) || null,
       tournee: tournees ? Boolean(tournees[partie]?.trouvee) : null,
       montee: Boolean(p && plage(p)), images: p && plage(p) ? p.images : null, vue: vue(partie) };
   }).filter((x) => x.numero);
