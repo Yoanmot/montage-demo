@@ -282,7 +282,7 @@ export function elementTest(el, demande, config, maintenant = new Date()) {
   const t = etatTest(config, el.slug, maintenant);
   if (!t) return el;
   if (['programme', 'en_test'].includes(t.etape)) {
-    el.messages.push(`Le test d'accroches de ce reel est en cours : la gagnante se programme après le verdict, ${quandLisible(t.verdict_prevu)}.`);
+    el.messages.push(`Ce reel est en reel d'essai : la version gagnante se programme après le verdict, ${quandLisible(t.verdict_prevu)}.`);
     el.bloque = true;
     el.bloque_commun = true;
     el.test = { possible: false, en_cours: true };
@@ -310,7 +310,7 @@ export function elementTest(el, demande, config, maintenant = new Date()) {
   el.test = {
     possible,
     raison: possible ? null : t.n < r.min_versions
-      ? `Il faut au moins ${r.min_versions} accroches pour un test : celui-ci part en reel normal.`
+      ? `Il faut au moins ${r.min_versions} versions pour un reel d'essai : celui-ci part en une seule version.`
       : `Ouvre d'abord les ${t.n} vidéos d'essai dans le dossier du contenu (${t.versions.filter((v) => v.ouverte).length} sur ${t.n} ouvertes) : ce sont elles qui partiront.`,
     choix: possible && dem.choix !== 'normal' ? 'test' : 'normal',
     jour, horaires: r.horaires, verdict: r.verdict, gagnante: r.gagnante, min_versions: r.min_versions,
@@ -333,10 +333,10 @@ export function testVersApi(el) {
 const COMMENTE = /\b(?:comment(?:e|ez))\s*(?:le mot\s*)?[«"“]?\s*[A-ZÀ-Ý]{2,}/i;
 export function erreurLegendeEssai(t) {
   const x = String(t ?? '').trim();
-  if (!x) return 'chaque essai a besoin de sa légende';
+  if (!x) return 'chaque version a besoin de sa légende';
   if (x.includes(String.fromCharCode(0x2014))) return 'enlève le tiret long de la légende';
   if (Array.from(x).length > 2200) return 'légende trop longue (2200 caractères au plus)';
-  if (COMMENTE.test(x) || /(https?:\/\/|www\.)\S+/i.test(x)) return "un essai ne montre ni mot en commentaire ni lien : il ne touche que des gens qui ne te suivent pas";
+  if (COMMENTE.test(x) || /(https?:\/\/|www\.)\S+/i.test(x)) return "une version d'essai ne montre ni mot en commentaire ni lien : elle ne touche que des gens qui ne te suivent pas";
   return null;
 }
 
@@ -363,7 +363,7 @@ export function essaisSimules(sortie) {
 // s'applique.
 export async function confirmerTest(el, choix, config, opts = {}) {
   if (!el?.test || !choix || typeof choix !== 'object' || choix.choix !== 'test') return null;
-  if (!el.test.possible) return { statut: 'bloque', message: `Pas programmé : ${el.test.raison || "ce test ne peut pas partir."}` };
+  if (!el.test.possible) return { statut: 'bloque', message: `Pas programmé : ${el.test.raison || "ce reel d'essai ne peut pas partir."}` };
   const maintenant = opts.maintenant || new Date();
   const simulation = opts.simulation ?? enSimulation(config);
   const executer = opts.executer || ((args, o) => lancerZernio(config, args, o));
@@ -374,17 +374,17 @@ export async function confirmerTest(el, choix, config, opts = {}) {
   const quands = t.versions.map((v, i) => (estQuand(qs[v.id]) ? qs[v.id] : `${jourChoisi} ${t.horaires[i]}`));
   for (const [i, q] of quands.entries()) {
     if (erreurQuandEssai(q, maintenant.getTime())) {
-      return { statut: 'bloque', message: `Pas programmé : l'essai ${i + 1} (${estQuand(q) ? quandLisible(q) : 'sans heure'}) est déjà passé, ou part dans moins de 10 minutes. Choisis une heure plus tard.` };
+      return { statut: 'bloque', message: `Pas programmé : la version ${i + 1} (${estQuand(q) ? quandLisible(q) : 'sans heure'}) est déjà passée, ou part dans moins de 10 minutes. Choisis une heure plus tard.` };
     }
   }
   const h = heuresDuTest(quands, t);
   const jour = h.jour;
   const { jours, minutes } = occupations(config, el.slug);
   if (jours.has(jour)) {
-    return { statut: 'bloque', message: `Pas programmé : le test de « ${jours.get(jour)} » commence déjà ${jourLisible(jour)}. Mets le premier essai un autre jour.` };
+    return { statut: 'bloque', message: `Pas programmé : le reel d'essai « ${jours.get(jour)} » commence déjà ${jourLisible(jour)}. Mets la première version un autre jour.` };
   }
   for (const [i, q] of quands.entries()) {
-    if (minutes.has(q)) return { statut: 'bloque', message: `Pas programmé : l'essai ${i + 1} part ${quandLisible(q)}, à la même minute que « ${minutes.get(q)} ». Change son heure.` };
+    if (minutes.has(q)) return { statut: 'bloque', message: `Pas programmé : la version ${i + 1} part ${quandLisible(q)}, à la même minute que « ${minutes.get(q)} ». Change son heure.` };
   }
   const legendes = choix.legendes && typeof choix.legendes === 'object' ? choix.legendes : {};
   const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'studio-essais-'));
@@ -396,7 +396,7 @@ export async function confirmerTest(el, choix, config, opts = {}) {
     const x = erreurLegendeEssai(leg);
     if (x) return { statut: 'bloque', message: `Pas programmé : ${v.id.toUpperCase()}, ${x}.` };
     const cle = leg.toLowerCase().split(/\s+/).join(' ');
-    if (vues.has(cle)) return { statut: 'bloque', message: 'Pas programmé : chaque essai a besoin de sa propre légende.' };
+    if (vues.has(cle)) return { statut: 'bloque', message: 'Pas programmé : chaque version a besoin de sa propre légende.' };
     vues.add(cle);
     const f = path.join(d, `legende-${v.id}.txt`);
     fs.writeFileSync(f, leg + '\n');
@@ -422,27 +422,27 @@ export async function confirmerTest(el, choix, config, opts = {}) {
     const { sortie } = await executer(['essais', el.slug, '--plan', plan], { ecriture: false });
     if (/^SIMULATION_OK essais=\d+/m.test(sortie)) {
       return { ...base, statut: 'simulation', essais_envoi: essaisSimules(sortie),
-        message: `Simulation, rien n'est parti : en vrai, les ${n} essais partiraient ${quand}, montrés seulement aux gens qui ne te suivent pas, sans mot en commentaire. Verdict ${verdict}.` };
+        message: `Simulation, rien n'est parti : en vrai, les ${n} versions de ton reel d'essai partiraient ${quand}, montrées seulement aux gens qui ne te suivent pas, sans mot en commentaire. Verdict ${verdict}.` };
     }
     return { statut: 'erreur', message: messageBloque(sortie), detail: derniere(sortie) };
   }
   const { code, sortie } = await executer(['essais', el.slug, '--plan', plan, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 30 * 60 * 1000 });
   if (code === 0 && /^OK essais=\d+/m.test(sortie)) {
     return { ...base, statut: 'programmé',
-      message: `Tes ${n} essais sont programmés ${quand}. Ils ne sont montrés qu'aux gens qui ne te suivent pas. Verdict ${verdict} : je te dis alors laquelle garde le mieux les gens. Tu peux fermer ton Mac.` };
+      message: `Ton reel d'essai est programmé : ses ${n} versions partent ${quand}. Elles ne sont montrées qu'aux gens qui ne te suivent pas. Verdict ${verdict} : je te dis alors laquelle garde le mieux les gens. Tu peux fermer ton Mac.` };
   }
   if (code === 7 || /BLOQUE ESSAI_REFUSE/m.test(sortie)) {
     return { statut: 'bloque', reel_normal: true, detail: derniere(sortie),
-      message: "Instagram refuse les reels d'essai sur ton compte pour l'instant : rien d'autre n'est parti. Tu peux programmer ce reel en reel normal (choix « Reel normal »)." };
+      message: "Instagram refuse les reels d'essai sur ton compte pour l'instant : rien d'autre n'est parti. Tu peux programmer ce reel en reel normal (choix « Une seule version »)." };
   }
   const p = /^BLOQUE PARTIEL programmes=(\d+) erreurs=(\d+)/m.exec(sortie);
   if (p) {
     const ok = Number(p[1]);
     return ok >= t.min_versions
       ? { ...base, statut: 'partiel', detail: derniere(sortie),
-        message: `${ok} essais sur ${n} sont programmés : le test continue avec eux. Les autres n'ont pas été acceptés.` }
+        message: `${ok} versions sur ${n} sont programmées : le reel d'essai continue avec elles. Les autres n'ont pas été acceptées.` }
       : { ...base, statut: 'partiel', annuler: { slug: el.slug }, detail: derniere(sortie),
-        message: `Seulement ${ok} essai${ok > 1 ? 's' : ''} sur ${n} ${ok > 1 ? 'sont partis' : 'est parti'} : pas assez pour un test. Clique « Annuler le test », puis programme ce reel en reel normal.` };
+        message: `Seulement ${ok} version${ok > 1 ? 's' : ''} sur ${n} ${ok > 1 ? 'sont parties' : 'est partie'} : pas assez pour un reel d'essai. Clique « Annuler le reel d'essai », puis programme ce reel en une seule version.` };
   }
   return { statut: 'erreur', stop: true, message: messageBloque(sortie), detail: derniere(sortie) };
 }
@@ -450,18 +450,18 @@ export async function confirmerTest(el, choix, config, opts = {}) {
 function derniere(sortie) { return String(sortie || '').trim().split('\n').slice(-2).join(' / ').slice(0, 300); }
 
 const PHRASES = {
-  JOUR_PRIS: "Ce jour-là a déjà son test : choisis un autre jour.",
-  DEJA_PROGRAMME: 'Ce reel est déjà programmé en reel normal : plus de test pour lui.',
-  DEJA_EN_TEST: 'Un test est déjà prévu pour ce reel : annule-le d\'abord.',
-  MOT_DANS_ESSAI: "Un essai ne montre ni mot en commentaire ni lien : retire-les de sa légende.",
-  LEGENDES_PAREILLES: 'Chaque essai a besoin de sa propre légende.',
-  QUAND_PASSE: "Un essai est déjà passé, ou part dans moins de 10 minutes : change son heure.",
-  VIDEO: "Une vidéo d'essai est introuvable : refabrique les essais.",
+  JOUR_PRIS: "Ce jour-là a déjà son reel d'essai : choisis un autre jour.",
+  DEJA_PROGRAMME: 'Ce reel est déjà programmé en reel normal : plus de reel d\'essai pour lui.',
+  DEJA_EN_TEST: 'Un reel d\'essai est déjà prévu pour ce reel : annule-le d\'abord.',
+  MOT_DANS_ESSAI: "Une version d'essai ne montre ni mot en commentaire ni lien : retire-les de sa légende.",
+  LEGENDES_PAREILLES: 'Chaque version a besoin de sa propre légende.',
+  QUAND_PASSE: "Une version est déjà passée, ou part dans moins de 10 minutes : change son heure.",
+  VIDEO: "Une vidéo d'essai est introuvable : refabrique les vidéos d'essai.",
 };
 function messageBloque(sortie) {
   const b = /^BLOQUE (\S+)/m.exec(sortie || '');
   if (b && PHRASES[b[1]]) return `Pas programmé : ${PHRASES[b[1]]}`;
-  return `Il y a eu un souci avec le test : rien n'est parti. Préviens ${contact()} avec le message ci-dessous.`;
+  return `Il y a eu un souci avec le reel d'essai : rien n'est parti. Préviens ${contact()} avec le message ci-dessous.`;
 }
 
 // Vues des vidéos d'essai (2.8) : une vidéo finale est « ouverte » dès que sa lecture a démarré, pour l'empreinte

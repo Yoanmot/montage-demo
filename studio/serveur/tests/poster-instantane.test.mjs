@@ -110,7 +110,8 @@ test("pur : où part chaque contenu (post, ou chaque essai d'un test), et ce que
   const g = [...C.elementsCalendrier({ cartes: [c], envois: new Map([["x", { quand: "2099-01-01 18:30" }]]), debut: "2098-12-28", fin: "2099-01-10" }).jours.values()].flat();
   assert.deepEqual(g.map((e) => [e.genre, e.cle, e.jour, e.heure, e.envoi]), [["programme", "x", "2099-01-01", "18:30", true]]);
   const t = [...C.elementsCalendrier({ cartes: [{ ...c, slug: "b" }], envois: new Map([["b", { essais: [{ id: "v1", quand: "2099-01-05 10:00" }, { id: "v2", quand: "2099-01-06 11:00" }] }]]), debut: "2098-12-28", fin: "2099-01-10" }).jours.values()].flat();
-  assert.deepEqual(t.map((e) => [e.genre, e.cle, e.jour, e.texte, e.envoi]), [["test", "t:b:v1", "2099-01-05", "essai 1 sur 2", true], ["test", "t:b:v2", "2099-01-06", "essai 2 sur 2", true]]);
+  assert.deepEqual(t.map((e) => [e.genre, e.cle, e.jour, e.cles, e.envoi]), [["test", "t:b:2099-01-05", "2099-01-05", ["t:b:v1"], true], ["test", "t:b:2099-01-06", "2099-01-06", ["t:b:v2"], true]]);
+  assert.deepEqual(t.flatMap((e) => e.membres.map((m) => m.texte)), ["version 1 sur 2", "version 2 sur 2"]);
   // Déjà programmé (le registre l'a) : montré une fois, comme programmé.
   const p = [...C.elementsCalendrier({ cartes: [{ ...c, stade: "programme", publication_quand: "2099-01-01 18:30" }], envois: new Map([["x", { quand: "2099-01-01 18:30" }]]), debut: "2098-12-28", fin: "2099-01-10" }).jours.values()].flat();
   assert.deepEqual(p.map((e) => [e.genre, Boolean(e.envoi)]), [["programme", false]]);

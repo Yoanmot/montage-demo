@@ -358,7 +358,7 @@ export function noteVersions(config, slug, dossier, note) {
 
 const PHRASES_FABRIQUER = {
   CHEVAUCHE: "Un élément du montage est à cheval entre deux parties : demande à ton monteur de le reprendre, puis relance.",
-  PROGRAMMEE: "Une de ces versions est déjà programmée : annule le test pour la changer.",
+  PROGRAMMEE: "Une de ces versions est déjà programmée : annule le reel d'essai pour la changer.",
   OCCUPE: "Les vidéos sont déjà en fabrication.",
   MOINS_DE_3: "Il faut au moins trois accroches montées pour fabriquer les essais.",
   FIN_MANQUANTE: "Il manque une des deux fins dans le montage : demande à ton monteur de la remettre.",

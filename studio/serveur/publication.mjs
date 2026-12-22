@@ -193,11 +193,11 @@ export class Publication {
       await this.tirer();
       const m = /^(?:SIMULATION_OK|OK) annules=(\d+) deja_partis=(\d+)/m.exec(sortie || "");
       this.journal("essais_annuler", { slug, simulation, code });
-      if (code !== 0 || !m) return { ok: false, message: "Je n'ai pas pu annuler le test : rien n'a changé. Réessaie dans un moment." };
+      if (code !== 0 || !m) return { ok: false, message: "Je n'ai pas pu annuler le reel d'essai : rien n'a changé. Réessaie dans un moment." };
       const n = Number(m[1]);
       return { ok: true, simulation, annules: n, deja_partis: Number(m[2]),
-        message: simulation ? `Simulation : en vrai, ${n} essai${n > 1 ? "s" : ""} pas encore parti${n > 1 ? "s" : ""} serai${n > 1 ? "en" : ""}t retiré${n > 1 ? "s" : ""}.`
-          : `Test annulé : ${n} essai${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""}. Ceux déjà partis restent en ligne.` };
+        message: simulation ? `Simulation : en vrai, ${n} version${n > 1 ? "s" : ""} pas encore partie${n > 1 ? "s" : ""} serai${n > 1 ? "en" : ""}t retirée${n > 1 ? "s" : ""}.`
+          : `Reel d'essai annulé : ${n} version${n > 1 ? "s" : ""} retirée${n > 1 ? "s" : ""}. Celles déjà parties restent en ligne.` };
     } catch (e) {
       throw traduireErreur(e);
     }

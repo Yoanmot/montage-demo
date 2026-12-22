@@ -183,7 +183,7 @@ for (const moteur of ["webkit", "chrome"]) {
     } finally { await b.close(); }
   });
 
-  test(`${moteur} : test d'accroches, chaque essai à sa place « Reel d'essai » ; à gauche « essais programmés »`, { skip: sauter, timeout: 90000 }, async () => {
+  test(`${moteur} : test d'accroches, ses versions à leur place en un bloc « Reel d'essai » ; à gauche « reel d'essai programmé »`, { skip: sauter, timeout: 90000 }, async () => {
     remettre();
     fs.writeFileSync(path.join(dossier, "lent"), "1.5");
     const { b, p, erreurs } = await page(moteur);
@@ -194,10 +194,11 @@ for (const moteur of ["webkit", "chrome"]) {
       await p.locator(".recap-boutons .bouton-accent").click();
       await p.waitForSelector(".pc-boite", { state: "detached", timeout: 2000 });
       const essais = p.locator(`.cal .pc-ev-test[data-slug="${SLUG}"]`);
-      await p.waitForFunction((s) => document.querySelectorAll(`.cal .pc-ev-test.pc-ev-envoi[data-slug="${s}"]`).length === 5, SLUG, { timeout: 5000 });
-      await p.waitForFunction((s) => { const l = [...document.querySelectorAll(`.cal .pc-ev-test[data-slug="${s}"]`)]; return l.length === 5 && l.every((x) => !x.classList.contains("pc-ev-envoi")); }, SLUG, { timeout: 30000 });
+      // Les 5 versions du même jour : un seul bloc (22/12/2026), qui porte les clés des 5.
+      await p.waitForFunction((s) => { const l = document.querySelectorAll(`.cal .pc-ev-test.pc-ev-envoi[data-slug="${s}"]`); return l.length === 1 && l[0].dataset.cles.split(" ").length === 5; }, SLUG, { timeout: 5000 });
+      await p.waitForFunction((s) => { const l = [...document.querySelectorAll(`.cal .pc-ev-test[data-slug="${s}"]`)]; return l.length === 1 && l.every((x) => !x.classList.contains("pc-ev-envoi")); }, SLUG, { timeout: 30000 });
       assert.deepEqual(await essais.evaluateAll((l) => [...new Set(l.map((x) => x.querySelector(".pc-ev-mark")?.textContent))]), ["Reel d'essai"]);
-      assert.match(await gauche(p, "Ton tableur"), /essais programmés$/);
+      assert.match(await gauche(p, "Ton tableur"), /reel d'essai programmé$/);
       await capture(p, `${moteur}-essais-programmes.png`);
       assert.deepEqual(erreurs, []);
     } finally { await b.close(); }

@@ -20,14 +20,15 @@ function maintenantZurich() {
   return `${jourDe()} ${x.find((k) => k.type === "hour").value}:${x.find((k) => k.type === "minute").value}`;
 }
 const placeDe = (p) => (p.essais ? { essais: p.essais } : { quand: p.quand === "maintenant" ? maintenantZurich() : p.quand });
-// Les cartes d'une place : un post, ou chaque essai d'un test (mêmes clés que dans la grille).
-const vols = (p) => (p.essais ? p.essais.map((v, i) => ({ cle: `t:${p.slug}:${v.id}`, quand: v.quand, nom: `Essai ${Number(String(v.id).slice(1)) || i + 1}` }))
+// Les cartes d'une place : un post, ou chaque version d'un reel d'essai (mêmes clés que dans la grille ; les versions d'un
+// même jour visent le même bloc, data-cles).
+const vols = (p) => (p.essais ? p.essais.map((v, i) => ({ cle: `t:${p.slug}:${v.id}`, quand: v.quand, nom: `Version ${Number(String(v.id).slice(1)) || i + 1}` }))
   : [{ cle: p.slug, quand: p.quand === "maintenant" ? maintenantZurich() : p.quand, nom: null }]);
 
 export class Calendrier extends PagePoster {
   rendre({ meme = true } = {}) {
     const s = this.studio;
-    if (!meme) { this.deplacement = null; this.enVol = null; }
+    if (!meme) { this.deplacement = null; this.enVol = null; this.testOuvert = null; }
     // Depuis un dossier (« Ouvrir Poster ») ; depuis un test d'accroches, pré-rempli à l'heure de la gagnante.
     if (s.sel.vers) { const k = s.sel.vers, q = s.sel.vers_quand; delete s.sel.vers; delete s.sel.vers_quand; const c = s.cartes.get(k); if (c && estProgrammable(c)) { if (q) this.programmerGagnante(k, q); else this.ouvrir([k]); } }
     const ouvert = Boolean(this.panneau);
@@ -62,7 +63,7 @@ export class Calendrier extends PagePoster {
     // Annonce de fin : un envoi suivi qui n'est plus en cours, contenu programmé, rien à dire.
     for (const k of this._suivis || []) {
       const c = this.studio.cartes.get(k);
-      if (!enCours.has(k) && !this.locaux().has(k) && c && !c.envoi && ["programme", "publie"].includes(c.stade)) annoncer(c.test_accroches ? `« ${c.titre} » : ses reels d'essai sont programmés.` : `« ${c.titre} » est programmé.`);
+      if (!enCours.has(k) && !this.locaux().has(k) && c && !c.envoi && ["programme", "publie"].includes(c.stade)) annoncer(c.test_accroches ? `« ${c.titre} » : son reel d'essai est programmé.` : `« ${c.titre} » est programmé.`);
     }
     this._suivis = new Set([...enCours, ...this.locaux().keys()]);
     return m;
@@ -163,14 +164,14 @@ export class Calendrier extends PagePoster {
     this.zoneGrille.replaceChildren(el("div", { class: "cal-g", role: "grid", "aria-label": `Calendrier, ${textePeriode(p.debut, p.fin, auj)}` },
       el("div", { class: "cal-noms", role: "row" }, ...JOURS.map((j) => el("div", { role: "columnheader" }, j))),
       ...p.semaines.map((sem) => { const t = parSemaine.get(sem.lundi); const ici = sem.lundi === lundiDe(auj);
-        const bilan = [t?.vues != null ? `${nb(t.vues)} vues` : null, t?.programmes ? pluriel(t.programmes, "programmé", "programmés") : null, t?.tests ? pluriel(t.tests, "test d'accroches", "tests d'accroches") : null].filter(Boolean).join(" · ");
+        const bilan = [t?.vues != null ? `${nb(t.vues)} vues` : null, t?.programmes ? pluriel(t.programmes, "programmé", "programmés") : null, t?.tests ? pluriel(t.tests, "reel d'essai", "reels d'essai") : null].filter(Boolean).join(" · ");
         return el("section", { class: `cal-s${ici ? " ici" : ""}${sem.lundi < lundiDe(auj) ? " avant" : ""}`, role: "row" }, el("header", { role: "rowheader" }, el("b", {}, nomSemaine(sem.lundi, auj)), el("span", {}, bilan)),
           el("div", { class: "cal-l" }, ...sem.jours.map((j) => this.caseJour(j, jours.get(j) || [], { auj, habituels, heures, moisRef: null })))); })));
     this.suivreTitres();
   }
   evenement(e, fond) {
     const n = super.evenement(e, fond); const b = n.matches(".pc-ev") ? n : n.querySelector(".pc-ev"); const c = this.studio.cartes.get(e.slug);
-    if (b) { b.prepend(image(c || { format: e.format })); if (this.enVol?.has(e.cle)) b.classList.add("en-vol"); }
+    if (b) { b.prepend(image(c || { format: e.format })); if ((e.cles || [e.cle]).some((k) => this.enVol?.has(k))) b.classList.add("en-vol"); }
     return n;
   }
   choix() {
@@ -211,13 +212,13 @@ export class Calendrier extends PagePoster {
     const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.enVol = calme ? null : new Set(vs.map((v) => v.cle)); this.vue.afficher();
     const n = places.length;
-    const dire = () => annoncer(places.some((p) => p.essais) && n === 1 ? `${places[0].essais.length} reels d'essai en cours d'envoi.` : `${pluriel(n, "post en cours d'envoi", "posts en cours d'envoi")}.`);
+    const dire = () => annoncer(places.some((p) => p.essais) && n === 1 ? `Reel d'essai en cours d'envoi : ${places[0].essais.length} versions.` : `${pluriel(n, "post en cours d'envoi", "posts en cours d'envoi")}.`);
     if (calme) { dire(); return; }
     // Pendant le vol, la page ne se redessine pas sous les cartes (la carte du test qui arrive au-dessus décalait la grille,
     // les cartes se posaient à côté) : redessinée une fois tout posé.
     this.vue.edition = "envol";
     const image2 = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await image2();
-    const cible = (v) => document.querySelector(`.cal .pc-ev[data-cle="${CSS.escape(v.cle)}"]`);
+    const cible = (v) => document.querySelector(`.cal .pc-ev[data-cle="${CSS.escape(v.cle)}"], .cal .pc-ev[data-cles~="${CSS.escape(v.cle)}"]`);
     cible(vs[0])?.closest(".cal-s")?.scrollIntoView({ block: "center" }); await image2();
     const W = innerWidth, H = innerHeight, L = 168, T = 236; const ciel = el("div", { class: "ciel", "aria-hidden": "true" }); document.body.append(ciel);
     const m = vs.length; const ecart = Math.min(190, (W - 320) / m);
@@ -230,7 +231,8 @@ export class Calendrier extends PagePoster {
       const but = cible(x); if (!but) { await v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).finished; return; }
       const b = but.getBoundingClientRect(); const cx = b.left + b.width / 2, cy = b.top + b.height / 2; const fin = Math.max(.28, b.height / T);
       await v.animate([{ transform: tr(x0, y0, r0, 1) }, { transform: tr(cx, cy, 0, fin) }], { duration: 620, fill: "forwards", easing: "cubic-bezier(.6,0,.2,1)" }).finished;
-      this.enVol?.delete(x.cle); const la = cible(x); la?.classList.remove("en-vol"); la?.classList.add("atterri");
+      // Le bloc de plusieurs versions se montre quand la dernière y est posée.
+      this.enVol?.delete(x.cle); const la = cible(x); if (la && !(la.dataset.cles || "").split(" ").some((k) => this.enVol?.has(k))) { la.classList.remove("en-vol"); la.classList.add("atterri"); }
       await v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }).finished;
     })).catch(() => {});
     this.enVol = null; ciel.remove(); document.querySelectorAll(".en-vol").forEach((x) => x.classList.remove("en-vol")); dire();

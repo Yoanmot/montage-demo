@@ -217,7 +217,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       : `${pluriel(n, "publication", "publications")}. Rien ne part tant que tu n'as pas cliqué.`;
     // Le récapitulatif dit clairement où chaque contenu part.
     ouListe.replaceChildren(...restants.map((e) => el("li", {}, el("strong", {}, e.titre), " : ",
-      enTest(e) ? el("span", {}, `Instagram, ${e.test.versions.length} reels d'essai ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`)
+      enTest(e) ? el("span", {}, `Instagram, reel d'essai en ${e.test.versions.length} versions, ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`)
       : plats(e).length ? el("span", {}, `${ou(plats(e))}, ${quands.get(e.slug) === "maintenant" ? "tout de suite" : quandLisible(quands.get(e.slug))}${sonSur(e) ? `, avec le son « ${sonSur(e).titre} » sur Instagram` : ""}`)
         : el("span", { class: "rp-ou-vide" }, "pas encore choisi"))));
     ouListe.hidden = !restants.length;
@@ -627,7 +627,7 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
     const mot = rs ? motRetouche || (rs === e.ressource && e.message_dm?.mot) || (Array.isArray(ressources) ? ressources.find((r) => r.slug === rs)?.mot : null) || e.mot || null : null;
     const change = ctx.lotQuands.has(e.slug) && ctx.lotQuands.get(e.slug) !== q;
     if (ctx.tests.get(e.slug)?.mode() === "test") {
-      resume.replaceChildren(el("span", { class: "pc-mono" }, "Reel d'essai"), el("span", {}, `${e.test.versions.length} essais ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`), el("span", {}, "Instagram seul"));
+      resume.replaceChildren(el("span", { class: "pc-mono" }, "Reel d'essai"), el("span", {}, `${e.test.versions.length} versions ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`), el("span", {}, "Instagram seul"));
       return;
     }
     resume.replaceChildren(...[
@@ -1385,7 +1385,7 @@ export function itemResultat(studio, r, e, titre) {
       el("dd", {}, el("div", { class: "recap-reponses" }, ...v.reponses.map((x) => el("p", {}, x))))] : [])) : null;
   const partiel = r.statut === "partiel" || r.statut === "miniature_non_posee";
   // Test d'accroches parti à moitié (moins d'essais que le minimum) : l'annuler, au clic.
-  const annulerTest = r.annuler ? boutonUneFois("Annuler le test", "J'annule le test", () => studio.api.essaisAnnuler(r.annuler.slug)) : null;
+  const annulerTest = r.annuler ? boutonUneFois("Annuler le reel d'essai", "J'annule le reel d'essai", () => studio.api.essaisAnnuler(r.annuler.slug)) : null;
   return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
     el("div", {}, el("strong", {}, titre), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),
       envoi, envoiEssais(r), liensPlateformes(r.plateformes), reessayer, miniature, brancher, annulerTest));

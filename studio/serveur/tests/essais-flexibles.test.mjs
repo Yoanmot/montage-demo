@@ -66,7 +66,7 @@ test("heures du test : verdict 24 h 30 après le dernier essai, gagnante à 18 h
   assert.equal(heuresDuTest(["2026-03-28 17:00"], e).verdict, "2026-03-29 18:30");
   assert.equal(erreurQuandEssai("2026-12-21 09:05", new Date("2026-12-21T09:00:00+01:00").getTime()), "Cette heure est passée, ou dans moins de 10 minutes : choisis plus tard.");
   assert.equal(erreurQuandEssai("2026-12-21 09:10", new Date("2026-12-21T09:00:00+01:00").getTime()), null);
-  assert.equal(erreurQuandEssai("2026-12-21", Date.now()), "Choisis le jour et l'heure de cet essai.");
+  assert.equal(erreurQuandEssai("2026-12-21", Date.now()), "Choisis le jour et l'heure de cette version.");
 });
 
 test("état du test : verdict et gagnante à partir du dernier essai ; un essai refusé ne retarde rien", () => {
@@ -107,15 +107,15 @@ test("travail périodique : pas de verdict avant les 24 h 30 du dernier essai ; 
   assert.equal(appels[1][appels[1].indexOf("--heure") + 1], "20:30");
 });
 
-test("calendrier : chaque essai à son jour et à son heure, un test compté une fois par semaine", () => {
+test("calendrier : chaque essai à son jour et à son heure, un bloc par jour (22/12/2026), un test compté une fois par semaine", () => {
   const { config, essais } = mondeTest();
   essais("essais-programme.json", ETALES);
   const c = { slug: SLUG, titre: "Ton tableur", format: "reel", stade: "monte", test_accroches: carteTest(config, SLUG, new Date("2026-12-20T19:00:00+01:00")) };
   const { jours, parSemaine } = elementsCalendrier({ cartes: [c], debut: "2026-12-21", fin: "2026-12-27" });
-  assert.deepEqual([...jours.entries()].map(([j, l]) => [j, l.map((e) => `${e.heure} ${e.texte}`)]), [
-    ["2026-12-21", ["09:00 essai 1 sur 5", "13:00 essai 2 sur 5", "15:00 essai 4 sur 5"]],
-    ["2026-12-22", ["11:00 essai 3 sur 5"]],
-    ["2026-12-23", ["20:00 essai 5 sur 5"]]]);
+  assert.deepEqual([...jours.entries()].map(([j, l]) => [j, l.map((e) => `${e.heure}-${e.heure_fin} ${e.membres.map((m) => m.texte).join(", ")}`)]), [
+    ["2026-12-21", ["09:00-15:00 version 1 sur 5, version 2 sur 5, version 4 sur 5"]],
+    ["2026-12-22", ["11:00-11:00 version 3 sur 5"]],
+    ["2026-12-23", ["20:00-20:00 version 5 sur 5"]]]);
   assert.equal(parSemaine.get("2026-12-21").tests, 1);
 });
 

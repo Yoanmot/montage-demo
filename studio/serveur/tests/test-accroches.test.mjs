@@ -107,23 +107,24 @@ test("témoin éteint : aucun état, aucune clé dans la carte ; le même monde 
   assert.equal(c2.test_accroches.etape, "pret");
 });
 
-test("calendrier : chaque essai à son heure (22/12/2026), un test compté une fois par semaine ; pas prêt pendant le test", () => {
+test("calendrier : les essais d'un même jour en un seul bloc (22/12/2026), un test compté une fois par semaine ; pas prêt pendant le test", () => {
   const { config, essais } = mondeTest();
   essais("essais-en-test-3-sur-5.json");
   const c = { slug: SLUG, titre: "Ton tableur", format: "reel", stade: "monte", test_accroches: carteTest(config, SLUG, new Date("2026-12-21T14:00:00+01:00")) };
   assert.equal(estPret(c), false);
   const { jours, parSemaine } = elementsCalendrier({ cartes: [c], debut: "2026-12-14", fin: "2026-12-27" });
   const tout = [...jours.values()].flat();
-  assert.deepEqual(tout.map((e) => [e.genre, e.jour, e.heure, e.texte, e.parti]), [
-    ["test", "2026-12-21", "09:00", "essai 1 sur 5", true], ["test", "2026-12-21", "11:00", "essai 2 sur 5", true],
-    ["test", "2026-12-21", "13:00", "essai 3 sur 5", true], ["test", "2026-12-21", "15:00", "essai 4 sur 5", false],
-    ["test", "2026-12-21", "17:00", "essai 5 sur 5", false]]);
+  assert.deepEqual(tout.map((e) => [e.genre, e.cle, e.jour, e.heure, e.heure_fin, e.partis, e.parti]), [["test", `t:${SLUG}:2026-12-21`, "2026-12-21", "09:00", "17:00", 3, false]]);
+  assert.deepEqual(tout[0].membres.map((m) => [m.essai, m.heure, m.texte, m.parti]), [
+    ["v1", "09:00", "version 1 sur 5", true], ["v2", "11:00", "version 2 sur 5", true], ["v3", "13:00", "version 3 sur 5", true],
+    ["v4", "15:00", "version 4 sur 5", false], ["v5", "17:00", "version 5 sur 5", false]]);
+  assert.deepEqual(tout[0].cles, ["v1", "v2", "v3", "v4", "v5"].map((v) => `t:${SLUG}:${v}`));
   assert.equal(parSemaine.get("2026-12-21").tests, 1);
   // Un test d'avant sans heure par essai garde son bloc unique.
   const vieux = { ...c, test_accroches: { ...c.test_accroches, versions: c.test_accroches.versions.map(({ quand, ...v }) => v) } };
   const v = [...elementsCalendrier({ cartes: [vieux], debut: "2026-12-14", fin: "2026-12-27" }).jours.values()].flat();
-  assert.deepEqual(v.map((e) => [e.jour, e.heure, e.texte]), [["2026-12-21", "09:00", "5 essais, 9 h à 17 h"]]);
-  assert.equal(texteTest({ horaires: ["09:00", "11:00", "13:00"], n: 3 }), "3 essais, 9 h à 13 h");
+  assert.deepEqual(v.map((e) => [e.jour, e.heure, e.texte]), [["2026-12-21", "09:00", "5 versions, 9 h à 17 h"]]);
+  assert.equal(texteTest({ horaires: ["09:00", "11:00", "13:00"], n: 3 }), "3 versions, 9 h à 13 h");
   // Résultat prêt : prêt seulement quand la gagnante en reel normal est faite et ouverte.
   essais("essais-verdict-net.json");
   const r = { ...c, test_accroches: carteTest(config, SLUG) };
@@ -197,7 +198,7 @@ test("routes : la lecture d'une vidéo la coche « vue » ; « Annuler le test �
   essais("essais-en-test-3-sur-5.json");
   const r = await api(`/api/cartes/${SLUG}/essais/annuler`, { methode: "POST", corps: {} });
   assert.equal(r.statut, 200, JSON.stringify(r.json));
-  assert.match(r.json.message, /Simulation : en vrai, 2 essais pas encore partis seraient retirés\./);
+  assert.match(r.json.message, /Simulation : en vrai, 2 versions pas encore parties seraient retirées\./);
   const a = await attendreQue(() => zernio().find((x) => x[0] === "essais-annuler"));
   assert.ok(!a.includes("--envoyer"), "simulation : rien n'est retiré");
   await s.arreter("fin");
@@ -214,5 +215,5 @@ test("suivi des reposts : rien avant 3, puis la médiane comparée à la normale
   d.apres_test.push({ vues: 1800, portee: 1300 });
   const r = reposts(d);
   assert.deepEqual([r.n, r.mediane_vues, r.mediane_portee, r.normale_vues], [3, 1500, 1100, 1000]);
-  assert.equal(r.phrase, `Tes 3 gagnantes reposées après un test font 1${String.fromCharCode(0xa0)}500 vues en médiane, contre 1${String.fromCharCode(0xa0)}000 pour tes reels habituels (x1,5).`);
+  assert.equal(r.phrase, `Tes 3 gagnantes reposées après un reel d'essai font 1${String.fromCharCode(0xa0)}500 vues en médiane, contre 1${String.fromCharCode(0xa0)}000 pour tes reels habituels (x1,5).`);
 });

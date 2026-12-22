@@ -133,7 +133,7 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
       tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', legendes: { v2: 'Une autre légende pour la V2, retouchée au récapitulatif.' } } } });
     const x = c.resultats[0];
     assert.equal(x.statut, 'simulation', x.message);
-    assert.match(x.message, /les 5 essais partiraient lundi 5 janvier à 9 h, 11 h, 13 h, 15 h et 17 h/);
+    assert.match(x.message, /les 5 versions de ton reel d'essai partiraient lundi 5 janvier à 9 h, 11 h, 13 h, 15 h et 17 h/);
     assert.match(x.message, /Verdict mardi 6 janvier vers 17 h 30/);
     assert.equal(x.essais_envoi.length, 5);
     assert.deepEqual(x.essais_envoi.map((e) => e.quand), ['2099-01-05 09:00', '2099-01-05 11:00', '2099-01-05 13:00', '2099-01-05 15:00', '2099-01-05 17:00']);
@@ -171,7 +171,7 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     };
     let { x, vus } = await scenario('ESSAI v1 POST 6c01 statut=programmé quand=2099-01-05 09:00\nOK essais=5\n', 0);
     assert.equal(x.statut, 'programmé', x.message);
-    assert.match(x.message, /Tes 5 essais sont programmés lundi 5 janvier/);
+    assert.match(x.message, /Ton reel d'essai est programmé : ses 5 versions partent lundi 5 janvier/);
     const e = vus.find((v) => v.args[0] === 'essais');
     assert.deepEqual(e.args.slice(-2), ['--envoyer', '--pousser']);
     assert.equal(e.o.ecriture, true);
@@ -184,7 +184,7 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     assert.deepEqual(x.annuler, { slug: SLUG });
     ({ x } = await scenario('BLOQUE PARTIEL programmes=4 erreurs=1\n', 2));
     assert.equal(x.annuler, undefined);
-    assert.match(x.message, /4 essais sur 5 sont programmés : le test continue/);
+    assert.match(x.message, /4 versions sur 5 sont programmées : le reel d'essai continue/);
   });
 
   test('légende d\'essai avec un mot à commenter : refusée avant tout envoi', async () => {
@@ -192,9 +192,9 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     const r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
     const c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', legendes: { v4: 'Commente TABLEUR !' } } } });
     assert.equal(c.resultats[0].statut, 'bloque');
-    assert.match(c.resultats[0].message, /V4, un essai ne montre ni mot en commentaire ni lien/);
+    assert.match(c.resultats[0].message, /V4, une version d'essai ne montre ni mot en commentaire ni lien/);
     assert.ok(!appels().some((y) => y.argv[0] === 'essais'));
-    assert.equal(erreurLegendeEssai('Rendez-vous sur www.exemple.ch'), "un essai ne montre ni mot en commentaire ni lien : il ne touche que des gens qui ne te suivent pas");
+    assert.equal(erreurLegendeEssai('Rendez-vous sur www.exemple.ch'), "une version d'essai ne montre ni mot en commentaire ni lien : elle ne touche que des gens qui ne te suivent pas");
     assert.equal(erreurLegendeEssai('Un client qui décroche se voit trop tard.'), null);
   });
 
@@ -204,7 +204,7 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     const r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
     const x = r.elements[0];
     assert.equal(x.verdict, 'BLOQUE');
-    assert.match(x.messages.join(' '), /Le test d'accroches de ce reel est en cours : la gagnante se programme après le verdict, mardi 22 décembre à 17 h 30/);
+    assert.match(x.messages.join(' '), /Ce reel est en reel d'essai : la version gagnante se programme après le verdict, mardi 22 décembre à 17 h 30/);
   });
 
   test('après le verdict : la vidéo de la normale gagnante (n3), pas la plus récente', async () => {
@@ -244,7 +244,7 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     const x = c.resultats[0];
     assert.equal(x.statut, 'simulation', x.message);
     assert.deepEqual(x.essais_envoi.map((e) => [e.id, e.quand]), Object.entries(QUANDS));
-    assert.match(x.message, /les 5 essais partiraient V1 lundi 5 janvier à 9 h, V2 mardi 6 janvier à 11 h, V3 lundi 5 janvier à 13 h 30, V4 mercredi 7 janvier à 8 h 15 et V5 lundi 5 janvier à 17 h/);
+    assert.match(x.message, /les 5 versions de ton reel d'essai partiraient V1 lundi 5 janvier à 9 h, V2 mardi 6 janvier à 11 h, V3 lundi 5 janvier à 13 h 30, V4 mercredi 7 janvier à 8 h 15 et V5 lundi 5 janvier à 17 h/);
     assert.match(x.message, /Verdict jeudi 8 janvier vers 8 h 45/);
     assert.equal(x.test.jour, '2099-01-05', 'jour du test = jour du premier essai');
     const plan = appels().find((y) => y.argv[0] === 'essais');
@@ -256,7 +256,7 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     const r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
     const c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', quands: { ...QUANDS, v3: '2020-01-05 13:00' } } } });
     assert.equal(c.resultats[0].statut, 'bloque');
-    assert.match(c.resultats[0].message, /l'essai 3 \(dimanche 5 janvier à 13 h 00\) est déjà passé/);
+    assert.match(c.resultats[0].message, /la version 3 \(dimanche 5 janvier à 13 h 00\) est déjà passée/);
     assert.ok(!appels().some((y) => y.argv[0] === 'essais'));
   });
 
@@ -271,7 +271,7 @@ describe('test d\'accroches au récapitulatif', { skip: SAUTER }, () => {
     r = await recap([{ slug: SLUG, quand: 'maintenant' }], config);
     c = await confirmer(r.recap_id, config, { plateformes: IG, tests: { [SLUG]: { choix: 'test', jour: '2099-01-05', quands: { ...QUANDS, v5: '2099-01-05 18:30' } } } });
     assert.equal(c.resultats[0].statut, 'bloque');
-    assert.match(c.resultats[0].message, /l'essai 5 part lundi 5 janvier à 18 h 30, à la même minute que « Un autre reel »/);
+    assert.match(c.resultats[0].message, /la version 5 part lundi 5 janvier à 18 h 30, à la même minute que « Un autre reel »/);
   });
 
   test('requêtes simulées lues dans la sortie de zernio.py', () => {

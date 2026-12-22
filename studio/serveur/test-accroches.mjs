@@ -124,7 +124,7 @@ export async function routesTest(ctx, m, p, corps, res) {
   if (p[3] === "annuler") {
     const t = testDe(config, slug, maintenant);
     if (!t?.peut_annuler) {
-      ctx.envoyerJson(res, 409, { erreur: "RIEN_A_ANNULER", message: "Il n'y a plus d'essai à retirer pour ce test." });
+      ctx.envoyerJson(res, 409, { erreur: "RIEN_A_ANNULER", message: "Il n'y a plus de version à retirer pour ce reel d'essai." });
       return true;
     }
     const r = await ctx.publication.annulerTest(slug, maintenant);

@@ -1,6 +1,8 @@
 // Le test d'accroches dans l'interface (studio de Yoan, 19/12/2026) : les vidéos d'essai finales à regarder, le test
-// programmé, ses relevés et son verdict (onglet du contenu), le bloc du test dans la page « Poster » et le choix
-// « Tester les N accroches » / « Reel normal » du récapitulatif.
+// programmé, ses relevés et son verdict (onglet du contenu), la ligne du test dans la page « Poster » et le choix
+// « Reel d'essai en N versions » / « Une seule version » du récapitulatif.
+// Pour Yoan (22/12/2026), le nom « test d'accroches » disparaît de l'écran : un contenu testé est un « reel d'essai », ses
+// V1 à V5 sont ses « versions ». Les noms internes (test_accroches, essais, classes ta-) restent.
 // Contrat : projets/perso/studio-yoan/rapports/test-accroches-contrat.md (lot D). Styles dans poster.css (« ta- »).
 // Tout ce qui est montré se déduit de ce que le serveur lit dans les fichiers (CarteDetail.test_accroches, ou le
 // résumé de la carte) : rien n'est retenu ici.
@@ -35,17 +37,17 @@ export function joursEssaisTexte(quands) {
   return `du ${a.slice(0, 7) === b.slice(0, 7) ? jourCourt(a) : jourLisible(a)} au ${jourLisible(b)}`;
 }
 
-// « 5 essais lundi 21 décembre, 9 h, 11 h, 13 h, 15 h et 17 h » ; étalés sur plusieurs jours : « 3 essais du lundi 21 au
-// mercredi 23 décembre ». Les heures viennent des essais eux-mêmes (22/12/2026), sinon du réglage.
+// « 5 versions lundi 21 décembre, 9 h, 11 h, 13 h, 15 h et 17 h » ; étalées sur plusieurs jours : « 3 versions du lundi 21
+// au mercredi 23 décembre ». Les heures viennent des essais eux-mêmes (22/12/2026), sinon du réglage.
 export function resumeEssais(t) {
   const qs = (t.versions || []).map((v) => v.quand).filter(estQuand).sort();
   const hs = t.horaires || t.reglage?.horaires || [];
   const n = t.n || t.versions?.length || hs.length;
   if (qs.length) {
     const js = joursDesEssais(qs);
-    return js.length === 1 ? `${pluriel(n, "essai", "essais")} ${jourLisible(js[0])}, ${heuresListe(qs.map((q) => q.slice(11)))}` : `${pluriel(n, "essai", "essais")} ${joursEssaisTexte(qs)}`;
+    return js.length === 1 ? `${pluriel(n, "version", "versions")} ${jourLisible(js[0])}, ${heuresListe(qs.map((q) => q.slice(11)))}` : `${pluriel(n, "version", "versions")} ${joursEssaisTexte(qs)}`;
   }
-  return `${pluriel(n, "essai", "essais")}${t.jour ? ` ${jourLisible(t.jour)}` : ""}${hs.length ? `, ${heure(hs[0])} à ${heure(hs[hs.length - 1])}` : ""}`;
+  return `${pluriel(n, "version", "versions")}${t.jour ? ` ${jourLisible(t.jour)}` : ""}${hs.length ? `, ${heure(hs[0])} à ${heure(hs[hs.length - 1])}` : ""}`;
 }
 // Le verdict prévu, lisible : « mardi 22 décembre à 17 h 30 ».
 const verdictLisible = (t) => {
@@ -53,33 +55,71 @@ const verdictLisible = (t) => {
   return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v) ? `${jourLisible(v.slice(0, 10))} à ${heure(v.slice(11))}` : `${jourLisible(plus1(t.jour))} à ${heure(t.reglage?.verdict || "17:30")}`;
 };
 
-// Le texte du bloc calendrier : « 5 essais, 9 h à 17 h ».
-export function texteBlocCalendrier(t) {
-  const hs = t.horaires || [];
-  return `${pluriel(t.n || hs.length, "essai", "essais")}${hs.length ? `, ${heure(hs[0])} à ${heure(hs[hs.length - 1])}` : ""}`;
-}
 
 function etapes(etape) {
   const i = ETAPES.findIndex(([k]) => k === etape);
-  return el("ol", { class: "ta-etapes", "aria-label": "Où en est le test" },
+  return el("ol", { class: "ta-etapes", "aria-label": "Où en est le reel d'essai" },
     ...ETAPES.map(([k, nom], j) => el("li", { class: j < i ? "ta-fait" : j === i ? "ta-ici" : "", "aria-current": j === i ? "step" : null }, nom)));
 }
 
-// Une rangée par version : son accroche, sa barre (part qui reste), ou son état tant qu'il n'y a pas de chiffre.
+// Les versions d'un reel d'essai, pour les mini-barres et les rangées : « attente » (pas encore partie), « parti » (partie,
+// pas encore de chiffre), « chiffre » (la part qui reste est là), « retire » (annulée ou pas partie). `part` : la part qui
+// reste rapportée à la meilleure (0 à 1) ; `tete` : la meneuse (la gagnante du verdict, sinon la meilleure part).
+export function etatsVersions(t) {
+  const vs = t?.versions || [];
+  const nums = vs.filter((v) => typeof v.reste === "number");
+  const max = Math.max(0, ...nums.map((v) => v.reste));
+  const meneuse = t?.verdict?.gagnante || (nums.length && max > 0 ? nums.find((v) => v.reste === max).id : null);
+  return vs.map((v) => {
+    const etat = typeof v.reste === "number" ? "chiffre" : v.statut === "publié" ? "parti" : ["failed", "annulé"].includes(v.statut) ? "retire" : "attente";
+    return { id: v.id, etat, part: etat === "chiffre" ? (max > 0 ? v.reste / max : 0) : null, tete: meneuse === v.id && etat !== "retire" };
+  });
+}
+
+// Les mini-barres : un petit trait par version (vide : pas encore partie ; plein discret : partie ; avec les chiffres, sa
+// hauteur dit la part qui reste, la meneuse en ambre). `ids` : seulement ces versions (le bloc d'un jour au calendrier).
+export function miniBarres(t, ids = null) {
+  const garder = ids ? new Set(ids) : null;
+  return el("span", { class: "ta-mini", "aria-hidden": "true" }, ...etatsVersions(t).filter((x) => !garder || garder.has(x.id)).map((x) =>
+    el("i", { class: `ta-mb ta-mb-${x.etat}${x.tete ? " ta-mb-tete" : ""}`, dataset: { version: x.id },
+      style: x.etat === "chiffre" ? `--p:${Math.max(0.12, Math.round(x.part * 100) / 100)}` : null })));
+}
+
+// L'étiquette d'état courte d'une ligne : « Programmé », « En test, 2 sur 3 », « Résultat prêt », « Gagnante postée ».
+export function etatCourt(t) {
+  if (t.etape === "en_test") return `En test, ${t.partis || 0} sur ${t.vivants || t.versions?.length || 0}`;
+  return ETAPES.find(([k]) => k === t.etape)?.[1] || "";
+}
+// « Verdict mer. 19 h 30 » tant que le verdict n'est pas tombé ; ensuite, la version gagnante.
+const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+export function verdictCourt(t) {
+  if (["resultat", "gagnante_postee"].includes(t.etape) && t.verdict?.gagnante) {
+    return t.etape === "gagnante_postee" ? `${V(t.verdict.gagnante)} repartie en reel normal` : `${V(t.verdict.gagnante)} ${t.verdict.net ? "gagne" : "en tête"}`;
+  }
+  const v = String(t.verdict_prevu || "");
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v)) return "";
+  const d = new Date(`${v.slice(0, 10)}T12:00:00Z`);
+  return `Verdict ${JOURS_COURTS[d.getUTCDay()]} ${heure(v.slice(11))}`;
+}
+
+// Une rangée par version : son accroche, son état ; sa barre (part qui reste) seulement quand des chiffres sont arrivés
+// (22/12/2026 : des barres vides n'apprenaient rien, l'heure de départ suffit).
 function rangees(t) {
-  const max = Math.max(1, ...t.versions.map((v) => (typeof v.reste === "number" ? v.reste : 0)));
+  const etats = new Map(etatsVersions(t).map((x) => [x.id, x]));
+  const chiffres = t.versions.some((v) => typeof v.reste === "number");
   const g = t.verdict?.gagnante;
   const plusieursJours = joursDesEssais(t.versions.map((v) => v.quand)).length > 1;
-  return el("ul", { class: "ta-rangees" }, ...t.versions.map((v) => {
+  return el("ul", { class: `ta-rangees${chiffres ? "" : " ta-sans-chiffres"}` }, ...t.versions.map((v) => {
     const gagne = g === v.id;
     const etat = typeof v.reste === "number" ? `${pc(v.reste)} restent`
-      : v.statut === "publié" ? "parti, chiffres à 24 h"
+      : v.statut === "publié" ? "partie, chiffres à 24 h"
         : v.statut === "programmé" ? `part ${plusieursJours ? `${jourCourt(String(v.quand).slice(0, 10))} ` : ""}à ${heure(String(v.quand || "").slice(11))}`
-          : v.statut === "failed" ? "pas parti" : v.statut === "annulé" ? "annulé" : "";
+          : v.statut === "failed" ? "pas partie" : v.statut === "annulé" ? "annulée" : "";
+    const x = etats.get(v.id);
     return el("li", { class: `ta-rangee${gagne ? " ta-gagne" : ""}` },
       el("span", { class: "ta-v" }, V(v.id)),
       el("span", { class: "ta-texte" }, gagne ? el("strong", { class: "ta-marque" }, t.verdict.net ? "gagne" : "en tête") : null, `« ${v.texte || ""} »`),
-      el("span", { class: "ta-barre", "aria-hidden": "true" }, typeof v.reste === "number" ? el("i", { style: `width:${Math.max(3, (v.reste / max) * 100)}%` }) : null),
+      chiffres ? el("span", { class: "ta-barre", "aria-hidden": "true" }, x?.etat === "chiffre" ? el("i", { style: `width:${Math.max(3, x.part * 100)}%` }) : null) : null,
       el("span", { class: "ta-chiffre" }, etat));
   }));
 }
@@ -87,9 +127,9 @@ function rangees(t) {
 // Ce qui dit l'étape en une phrase, sous le titre.
 function sousTitre(t) {
   if (t.etape === "programme") return `${resumeEssais(t)}. Verdict ${verdictLisible(t)}.`;
-  if (t.etape === "en_test") return `En test, ${t.partis} sur ${t.vivants || t.versions.length} ${t.partis > 1 ? "parties" : "partie"}. Verdict ${verdictLisible(t)}.`;
-  if (t.etape === "resultat") return `Test du ${jourLisible(t.jour)} : le résultat est prêt.`;
-  if (t.etape === "gagnante_postee") return `Test du ${jourLisible(t.jour)} : la ${V(t.verdict?.gagnante || "v1")} est repartie en reel normal.`;
+  if (t.etape === "en_test") return `En test : ${t.partis} ${t.partis > 1 ? "versions parties" : "version partie"} sur ${t.vivants || t.versions.length}. Verdict ${verdictLisible(t)}.`;
+  if (t.etape === "resultat") return `Reel d'essai du ${jourLisible(t.jour)} : le résultat est prêt.`;
+  if (t.etape === "gagnante_postee") return `Reel d'essai du ${jourLisible(t.jour)} : la ${V(t.verdict?.gagnante || "v1")} est repartie en reel normal.`;
   return "";
 }
 
@@ -107,10 +147,10 @@ function boutonGagnante(t, programmer) {
 
 function boutonAnnuler(t, annuler) {
   if (!t.peut_annuler || !annuler) return null;
-  const b = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler le test");
+  const b = el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Annuler le reel d'essai");
   b.addEventListener("click", async () => {
     b.disabled = true; b.textContent = "J'annule";
-    try { await annuler(); } catch { b.disabled = false; b.textContent = "Annuler le test"; }
+    try { await annuler(); } catch { b.disabled = false; b.textContent = "Annuler le reel d'essai"; }
   });
   return b;
 }
@@ -119,38 +159,61 @@ function boutonAnnuler(t, annuler) {
 const CRITERES = { reste: "la part des gens qui restent après les 3 premières secondes", temps: "le temps de visionnage moyen",
   ps: "les partages et enregistrements pour 1000 vues", vues: "faute de mieux, le nombre de vues" };
 
-// Le corps commun d'un test (Poster et dossier du contenu).
-function corpsTest(t, { titre, programmer, annuler, ouvrir } = {}) {
+// Le corps commun d'un reel d'essai (ligne dépliée de Poster et dossier du contenu).
+function corpsTest(t, { programmer, annuler, ouvrir } = {}) {
   const ouvrirB = ouvrir ? el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Ouvrir le dossier") : null;
   ouvrirB?.addEventListener("click", () => ouvrir());
   return [
     el("header", { class: "ta-tete" },
-      el("div", {}, titre ? el("h3", { class: "ta-titre" }, "Test d'accroches · ", el("span", {}, `« ${titre} »`)) : null,
-        el("p", { class: "ta-sous" }, sousTitre(t))),
+      el("div", {}, el("p", { class: "ta-sous" }, sousTitre(t))),
       el("div", { class: "ta-tete-boutons" }, boutonAnnuler(t, annuler), ouvrirB)),
     etapes(t.etape),
     rangees(t),
     t.verdict ? el("p", { class: `ta-phrase${t.verdict.net ? "" : " ta-faible"}` }, t.verdict.phrase) : null,
-    t.verdict ? el("p", { class: "ta-note doux" }, `${t.verdict.net ? "" : "C'est une indication, pas une preuve : tu choisis. "}Chiffre utilisé : ${CRITERES[t.verdict.critere] || CRITERES.reste}, relevé${t.versions.length > 1 ? "s" : ""} vers 24 h après chaque essai.`) : null,
+    t.verdict ? el("p", { class: "ta-note doux" }, `${t.verdict.net ? "" : "C'est une indication, pas une preuve : tu choisis. "}Chiffre utilisé : ${CRITERES[t.verdict.critere] || CRITERES.reste}, relevé${t.versions.length > 1 ? "s" : ""} vers 24 h après chaque version.`) : null,
     boutonGagnante(t, programmer),
   ];
 }
 
-// Page « Poster » : le bloc d'un test d'accroches (carte « Test d'accroches · <titre> »), ou null.
-// e : la carte (résumé test_accroches) ; actions : { programmer(slug, quand), annuler(slug), ouvrir(slug) }.
-export function blocTestPoster(e, actions = {}) {
+// Les étapes qui ont leur ligne dans « Poster ».
+export const ETAPES_LIGNE = ["programme", "en_test", "resultat", "gagnante_postee"];
+
+// Page « Poster » (22/12/2026) : un reel d'essai = une ligne repliée (titre, nombre de versions, mini-barres, état court,
+// verdict, chevron) ; un clic la déplie avec le détail (étapes, versions, Annuler, Ouvrir le dossier). Le détail est
+// toujours dans la page (caché) : déplier ne remplace rien, le défilement ne saute pas. Rend null hors des étapes suivies.
+// e : la carte (résumé test_accroches) ; actions : { programmer(slug, quand), annuler(slug), ouvrir(slug) } ;
+// ouvert : déplié au dessin ; basculer(slug, ouvrir) : appelé au clic (la page garde l'état et referme les autres).
+export function ligneReelEssai(e, actions = {}, { ouvert = false, basculer } = {}) {
   const t = e?.test_accroches;
-  if (!t || !["programme", "en_test", "resultat", "gagnante_postee"].includes(t.etape)) return null;
-  const corps = corpsTest(t, { titre: e.titre,
+  if (!t || !ETAPES_LIGNE.includes(t.etape)) return null;
+  const id = `ta-detail-${e.slug}`;
+  const n = t.versions?.length || t.n || 0;
+  const corps = corpsTest(t, {
     programmer: actions.programmer ? () => actions.programmer(e.slug, t.gagnante_quand) : null,
     annuler: actions.annuler ? () => actions.annuler(e.slug) : null,
     ouvrir: actions.ouvrir ? () => actions.ouvrir(e.slug) : null });
-  if (t.etape === "gagnante_postee") {
-    // Rangée sous son reel normal : le détail replié.
-    return el("details", { class: "ta-carte ta-repliee", dataset: { slug: e.slug } },
-      el("summary", {}, `Test d'accroches · « ${e.titre} » : la ${V(t.verdict?.gagnante || "v1")} a gagné, repartie en reel normal`), ...corps);
+  const verdict = verdictCourt(t);
+  const tete = el("button", { class: "ta-ligne-tete", type: "button", "aria-expanded": String(Boolean(ouvert)), "aria-controls": id },
+    el("span", { class: "ta-l-titre", title: e.titre }, `« ${e.titre} »`),
+    el("span", { class: "ta-l-n" }, pluriel(n, "version", "versions")),
+    miniBarres(t),
+    el("span", { class: `ta-l-etat ta-l-${t.etape}` }, etatCourt(t)),
+    el("span", { class: "ta-l-verdict" }, verdict),
+    el("span", { class: "ta-chevron", html: icone("bas") }));
+  const detail = el("div", { class: "ta-detail", id, role: "region", "aria-label": `Reel d'essai, ${e.titre}`, hidden: ouvert ? null : true }, ...corps);
+  tete.addEventListener("click", () => basculer?.(e.slug, tete.getAttribute("aria-expanded") !== "true"));
+  return el("div", { class: `ta-ligne ta-${t.etape}${ouvert ? " ta-ouverte" : ""}`, dataset: { slug: e.slug } }, tete, detail);
+}
+
+// Ouvre une ligne (ou les replie toutes, slug null) sans rien redessiner : une seule ouverte à la fois.
+export function deplierLigne(zone, slug) {
+  for (const l of zone?.querySelectorAll?.(".ta-ligne") || []) {
+    const oui = l.dataset.slug === slug;
+    l.classList.toggle("ta-ouverte", oui);
+    l.querySelector(".ta-ligne-tete")?.setAttribute("aria-expanded", String(oui));
+    const d = l.querySelector(".ta-detail");
+    if (d) d.hidden = !oui;
   }
-  return el("section", { class: `ta-carte ta-${t.etape}`, "aria-label": `Test d'accroches, ${e.titre}`, dataset: { slug: e.slug } }, ...corps);
 }
 
 // Une vidéo finale (essai ou normale) : la lecture qui démarre la coche « vue » (une fois par empreinte, côté serveur).
@@ -176,11 +239,11 @@ export function monterEssais(zone, d, studio) {
   if (t.etape === "a_regarder" || t.etape === "pret") {
     const ouvertes = t.versions.filter((v) => v.ouverte).length;
     const b = el("button", { class: "bouton bouton-accent", type: "button", disabled: t.etape === "pret" ? null : true },
-      el("span", { html: icone("envoi") }), "Programmer le test");
+      el("span", { html: icone("envoi") }), "Programmer le reel d'essai");
     b.addEventListener("click", versPoster);
     zone.replaceChildren(el("section", { class: "ta-zone" },
       el("h3", { class: "ta-titre" }, "Tes vidéos d'essai, telles qu'elles partiront"),
-      el("p", { class: "ta-sous" }, `Ouvre chacune, en entier ou en survolant : « Programmer le test » s'allume quand les ${t.versions.length} sont vues. ${ouvertes} sur ${t.versions.length} vues.`),
+      el("p", { class: "ta-sous" }, `Ouvre chacune, en entier ou en survolant : « Programmer le reel d'essai » s'allume quand les ${t.versions.length} sont vues. ${ouvertes} sur ${t.versions.length} vues.`),
       el("div", { class: "ta-videos" }, ...t.versions.map((v) => lecteur(v, studio, d.slug, V(v.id)))),
       el("div", { class: "ta-actions" }, b,
         t.etape === "pret" ? null : el("p", { class: "ta-raison doux" }, `Encore ${pluriel(t.versions.length - ouvertes, "vidéo", "vidéos")} à ouvrir.`))));
@@ -198,7 +261,7 @@ export function monterEssais(zone, d, studio) {
         `${V(t.verdict.gagnante)} en reel normal`)));
   }
   zone.replaceChildren(t.etape === "gagnante_postee"
-    ? el("details", { class: "ta-zone ta-repliee" }, el("summary", {}, `Test d'accroches : la ${V(t.verdict?.gagnante || "v1")} a gagné`), ...corps)
+    ? el("details", { class: "ta-zone ta-repliee" }, el("summary", {}, `Reel d'essai : la ${V(t.verdict?.gagnante || "v1")} a gagné`), ...corps)
     : el("section", { class: "ta-zone" }, ...corps));
 }
 
@@ -211,10 +274,10 @@ const LIEN = /(https?:\/\/|www\.)\S+/i;
 const COMMENTE = /\b(?:comment(?:e|ez))\s*(?:le mot\s*)?[«"“]?\s*[A-ZÀ-Ý]{2,}/i;
 export function erreurLegende(t) {
   const x = String(t ?? "").trim();
-  if (!x) return "Chaque essai a besoin de sa légende.";
+  if (!x) return "Chaque version a besoin de sa légende.";
   if (x.includes(String.fromCharCode(0x2014))) return "Enlève le tiret long.";
   if (Array.from(x).length > 2200) return "Trop longue : 2200 caractères au plus.";
-  if (COMMENTE.test(x) || LIEN.test(x)) return "Un essai ne montre ni mot en commentaire ni lien : il ne touche que des gens qui ne te suivent pas.";
+  if (COMMENTE.test(x) || LIEN.test(x)) return "Une version d'essai ne montre ni mot en commentaire ni lien : elle ne touche que des gens qui ne te suivent pas.";
   return null;
 }
 
@@ -251,8 +314,8 @@ export function blocTestRecap(e, ctx, auChangement) {
     const z = el("textarea", { class: "champ recap-texte ta-legende", rows: "3", "aria-label": `Légende de la ${V(v.id)}` });
     z.value = etat.legendes[v.id] ?? v.legende ?? "";
     const k = Number(String(v.id).slice(1)) || i + 1;
-    const jourE = el("input", { type: "date", class: "champ champ-date ta-q-jour", "aria-label": `Jour de l'essai ${k}` });
-    const heureE = el("input", { type: "time", class: "champ champ-heure ta-q-heure", step: "60", "aria-label": `Heure de l'essai ${k}` });
+    const jourE = el("input", { type: "date", class: "champ champ-date ta-q-jour", "aria-label": `Jour de la version ${k}` });
+    const heureE = el("input", { type: "time", class: "champ champ-heure ta-q-heure", step: "60", "aria-label": `Heure de la version ${k}` });
     const poser = () => { const q = String(etat.quands[v.id] || ""); jourE.value = q.slice(0, 10); heureE.value = q.slice(11, 16); };
     const lire = () => {
       etat.quands[v.id] = /^\d{4}-\d{2}-\d{2}$/.test(jourE.value) && /^\d{2}:\d{2}/.test(heureE.value) ? `${jourE.value} ${heureE.value.slice(0, 5)}` : "";
@@ -292,10 +355,10 @@ export function blocTestRecap(e, ctx, auChangement) {
   const listeV = el("ol", { class: "ta-recap-liste" }, ...lignes.map((l) => l.noeud));
   const resume = el("p", { class: "ta-recap-resume", role: "status" });
   const detail = el("div", { class: "ta-recap-detail" },
-    el("div", { class: "ta-recap-jour" }, el("label", { for: tous.id }, "Tous les essais le "), tous,
-      el("span", { class: "doux" }, " chacun garde son heure ; tu peux aussi changer le jour et l'heure de chaque essai plus bas.")),
+    el("div", { class: "ta-recap-jour" }, el("label", { for: tous.id }, "Toutes les versions le "), tous,
+      el("span", { class: "doux" }, " chacune garde son heure ; tu peux aussi changer le jour et l'heure de chaque version plus bas.")),
     resume,
-    el("p", { class: "ta-recap-note doux" }, "Reels d'essai montrés seulement aux gens qui ne te suivent pas, sans mot en commentaire. Instagram ne les passe jamais en reel normal tout seul : la gagnante repart en reel normal quand tu le décides."),
+    el("p", { class: "ta-recap-note doux" }, "Chaque version est montrée seulement aux gens qui ne te suivent pas, sans mot en commentaire. Instagram ne la passe jamais en reel normal toute seule : la gagnante repart en reel normal quand tu le décides."),
     listeV);
   function maj() {
     for (const l of lignes) l.verif();
@@ -304,18 +367,18 @@ export function blocTestRecap(e, ctx, auChangement) {
     const h = ok ? heuresDuTest(qs, t) : null;
     if (h) etat.jour = h.jour;
     const js = joursDesEssais(qs);
-    resume.textContent = !h ? "Choisis le jour et l'heure de chaque essai."
-      : `Les ${n} essais partent ${js.length === 1 ? `${jourLisible(js[0])} à ${heuresListe([...qs].sort().map((q) => q.slice(11)))}` : joursEssaisTexte(qs)}. Verdict ${jourLisible(h.verdict.slice(0, 10))} à ${heure(h.verdict.slice(11))}, quand le dernier essai a ses 24 heures.`;
+    resume.textContent = !h ? "Choisis le jour et l'heure de chaque version."
+      : `Les ${n} versions partent ${js.length === 1 ? `${jourLisible(js[0])} à ${heuresListe([...qs].sort().map((q) => q.slice(11)))}` : joursEssaisTexte(qs)}. Verdict ${jourLisible(h.verdict.slice(0, 10))} à ${heure(h.verdict.slice(11))}, quand la dernière version a ses 24 heures.`;
     detail.hidden = etat.choix !== "test";
     // Page « Poster » : la grille montre ce contenu au premier essai (ou à son heure habituelle).
     if (ctx.panneau?.auQuand) ctx.panneau.auQuand(e.slug, etat.choix === "test" ? premierQuandTest(e, etat) : ctx.quands.get(e.slug));
     ctx.majTest?.get(e.slug)?.();
   }
   const noeud = el("fieldset", { class: "ta-recap" },
-    el("legend", { class: "rp-bloc-titre" }, "Test d'accroches"),
-    radio("test", `Tester les ${n} accroches`, ` · ${n} reels d'essai, chacun au jour et à l'heure que tu choisis ; verdict 24 heures après le dernier`, !t.possible),
+    el("legend", { class: "rp-bloc-titre" }, "Comment il part"),
+    radio("test", `Reel d'essai en ${n} versions`, " · chaque version part au jour et à l'heure que tu choisis ; verdict 24 heures après la dernière", !t.possible),
     t.possible ? null : el("p", { class: "ta-raison doux" }, t.raison),
-    radio("normal", "Reel normal", " · la V1 avec ta fin habituelle, comme d'habitude", false),
+    radio("normal", "Une seule version", " · la V1 avec ta fin habituelle, comme d'habitude", false),
     detail);
   maj();
   return { noeud, mode: () => etat.choix,
@@ -333,9 +396,9 @@ export function envoiEssais(r) {
 
 // ---------- La « Vidéo finale » d'un reel à versions (22/12/2026, demande de Yoan) ----------
 
-// Le nom d'une version pour Yoan : « Essai 2 », « Reel normal » (ou « Reel normal, accroche 3 » après un verdict).
+// Le nom d'une version pour Yoan : « Version 2 » (en reel d'essai), « Reel normal » (ou « Reel normal, accroche 3 » après un verdict).
 export function nomVersion(x, normales = 1) {
-  if (x.essai) return `Essai ${x.numero}`;
+  if (x.essai) return `Version ${x.numero}`;
   return normales > 1 || x.numero !== 1 ? `Reel normal, accroche ${x.numero}` : "Reel normal";
 }
 
@@ -378,6 +441,6 @@ export function videosFinales(d, studio) {
       b);
   };
   return el("section", { class: "vf-zone", "aria-label": "Les versions de ta vidéo" },
-    el("p", { class: "ta-sous" }, `${pluriel(vs.filter((x) => x.essai).length, "essai", "essais")} et ${normales > 1 ? "tes reels normaux" : "ton reel normal"}, tels qu'ils partiront. Chaque vidéo se télécharge seule.`),
+    el("p", { class: "ta-sous" }, `${pluriel(vs.filter((x) => x.essai).length, "version", "versions")} en reel d'essai et ${normales > 1 ? "tes reels normaux" : "ton reel normal"}, tels qu'ils partiront. Chaque vidéo se télécharge seule.`),
     el("div", { class: "vf-versions" }, ...vs.map(fig)));
 }
