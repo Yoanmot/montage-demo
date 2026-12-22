@@ -1044,7 +1044,7 @@ export class Vue {
       r.push(this.etape(gda
         ? "<strong>Vérifie tes vidéos.</strong> Ce sont celles que tu as choisies dans ta Galerie : regarde si chacune est la bonne. Si une n'a rien à faire là, « Pas la bonne » (elle reste dans ta Galerie). Si une face caméra est comptée comme plan en plus (ou l'inverse), un clic la remet à sa place. Puis envoie au montage."
         : `<strong>Vérifie tes vidéos.</strong> ${qui} : regarde si chacune est la bonne. Si une n'a rien à faire là, « Pas la bonne ». Si une face caméra est rangée comme plan en plus (ou l'inverse), un clic la remet à sa place. Puis envoie au montage.`, go, { aToi: true }));
-      r.push(this.enLot(d, "montage"));
+      if (this.studio.config?.montages_en_lot !== false) r.push(this.enLot(d, "montage"));
     } else if (d.stade === "rushs_recus" || (enCours(d) && d.stade !== "planche" && !retouche)) {
       r.push(this.etape(`Ton monteur prépare l'aperçu de ta vidéo (une demi-heure environ). Tu peux le suivre et lui parler dans le chat ${ouChat()}.`, null, { cours: true }));
     } else if (retouche) {

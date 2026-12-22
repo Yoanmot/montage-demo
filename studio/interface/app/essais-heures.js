@@ -53,7 +53,7 @@ export function heuresDuTest(quands, ecarts) {
 // Ce qui empêche un essai de partir à ce quand : illisible, ou dans moins de 10 minutes (même seuil que zernio.py).
 export const DELAI_ESSAI_MS = 10 * 60e3;
 export function erreurQuandEssai(q, maintenant = Date.now()) {
-  if (!estQuand(q)) return "Choisis le jour et l'heure de cet essai.";
+  if (!estQuand(q)) return "Choisis le jour et l'heure de cette version.";
   if (instantZurich(q) < Number(maintenant) + DELAI_ESSAI_MS) return "Cette heure est passée, ou dans moins de 10 minutes : choisis plus tard.";
   return null;
 }

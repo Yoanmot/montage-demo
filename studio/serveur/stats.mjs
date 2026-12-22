@@ -376,7 +376,7 @@ export function reposts(d) {
   if (o.n >= 3 && o.normale_vues) {
     const x = o.mediane_vues / o.normale_vues;
     const f = (n) => new Intl.NumberFormat("fr-FR").format(n).replace(/[\u00a0\u202f]/g, "\u00a0");
-    o.phrase = `Tes ${o.n} gagnantes reposées après un test font ${f(o.mediane_vues)} vues en médiane, contre ${f(o.normale_vues)} pour tes reels habituels (x${String(Math.round(x * 10) / 10).replace(".", ",")}).`;
+    o.phrase = `Tes ${o.n} gagnantes reposées après un reel d'essai font ${f(o.mediane_vues)} vues en médiane, contre ${f(o.normale_vues)} pour tes reels habituels (x${String(Math.round(x * 10) / 10).replace(".", ",")}).`;
   }
   return o;
 }

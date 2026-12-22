@@ -59,7 +59,7 @@ export const ESSAIS_EN_COURS = ["programme", "en_test", "releve"];
 export function libelle(stade, format, publication, essais = null) {
   if (stade === "valide" && format === "carrousel") return "à mettre en page";
   // Test d'accroches (22/12/2026) : programmé par ses essais, sans post normal au registre.
-  if (stade === "programme" && !publication && ESSAIS_EN_COURS.includes(essais?.statut)) return essais.statut === "programme" ? "essais programmés" : "en test";
+  if (stade === "programme" && !publication && ESSAIS_EN_COURS.includes(essais?.statut)) return essais.statut === "programme" ? "reel d'essai programmé" : "reel d'essai en cours";
   // Une vidéo YouTube gardée n'attend pas forcément un brief (vlog tourné au fil de l'eau, 04/12/2026).
   if (stade === "gardee" && format === "youtube") return "idée gardée";
   if (publication?.statut === "failed" && ["monte", "mis_en_page"].includes(stade)) return `refusé par ${format === "youtube" ? "YouTube" : "Instagram"}`;

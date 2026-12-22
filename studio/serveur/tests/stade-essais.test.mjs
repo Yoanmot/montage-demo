@@ -39,24 +39,26 @@ function mondeEssais(client = "temoin-accroches") {
   return { m, config, carte, essais };
 }
 
-test("essais programmés : la carte passe « programme », libellé « essais programmés », hors des prêts, au calendrier", () => {
+test("essais programmés : la carte passe « programme », libellé « reel d'essai programmé », hors des prêts, au calendrier", () => {
   const { carte, essais } = mondeEssais();
   assert.equal(carte().stade, "monte", "avant le test : monté");
   essais("essais-programme.json");
   const c = carte();
   assert.equal(c.stade, "programme");
-  assert.equal(c.libelle, "essais programmés");
+  assert.equal(c.libelle, "reel d'essai programmé");
   assert.equal(estPret(c), false);
   const { jours } = elementsCalendrier({ cartes: [c], debut: "2026-12-14", fin: "2026-12-27" });
-  assert.equal([...jours.values()].flat().filter((e) => e.genre === "test").length, 5, "chaque essai à sa place");
+  const blocs = [...jours.values()].flat().filter((e) => e.genre === "test");
+  assert.equal(blocs.length, 1, "les 5 essais du même jour en un bloc");
+  assert.equal(blocs[0].membres.length, 5, "chaque essai dans son bloc");
 });
 
-test("essais en cours : « programme », libellé « en test »", () => {
+test("essais en cours : « programme », libellé « reel d'essai en cours »", () => {
   const { carte, essais } = mondeEssais();
   essais("essais-en-test-3-sur-5.json");
   const c = carte();
   assert.equal(c.stade, "programme");
-  assert.equal(c.libelle, "en test");
+  assert.equal(c.libelle, "reel d'essai en cours");
 });
 
 test("verdict tombé : de nouveau « monte » (la gagnante se programme en reel normal) ; test annulé : « monte »", () => {

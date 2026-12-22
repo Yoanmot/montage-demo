@@ -362,6 +362,45 @@
 .ta-faible { font-weight: 500; }
 .ta-note, .ta-raison { margin: 0; font-size: 12.5px; line-height: 1.4; }
 .ta-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* Rangées sans chiffre encore : pas de barre vide, l'heure de départ suffit (22/12/2026). */
+.ta-sans-chiffres .ta-rangee { grid-template-columns: 28px minmax(0, 1fr) auto; }
+/* Le bandeau « Reels d'essai » (22/12/2026) : une ligne repliée par contenu, dépliable, une seule ouverte à la fois. */
+.ta-lignes { display: grid; gap: 6px; }
+.ta-ligne { border: 1px solid var(--trait-fort); border-radius: var(--rayon); background: var(--fond-2); min-width: 0; }
+.ta-ligne-tete { all: unset; box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 14px; cursor: pointer; display: grid; align-items: center; gap: 14px;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto 16px; font-size: 13px; color: var(--encre-2); border-radius: inherit; }
+.ta-ligne-tete:focus-visible { outline: 2px solid var(--focus, var(--encre)); outline-offset: 2px; }
+.ta-l-titre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; color: var(--encre); font-size: 13.5px; }
+.ta-l-n, .ta-l-verdict { white-space: nowrap; }
+.ta-l-verdict { font-variant-numeric: tabular-nums; }
+.ta-l-etat { white-space: nowrap; font-size: 11.5px; font-weight: 650; padding: 2px 8px; border-radius: 99px; background: var(--voile); color: var(--encre); }
+.ta-chevron { display: grid; place-items: center; color: var(--encre-3); transition: transform .2s; }
+.ta-chevron .ico { width: 16px; height: 16px; }
+.ta-ouverte .ta-chevron { transform: rotate(180deg); }
+.ta-detail { display: grid; gap: 12px; padding: 4px 18px 16px; min-width: 0; }
+.ta-detail[hidden] { display: none; }
+/* Les mini-barres : un trait par version (vide : pas partie ; plein discret : partie ; hauteur = part qui reste). */
+.ta-mini { display: inline-flex; align-items: flex-end; gap: 3px; height: 14px; }
+.ta-mb { --p: 1; position: relative; display: block; width: 6px; height: 14px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--trait-fort); overflow: hidden; }
+.ta-mb::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p) * 100%); background: var(--encre-3); }
+.ta-mb-attente::after { content: none; }
+.ta-mb-parti::after { opacity: .55; }
+.ta-mb-chiffre { box-shadow: none; background: var(--voile); }
+.ta-mb-tete::after { background: var(--ambre); }
+.ta-mb-retire { opacity: .35; box-shadow: inset 0 0 0 1px var(--trait); }
+.ta-mb-retire::after { content: none; }
+/* Le bloc d'un reel d'essai au calendrier : ses versions du jour en une case. */
+.pc-ev-versions { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 11px; color: var(--encre-2); white-space: nowrap; }
+.pc-ev-versions .ta-mini { height: 10px; gap: 2px; }
+.pc-ev-versions .ta-mb { width: 5px; height: 10px; }
+@media (max-width: 760px) {
+  .ta-ligne-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; }
+  .ta-l-titre { flex: 1 1 calc(100% - 30px); }
+  .ta-chevron { order: 1; }
+  .ta-l-n, .ta-mini, .ta-l-etat, .ta-l-verdict { order: 2; }
+  .ta-detail { padding: 4px 12px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .ta-chevron { transition: none; } }
 .ta-repliee > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--encre-2); }
 .ta-repliee:not([open]) { padding-top: 10px; padding-bottom: 10px; }
 .ta-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; max-width: 760px; }

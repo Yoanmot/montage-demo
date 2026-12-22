@@ -17,7 +17,7 @@
 // Classes préfixées « pc- » : aucune n'est partagée avec le reste de l'interface.
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { recapDans } from "./programmer.js";
-import { blocTestPoster } from "./essais.js";
+import { ligneReelEssai, deplierLigne, miniBarres } from "./essais.js";
 import { pastillesBientot } from "./bientot.js";
 import { svgFormat, formatsActifs, infoFormat } from "./formats.js";
 import {
@@ -26,8 +26,9 @@ import {
   heureHabituelle, jourDe, lireQuand, lundiDe, estDeplacable, propositionDeplacement, apercuDeplacement, quandCourt, PHRASE_TROP_TOT,
 } from "./calendrier.js";
 
-// Test d'accroches (19/12/2026) : les tests en cours ont leur carte au-dessus de la grille (une par test, jamais une par
-// essai) ; au calendrier, chaque essai à son jour et à son heure (22/12/2026).
+// Test d'accroches (19/12/2026), « reel d'essai » pour Yoan (22/12/2026) : chacun a sa ligne repliée au-dessus de la grille
+// (une par contenu, jamais une par version), dépliable ; au calendrier, un bloc par contenu et par jour (ses versions
+// regroupées), qui ouvre sa ligne.
 const TESTS_EN_BANDE = ["programme", "en_test", "resultat"];
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -36,6 +37,8 @@ const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août"
 const fNombre = new Intl.NumberFormat("fr-FR");
 // Espace insécable ordinaire entre les milliers : visible dans chaque police, et « 16 110 » ne se coupe jamais en fin de ligne.
 const nombre = (n) => fNombre.format(n).replace(/[\u00a0\u202f]/g, "\u00a0");
+// « 9 h », « 17 h 30 » (le bloc d'un reel d'essai au calendrier).
+const heureLisible = (h) => { const [a, b] = String(h || "").split(":"); return a ? `${Number(a)} h${b && b !== "00" ? ` ${b}` : ""}` : ""; };
 const nomFormatCourt = (f) => (f === "carrousel" ? "Carrousel" : f === "youtube" ? "YouTube" : "Reel");
 
 // Un titre qui ne tient pas dans sa case : autant de mots entiers que possible, puis « … ». Un seul mot plus large que la
@@ -69,6 +72,7 @@ export class PagePoster {
     this.fenetreFiltres = false;
     this.glisse = null;            // slug du contenu glissé
     this.deplacement = null;       // { slug, jour, heure, choix, envoi, resultat } : un programmé qu'on déplace, avant le clic
+    this.testOuvert = null;        // slug du reel d'essai déplié dans le bandeau (gardé aux redessins de la page)
   }
 
   // ---------------------------------------------------------------- données
@@ -93,8 +97,9 @@ export class PagePoster {
   // ---------------------------------------------------------------- page
   rendre({ meme = true } = {}) {
     const s = this.studio;
-    // Revenu sur la page depuis ailleurs : une proposition de déplacement pas confirmée est oubliée (rien n'a changé).
-    if (!meme) this.deplacement = null;
+    // Revenu sur la page depuis ailleurs : une proposition de déplacement pas confirmée est oubliée (rien n'a changé), les
+    // reels d'essai sont repliés.
+    if (!meme) { this.deplacement = null; this.testOuvert = null; }
     // Arrivé depuis « Vidéo montée » ou « Images » (bouton « Ouvrir Poster ») : ce contenu s'ouvre dans le panneau.
     // Depuis le dossier d'un test d'accroches (« Programmer la V3 en reel normal ») : pré-rempli à l'heure de la gagnante.
     if (s.sel.vers) {
@@ -221,7 +226,9 @@ export class PagePoster {
       el("div", { class: "pc-tiroir-liste" }, ...corps));
   }
 
-  // Les tests d'accroches en cours ou au résultat : une carte chacun, avec ses étapes, ses barres et son verdict.
+  // Les reels d'essai en cours ou au résultat : une ligne repliée chacun (22/12/2026), une seule dépliée à la fois. Le
+  // dépliage ne redessine rien (le détail est déjà dans la page, caché) ; il est gardé dans this.testOuvert, et un
+  // redessin de la page (retour du serveur) le remet tel quel.
   bandeTests() {
     // Gagnante postée : la carte reste, repliée, tant que son reel normal est programmé (puis il est dans le calendrier).
     const tests = this.cartes().filter((c) => TESTS_EN_BANDE.includes(c.test_accroches?.etape)
@@ -236,9 +243,23 @@ export class PagePoster {
       },
       ouvrir: (slug) => this.studio.selectionner({ genre: "dossier", cle: slug }),
     };
-    return el("section", { class: "ta-bande", "aria-label": "Tests d'accroches" },
-      el("h2", { class: "ta-bande-titre" }, tests.length > 1 ? `Tests d'accroches (${tests.length})` : "Test d'accroches"),
-      ...tests.map((c) => blocTestPoster(c, actions)));
+    if (this.testOuvert && !tests.some((c) => c.slug === this.testOuvert)) this.testOuvert = null;
+    const basculer = (slug, ouvrir) => { this.testOuvert = ouvrir ? slug : null; deplierLigne(this.zoneTests, this.testOuvert); };
+    this.zoneTests = el("section", { class: "ta-bande", "aria-label": "Reels d'essai" },
+      el("h2", { class: "ta-bande-titre" }, `Reels d'essai (${tests.length})`),
+      el("div", { class: "ta-lignes" }, ...tests.map((c) => ligneReelEssai(c, actions, { ouvert: c.slug === this.testOuvert, basculer }))));
+    return this.zoneTests;
+  }
+
+  // Le bloc d'un reel d'essai au calendrier : sa ligne du bandeau s'ouvre et se montre (les autres se replient).
+  ouvrirTest(slug) {
+    const ligne = this.zoneTests?.isConnected ? this.zoneTests.querySelector(`.ta-ligne[data-slug="${CSS.escape(slug)}"]`) : null;
+    if (!ligne) { this.studio.selectionner({ genre: "dossier", cle: slug }); return; }
+    this.testOuvert = slug;
+    deplierLigne(this.zoneTests, slug);
+    const tete = ligne.querySelector(".ta-ligne-tete");
+    ligne.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    tete?.focus({ preventScroll: true });
   }
 
   // « Programmer la V3 en reel normal » : le récapitulatif habituel, pré-rempli à l'heure de la gagnante (ou au prochain
@@ -324,7 +345,7 @@ export class PagePoster {
         if (t?.vues != null) bilan.push(el("span", { class: "pc-mono" }, `${nombre(t.vues)} vues`));
         else if (t?.publies) bilan.push(el("span", {}, pluriel(t.publies, "publié", "publiés")));
         if (t?.programmes) bilan.push(el("span", {}, pluriel(t.programmes, "programmé", "programmés")));
-        if (t?.tests) bilan.push(el("span", {}, pluriel(t.tests, "test d'accroches", "tests d'accroches")));
+        if (t?.tests) bilan.push(el("span", {}, pluriel(t.tests, "reel d'essai", "reels d'essai")));
         if (t?.declinaisons) bilan.push(el("span", {}, pluriel(t.declinaisons, "déclinaison prévue", "déclinaisons prévues")));
         if (!bilan.length) bilan.push(el("span", {}, sem.lundi > lundiDe(auj) || sem.lundi === lundiDe(auj) ? "rien de prévu" : "rien de publié"));
         return el("div", { class: "pc-ligne", role: "row" },
@@ -469,6 +490,7 @@ export class PagePoster {
 
   evenement(e, fond) {
     const plateforme = e.format === "youtube" ? "youtube" : "instagram";
+    let apres = null;
     const marque = el("span", { class: `pc-f p-${plateforme}`, "aria-hidden": "true", html: svgFormat(e.format, 11) });
     const pls = (e.plateformes || []).map((p) => PLATEFORMES.find((x) => x.id === p)?.court).filter(Boolean);
     let ligne = null, etiquette;
@@ -485,11 +507,20 @@ export class PagePoster {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""),
         pls.length ? el("span", { class: "pc-ev-plat" }, ...pls.map((x) => el("i", {}, x))) : null);
       etiquette = `programmé à ${e.heure || ""}${e.plateformes?.length ? `, ${e.plateformes.map((p) => PLATEFORMES.find((x) => x.id === p)?.nom).join(" et ")}` : ""}${e.souci ? `, ${e.souci}` : ""}${e.deplace ? ", irait ici si tu confirmes" : ""}`;
+    } else if (e.genre === "test" && e.membres) {
+      // Les versions d'un reel d'essai le même jour : un seul bloc (22/12/2026), « 9 h → 17 h », « 5 versions » et ses
+      // mini-barres. Un clic ouvre sa ligne dans le bandeau.
+      const n = e.membres.length;
+      const plage = e.heure && e.heure_fin && e.heure_fin !== e.heure ? `${heureLisible(e.heure)} → ${heureLisible(e.heure_fin)}` : heureLisible(e.heure);
+      ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, plage));
+      const t = this.studio.cartes.get(e.slug)?.test_accroches;
+      apres = el("span", { class: "pc-ev-versions" }, el("span", {}, pluriel(n, "version", "versions")),
+        t?.versions ? miniBarres(t, e.membres.map((m) => m.essai)) : null);
+      etiquette = `reel d'essai, ${pluriel(n, "version", "versions")} ${e.heure_fin && e.heure_fin !== e.heure ? `de ${heureLisible(e.heure)} à ${heureLisible(e.heure_fin)}` : `à ${heureLisible(e.heure)}`}${e.partis ? `, ${e.parti ? (n > 1 ? "toutes parties" : "partie") : `${e.partis} ${e.partis > 1 ? "parties" : "partie"}`}` : ""}`;
     } else if (e.genre === "test") {
-      // Un essai à son heure (22/12/2026), ou le bloc unique d'un test d'avant.
-      ligne = e.essai ? el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""), el("span", {}, e.parti ? `${e.texte}, parti` : e.texte))
-        : el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", {}, e.texte));
-      etiquette = `reel d'essai, ${e.texte}${e.essai ? ` à ${e.heure || ""}${e.parti ? ", parti" : ""}` : ""}`;
+      // Le bloc unique d'un test d'avant (sans heure par essai).
+      ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", {}, e.texte));
+      etiquette = `reel d'essai, ${e.texte}`;
     } else if (e.genre === "declinaison") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", {}, `à poster vers le ${Number(e.jour.slice(8, 10))}`));
       etiquette = `déclinaison prévue, à poster vers le ${Number(e.jour.slice(8, 10))}`;
@@ -499,11 +530,12 @@ export class PagePoster {
     }
     // Envoi en arrière-plan (22/12/2026) : déjà à sa place, l'état discret « envoi en cours » jusqu'à la fin de l'envoi.
     if (e.envoi) etiquette += ", envoi en cours";
-    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}${e.envoi ? " pc-ev-envoi" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`, dataset: e.slug ? { slug: e.slug, cle: e.cle } : {} },
+    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}${e.envoi ? " pc-ev-envoi" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`,
+      dataset: e.slug ? { slug: e.slug, cle: e.cle, ...(e.cles ? { cles: e.cles.join(" ") } : {}) } : {} },
       e.genre === "nouveau" ? el("span", { class: "pc-ev-mark" }, "nouveau") : e.deplace ? el("span", { class: "pc-ev-mark" }, "va ici") : null,
       e.genre === "test" ? el("span", { class: "pc-ev-mark" }, "Reel d'essai") : null,
-      fond ? null : marque, el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), ligne,
-      e.gagnante ? el("span", { class: "pc-ev-gagnante" }, `gagnante du test (V${String(e.gagnante).slice(1)})`) : null,
+      fond ? null : marque, el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), ligne, apres,
+      e.gagnante ? el("span", { class: "pc-ev-gagnante" }, `version gagnante (V${String(e.gagnante).slice(1)})`) : null,
       e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null,
       e.envoi ? el("span", { class: "pc-ev-envoi-etat", "aria-hidden": "true" }, el("i"), el("span", {}, "envoi en cours")) : null);
     if (e.genre === "nouveau") {
@@ -516,6 +548,8 @@ export class PagePoster {
         if (t && t.getAttribute("aria-expanded") === "false") t.click();
         t?.scrollIntoView({ block: "nearest" }); t?.focus();
       });
+    } else if (e.genre === "test" && e.slug) {
+      b.addEventListener("click", () => { if (!this.panneau) this.ouvrirTest(e.slug); });
     } else if (e.slug || e.proposition_id) {
       b.addEventListener("click", () => {
         if (this.panneau) return;

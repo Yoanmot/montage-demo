@@ -171,7 +171,7 @@ for (const moteur of ["webkit", "chrome"]) {
       assert.ok(onglet.includes("Vidéo finale"), `onglet : ${onglet}`);
       const vs = await p.$$eval(".vf-version", (l) => l.map((x) => ({ id: x.dataset.version, texte: x.innerText, video: Boolean(x.querySelector("video")), bouton: !x.querySelector("button").disabled })));
       assert.deepEqual(vs.map((x) => x.id), ["v1", "v2", "v3", "v4", "v5", "n1"]);
-      assert.match(vs[1].texte.trim(), /^Essai 2\s/);
+      assert.match(vs[1].texte.trim(), /^Version 2\s/);
       assert.ok(vs[1].texte.includes(`« ${fixture("versions-brief-face.json").liste[1].texte} »`), vs[1].texte);
       assert.match(vs[5].texte.trim(), /^Reel normal/);
       assert.ok(vs.every((x) => x.video && x.bouton));
@@ -226,7 +226,7 @@ for (const moteur of ["webkit", "chrome"]) {
       const resume = await p.locator(".ta-recap-resume").innerText();
       const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
       const nomJ = (j) => `${JOURS[new Date(`${j}T12:00:00Z`).getUTCDay()]} ${Number(j.slice(8)) === 1 ? "1er" : Number(j.slice(8))}`;
-      assert.match(resume, new RegExp(`^Les 5 essais partent du ${nomJ(jour)}.* au ${nomJ(j3)} .*\\. Verdict ${nomJ(C.plusJours(jour, 3))} .* à 21 h 30, quand le dernier essai a ses 24 heures\\.$`), resume);
+      assert.match(resume, new RegExp(`^Les 5 versions partent du ${nomJ(jour)}.* au ${nomJ(j3)} .*\\. Verdict ${nomJ(C.plusJours(jour, 3))} .* à 21 h 30, quand la dernière version a ses 24 heures\\.$`), resume);
       await p.locator(".ta-recap-resume").scrollIntoViewIfNeeded();
       await capture(p, `${moteur}-recap-essais.png`);
       // L'essai 3 dans le passé : sa raison, et le bouton qui envoie est éteint.
@@ -259,16 +259,19 @@ for (const moteur of ["webkit", "chrome"]) {
     } finally { await b.close(); }
   });
 
-  test(`${moteur} : Poster avec un test programmé, chaque essai à son heure ; un reel normal proposé et programmé le jour du test`, { skip: sauter, timeout: 120000 }, async () => {
+  test(`${moteur} : Poster avec un test programmé, un bloc par jour (ses versions regroupées) ; un reel normal proposé et programmé le jour du test`, { skip: sauter, timeout: 120000 }, async () => {
     vues(["v1", "v2", "v3", "v4", "v5", "n1"]);
     testProgramme(true);
     fs.rmSync(journal, { force: true });
     const { b, p, erreurs } = await page(moteur, "#/t/publier");
     try {
       await p.waitForSelector(".pc-ev-test", { timeout: 20000 });
-      const essais = await p.$$eval(".pc-ev-test", (l) => l.map((x) => ({ jour: x.closest(".pc-case").dataset.jour, texte: x.innerText.replace(/\s+/g, " ") })));
-      assert.deepEqual(essais.map((x) => [x.jour, x.texte.match(/\d\d:\d\d/)?.[0], x.texte.match(/essai \d sur 5/)?.[0]]).sort(), [
-        [J1, "09:00", "essai 1 sur 5"], [J1, "11:30", "essai 2 sur 5"], [J1, "15:00", "essai 4 sur 5"], [J2, "08:00", "essai 3 sur 5"], [J2, "20:15", "essai 5 sur 5"]].sort());
+      // Un bloc par jour (22/12/2026) : ses versions de ce jour, sa plage d'heures, ses mini-barres.
+      const essais = await p.$$eval(".pc-ev-test", (l) => l.map((x) => ({ jour: x.closest(".pc-case").dataset.jour, texte: x.innerText.replace(/\s+/g, " "),
+        plage: x.querySelector(".pc-ev-ligne .pc-mono")?.textContent, cles: x.dataset.cles, barres: x.querySelectorAll(".ta-mb").length })));
+      assert.deepEqual(essais.map((x) => [x.jour, x.plage, x.texte.match(/\d versions/)?.[0], x.cles, x.barres]).sort(), [
+        [J1, "9 h → 15 h", "3 versions", ["v1", "v2", "v4"].map((v) => `t:${SLUG}:${v}`).join(" "), 3],
+        [J2, "8 h → 20 h 15", "2 versions", ["v3", "v5"].map((v) => `t:${SLUG}:${v}`).join(" "), 2]].sort());
       await p.locator(`.pc-case[data-jour="${J1}"]`).scrollIntoViewIfNeeded();
       await capture(p, `${moteur}-poster-essais.png`);
       // Le reel normal : proposé d'office le premier jour habituel libre, celui du test (les essais ne prennent pas le jour).
@@ -282,7 +285,7 @@ for (const moteur of ["webkit", "chrome"]) {
       const cases = p.locator(".rp-plateformes input");
       if (!(await cases.first().isChecked())) await cases.first().check();
       // Le jour du test : une information (les essais ne vont qu'aux gens qui ne suivent pas), jamais un blocage.
-      assert.equal(await p.locator(".pc-avertir").innerText(), "Ce jour-là, 3 essais de ton test d'accroches partent aussi (9 h, 11 h 30 et 15 h) : ils ne vont qu'aux gens qui ne te suivent pas, ton post part normalement.");
+      assert.equal(await p.locator(".pc-avertir").innerText(), `Ce jour-là, 3 versions de ton reel d'essai « ${TITRE} » partent aussi (9 h, 11 h 30 et 15 h) : elles ne vont qu'aux gens qui ne te suivent pas, ton post part normalement.`);
       await capture(p, `${moteur}-poster-normal-jour-du-test.png`);
       await p.waitForFunction(() => !document.querySelector(".recap-boutons .bouton-accent").disabled, null, { timeout: 10000 });
       await p.locator(".recap-boutons .bouton-accent").click();
@@ -294,6 +297,78 @@ for (const moteur of ["webkit", "chrome"]) {
       assert.match(await alerte.locator(".recap-resultats").innerText(), /Simulation, rien n'est parti/);
       await alerte.getByRole("button", { name: "Compris" }).click();
       await alerte.waitFor({ state: "detached", timeout: 10000 });
+      assert.deepEqual(erreurs, []);
+    } finally { await b.close(); testProgramme(false); }
+  });
+
+  test(`${moteur} : bandeau « Reels d'essai » en lignes repliées, dépliage gardé au redessin, défilement immobile, bloc du calendrier qui ouvre sa ligne`, { skip: sauter, timeout: 120000 }, async () => {
+    vues(["v1", "v2", "v3", "v4", "v5", "n1"]);
+    testProgramme(true);
+    const { b, p, erreurs } = await page(moteur, "#/t/publier");
+    try {
+      const tete = p.locator(`.ta-ligne[data-slug="${SLUG}"] .ta-ligne-tete`);
+      await tete.waitFor({ timeout: 20000 });
+      const vue = await p.locator(".vue").innerText();
+      assert.doesNotMatch(vue, /test d'accroches|tests d'accroches|Tester les/i, "le nom « test d'accroches » a disparu");
+      propre(vue);
+      assert.equal(await p.locator(".ta-bande-titre").innerText().then((x) => x.toLowerCase()), "reels d'essai (1)");
+      // Replié : une ligne d'environ 44 px, le détail caché.
+      assert.equal(await tete.getAttribute("aria-expanded"), "false");
+      const h = await tete.evaluate((x) => x.getBoundingClientRect().height);
+      assert.ok(h >= 40 && h <= 56, `hauteur de la ligne : ${h}`);
+      assert.equal(await p.locator(`#ta-detail-${SLUG}`).isHidden(), true);
+      const t = (await tete.innerText()).replace(/\s+/g, " ");
+      assert.match(t, new RegExp(`« ${TITRE} » 5 versions Programmé Verdict (lun|mar|mer|jeu|ven|sam|dim)\\. \\d+ h`), t);
+      assert.equal(await tete.locator(".ta-mb.ta-mb-attente").count(), 5, "5 mini-barres vides");
+      // Déplié : les étapes, les 5 versions avec leur heure, sans barre tant qu'aucun chiffre n'est arrivé.
+      await tete.click();
+      assert.equal(await tete.getAttribute("aria-expanded"), "true");
+      const detail = p.locator(`#ta-detail-${SLUG}`);
+      assert.equal(await detail.isVisible(), true);
+      assert.equal(await detail.locator(".ta-rangee").count(), 5);
+      assert.equal(await detail.locator(".ta-barre").count(), 0, "pas de barre vide");
+      assert.ok(await detail.getByRole("button", { name: "Annuler le reel d'essai" }).isVisible());
+      assert.ok(await detail.getByRole("button", { name: "Ouvrir le dossier" }).isVisible());
+      await capture(p, `${moteur}-bandeau-deplie.png`);
+      // Un redessin de la page (retour du serveur) : toujours déplié, la colonne n'a pas bougé (WebKit la remettait en haut).
+      await p.evaluate(() => { const r = window.studio.vue.racine; r.scrollTop = 120; });
+      const avant = await p.evaluate(() => window.studio.vue.racine.scrollTop);
+      assert.ok(avant > 0, "la colonne défile");
+      await p.evaluate(() => window.studio.vue.afficher());
+      await p.waitForTimeout(400);
+      assert.equal(await p.evaluate(() => window.studio.vue.racine.scrollTop), avant, "défilement gardé");
+      assert.equal(await tete.getAttribute("aria-expanded"), "true", "dépliage gardé");
+      // Replier sans rien redessiner : le défilement ne bouge pas non plus.
+      await p.evaluate(() => { window.studio.vue.racine.scrollTop = 0; });
+      await tete.click();
+      assert.equal(await tete.getAttribute("aria-expanded"), "false");
+      assert.equal(await p.locator(`#ta-detail-${SLUG}`).isHidden(), true);
+      // Le bloc du calendrier (3 versions le premier jour) : un clic ouvre la ligne du bandeau, sans quitter la page.
+      const bloc = p.locator(`.pc-case[data-jour="${J1}"] .pc-ev-test`);
+      await bloc.scrollIntoViewIfNeeded();
+      assert.match(await bloc.getAttribute("aria-label"), /reel d'essai, 3 versions de 9 h à 15 h/);
+      await bloc.click();
+      await p.waitForFunction((x) => document.querySelector(`.ta-ligne[data-slug="${x}"] .ta-ligne-tete`)?.getAttribute("aria-expanded") === "true", SLUG, { timeout: 5000 });
+      assert.equal(await p.evaluate(() => location.hash), "#/t/publier", "toujours sur Poster");
+      assert.equal(await p.evaluate((x) => document.activeElement === document.querySelector(`.ta-ligne[data-slug="${x}"] .ta-ligne-tete`), SLUG), true, "le focus sur la ligne");
+      // Revenu d'une autre page : replié.
+      await p.evaluate(() => { location.hash = "#/t/galerie"; });
+      await p.waitForTimeout(300);
+      await p.evaluate(() => { location.hash = "#/t/publier"; });
+      await tete.waitFor({ timeout: 10000 });
+      assert.equal(await tete.getAttribute("aria-expanded"), "false");
+      // Les chiffres arrivés (verdict) : la ligne dit « Résultat prêt » et la gagnante, les mini-barres montrent la part
+      // qui reste (la meneuse à part), et le détail montre ses barres.
+      const d = fixture("essais-verdict-net.json");
+      m.json(`depot/publications/essais/${SLUG}.json`, d);
+      await p.evaluate(() => window.studio.recharger());
+      await p.waitForFunction((x) => /Résultat prêt/.test(document.querySelector(`.ta-ligne[data-slug="${x}"] .ta-ligne-tete`)?.innerText || ""), SLUG, { timeout: 30000 });
+      assert.match((await tete.innerText()).replace(/\s+/g, " "), /Résultat prêt V3 gagne/);
+      assert.equal(await tete.locator(".ta-mb.ta-mb-chiffre").count(), 5);
+      assert.equal(await tete.locator(".ta-mb.ta-mb-tete").getAttribute("data-version"), "v3");
+      await tete.click();
+      assert.equal(await p.locator(`#ta-detail-${SLUG} .ta-barre`).count(), 5, "les barres avec les chiffres");
+      await capture(p, `${moteur}-bandeau-resultat.png`);
       assert.deepEqual(erreurs, []);
     } finally { await b.close(); testProgramme(false); }
   });

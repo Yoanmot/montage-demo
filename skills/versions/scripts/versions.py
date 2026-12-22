@@ -959,7 +959,7 @@ def cmd_composer(M, args):
             h = empreinte_version(emp, ids, com)
             ancien = (e.get("versions") or {}).get(vid)
             if vid in bloquees and ancien and ancien.get("empreinte") != h:
-                raise Bloque("PROGRAMMEE", f"{vid} (le test est programmé : annule-le pour changer cette version)")
+                raise Bloque("PROGRAMMEE", f"{vid} (le reel d'essai est programmé : annule-le pour changer cette version)")
             cibles[vid] = h
         for p, h in emp.items():
             e["parties"][p]["empreinte"] = h
