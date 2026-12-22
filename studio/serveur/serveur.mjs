@@ -57,7 +57,7 @@ import { etiquettesActives, appliquerEtiquettes, etiquettesConnues, poserEtiquet
 import { posterCalendrierActif, plateformesBientot, lireFiltres, ecrireFiltres } from "./poster.mjs";
 import { VeilleMiniatures, miniatureActive, exigerMiniature, revenirVersion, refaireImage, ouvrirDansBlender } from "./miniature.mjs";
 import { ligneScript } from "./file.mjs";
-import { routesVersions, noteVersions } from "./versions.mjs";
+import { routesVersions, noteVersions, brancherApercusVersions } from "./versions.mjs";
 import { routesTest, testAccrochesActif, JobTestAccroches } from "./test-accroches.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
@@ -360,6 +360,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // Ce que reçoivent les routes des versions et du test d'accroches (versions.mjs, test-accroches.mjs).
   const ctxAccroches = { config, env, file, pont, journal, diffuser: (e, d) => diffuser(e, d), rafraichir: () => rafraichir(),
     outilClic, avantAction: () => avantAction(), publication, etatLocal, envoyerJson, isoZurich };
+  // L'aperçu de chaque version (22/12/2026) : un rattrapage en fond quand il manque (versions.mjs).
+  brancherApercusVersions(ctxAccroches);
 
   // ------------------------------------------------------------ SSE
 

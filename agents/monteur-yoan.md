@@ -324,9 +324,12 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   `yoan.py zooms` pose le zoom d'ouverture de chacune (la première image de chaque version est différente). Aucun geste
   ne traverse une frontière de partie (pas de faisceau sur la coupe entre deux parties) ; un CTA au plus par fin, la fin
   essai sans mot à commenter. `yoan.py valider` le contrôle.
-- **Un seul aperçu**, celui du montage entier : Yoan choisit l'accroche et la fin à regarder dans son studio.
-- **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `python3 "$SK/versions/scripts/versions.py"
-  composer "<nom>-montage"` jusqu'au vert, après l'aperçu. `BLOQUE CHEVAUCHE` : l'élément cité traverse une frontière,
+- **L'aperçu** : tu prépares celui du montage entier (`apercu.py`), comme d'habitude ; `composer` en tire l'aperçu de
+  chaque version (sa vidéo à elle, son son à elle), que Yoan regarde séparément dans son studio, une version à la fois.
+- **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `STUDIO_CLIENT=yoan python3
+  "$SK/versions/scripts/versions.py" composer "<nom>-montage"` jusqu'au vert, après l'aperçu. Une ligne
+  `AVERTISSEMENT APERCU <version> ...` : l'aperçu de cette version n'a pas pu se faire ; relance `apercu.py` puis
+  `composer`, et dis-le-lui en une phrase si ça persiste. `BLOQUE CHEVAUCHE` : l'élément cité traverse une frontière,
   pose-le dans une seule partie. `BLOQUE PROGRAMMEE` : le test est déjà programmé, tu ne changes rien et tu lui dis qu'il
   faut annuler le test dans son studio pour corriger cette version.
 - **Une note** dit sa portée (« Note dans l'accroche 3 : ne change que cette accroche. », « Note dans le corps : vaut pour

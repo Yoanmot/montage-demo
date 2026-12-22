@@ -14,7 +14,10 @@ sections 2.4 et 2.5 (projet studio-yoan).
         même repérage sur la transcription d'un rush (secondes de la source), pour le rangement
   verifier <maître>            aucun élément ne chevauche une frontière de partie
   composer <maître> [--versions v1,n3] [--essais <publications/essais/slug.json>]
-        verifier, puis compose les dossiers versions/<id>/ et leurs empreintes (toutes les versions possibles + n1)
+        verifier, puis compose les dossiers versions/<id>/ et leurs empreintes (toutes les versions possibles + n1),
+        puis l'aperçu de chaque version (versions/<id>/apercu/, tiré de l'aperçu du maître)
+  apercus <maître> [--versions v1,n3]
+        les aperçus des versions qui ne sont pas à jour (rattrapage, lancé par le studio)
   fabriquer <maître> (--a-refaire | --versions v2,n3) [--fond]
         file des rendus, un à la fois ; --fond : détaché (nouveau groupe de processus, PID noté dans versions.json)
   arreter <maître>             arrête la file par son groupe de processus
@@ -981,6 +984,7 @@ def cmd_composer(M, args):
         e["versions"] = {k: e["versions"][k] for k in ordre_versions(e["versions"])}
         e.setdefault("fabrication", None)
         ecrire(M.fichier, e)
+    faire_apercus(M, voulues)   # l'aperçu de chaque version touchée (ou pas encore à jour) ; n'empêche jamais le vert
     dire(f"OK composees={len(voulues)} changees={n_change}")
 
 
@@ -1148,15 +1152,16 @@ def couches_version(D, com):
     return out
 
 
-def musique_version(M, D):
+def musique_version(M, D, sortie=None):
     """La musique de la version, sur toute sa longueur : préparée pour sa durée et sa voix par le monteur de Yoan
     (animations-yoan, preparer_musique) quand l'ambiance est la sienne ; sinon la piste du maître reprise du début,
-    coupée à la durée de la version avec une sortie en fondu."""
+    coupée à la durée de la version avec une sortie en fondu. sortie : ailleurs qu'à l'endroit lu par le rendu (l'aperçu
+    de la version, qui ne touche jamais aux fichiers de la fabrication). Rend le fichier écrit, ou None sans musique."""
     sj = lire(D / "sons.json")
     mu = (sj or {}).get("musique")
     if not mu:
-        return
-    out = D / str(mu.get("fichier") or "musique.wav")
+        return None
+    out = Path(sortie) if sortie else D / str(mu.get("fichier") or "musique.wav")
     N = int(lire(D / "edl.json")["segments"][-1]["outOutF"])
     amb = mu.get("ambiance")
     fait = False
@@ -1181,6 +1186,7 @@ def musique_version(M, D):
                             "-ar", str(SR), "-c:a", "pcm_s24le", str(out)], capture_output=True, text=True)
         if r.returncode != 0:
             raise Bloque("MUSIQUE", r.stderr.strip()[-200:])
+    return out
 
 
 def partager_calques(M, D):
@@ -1265,6 +1271,241 @@ def cmd_arreter(M, args):
     dire("OK")
 
 
+# ------------------------------------------------------------------------------------------------ aperçu par version
+# L'aperçu d'une version (22/12/2026) : Yoan regarde chaque version d'un bout à l'autre, sans rien d'une autre accroche
+# (avant, un seul aperçu, celui du maître, sautait d'une partie à l'autre en pleine lecture). Il est tiré de l'aperçu du
+# maître (apercu.py, ce que le monteur prépare) :
+#   - l'image : la vidéo légère du maître coupée aux parties de la version (rien n'est relu dans l'original) ;
+#   - le son : celui de la version, comme son rendu (sa voix coupée et normalisée sur elle seule, ses sons.json) ;
+#   - calques, zooms, décalages, flous et B-rolls du maître, recalés sur le temps de la version.
+# Les fichiers du maître (calques, masques, B-rolls légers) servent tels quels : les adresses écrites dans
+# versions/<id>/apercu/apercu.json sont relatives au maître. Un aperçu de version est à jour pour l'empreinte de sa
+# version et l'aperçu du maître (contenu de apercu.json) ; composer refait ceux qui ne le sont plus, `apercus` aussi
+# (rattrapage lancé par le studio pour un montage composé avant le 22/12/2026).
+APERCU_ALGO = "apercu-version/1"
+CRF_APERCU, GOP_APERCU = 23, 10   # ceux de la vidéo légère du maître (apercu.py)
+
+
+def apercu_du_maitre(M):
+    """(apercu.json du maître, son empreinte), ou (None, None) sans aperçu."""
+    f = M.w / "apercu" / "apercu.json"
+    a = lire(f) if f.is_file() else None
+    if not a or not (a.get("camera") or {}).get("fichier"):
+        return None, None
+    return a, sha_fichier(f)
+
+
+def apercu_a_jour(M, vid, v, emp_maitre):
+    a = lire(M.V / vid / "apercu" / "apercu.json")
+    s = (a or {}).get("source") or {}
+    return (bool(a) and s.get("algo") == APERCU_ALGO and s.get("empreinte") == (v or {}).get("empreinte")
+            and s.get("maitre") == emp_maitre and (M.w / str((a.get("camera") or {}).get("fichier", ""))).is_file())
+
+
+def recaler_apercu(A0, T):
+    """Ce que le lecteur rejoue (zooms, décalages, flous, B-rolls, calques), du temps du maître au temps de la version.
+    Un élément tient dans une seule partie (verifier) : il suit le décalage de la partie où il commence."""
+    def dec(f):
+        r = recale(T, int(f))
+        return None if r is None else r - int(f)
+    zooms = []
+    for z in A0.get("zooms") or []:
+        if z.get("type") == "ouverture":   # images 0 à f1 du maître : seulement si la version commence comme lui
+            if recale(T, 0) == 0:
+                zooms.append(dict(z))
+            continue
+        d = dec(z["f0"])
+        if d is None:
+            continue
+        y = dict(z, f0=z["f0"] + d, f1=z["f1"] + d, fixe=z["fixe"] + d, t0=round(float(z["t0"]) + d / FPS, 6))
+        if z.get("suivi"):
+            y["suivi"] = dict(z["suivi"], images=[i + d for i in z["suivi"]["images"]])
+        zooms.append(y)
+    decalages = []
+    for x in A0.get("decalages") or []:
+        d = dec(x["debut"])
+        if d is not None:
+            decalages.append(dict(x, debut=x["debut"] + d))
+    flous = []
+    for x in A0.get("flous") or []:
+        d = dec(x["debut"])
+        if d is not None:
+            flous.append(dict(x, debut=x["debut"] + d, fin=x["fin"] + d))
+    brolls = []
+    for x in A0.get("brolls") or []:
+        d = dec(x["debut"])
+        if d is not None:
+            brolls.append(dict(x, debut=x["debut"] + d))
+    calques = []
+    for x in A0.get("calques") or []:
+        d = dec(x["debut"])
+        if d is not None:
+            calques.append(dict(x, debut=x["debut"] + d))
+    return dict(zooms=zooms, decalages=decalages, flous=flous, brolls=brolls, calques=calques)
+
+
+def filtre_voix_seule(segs):
+    """Le son de filtre_depuis(segs), sans l'image : mêmes morceaux, même fondu, mis bout à bout ; [v] est une image vide
+    (le rendu de la voix la jette). L'original n'est pas décodé : seule sa piste son est lue."""
+    n = len(segs)
+    L = [f"[0:a]aresample={SR},asplit={n}" + "".join(f"[ai{i}]" for i in range(n)) + ";"]
+    for i, s in enumerate(segs):
+        a, b = s["srcInF"], s["srcOutF"]
+        L.append(f"[ai{i}]atrim=start_sample={a * SPF}:end_sample={b * SPF},asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.012,"
+                 f"afade=t=out:st={(b - a) / FPS - 0.012:.6f}:d=0.012[a{i}];")
+    L.append("".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[a];")
+    L.append(f"nullsrc=s=16x16:r={FPS}:d=0.1[v]")
+    return "\n".join(L)
+
+
+def outils_apercu():
+    sys.path.insert(0, str(RENDU.parent))
+    import rendu as R
+    return R, R.trouve_ffmpeg(), R.trouve_node(), R.bibliotheque()
+
+
+def ffmpeg_apercu(cmd, quoi, A):
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if r.returncode != 0:
+        (A / "erreur.log").write_text(" ".join(map(str, cmd)) + "\n\n" + r.stderr)
+        raise Bloque("APERCU", f"{quoi} : {r.stderr.strip()[-300:]}")
+
+
+def image_version(R, ff, src, morceaux, total, A):
+    """La vidéo légère du maître coupée aux parties de la version, sans son, réencodée en léger (720 x 1280)."""
+    cache = A / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    st = src.stat()
+    cle = R.empreinte(src.name, st.st_size, int(st.st_mtime), json.dumps(morceaux), total, CRF_APERCU, GOP_APERCU, "image-version-1")[:12]
+    out = cache / f"image-{cle}.mp4"
+    if out.exists():
+        return out
+    n = len(morceaux)
+    L = [("[0:v]split=" + str(n) + "".join(f"[s{i}]" for i in range(n)) + ";") if n > 1 else "[0:v]null[s0];"]
+    for i, (a, b) in enumerate(morceaux):
+        L.append(f"[s{i}]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS[m{i}];")
+    L.append("".join(f"[m{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0,format=yuv420p,"
+             "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vout]")
+    gp = cache / "image-graphe.txt"
+    gp.write_text("\n".join(L), encoding="utf-8")
+    tmp = cache / f"image-{cle}.partiel.mp4"
+    ffmpeg_apercu([ff, "-nostdin", "-v", "error", "-y", "-i", str(src), "-/filter_complex", str(gp), "-map", "[vout]",
+                   "-frames:v", str(total), "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", str(CRF_APERCU),
+                   "-g", str(GOP_APERCU), "-keyint_min", str(GOP_APERCU), "-sc_threshold", "0", "-profile:v", "high",
+                   "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                   "-color_range", "tv", "-an", "-movflags", "+faststart", str(tmp)], "image de la version", A)
+    tmp.rename(out)
+    gp.unlink(missing_ok=True)
+    for vieux in cache.glob("image-*.mp4"):
+        if vieux != out:
+            vieux.unlink()
+    return out
+
+
+def apercu_version(M, e, vid, A0, emp_maitre, outils):
+    """Écrit versions/<vid>/apercu/ : camera-<clé>.mp4 (image coupée + son de la version) et apercu.json."""
+    R, ff, node, biblio = outils
+    v = e["versions"][vid]
+    D = M.V / vid
+    A = D / "apercu"
+    cache = A / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    (A / "erreur.log").unlink(missing_ok=True)
+    T, total = plan_temps(e["parties"], parties_de_version(vid))
+    edl = lire(D / "edl.json")
+    if int(edl["segments"][-1]["outOutF"]) != total:
+        raise Bloque("PAS_COMPOSE", f"{vid} : {edl['segments'][-1]['outOutF']} images composées pour {total}")
+    src = M.w / A0["camera"]["fichier"]
+    if not src.is_file():
+        raise Bloque("APERCU", f"vidéo légère du maître introuvable : {src.name}")
+    morceaux = [[a, b] for _, a, b, _ in T if b > a]
+    image = image_version(R, ff, src, morceaux, total, A)
+    # le son de la version, comme son rendu (couches de l'aperçu du maître : sans « sons », la voix seule)
+    R.regler_definition(D)
+    C = R.constantes(node, biblio, D)
+    couches = list(A0.get("couches") or ["coupes"])
+    sj = lire(D / "sons.json") or {}
+    sons, musique = [], None
+    if "sons" in couches:
+        sons = sj.get("sons") or []
+        if sj.get("musique"):
+            fm = musique_version(M, D, sortie=cache / "musique.wav")
+            musique = {"fichier": str(fm), "gain_db": sj["musique"].get("gain_db", 0)}
+    segs = edl["segments"]
+    fv = filtre_voix_seule(segs) if filtre_depuis(segs).strip() == (D / "filtre.txt").read_text(encoding="utf-8-sig").strip() else None
+    vx = [json.dumps(C["VOIX_EFFET"])] if C.get("VOIX_EFFET") else []
+    cle = R.empreinte(image.name, fv or (D / "filtre.txt").read_text(encoding="utf-8-sig"), json.dumps(sons, sort_keys=True, ensure_ascii=False),
+                      json.dumps(musique, sort_keys=True), sha_fichier(musique["fichier"]) if musique else "",
+                      json.dumps(C["SONS"], sort_keys=True), *vx, "son-version-1")[:12]
+    out = A / f"camera-{cle}.mp4"
+    mesures = (lire(A / "apercu.json") or {}).get("voix_lufs") if out.exists() else None
+    if not out.exists():
+        audio, m = R.bande_son(ff, D, lire(D / "info.json"), total, sons, C, biblio, cache, musique, filtre_voix=fv)
+        mesures = m.get("voix_lufs_mono")
+        tmp = A / f"camera-{cle}.partiel.mp4"
+        ffmpeg_apercu([ff, "-nostdin", "-v", "error", "-y", "-i", str(image), "-i", str(audio), "-map", "0:v", "-map", "1:a",
+                       "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", str(SR), "-movflags", "+faststart", str(tmp)],
+                      "son de la version", A)
+        audio.unlink(missing_ok=True)
+        tmp.rename(out)
+    for vieux in A.glob("camera-*.mp4"):
+        if vieux != out:
+            vieux.unlink()
+    d = {k: A0[k] for k in ("version", "fps", "largeur", "hauteur", "couches", "detoure", "derriere") if k in A0}
+    d.update(images=total, camera=dict(A0["camera"], fichier=str(out.relative_to(M.w))), **recaler_apercu(A0, T),
+             sons=len(sons), voix_lufs=mesures, fait_le=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+             version_id=vid, maitre=M.w.name,
+             parties=[dict(partie=p, debut=o, fin=o + b - a, maitre=a) for p, a, b, o in T if b > a],
+             source=dict(algo=APERCU_ALGO, empreinte=v["empreinte"], maitre=emp_maitre))
+    ecrire(A / "apercu.json", d, indent=1)
+    return out
+
+
+def faire_apercus(M, ids=None):
+    """Les aperçus des versions qui ne sont pas à jour (toutes, ou `ids`). Rend (faits, déjà à jour, erreurs). Un aperçu
+    qui ne se fait pas ne bloque rien : il est dit (AVERTISSEMENT APERCU ...), le studio le dit à son tour."""
+    A0, h = apercu_du_maitre(M)
+    if not A0:
+        dire("APERCU aucun : le montage n'a pas encore d'aperçu")
+        return 0, 0, []
+    faits, deja, erreurs = 0, 0, []
+    with M.verrou():
+        e = M.etat() or {}
+        V = e.get("versions") or {}
+        if int(A0.get("images") or 0) != M.total:
+            dire(f"AVERTISSEMENT APERCU MAITRE_PERIME l'aperçu du montage ({A0.get('images')} images) n'est pas celui des coupes ({M.total}) : relance apercu.py")
+            return 0, 0, ["maitre"]
+        outils = None
+        for vid in [x for x in (ids or ordre_versions(V)) if x in V]:
+            if apercu_a_jour(M, vid, V[vid], h):
+                deja += 1
+                dire(f"APERCU {vid} deja")
+                continue
+            t0 = time.time()
+            try:
+                if not intact(M.V / vid, V[vid].get("empreinte")):
+                    raise Bloque("PAS_COMPOSE", f"{vid} n'est plus tel que composé : relance composer")
+                outils = outils or outils_apercu()
+                apercu_version(M, e, vid, A0, h, outils)
+                faits += 1
+                dire(f"APERCU {vid} fait en {time.time() - t0:.0f} s")
+            except Bloque as b:
+                erreurs.append(vid)
+                dire(f"AVERTISSEMENT APERCU {vid} {b.code} {b.phrase}".rstrip())
+            except SystemExit as x:   # un échec de la brique rendu (message déjà écrit au-dessus)
+                erreurs.append(vid)
+                dire(f"AVERTISSEMENT APERCU {vid} RENDU code {x.code}")
+    return faits, deja, erreurs
+
+
+def cmd_apercus(M, args):
+    ids = [x.strip() for x in args["--versions"].split(",") if x.strip()] if args.get("--versions") else None
+    faits, deja, erreurs = faire_apercus(M, ids)
+    if erreurs:
+        raise Bloque("APERCU", f"faits={faits} erreurs={','.join(erreurs)}")
+    dire(f"OK apercus faits={faits} deja={deja}")
+
+
 # ------------------------------------------------------------------------------------------------ entrée
 def options(argv):
     pos, opt = [], {}
@@ -1305,6 +1546,8 @@ def main():
             verifier(M)
         elif cmd == "composer":
             cmd_composer(M, opt)
+        elif cmd == "apercus":
+            cmd_apercus(M, opt)
         elif cmd == "fabriquer":
             cmd_fabriquer(M, opt)
         elif cmd == "_travail":

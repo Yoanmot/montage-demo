@@ -29,6 +29,7 @@ python3 versions.py reperer  "<nom>-montage" --brief "<dossier face>/versions-br
 python3 versions.py verifier "<nom>-montage"
 python3 versions.py composer "<nom>-montage"
 python3 versions.py etat     "<nom>-montage" --format json
+python3 versions.py apercus  "<nom>-montage"      # rattrapage des aperçus par version (le studio le lance lui-même)
 ```
 - `reperer` : après les coupes, cherche chaque partie dans le texte coupé (`words.cut.json`) et écrit ses images.
   `PARTIE a1 images=0-96 score=0.91` par partie, puis `OK parties=8 manquantes=a4,a5`. Bloque : `BLOQUE MOINS_DE_3`
@@ -40,9 +41,12 @@ python3 versions.py etat     "<nom>-montage" --format json
   et sonne plus de 0,5 s dans la suivante, passage d'effet de voix). `BLOQUE CHEVAUCHE <fichier> <élément> a1/corps` :
   pose cet élément dans une seule partie. `BLOQUE OUVERTURE` : en versions, pas de dézoom d'ouverture (chaque accroche
   ouvre sur un zoom ordinaire, `yoan.py zooms` le pose ainsi). `BLOQUE FILTRE` : filtre.txt retouché à la main.
-- `composer` : `verifier`, puis écrit les dossiers des versions possibles (+ `n1`) et leurs empreintes.
-  `COMPOSEE v2 empreinte=... changee=oui` par version, puis `OK composees=6 changees=1`. Une version déjà programmée par
-  le test ne change plus (`BLOQUE PROGRAMMEE v2`) : pour la changer, Yoan annule le test dans son studio.
+- `composer` : `verifier`, puis écrit les dossiers des versions possibles (+ `n1`) et leurs empreintes, puis l'aperçu de
+  chaque version (`versions/<id>/apercu/`, tiré de l'aperçu du maître : à lancer après `apercu.py`).
+  `COMPOSEE v2 empreinte=... changee=oui` par version, `APERCU v2 fait` (ou `deja`), puis `OK composees=6 changees=1`.
+  `AVERTISSEMENT APERCU v2 ...` : cet aperçu n'a pas pu se faire (le vert reste : la fabrication n'en dépend pas).
+  Une version déjà programmée par le test ne change plus (`BLOQUE PROGRAMMEE v2`) : pour la changer, Yoan annule le test
+  dans son studio.
 
 Tu ne lances **jamais** `fabriquer` toi-même : c'est le bouton « Fabrique les essais » du studio qui le fait (une file
 en fond, un rendu à la fois, essais d'abord). Pour mémoire :
@@ -53,6 +57,8 @@ python3 versions.py arreter   "<nom>-montage"
 
 ## Où va quoi
 - `versions/versions.json` : parties, versions, empreintes, état de fabrication (seul écrivain : ce script).
+- `versions/<id>/apercu/` : l'aperçu de la version (apercu.json, adresses relatives au maître ; camera-<clé>.mp4 = la
+  vidéo légère du maître coupée aux parties de la version, avec le son de la version). Rien de la fabrication n'y touche.
 - `versions/v1/` ... : dossiers composés (coupes, mots, calques recalés, `calques` et `sons` = liens vers ceux du maître,
   zooms et plans filmés refaits par leurs briques, musique reposée sur toute la version à la fabrication).
 - Vidéos : essais dans `versions/vK/<nom>-vK.mp4` ; versions normales à côté du rush sous le nom habituel
