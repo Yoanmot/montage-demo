@@ -238,9 +238,13 @@ for (const moteur of ["webkit", "chrome"]) {
       await ligne(3).locator(".ta-q-jour").fill(jour);
       await ligne(3).locator(".ta-q-jour").dispatchEvent("change");
       assert.equal(await ligne(3).locator(".ta-q-erreur").isHidden(), true);
+      // Programmation en arrière-plan (22/12/2026) : la fenêtre se ferme au clic ; ce qui partirait (simulation) arrive
+      // dans l'alerte du contenu, sous le calendrier.
       await p.locator(".recap-boutons .bouton-accent").click();
-      await p.waitForSelector(".ta-envoi", { timeout: 30000 });
-      const res = await p.locator(".recap-resultats").innerText();
+      await p.waitForSelector(".pc-boite", { state: "detached", timeout: 5000 });
+      const alerte = p.locator(`.pc-alerte[data-slug="${SLUG}"]`);
+      await alerte.locator(".ta-envoi").waitFor({ timeout: 30000 });
+      const res = await alerte.locator(".recap-resultats").innerText();
       propre(res);
       assert.match(res, /Simulation, rien n'est parti/);
       const plan = appels().find((a) => a.outil === "zernio.py" && a.argv[0] === "essais")?.plan;
@@ -249,6 +253,8 @@ for (const moteur of ["webkit", "chrome"]) {
       assert.equal(plan.jour, jour);
       assert.ok(!appels().some((a) => a.argv.includes("--envoyer")));
       await capture(p, `${moteur}-recap-resultat.png`);
+      await alerte.getByRole("button", { name: "Compris" }).click();
+      await alerte.waitFor({ state: "detached", timeout: 10000 });
       assert.deepEqual(erreurs, []);
     } finally { await b.close(); }
   });
@@ -280,11 +286,14 @@ for (const moteur of ["webkit", "chrome"]) {
       await capture(p, `${moteur}-poster-normal-jour-du-test.png`);
       await p.waitForFunction(() => !document.querySelector(".recap-boutons .bouton-accent").disabled, null, { timeout: 10000 });
       await p.locator(".recap-boutons .bouton-accent").click();
-      await p.waitForSelector(".recap-resultats", { timeout: 30000 });
+      const alerte = p.locator('.pc-alerte[data-slug="autre-reel"]');
+      await alerte.locator(".recap-resultats").waitFor({ timeout: 30000 });
       const pub = appels().filter((a) => a.outil === "zernio.py" && a.argv[0] === "publier").pop();
       assert.ok(pub, "publier lancé");
       assert.equal(pub.argv[pub.argv.indexOf("--quand") + 1], `${J1} 18:30`, `programmé le jour du test (${J1})`);
-      assert.match(await p.locator(".recap-resultats").innerText(), /Simulation, rien n'est parti/);
+      assert.match(await alerte.locator(".recap-resultats").innerText(), /Simulation, rien n'est parti/);
+      await alerte.getByRole("button", { name: "Compris" }).click();
+      await alerte.waitFor({ state: "detached", timeout: 10000 });
       assert.deepEqual(erreurs, []);
     } finally { await b.close(); testProgramme(false); }
   });

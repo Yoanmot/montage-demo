@@ -2177,8 +2177,23 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         // Le son d'Instagram de chaque reel (client « choix_son ») : ignoré ailleurs.
         // YouTube (11/12) : la visibilité choisie au clic, { <slug>: { visibilite } }.
         // Le test d'accroches (19/12) : { <slug>: { choix, jour, legendes } }, transmis tel quel jusqu'à la publication.
+        // En arrière-plan (« Poster » de Yoan, 22/12/2026) : la réponse revient dès que l'envoi est pris en charge ; la carte
+        // suit l'envoi (lecture.mjs, envoiDeCarte), l'alerte dit ce qui n'est pas parti.
+        if (corps.fond === true) {
+          const { fin, ...r } = publication.confirmerEnFond(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok),
+            objet(corps.sons), objet(corps.youtube), objet(corps.tests));
+          fin.then(() => rafraichir());
+          rafraichir();
+          return envoyerJson(res, 202, r);
+        }
         const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok), objet(corps.sons),
           objet(corps.youtube), objet(corps.tests));
+        rafraichir();
+        return envoyerJson(res, 200, r);
+      }
+      // Ce qui n'est pas parti, lu par Yoan (« Fermer » ou « Réessayer » de l'alerte) : { id, slug }.
+      if (p[1] === "envoi" && p[2] === "vu") {
+        const r = publication.envoiVu(corps.id, String(corps.slug || ""));
         rafraichir();
         return envoyerJson(res, 200, r);
       }

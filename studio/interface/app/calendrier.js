@@ -135,7 +135,11 @@ const plateformeFormat = (format) => (format === "youtube" ? "youtube" : "instag
 // Rend { jours: Map jour -> [element], parSemaine: Map lundi -> { vues, programmes, declinaisons, publies } }.
 // `deplaces` : Map slug -> quand des programmés en cours de déplacement (proposition pas encore confirmée) : chacun est
 // montré à sa nouvelle place (`deplace`), et une trace (`genre: "parti"`) reste à l'ancienne, hors des totaux.
-export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new Map(), deplaces = new Map(), filtres = filtresParDefaut(), debut, fin }) {
+// `envois` (« Poster » de Yoan, 22/12/2026) : Map slug -> { quand } | { essais: [{ id, quand }] } des contenus en train de
+// partir en arrière-plan : chacun est montré à sa place tout de suite (`envoi`), avec les mêmes clés que le post ou les
+// essais qu'il deviendra (la carte ne saute pas quand l'envoi finit). Un contenu déjà à sa place (programmé, test en
+// cours) n'est pas montré deux fois.
+export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new Map(), deplaces = new Map(), envois = new Map(), filtres = filtresParDefaut(), debut, fin }) {
   const sans = filtres.sans;
   const vuesDe = new Map();
   for (const p of stats?.publications || []) if (p.slug && typeof p.vues === "number") vuesDe.set(p.slug, Math.max(vuesDe.get(p.slug) || 0, p.vues));
@@ -161,6 +165,23 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
         elements.push({ genre: "test", cle: `t:${c.slug}`, slug: c.slug, titre: c.titre, format: "reel", jour: ta.jour, heure: hs[0] || null,
           plateformes: ["instagram"], etape: ta.etape, texte: texteTest(ta) });
       }
+    }
+    const env = c.slug ? envois.get(c.slug) : null;
+    if (env && !["programme", "publie"].includes(c.stade) && !TEST_AU_CALENDRIER.includes(ta?.etape)) {
+      if (Array.isArray(env.essais)) {
+        const n = env.essais.length;
+        for (const [i, v] of env.essais.entries()) {
+          const q = lireQuand(v.quand);
+          const k = Number(String(v.id).slice(1)) || i + 1;
+          if (q) elements.push({ genre: "test", cle: `t:${c.slug}:${v.id}`, slug: c.slug, titre: c.titre, format: "reel", jour: q.jour, heure: q.heure,
+            plateformes: ["instagram"], etape: "programme", essai: v.id, parti: false, texte: `essai ${k} sur ${n}`, envoi: true });
+        }
+      } else {
+        const q = lireQuand(env.quand);
+        if (q) elements.push({ genre: "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure,
+          plateformes: [plateformeFormat(c.format)], vues: null, souci: null, envoi: true });
+      }
+      continue;
     }
     if (c.slug && nouveaux.has(c.slug)) {
       const q = lireQuand(nouveaux.get(c.slug));
@@ -231,7 +252,8 @@ export function relierYoutube(v) { youtubeRelie = Boolean(v); }
 // n'est pas fabriquée et ouverte (« Programmer la V3 en reel normal » s'allume alors).
 export const enTestAccroches = (c) => ["programme", "en_test"].includes(c?.test_accroches?.etape)
   || (c?.test_accroches?.etape === "resultat" && !c.test_accroches.gagnante_prete);
-export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade) && !enTestAccroches(c);
+// Un contenu en train de partir (envoi en arrière-plan, 22/12/2026) n'est plus prêt : il est déjà à sa place.
+export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade) && !enTestAccroches(c) && c.envoi?.etat !== "en_cours";
 // Les étapes d'un test qui ont leur bloc au calendrier (le jour du test).
 export const TEST_AU_CALENDRIER = ["programme", "en_test", "resultat", "gagnante_postee"];
 // « 5 essais, 9 h à 17 h »

@@ -24,6 +24,16 @@ import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, 
 import { versionsDe, essaisFaits, corpsDesVersions, fabricationVersions } from "./versions.mjs";
 import { lireVersionsBrief } from "../rangement/versions.mjs";
 import { testDe, carteTest, testAccrochesActif } from "./test-accroches.mjs";
+import { lireEssais } from "../publication/test-accroches.mjs";
+import { envoiDeCarte } from "./envois.mjs";
+
+// Le statut du test d'accroches d'un contenu (fichier des essais, seul écrivain zernio.py), seulement chez un client qui a
+// le test : { statut } ou null.
+function statutEssais(config, slug) {
+  if (!testAccrochesActif(config)) return null;
+  const st = lireEssais(config, slug)?.statut;
+  return st ? { statut: st } : null;
+}
 
 export function urlMedia(...segments) {
   return "/api/media/" + segments.flatMap((s) => String(s).split("/")).filter(Boolean)
@@ -309,6 +319,8 @@ export function instantane(config, slug, depotLu) {
     ...(montage.some((e) => e.isDirectory() && e.name.endsWith("-montage")) && essaisFaits(montageDir) ? { essais_faits: true } : {}),
     // Un contenu dont toutes les prises du plan ont été sautées, fin validée, n'est plus dans ce plan (2026-12-03).
     tournage: depotLu.tournages.some((t) => dansLePlan(config, t, slug)),
+    // Test d'accroches (22/12/2026) : le fichier des essais (seul écrivain zernio.py), lu seulement chez un client qui l'a.
+    essais: statutEssais(config, slug),
   };
   const contenu = { slug, format: formatDe(etat, idee, fichiers), etat };
   // Vidéo YouTube sans brief mais avec son titre et sa description : le fichier « Brief » les montre, la carte ne
@@ -372,7 +384,7 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     titre,
     format: contenu.format,
     stade: r.stade,
-    libelle: libelle(r.stade, contenu.format, fichiers.publication),
+    libelle: libelle(r.stade, contenu.format, fichiers.publication, fichiers.essais),
     activite: r.activite,
     a_toi: r.a_toi,
     // Le monteur travaille : où en est le montage (barre de la carte et du chat du monteur), déduit de ses fichiers.
@@ -449,6 +461,14 @@ function carteContenu(config, slug, depotLu, etatLocal) {
   // Un reel gardé chez un client à Galerie d'abord n'attend pas forcément un brief (13/12/2026), comme une vidéo YouTube.
   if (r.stade === "gardee" && contenu.format === "reel" && galerieDAbord(config)) carte.libelle = "idée gardée";
   if (etat?.proposition) carte.proposition_id = etat.proposition;
+  // La programmation en arrière-plan de « Poster » (22/12/2026) : l'envoi en cours, ou ce qui n'est pas parti (lu dans la
+  // file, STUDIO_HOME/file.json). Seulement pour un envoi lancé en arrière-plan (interface de Yoan).
+  const envoi = envoiDeCarte(slug, etatLocal?.actions || [], r.stade);
+  if (envoi) {
+    carte.envoi = envoi;
+    if (envoi.etat === "en_cours") carte.libelle = "en cours d'envoi";
+    else if (envoi.etat === "echec") carte.libelle = "pas programmé";
+  }
   return carte;
 }
 

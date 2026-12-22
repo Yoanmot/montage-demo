@@ -273,7 +273,10 @@ export class File extends EventEmitter {
           repris += 1;
         } else {
           a.statut = "erreur";
-          a.erreur = "Le studio s'est arrêté pendant ce travail. Relance-le.";
+          // Une programmation en arrière-plan coupée (22/12/2026) : on ne sait pas si elle est partie ; la carte le dit,
+          // et la programmation lue dans les fichiers fait foi (lecture.mjs, envoiDeCarte).
+          a.erreur = a.envoi ? "Le studio s'est fermé pendant l'envoi." : "Le studio s'est arrêté pendant ce travail. Relance-le.";
+          if (a.envoi) a.interrompu = true;
           a.fin = isoZurich();
         }
       }
@@ -501,6 +504,42 @@ export class File extends EventEmitter {
       a.fin = isoZurich();
       this.sauver();
     }
+  }
+
+  // Action hors Claude lancée en arrière-plan (programmation de « Poster », 22/12/2026) : l'action est écrite « en_cours »
+  // tout de suite et rendue ; le travail continue (travail(a) peut noter son résultat dans l'action avant qu'elle soit
+  // close). `fin` : la promesse du travail, qui ne rejette jamais (l'erreur est notée dans l'action).
+  lancer(type, details, travail) {
+    const a = {
+      id: this.nouvelId("a"), type, ...details, lot: `l-${horodatage()}-${++this.compteur}`,
+      statut: "en_cours", cree_le: isoZurich(), debut: isoZurich(), fin: null, session: null, erreur: null,
+    };
+    this.actions.push(a);
+    this.sauver();
+    const fin = (async () => {
+      try {
+        const r = await travail(a);
+        a.statut = "fini";
+        return r;
+      } catch (e) {
+        a.statut = "erreur";
+        a.erreur = e?.message || `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.`;
+        return null;
+      } finally {
+        a.fin = isoZurich();
+        this.sauver();
+      }
+    })();
+    return { action: a, fin };
+  }
+
+  // Une action modifiée hors de son déroulé (un résultat lu par le client) : écrite, et la file prévient.
+  noter(id, f) {
+    const a = this.trouver(id);
+    if (!a) return null;
+    f(a);
+    this.sauver();
+    return a;
   }
 
   trouver(id) {

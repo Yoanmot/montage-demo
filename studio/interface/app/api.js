@@ -96,9 +96,11 @@ export function creerApiServeur() {
     placer: (fichier, slug, type, arrivee = false) => appel("POST", "/api/rangement/placer", { fichier, slug, type, ...(arrivee ? { arrivee: true } : {}) }),
     relancerRangement: () => appel("POST", "/api/rangement/relancer", {}),
     recap: (elements) => appel("POST", "/api/publication/recap", { elements }),
-    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons, youtube, tests) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
+    // fond : la programmation part en arrière-plan (« Poster » de Yoan, 22/12/2026) ; la réponse revient tout de suite.
+    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons, youtube, tests, { fond = false } = {}) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
       ...(plateformes ? { plateformes } : {}), ...(tiktok ? { tiktok } : {}), ...(sons && Object.keys(sons).length ? { sons } : {}),
-      ...(youtube && Object.keys(youtube).length ? { youtube } : {}), ...(tests && Object.keys(tests).length ? { tests } : {}) }),
+      ...(youtube && Object.keys(youtube).length ? { youtube } : {}), ...(tests && Object.keys(tests).length ? { tests } : {}), ...(fond ? { fond: true } : {}) }),
+    envoiVu: (id, slug) => appel("POST", "/api/publication/envoi/vu", { id, slug }),
     // Le test d'accroches (studio de Yoan, 19/12) : routes des lots C (versions) et D (essais), contrat test-accroches.
     versionsVue: (slug, vue) => appel("POST", `/api/cartes/${enc(slug)}/apercu/vue`, vue),
     versionsFabriquer: (slug) => appel("POST", `/api/cartes/${enc(slug)}/versions/fabriquer`, {}),

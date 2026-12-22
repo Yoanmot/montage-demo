@@ -489,7 +489,7 @@ export class PagePoster {
       // Un essai à son heure (22/12/2026), ou le bloc unique d'un test d'avant.
       ligne = e.essai ? el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""), el("span", {}, e.parti ? `${e.texte}, parti` : e.texte))
         : el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", {}, e.texte));
-      etiquette = `test d'accroches, ${e.texte}${e.essai ? ` à ${e.heure || ""}${e.parti ? ", parti" : ""}` : ""}`;
+      etiquette = `reel d'essai, ${e.texte}${e.essai ? ` à ${e.heure || ""}${e.parti ? ", parti" : ""}` : ""}`;
     } else if (e.genre === "declinaison") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", {}, `à poster vers le ${Number(e.jour.slice(8, 10))}`));
       etiquette = `déclinaison prévue, à poster vers le ${Number(e.jour.slice(8, 10))}`;
@@ -497,12 +497,15 @@ export class PagePoster {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { class: "pc-mono" }, e.heure || ""));
       etiquette = `nouveau, à ${e.heure || ""}, pas encore programmé`;
     }
-    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`, dataset: e.slug ? { slug: e.slug } : {} },
+    // Envoi en arrière-plan (22/12/2026) : déjà à sa place, l'état discret « envoi en cours » jusqu'à la fin de l'envoi.
+    if (e.envoi) etiquette += ", envoi en cours";
+    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}${e.envoi ? " pc-ev-envoi" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`, dataset: e.slug ? { slug: e.slug, cle: e.cle } : {} },
       e.genre === "nouveau" ? el("span", { class: "pc-ev-mark" }, "nouveau") : e.deplace ? el("span", { class: "pc-ev-mark" }, "va ici") : null,
-      e.genre === "test" ? el("span", { class: "pc-ev-mark" }, "test") : null,
+      e.genre === "test" ? el("span", { class: "pc-ev-mark" }, "Reel d'essai") : null,
       fond ? null : marque, el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), ligne,
       e.gagnante ? el("span", { class: "pc-ev-gagnante" }, `gagnante du test (V${String(e.gagnante).slice(1)})`) : null,
-      e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null);
+      e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null,
+      e.envoi ? el("span", { class: "pc-ev-envoi-etat", "aria-hidden": "true" }, el("i"), el("span", {}, "envoi en cours")) : null);
     if (e.genre === "nouveau") {
       // Dans le panneau : un clic déplie son réglage ; on peut aussi le glisser sur un autre jour.
       b.draggable = true;
@@ -656,7 +659,8 @@ export class PagePoster {
 
   // ---------------------------------------------------------------- le panneau « Poster des contenus »
   // liste : les contenus déjà choisis (vide : on commence par les choisir) ; deposes : Map slug -> quand (lâchés).
-  ouvrir(liste, deposes = new Map()) {
+  // reprise : ce qui avait été réglé au dernier clic (« Réessayer » après un envoi qui n'est pas parti, 22/12/2026).
+  ouvrir(liste, deposes = new Map(), reprise = null) {
     this.deplacement = null;
     const programmables = new Set(this.prets().filter(estProgrammable).map((c) => c.slug));
     const ok = liste.filter((s) => programmables.has(s));
@@ -666,7 +670,7 @@ export class PagePoster {
       for (const [s, q] of deposes) this.panneau.quands.set(s, q);
       this.completerQuands();
     } else {
-      this.panneau = { etape: ok.length ? "regler" : "choix", liste: ok, quands: new Map(deposes), mode: deposes.size ? "garder" : "habituels", coches: new Set(ok) };
+      this.panneau = { etape: ok.length ? "regler" : "choix", liste: ok, quands: new Map(deposes), mode: deposes.size ? "garder" : "habituels", coches: new Set(ok), ...(reprise ? { reprise } : {}) };
       if (ok.length) this.completerQuands();
     }
     this.fenetreFiltres = false;

@@ -60,8 +60,17 @@ const testsDe = new WeakMap();
 // un bloc « pour les N » (où ils partent, quels jours, à quelle heure par format) qui change tout le lot, puis chaque
 // contenu dépliable pour le régler seul. Mêmes contrôles, même clic, même route : rien d'autre ne part.
 //   { auQuand(slug, quand), avertir(jour) -> phrase | null, mode, heures, joursHabituels, auj, pris: Set de jours }
-export async function recapDans(studio, conteneur, chercher, { apres, quands, fermer, panneau } = {}) {
-  if (quands) quandsDe.set(conteneur, new Map(quands));
+// opts.fond (« Poster » de Yoan, 22/12/2026) : au clic, la programmation part en arrière-plan. fond({ places, reprise,
+// envoyer }) reçoit où part chaque contenu, de quoi rouvrir le même récapitulatif (« Réessayer ») et l'envoi à lancer ; le
+// récapitulatif n'attend pas le serveur. opts.reprise : ce qui avait été réglé avant (retouches, quands, cases, sons,
+// test), remis tel quel.
+export async function recapDans(studio, conteneur, chercher, { apres, quands, fermer, panneau, fond, reprise } = {}) {
+  if (reprise) {
+    for (const [carte, cle] of [[retouchesDe, "retouches"], [quandsDe, "quands"], [choixDe, "choix"], [sonsDe, "sons"], [testsDe, "tests"], [visibilitesDe, "visibilites"]]) {
+      if (reprise[cle]) carte.set(conteneur, new Map(reprise[cle]));
+    }
+  }
+  if (quands) quandsDe.set(conteneur, new Map([...(quandsDe.get(conteneur) || []), ...quands]));
   conteneur.replaceChildren(el("p", { class: "recap-charge" }, el("span", { class: "points", "aria-hidden": "true" }, el("i"), el("i"), el("i")), "Je prépare chaque publication"));
   let recap;
   try { recap = await chercher(); }
@@ -69,7 +78,7 @@ export async function recapDans(studio, conteneur, chercher, { apres, quands, fe
     conteneur.replaceChildren(el("div", { class: "recap-erreur-bloc" }, el("p", { class: "recap-erreur" }, e.message), boutonFermer(fermer)));
     return;
   }
-  dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau);
+  dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau, fond);
 }
 
 function boutonFermer(fermer) {
@@ -110,7 +119,7 @@ const CHAMP_PLATEFORME = { legende: "instagram", message: "instagram", bouton: "
 // Ce qui est ouvert dans le panneau (conteneur -> Set de slugs), gardé aux revérifications.
 const ouvertsDe = new WeakMap();
 
-function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = null) {
+function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = null, fond = null) {
   const els = recap.elements || [];
   if (!els.length) {
     conteneur.replaceChildren(el("p", { class: "vide-doux" }, "Rien à poster ici : aucun contenu monté ou mis en page qui attend. Ce qui est déjà programmé ne bouge pas."));
@@ -228,7 +237,7 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       return { slug: e.slug, quand: modifs.get(e.slug) || e.quand, ...(Array.isArray(recap.ressources) ? { ressource: r || "" } : r ? { ressource: r } : {}), ...(essai ? { essai } : {}), ...test };
     });
     if (!elements.length) { conteneur.replaceChildren(); fermer?.(); return; }
-    recapDans(studio, conteneur, () => (chercher.length ? chercher(elements) : studio.api.recap(elements)), { apres, fermer, panneau });
+    recapDans(studio, conteneur, () => (chercher.length ? chercher(elements) : studio.api.recap(elements)), { apres, fermer, panneau, fond });
   });
 
   confirmer.addEventListener("click", async () => {
@@ -275,6 +284,23 @@ function dessiner(studio, conteneur, recap, apres, chercher, fermer, panneau = n
       const tests = {};
       for (const e of restants) if (ctx.tests.has(e.slug)) tests[e.slug] = ctx.tests.get(e.slug).valeur();
       ctx.arreterApercus?.();
+      if (fond) {
+        // En arrière-plan : où part chaque contenu (les essais d'un test, chacun à son heure), ce qui était réglé (pour
+        // « Réessayer »), et l'envoi, lancé par la page. Le récapitulatif ne l'attend pas.
+        const places = restants.map((e) => {
+          const format = studio.cartes?.get(e.slug)?.format || (e.type === "carrousel" ? "carrousel" : e.type === "youtube" ? "youtube" : "reel");
+          const t = tests[e.slug];
+          return t?.choix === "test" && e.test?.versions
+            ? { slug: e.slug, titre: e.titre, format, essais: e.test.versions.map((v, i) => ({ id: v.id, quand: t.quands?.[v.id] || `${t.jour} ${e.test.horaires?.[i] || "09:00"}` })) }
+            : { slug: e.slug, titre: e.titre, format, quand: choisis[e.slug] };
+        });
+        const garder = (m) => (m ? new Map([...m].filter(([k]) => restants.some((e) => e.slug === k))) : null);
+        const reprise = { retouches: garder(retouches), quands: garder(quands), choix: garder(choix), sons: garder(ctx.sons), tests: garder(ctx.testsEtat), visibilites: garder(ctx.visibilites) };
+        testsDe.delete(conteneur);
+        retouchesDe.delete(conteneur); quandsDe.delete(conteneur); choixDe.delete(conteneur); sonsDe.delete(conteneur); visibilitesDe.delete(conteneur);
+        fond({ places, reprise, envoyer: () => studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok, sons, youtube, tests, { fond: true }) });
+        return;
+      }
       const r = await studio.api.confirmer(recap.recap_id, textes, choisis, plateformes, tiktok, sons, youtube, tests);
       testsDe.delete(conteneur);
       retouchesDe.delete(conteneur); quandsDe.delete(conteneur); choixDe.delete(conteneur); sonsDe.delete(conteneur); visibilitesDe.delete(conteneur);
@@ -601,7 +627,7 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
     const mot = rs ? motRetouche || (rs === e.ressource && e.message_dm?.mot) || (Array.isArray(ressources) ? ressources.find((r) => r.slug === rs)?.mot : null) || e.mot || null : null;
     const change = ctx.lotQuands.has(e.slug) && ctx.lotQuands.get(e.slug) !== q;
     if (ctx.tests.get(e.slug)?.mode() === "test") {
-      resume.replaceChildren(el("span", { class: "pc-mono" }, "test"), el("span", {}, `${e.test.versions.length} essais ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`), el("span", {}, "Instagram seul"));
+      resume.replaceChildren(el("span", { class: "pc-mono" }, "Reel d'essai"), el("span", {}, `${e.test.versions.length} essais ${joursTestTexte(e, ctx.testsEtat.get(e.slug))}`), el("span", {}, "Instagram seul"));
       return;
     }
     resume.replaceChildren(...[
@@ -1319,53 +1345,57 @@ export function liensPlateformes(plateformes) {
     html: `${icone("lien")}<span>Voir sur ${NOMS[x.plateforme] || x.plateforme}</span>` })));
 }
 
+// Un résultat du clic : sa phrase, ce qui partirait (simulation), et ses boutons (réessayer sur une plateforme, brancher le
+// mot, reposer la miniature, annuler le test). L'alerte d'un envoi en arrière-plan (« Poster » de Yoan) le montre aussi.
+// e : l'élément envoyé ({ quand }) ; titre : celui du contenu.
+export function itemResultat(studio, r, e, titre) {
+  const bon = /programm|publi|simulation/i.test(r.statut || "");
+  // Le post est parti, pas la règle du mot : un bouton pour la brancher, une fois.
+  const brancher = r.poser_mot ? boutonUneFois("Brancher le mot", "Je branche le mot", () => studio.api.poserMot(r.poser_mot.slug, r.poser_mot.ressource)) : null;
+  // Une plateforme a refusé, l'autre est partie : renvoyer seulement celle-là, au clic.
+  // YouTube : la vidéo est partie, sa miniature refusée : la reposer seule, au clic, une fois la chaîne vérifiée.
+  const miniature = r.miniature ? boutonUneFois("Reposer la miniature", "Je repose la miniature", () => studio.api.reposerMiniature(r.miniature.slug)) : null;
+  const reessayer = r.reessayer ? boutonUneFois(`Réessayer sur ${NOMS[r.reessayer.plateforme]}`, `Je renvoie sur ${NOMS[r.reessayer.plateforme]}`,
+    () => studio.api.reessayer(r.reessayer.slug, r.reessayer.plateforme)) : null;
+  // Simulation : les textes exacts qui partiraient (lus dans les requêtes préparées, retouches comprises).
+  const v = r.envoi;
+  const envoi = v ? el("dl", { class: "recap-envoi" },
+    ...(v.plateformes?.length ? [el("dt", {}, "Où ça partirait"), el("dd", {}, ou(v.plateformes))] : []),
+    ...(typeof v.legende === "string" ? [el("dt", {}, "Légende Instagram qui partirait"), el("dd", {}, v.legende)] : []),
+    ...(typeof v.legende_tiktok === "string" ? [el("dt", {}, "Légende TikTok qui partirait"), el("dd", {}, v.legende_tiktok)] : []),
+    ...(v.youtube ? [el("dt", {}, "Titre qui partirait"), el("dd", {}, v.youtube.titre || ""),
+      el("dt", {}, "Description qui partirait"), el("dd", { class: "recap-envoi-long" }, v.youtube.description || ""),
+      el("dt", {}, "Visible par"), el("dd", {}, (VISIBILITES.find(([x]) => x === v.youtube.visibilite) || [null, "Tout le monde"])[1]),
+      el("dt", {}, "Miniature"), el("dd", {}, v.youtube.miniature ? "La tienne" : "Aucune : YouTube prend une image de la vidéo")] : []),
+    ...(v.tiktok ? [el("dt", {}, "Sur TikTok"), el("dd", {}, [
+      v.tiktok.public ? "visible par tout le monde" : null,
+      v.tiktok.commentaires ? "commentaires ouverts" : "commentaires fermés",
+      v.tiktok.duo === undefined ? null : v.tiktok.duo ? "duos ouverts" : "duos fermés",
+      v.tiktok.collage === undefined ? null : v.tiktok.collage ? "collages ouverts" : "collages fermés",
+      v.tiktok.consentement ? "ton accord donné par ton clic" : null].filter(Boolean).join(", "))] : []),
+    ...(v.reel_essai ? [el("dt", {}, "Reel d'essai"), el("dd", {}, v.reel_essai === "SS_PERFORMANCE"
+      ? "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal tout seul s'il marche."
+      : "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal par toi depuis Instagram.")] : []),
+    ...(v.son ? [el("dt", {}, "Son sur Instagram"), el("dd", {}, `${v.son.titre ? `« ${v.son.titre} »` : "Le son choisi"} : son à ${v.son.son_volume}, ta voix à ${v.son.voix_volume}`)] : []),
+    ...(typeof v.message === "string" ? [
+      el("dt", {}, `Message à ceux qui commentent ${v.mot || ""}`.trim()), el("dd", {}, v.message),
+      ...(v.bouton ? [el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])] : []),
+    ...(Array.isArray(v.reponses) && v.reponses.length ? [el("dt", {}, "Réponse sous leur commentaire (une au hasard)"),
+      // Pas de liste ici : les « li » des résultats ont leur propre cadre (.recap-resultats li).
+      el("dd", {}, el("div", { class: "recap-reponses" }, ...v.reponses.map((x) => el("p", {}, x))))] : [])) : null;
+  const partiel = r.statut === "partiel" || r.statut === "miniature_non_posee";
+  // Test d'accroches parti à moitié (moins d'essais que le minimum) : l'annuler, au clic.
+  const annulerTest = r.annuler ? boutonUneFois("Annuler le test", "J'annule le test", () => studio.api.essaisAnnuler(r.annuler.slug)) : null;
+  return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
+    el("div", {}, el("strong", {}, titre), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),
+      envoi, envoiEssais(r), liensPlateformes(r.plateformes), reessayer, miniature, brancher, annulerTest));
+}
+
 function resultats(studio, conteneur, res, els, fermer) {
   const titre = (s) => els.find((e) => e.slug === s)?.titre || "Un contenu";
   const toutDeSuite = els.every((e) => e.quand === "maintenant");
   conteneur.replaceChildren(el("div", { class: "recap" },
-    el("ul", { class: "recap-resultats" }, ...res.map((r) => {
-      const bon = /programm|publi|simulation/i.test(r.statut || "");
-      const e = els.find((x) => x.slug === r.slug);
-      // Le post est parti, pas la règle du mot : un bouton pour la brancher, une fois.
-      const brancher = r.poser_mot ? boutonUneFois("Brancher le mot", "Je branche le mot", () => studio.api.poserMot(r.poser_mot.slug, r.poser_mot.ressource)) : null;
-      // Une plateforme a refusé, l'autre est partie : renvoyer seulement celle-là, au clic.
-      // YouTube : la vidéo est partie, sa miniature refusée : la reposer seule, au clic, une fois la chaîne vérifiée.
-      const miniature = r.miniature ? boutonUneFois("Reposer la miniature", "Je repose la miniature", () => studio.api.reposerMiniature(r.miniature.slug)) : null;
-      const reessayer = r.reessayer ? boutonUneFois(`Réessayer sur ${NOMS[r.reessayer.plateforme]}`, `Je renvoie sur ${NOMS[r.reessayer.plateforme]}`,
-        () => studio.api.reessayer(r.reessayer.slug, r.reessayer.plateforme)) : null;
-      // Simulation : les textes exacts qui partiraient (lus dans les requêtes préparées, retouches comprises).
-      const v = r.envoi;
-      const envoi = v ? el("dl", { class: "recap-envoi" },
-        ...(v.plateformes?.length ? [el("dt", {}, "Où ça partirait"), el("dd", {}, ou(v.plateformes))] : []),
-        ...(typeof v.legende === "string" ? [el("dt", {}, "Légende Instagram qui partirait"), el("dd", {}, v.legende)] : []),
-        ...(typeof v.legende_tiktok === "string" ? [el("dt", {}, "Légende TikTok qui partirait"), el("dd", {}, v.legende_tiktok)] : []),
-        ...(v.youtube ? [el("dt", {}, "Titre qui partirait"), el("dd", {}, v.youtube.titre || ""),
-          el("dt", {}, "Description qui partirait"), el("dd", { class: "recap-envoi-long" }, v.youtube.description || ""),
-          el("dt", {}, "Visible par"), el("dd", {}, (VISIBILITES.find(([x]) => x === v.youtube.visibilite) || [null, "Tout le monde"])[1]),
-          el("dt", {}, "Miniature"), el("dd", {}, v.youtube.miniature ? "La tienne" : "Aucune : YouTube prend une image de la vidéo")] : []),
-        ...(v.tiktok ? [el("dt", {}, "Sur TikTok"), el("dd", {}, [
-          v.tiktok.public ? "visible par tout le monde" : null,
-          v.tiktok.commentaires ? "commentaires ouverts" : "commentaires fermés",
-          v.tiktok.duo === undefined ? null : v.tiktok.duo ? "duos ouverts" : "duos fermés",
-          v.tiktok.collage === undefined ? null : v.tiktok.collage ? "collages ouverts" : "collages fermés",
-          v.tiktok.consentement ? "ton accord donné par ton clic" : null].filter(Boolean).join(", "))] : []),
-        ...(v.reel_essai ? [el("dt", {}, "Reel d'essai"), el("dd", {}, v.reel_essai === "SS_PERFORMANCE"
-          ? "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal tout seul s'il marche."
-          : "Oui : montré seulement aux gens qui ne te suivent pas, passé en reel normal par toi depuis Instagram.")] : []),
-        ...(v.son ? [el("dt", {}, "Son sur Instagram"), el("dd", {}, `${v.son.titre ? `« ${v.son.titre} »` : "Le son choisi"} : son à ${v.son.son_volume}, ta voix à ${v.son.voix_volume}`)] : []),
-        ...(typeof v.message === "string" ? [
-          el("dt", {}, `Message à ceux qui commentent ${v.mot || ""}`.trim()), el("dd", {}, v.message),
-          ...(v.bouton ? [el("dt", {}, "Bouton"), el("dd", {}, v.bouton)] : [])] : []),
-        ...(Array.isArray(v.reponses) && v.reponses.length ? [el("dt", {}, "Réponse sous leur commentaire (une au hasard)"),
-          // Pas de liste ici : les « li » des résultats ont leur propre cadre (.recap-resultats li).
-          el("dd", {}, el("div", { class: "recap-reponses" }, ...v.reponses.map((x) => el("p", {}, x))))] : [])) : null;
-      const partiel = r.statut === "partiel" || r.statut === "miniature_non_posee";
-      // Test d'accroches parti à moitié (moins d'essais que le minimum) : l'annuler, au clic.
-      const annulerTest = r.annuler ? boutonUneFois("Annuler le test", "J'annule le test", () => studio.api.essaisAnnuler(r.annuler.slug)) : null;
-      return el("li", { class: partiel ? "partiel" : bon ? "ok" : "ko" }, el("span", { html: icone(bon && !partiel ? "coche" : "attention") }),
-        el("div", {}, el("strong", {}, titre(r.slug)), el("p", {}, r.message || (bon && e ? `Part ${quandLisible(e.quand)}.` : "Pas programmé.")),
-          envoi, envoiEssais(r), liensPlateformes(r.plateformes), reessayer, miniature, brancher, annulerTest));
-    })),
+    el("ul", { class: "recap-resultats" }, ...res.map((r) => itemResultat(studio, r, els.find((x) => x.slug === r.slug), titre(r.slug)))),
     toutDeSuite ? null : el("p", { class: "recap-note" }, "Tu peux fermer ton Mac : tout part à l'heure prévue."),
     fermer ? el("div", { class: "recap-boutons" }, (() => { const b = el("button", { class: "bouton", type: "button" }, "Revenir aux contenus prêts"); b.addEventListener("click", () => fermer()); return b; })()) : null));
 }

@@ -1258,11 +1258,13 @@ export function lirePlateformes(sortie) {
 
 // opts.plateformes : { <slug>: ["instagram", "tiktok"] } cochées au clic, rien d'autre ne part (lot 13) ;
 // opts.tiktok : { <slug>: { commentaires, duo, collage, consentement } }, réglages et accord du clic.
-export async function confirmer(recapOuId, config, opts = {}) {
+// Prend un récapitulatif pour un seul envoi : il n'existe plus ensuite (un double clic, ou un second envoi du même
+// récapitulatif, est refusé). Séparé de confirmer pour la programmation en arrière-plan (22/12/2026) : le serveur le prend
+// avant de répondre, puis envoie en fond.
+export function reserverRecap(recapOuId, maintenant = new Date()) {
   const id = typeof recapOuId === 'string' ? recapOuId : recapOuId && recapOuId.recap_id;
   const r = id ? recaps.get(id) : null;
   if (!r) throw new ErreurPublication('RECAP_INCONNU', "Ce récapitulatif n'existe plus : refais-le avant de confirmer.");
-  const maintenant = opts.maintenant ? opts.maintenant() : new Date();
   if (r.utilise) throw new ErreurPublication('RECAP_DEJA_UTILISE', 'Ce récapitulatif a déjà été confirmé : rien ne part deux fois.');
   if (maintenant.getTime() > r.expire) {
     recaps.delete(id);
@@ -1270,6 +1272,13 @@ export async function confirmer(recapOuId, config, opts = {}) {
   }
   r.utilise = true; // avant toute attente : un double clic ne publie pas deux fois
   recaps.delete(id);
+  return r;
+}
+
+// opts.reserve : le récapitulatif déjà pris par reserverRecap (envoi en arrière-plan) ; sinon il est pris ici.
+export async function confirmer(recapOuId, config, opts = {}) {
+  const maintenant = opts.maintenant ? opts.maintenant() : new Date();
+  const r = opts.reserve || reserverRecap(recapOuId, maintenant);
 
   const simulation = enSimulation(config);
   const executer = opts.executer || ((args, o) => lancerZernio(config, args, o));

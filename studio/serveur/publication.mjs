@@ -7,6 +7,7 @@ import { construireCartes } from "./lecture.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { motParLeStudio, motParLeServeur } from "./ressources.mjs";
 import { SonsInstagram, choixSonActif, ErreurSon } from "../publication/sons-instagram.mjs";
+import { placements } from "./envois.mjs";
 
 const STATUT_HTTP = { RESSOURCES_ABSENTES: 404, RIEN_A_POSER: 400, RIEN_A_REESSAYER: 400, PAS_DE_POST: 409, REFUS: 409, ARRET: 409, REESSAI_IMPOSSIBLE: 409, RIEN_A_PUBLIER: 409, DATE_ILLISIBLE: 400, RECAP_INCONNU: 409, RECAP_EXPIRE: 409, RECAP_DEJA_UTILISE: 409 };
 
@@ -84,6 +85,10 @@ export class Publication {
   }
 
   async recap(elements) {
+    // Un contenu en train de partir (envoi en arrière-plan) ne se reprogramme pas avant la fin de son envoi.
+    const enEnvoi = this.enEnvoi();
+    const pris = (Array.isArray(elements) ? elements : []).find((e) => enEnvoi.has(e?.slug));
+    if (pris) throw new ErreurStudio("EN_ENVOI", "Ce contenu est en train de partir : attends la fin de son envoi.", 409);
     await this.pousser();
     try {
       const c = await this.choixRessources();
@@ -134,6 +139,47 @@ export class Publication {
     } catch (e) {
       throw traduireErreur(e);
     }
+  }
+
+  // La même confirmation, en arrière-plan (« Poster » de Yoan, 22/12/2026) : le récapitulatif est pris tout de suite (un
+  // double clic ou un second envoi est refusé, rien ne part deux fois), l'action est écrite dans la file avec où part
+  // chaque contenu, et la réponse revient sans attendre l'envoi. Le résultat de chaque contenu est noté dans l'action
+  // (lecture.mjs en tire l'état de la carte) ; une coupure du studio pendant l'envoi est relue au démarrage (file.mjs).
+  // Rend { envoi: id de l'action, slugs } ; `fin` (tests) : la promesse de l'envoi.
+  confirmerEnFond(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}, youtube = {}, tests = {}) {
+    let r;
+    try { r = pub.reserverRecap(recapId); } catch (e) { throw traduireErreur(e); }
+    const envoi = placements(r, quands, tests);
+    const { action, fin } = this.file.lancer("publication", { envoi }, async (a) => {
+      await this.pousser();
+      let res;
+      try {
+        res = await pub.confirmer(null, configBrute(this.config), { reserve: r, textes, quands, plateformes, tiktok,
+          sons: choixSonActif(this.config) ? sons : {}, youtube, tests });
+      } catch (e) { throw traduireErreur(e); }
+      a.resultats = res.resultats || [];
+      await this.tirer();
+      this.journal("publication", { recap_id: recapId, fond: true, simulation: Boolean(res.simulation), n: a.resultats.length,
+        plateformes: a.resultats.map((x) => `${x.slug}:${(x.plateformes_choisies || []).join("+") || "aucune"}:${x.statut}`) });
+      return res;
+    });
+    return { envoi: action.id, slugs: Object.keys(envoi), fin };
+  }
+
+  // Les contenus en train de partir (envoi en arrière-plan pas fini) : un second récapitulatif ne les reprend pas.
+  enEnvoi() {
+    const s = new Set();
+    for (const a of this.file?.actions || []) if (a.type === "publication" && a.statut === "en_cours" && a.envoi) for (const k of Object.keys(a.envoi)) s.add(k);
+    return s;
+  }
+
+  // Yoan a lu ce qui n'est pas parti (ou ce qu'il y avait à lire) : la carte n'en parle plus.
+  envoiVu(id, slug) {
+    const a = this.file?.trouver(String(id || ""));
+    if (!a || a.type !== "publication" || !a.envoi?.[slug]) throw new ErreurStudio("INTROUVABLE", "Je ne trouve plus cet envoi.", 404);
+    if (a.statut === "en_cours") throw new ErreurStudio("EN_COURS", "Cet envoi n'est pas encore fini.", 409);
+    this.file.noter(a.id, (x) => { x.vus = [...new Set([...(x.vus || []), slug])]; });
+    return { ok: true };
   }
 
   // « Annuler le test » (test d'accroches, 19/12) : les essais pas encore partis sont retirés chez Zernio, au clic seulement.
