@@ -222,13 +222,13 @@ export function versionsDe(config, slug) {
   const apercu = Boolean(dossierMaitre && existe(path.join(dossierMaitre, "apercu", "apercu.json")));
   const apercus = vj ? apercusDesVersions(config, slug, dossierMaitre, vj) : null;
   const aVoir = accroches.filter((a) => a.montee);
+  // « Vu » et « ouverte » sont des informations, jamais des conditions (Yoan, 22/12/2026 : « ça me regarde si je n'ai pas
+  // regardé toutes les versions ») : fabriquer dès que l'aperçu existe, prêt dès que les essais sont faits et à jour.
   const toutVu = Boolean(vj) && aVoir.length > 0 && aVoir.every((a) => a.vue) && corps.vue;
   let etape;
   if (fabrication?.en_cours) etape = "fabrication";
   else if (!vj || !apercu) etape = tournees ? "tournees" : "a_tourner";
-  else if (!toutVu) etape = "apercu";
   else if (!essais.length || essais.some((x) => !x.a_jour)) etape = "a_fabriquer";
-  else if (essais.some((x) => !x.ouverte)) etape = "a_regarder";
   else etape = "pret";
   const pasVues = aVoir.filter((a) => !a.vue).map((a) => a.libelle.toLowerCase());
   if (vj && !corps.vue) pasVues.push("le corps");
@@ -445,8 +445,6 @@ export async function routesVersions(ctx, m, p, corps, res) {
   // « Fabrique les essais »
   if (ctx.pont?.actif?.(`${slug}:monteur`)) throw new ErreurStudio("OCCUPE", "Ton monteur travaille encore : attends qu'il ait fini pour fabriquer les essais.", 409);
   if (objet(vj.fabrication) && pidVivant(vj.fabrication.pid)) throw new ErreurStudio("OCCUPE", "Les vidéos sont déjà en fabrication.", 409);
-  const v = versionsDe(config, slug);
-  if (!v?.tout_vu) throw new ErreurStudio("PAS_VU", `Regarde d'abord jusqu'au bout : ${(v?.a_voir || []).join(", ") || "chaque accroche et le corps"}.`, 409);
   await outilVersions(config, ["composer", dossierMaitre], 5 * 60e3);
   const r = await outilVersions(config, ["fabriquer", dossierMaitre, "--a-refaire", "--fond"], 60e3);
   const file = (/^FILE\s+(\S+)/m.exec(r.sortie)?.[1] || "").split(",").filter(Boolean);

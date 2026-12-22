@@ -283,7 +283,7 @@ export function regrouperParContenu(liste) {
 let youtubeRelie = false;
 export function relierYoutube(v) { youtubeRelie = Boolean(v); }
 // Un reel en test d'accroches n'est pas prêt pendant le test, ni après le verdict tant que sa gagnante en reel normal
-// n'est pas fabriquée et ouverte (« Programmer la V3 en reel normal » s'allume alors).
+// n'est pas fabriquée et à jour (vue ou pas : « Programmer la V3 en reel normal » s'allume alors).
 export const enTestAccroches = (c) => ["programme", "en_test"].includes(c?.test_accroches?.etape)
   || (c?.test_accroches?.etape === "resultat" && !c.test_accroches.gagnante_prete);
 // Un contenu en train de partir (envoi en arrière-plan, 22/12/2026) n'est plus prêt : il est déjà à sa place.

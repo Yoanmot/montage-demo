@@ -76,7 +76,7 @@ export function testAccrochesActif(config) {
   return r && outilsTestAccroches(config) ? r : null;
 }
 
-// État du test d'un contenu (contrat, section 2.10 : `CarteDetail.test_accroches`), à partir de « a_regarder ». `null`
+// État du test d'un contenu (contrat, section 2.10 : `CarteDetail.test_accroches`), à partir de « pret ». `null`
 // hors test (réglage éteint, ou aucune version d'essai fabriquée et aucun test). Lu dans les fichiers à chaque fois.
 export function testDe(config, slug, maintenant = new Date()) {
   const t = etatTest(config, slug, maintenant);
@@ -87,7 +87,7 @@ export function testDe(config, slug, maintenant = new Date()) {
 // Le résumé d'un test pour la liste des cartes (calendrier et page « Poster ») : étape, jour, horaires, barres, verdict.
 export function carteTest(config, slug, maintenant = new Date()) {
   const t = testDe(config, slug, maintenant);
-  if (!t || !["programme", "en_test", "resultat", "gagnante_postee", "pret", "a_regarder"].includes(t.etape)) return null;
+  if (!t || !["programme", "en_test", "resultat", "gagnante_postee", "pret"].includes(t.etape)) return null;
   return {
     etape: t.etape, jour: t.jour || null, horaires: t.reglage.horaires, verdict_prevu: t.verdict_prevu || null, n: t.n,
     partis: t.partis, vivants: t.vivants, peut_annuler: t.peut_annuler, gagnante_prete: t.gagnante_prete,

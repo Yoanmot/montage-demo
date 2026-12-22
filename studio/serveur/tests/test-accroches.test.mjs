@@ -55,22 +55,28 @@ if sys.argv[1] == "essais-annuler":
 
 const LE_20 = new Date("2026-12-20T19:00:00+01:00");
 
-test("étapes déduites des fichiers : à regarder, prêt, programmé, en test, résultat, gagnante postée ; annulé : de nouveau prêt", () => {
+test("étapes déduites des fichiers : prêt sans rien ouvrir, programmé, en test, résultat, gagnante postée ; annulé : de nouveau prêt", () => {
   const { config, vues, essais, maitre } = mondeTest();
+  // Aucune vidéo ouverte : prêt quand même (22/12/2026, « ça me regarde si je n'ai pas tout regardé ») ; « ouverte »
+  // reste une information par version.
   let t = testDe(config, SLUG, LE_20);
-  assert.equal(t.etape, "a_regarder");
+  assert.equal(t.etape, "pret");
   assert.equal(t.versions.length, 5);
   assert.ok(t.versions.every((v) => v.a_jour && !v.ouverte && /^\/api\/media\/ton-tableur-te-fait-perdre-des-clients\/face\/rush-montage\/versions\/v\d\/rush-v\d\.mp4\?v=/.test(v.video_url)));
   assert.ok(t.versions.every((v) => !("video" in v)), "aucun chemin vers la page");
   vues(["v1", "v2", "v3", "v4"]);
-  assert.equal(testDe(config, SLUG, LE_20).etape, "a_regarder");
+  t = testDe(config, SLUG, LE_20);
+  assert.equal(t.etape, "pret");
+  assert.deepEqual(t.versions.map((v) => v.ouverte), [true, true, true, true, false]);
   vues(["v1", "v2", "v3", "v4", "v5"]);
   assert.equal(testDe(config, SLUG, LE_20).etape, "pret");
-  // Une version refabriquée (empreinte changée) n'est plus « vue ».
+  // Une version refabriquée (empreinte changée) n'est plus « vue », et le test reste prêt.
   const vj = JSON.parse(fs.readFileSync(path.join(maitre, "versions", "versions.json"), "utf8"));
   vj.versions.v2.fabrication.empreinte = vj.versions.v2.empreinte = "sha256:autre";
   fs.writeFileSync(path.join(maitre, "versions", "versions.json"), JSON.stringify(vj));
-  assert.equal(testDe(config, SLUG, LE_20).etape, "a_regarder");
+  t = testDe(config, SLUG, LE_20);
+  assert.equal(t.etape, "pret");
+  assert.equal(t.versions.find((v) => v.id === "v2").ouverte, false);
   vues(["v1", "v2", "v3", "v4", "v5"]);
 
   essais("essais-programme.json");
@@ -87,6 +93,12 @@ test("étapes déduites des fichiers : à regarder, prêt, programmé, en test, 
   assert.deepEqual([t.verdict.gagnante, t.verdict.net, t.normale.version, t.normale.a_jour, t.gagnante_prete], ["v3", true, "n3", false, false]);
   assert.equal(t.versions.find((v) => v.id === "v3").reste, 61);
   assert.equal(t.gagnante_quand, "2026-12-22 18:30");
+  // La normale gagnante faite et à jour, jamais ouverte : « Programmer la V3 en reel normal » s'allume quand même.
+  const vjn = JSON.parse(fs.readFileSync(path.join(maitre, "versions", "versions.json"), "utf8"));
+  vjn.versions.n3.fabrication = { etat: "faite", empreinte: "sha256:n3", le: "2026-12-22T17:40:00+01:00", duree_s: 60, erreur: null };
+  fs.writeFileSync(path.join(maitre, "versions", "versions.json"), JSON.stringify(vjn));
+  t = testDe(config, SLUG, new Date("2026-12-22T17:41:00+01:00"));
+  assert.deepEqual([t.normale.a_jour, t.normale.ouverte, t.gagnante_prete], [true, false, true]);
   essais("essais-normale-programmee.json");
   assert.equal(testDe(config, SLUG).etape, "gagnante_postee");
   essais("essais-annule.json");
@@ -125,7 +137,7 @@ test("calendrier : les essais d'un même jour en un seul bloc (22/12/2026), un t
   const v = [...elementsCalendrier({ cartes: [vieux], debut: "2026-12-14", fin: "2026-12-27" }).jours.values()].flat();
   assert.deepEqual(v.map((e) => [e.jour, e.heure, e.texte]), [["2026-12-21", "09:00", "5 versions, 9 h à 17 h"]]);
   assert.equal(texteTest({ horaires: ["09:00", "11:00", "13:00"], n: 3 }), "3 versions, 9 h à 13 h");
-  // Résultat prêt : prêt seulement quand la gagnante en reel normal est faite et ouverte.
+  // Résultat prêt : prêt seulement quand la gagnante en reel normal est faite (ouverte ou pas).
   essais("essais-verdict-net.json");
   const r = { ...c, test_accroches: carteTest(config, SLUG) };
   assert.equal(estPret(r), false);
@@ -188,7 +200,7 @@ async function studio(m, client, maintenant) {
 test("routes : la lecture d'une vidéo la coche « vue » ; « Annuler le test » passe par zernio.py (simulation) ; témoin : introuvable", async () => {
   const { m, maitre, essais, zernio } = mondeTest();
   const { api, s } = await studio(m, "temoin-accroches", "2026-12-21T14:00:00+01:00");
-  assert.equal((await api(`/api/cartes/${SLUG}`)).json.test_accroches.etape, "a_regarder");
+  assert.equal((await api(`/api/cartes/${SLUG}`)).json.test_accroches.etape, "pret", "prêt sans aucune vidéo ouverte");
   for (const v of ["v1", "v2", "v3", "v4", "v5"]) assert.equal((await api(`/api/cartes/${SLUG}/essais/vue`, { methode: "POST", corps: { version: v } })).statut, 200);
   const vues = JSON.parse(fs.readFileSync(path.join(maitre, "versions", "vues-videos.json"), "utf8"));
   assert.deepEqual(Object.keys(vues.videos).sort(), ["v1", "v2", "v3", "v4", "v5"]);

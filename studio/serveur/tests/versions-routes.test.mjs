@@ -65,12 +65,12 @@ function monVersions() {
   return { m, appels, tous };
 }
 
-test("allumé : détail, parties vues, « Fabrique les essais » (refus puis file en fond), note avec sa portée, ligne du montage", async () => {
+test("allumé : détail, parties vues, « Fabrique les essais » sans tout voir (file en fond), note avec sa portée, ligne du montage", async () => {
   const { m, appels, tous } = monVersions();
   const { dossier, vj } = maitre(m);
   const { s, api } = await studio(m, "temoin-accroches");
   let d = (await api(`/api/cartes/${SLUG}`)).json;
-  assert.equal(d.versions.etape, "apercu");
+  assert.equal(d.versions.etape, "a_fabriquer");
   // Montage composé sans aperçu par version : aucune adresse (jamais le maître entier), rattrapage lancé une fois.
   assert.deepEqual(d.versions.apercus.map((x) => [x.id, x.accroche, x.fin, x.url]),
     [["v1", 1, "essai", null], ["v2", 2, "essai", null], ["v3", 3, "essai", null], ["v4", 4, "essai", null], ["v5", 5, "essai", null], ["n1", 1, "normale", null]]);
@@ -90,24 +90,21 @@ test("allumé : détail, parties vues, « Fabrique les essais » (refus puis fil
   d = (await api(`/api/cartes/${SLUG}`)).json;
   assert.equal(d.versions.accroches[0].vue, true);
 
-  // Pas tout vu : refus, rien n'est lancé.
-  let r = await api(`/api/cartes/${SLUG}/versions/fabriquer`, { methode: "POST", corps: {} });
-  assert.equal(r.statut, 409);
-  assert.equal(r.json.erreur, "PAS_VU");
-  assert.match(r.json.message, /accroche 2, accroche 3, accroche 4, accroche 5, le corps/);
-  assert.deepEqual(appels(), []);
+  // Pas tout vu (seule l'accroche 1) : rien ne l'empêche (22/12/2026) ; ce qui n'est pas vu reste dit.
+  assert.equal(d.versions.tout_vu, false);
+  assert.deepEqual(d.versions.a_voir, ["accroche 2", "accroche 3", "accroche 4", "accroche 5", "le corps"]);
+  assert.equal(d.versions.peut_fabriquer, true);
 
   // Un refus de la brique (élément à cheval) : sa phrase, rien de fabriqué.
-  toutVoir(m, vj);
   process.env.FAUX_VERSIONS_BLOQUE = "composer:CHEVAUCHE";
-  r = await api(`/api/cartes/${SLUG}/versions/fabriquer`, { methode: "POST", corps: {} });
+  let r = await api(`/api/cartes/${SLUG}/versions/fabriquer`, { methode: "POST", corps: {} });
   delete process.env.FAUX_VERSIONS_BLOQUE;
   assert.equal(r.statut, 409);
   assert.equal(r.json.erreur, "CHEVAUCHE");
   assert.match(r.json.message, /à cheval entre deux parties/);
   assert.deepEqual(appels().map((a) => a[0]), ["composer"]);
 
-  // Tout vu : composer puis fabriquer en fond ; la file tourne, un deuxième clic est refusé, puis tout est fait.
+  // Toujours pas tout vu : composer puis fabriquer en fond ; la file tourne, un deuxième clic est refusé, puis tout est fait.
   r = await api(`/api/cartes/${SLUG}/versions/fabriquer`, { methode: "POST", corps: {} });
   assert.equal(r.statut, 200, r.texte);
   assert.deepEqual(r.json.file, ["v1", "v2", "v3", "v4", "v5", "n1"]);
@@ -119,7 +116,8 @@ test("allumé : détail, parties vues, « Fabrique les essais » (refus puis fil
   assert.equal(r.json.erreur, "OCCUPE");
   await attendreQue(() => { const j = JSON.parse(fs.readFileSync(path.join(dossier, "versions", "versions.json"), "utf8")); return j.fabrication === null; }, { delaiMs: 15000 });
   d = (await api(`/api/cartes/${SLUG}`)).json;
-  assert.equal(d.versions.etape, "a_regarder");
+  assert.equal(d.versions.etape, "pret", "aucune vidéo ouverte : prêt quand même");
+  assert.ok(d.versions.videos.every((x) => !x.ouverte));
   assert.equal(d.stade, "monte", "essais faits et à jour : prêt à poster");
 
   // Une note dans l'accroche 3 : sa partie, ses versions, la sélection jouée, et la portée dans le message du monteur.
