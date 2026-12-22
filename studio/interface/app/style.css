@@ -1160,3 +1160,11 @@ img.pj-vignette, .pj-msg-image img {
 .mini-version-nom { font-size: 13px; font-weight: 600; }
 .mini-version-meta { font-size: 12px; color: var(--encre-3); }
 @media (max-width: 1100px) { .mini-liste { grid-template-columns: minmax(0, 1fr); } }
+
+/* Plein écran d'une vidéo (22/12/2026) : WebKit garde les styles de l'élément (format 9:16 forcé, recadrage « cover »),
+   une vidéo verticale sortait rognée en bande horizontale. En plein écran, la vidéo entière, sans recadrage. */
+video:fullscreen, video:-webkit-full-screen {
+  width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+  aspect-ratio: auto !important; object-fit: contain !important; border-radius: 0 !important; background: #000 !important;
+  transform: none !important;
+}
