@@ -204,7 +204,7 @@ export function etatTest(config, slug, maintenant = new Date()) {
       quand: e.quand || null, statut: e.statut || null, lien: e.lien || null, erreur: e.erreur || null,
       reste: cl?.reste ?? (r && typeof r.reelsSkipRate === 'number' ? Math.round((100 - r.reelsSkipRate) * 10) / 10 : null),
       temps_s: cl?.temps_s ?? (r && typeof r.igReelsAvgWatchTime === 'number' ? Math.round(r.igReelsAvgWatchTime / 100) / 10 : null),
-      vues: cl?.vues ?? r?.views ?? null, age_h: r?.age_h ?? null,
+      vues: cl?.vues ?? r?.views ?? null, age_h: cl?.age_h ?? r?.age_h ?? null,
     };
   });
   const n = versions.length;
@@ -229,7 +229,10 @@ export function etatTest(config, slug, maintenant = new Date()) {
     if (essais.verdict) {
       const v = essais.verdict;
       o.verdict = { gagnante: v.gagnante, net: Boolean(v.net), critere: v.critere, phrase: v.phrase, manques: v.manques || [],
-        le: v.le, classement: v.classement || [] };
+        le: v.le, classement: v.classement || [],
+        // Résultats à la demande (24/12/2026) : demandé par Yoan (et avant l'heure prévue ou non), âge des chiffres.
+        ...(v.a_la_demande ? { a_la_demande: true, tot: Boolean(v.tot), ages_h: Array.isArray(v.ages_h) ? v.ages_h : null,
+          sans_chiffres: v.sans_chiffres || [] } : {}) };
     }
     // Verdict quand le dernier essai a ses 24 h (essais à leur propre jour et heure, 22/12/2026) ; un fichier sans heures
     // garde l'ancien calcul (le lendemain du jour du test, à l'heure du réglage).
@@ -257,7 +260,27 @@ export function etatTest(config, slug, maintenant = new Date()) {
   // « Programmer la V3 en reel normal » : la normale gagnante est fabriquée et à jour (ouverte ou pas).
   o.gagnante_prete = o.etape === 'resultat' && o.normale.a_jour;
   if (o.etape === 'resultat') o.gagnante_quand = o.heures?.gagnante || `${jourPlus(essais.jour, 1)} ${reglage.gagnante}`;
+  // Résultats à la demande (24/12/2026, « c'est moi qui gère le timing ») : dès que toutes les versions vivantes sont
+  // parties (publiées, ou leur heure passée : zernio.py relit leur sortie et dit celle qui n'est pas encore sortie), puis
+  // relus tant que la normale n'est pas programmée (fichier du test ou registre).
+  if (['programme', 'en_test', 'resultat'].includes(o.etape)) {
+    const vivantes = versions.filter((v) => ['programmé', 'publié', 'envoyé'].includes(v.statut));
+    const partie = (v) => v.statut === 'publié' || (dateZurich(v.quand)?.getTime() ?? Infinity) <= maintenant.getTime();
+    o.resultats_possibles = o.etape === 'resultat' ? !o.normale.programmee && !normaleAuRegistre(config, slug)
+      : vivantes.length > 0 && vivantes.every(partie);
+    // Verdict demandé avant l'heure prévue : la gagnante se propose « tout de suite » au récapitulatif.
+    o.gagnante_maintenant = o.etape === 'resultat' && Boolean(o.verdict?.tot);
+  }
   return o;
+}
+
+// Le reel normal d'un contenu testé est-il au registre (programmé ou publié) ? Il n'y entre qu'une fois programmé, et
+// zernio.py ne réécrit pas le fichier du test à ce moment-là.
+function normaleAuRegistre(config, slug) {
+  const e = lireJson(path.join(racines(config).depot || '', 'publications', 'registre.json'), {})?.publications?.[slug];
+  if (!e) return false;
+  const st = e.plateformes && typeof e.plateformes === 'object' ? e.plateformes.instagram?.statut : e.statut;
+  return ['programmé', 'publié', 'envoyé'].includes(st);
 }
 
 // La vidéo normale d'un contenu après un verdict (nK) : celle que `videoMontee` doit prendre. null sinon.

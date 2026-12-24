@@ -133,14 +133,47 @@ function sousTitre(t) {
   return "";
 }
 
-// Le bouton « Programmer la V3 en reel normal » : allumé quand sa vidéo est faite et à jour (ouverte ou pas).
+// Le bouton « Programmer la V3 en reel normal » : allumé quand sa vidéo est faite et à jour (ouverte ou pas). Verdict
+// demandé avant l'heure prévue (24/12/2026) : « Poster la V3 en reel normal », le récapitulatif réglé sur tout de suite.
 function boutonGagnante(t, programmer) {
   if (t.etape !== "resultat" || !t.verdict) return null;
   const b = el("button", { class: "bouton bouton-accent", type: "button", disabled: t.gagnante_prete ? null : true },
-    el("span", { html: icone("envoi") }), `Programmer la ${V(t.verdict.gagnante)} en reel normal`);
+    el("span", { html: icone("envoi") }), `${t.gagnante_maintenant ? "Poster" : "Programmer"} la ${V(t.verdict.gagnante)} en reel normal`);
   if (programmer) b.addEventListener("click", () => programmer());
   const raison = t.gagnante_prete ? null : `La vidéo de la ${V(t.verdict.gagnante)} en reel normal se fabrique encore.`;
   return el("div", { class: "ta-actions" }, b, raison ? el("p", { class: "ta-raison doux" }, raison) : null);
+}
+
+// « Voir les résultats maintenant » (24/12/2026, « c'est moi qui gère le timing ») : dès que toutes les versions sont
+// parties, sans attendre le verdict automatique, dont l'heure reste dite dessous. Au résultat, « Relire les chiffres »
+// tant que la gagnante n'est pas programmée. Pendant la lecture, le bouton le dit ; une erreur s'affiche dessous.
+export const TEXTE_RESULTATS = { voir: "Voir les résultats maintenant", relire: "Relire les chiffres", lecture: "Je lis les chiffres sur Instagram" };
+function boutonResultats(t, lire) {
+  if (!t.resultats_possibles || !lire || !["programme", "en_test", "resultat"].includes(t.etape)) return null;
+  const relire = t.etape === "resultat";
+  const texte = relire ? TEXTE_RESULTATS.relire : TEXTE_RESULTATS.voir;
+  const b = el("button", { class: relire ? "bouton bouton-discret bouton-petit ta-resultats" : "bouton bouton-accent ta-resultats", type: "button" },
+    el("span", { html: icone("synchro") }), el("span", { class: "ta-resultats-texte" }, texte));
+  const erreur = el("p", { class: "ta-erreur", role: "alert", hidden: true });
+  b.addEventListener("click", async () => {
+    b.disabled = true; b.setAttribute("aria-busy", "true"); b.classList.add("ta-lit");
+    b.querySelector(".ta-resultats-texte").textContent = TEXTE_RESULTATS.lecture;
+    erreur.hidden = true;
+    try {
+      const r = await lire();
+      if (r?.message) annoncer(r.message);
+    } catch (e) {
+      erreur.textContent = e?.message || "Je n'ai pas pu lire les chiffres. Réessaie dans un moment.";
+      erreur.hidden = false;
+    } finally {
+      if (b.isConnected) {
+        b.disabled = false; b.removeAttribute("aria-busy"); b.classList.remove("ta-lit");
+        b.querySelector(".ta-resultats-texte").textContent = texte;
+      }
+    }
+  });
+  const sous = relire ? null : el("p", { class: "ta-raison doux" }, `Toutes tes versions sont parties. Sinon, le verdict tombe tout seul ${verdictLisible(t)}.`);
+  return el("div", { class: `ta-actions ta-actions-resultats${relire ? " ta-relire" : ""}` }, b, sous, erreur);
 }
 
 function boutonAnnuler(t, annuler) {
@@ -158,7 +191,15 @@ const CRITERES = { reste: "la part des gens qui restent après les 3 premières 
   ps: "les partages et enregistrements pour 1000 vues", vues: "faute de mieux, le nombre de vues" };
 
 // Le corps commun d'un reel d'essai (ligne dépliée de Poster et dossier du contenu).
-function corpsTest(t, { programmer, annuler, ouvrir } = {}) {
+// La note sous la phrase du verdict : sur quel chiffre il s'appuie, et quand il a été relevé (vers 24 h, ou à la demande
+// de Yoan : l'âge exact est dans la phrase).
+function noteVerdict(t) {
+  const s = t.versions.length > 1 ? "s" : "";
+  const quand = t.verdict.a_la_demande ? `relevé${s} quand tu l'as demandé${t.verdict.tot ? ", avant les 24 h prévues" : ""}` : `relevé${s} vers 24 h après chaque version`;
+  return `${t.verdict.net ? "" : "C'est une indication, pas une preuve : tu choisis. "}Chiffre utilisé : ${CRITERES[t.verdict.critere] || CRITERES.reste}, ${quand}.`;
+}
+
+function corpsTest(t, { programmer, annuler, ouvrir, resultats } = {}) {
   const ouvrirB = ouvrir ? el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Ouvrir le dossier") : null;
   ouvrirB?.addEventListener("click", () => ouvrir());
   return [
@@ -168,10 +209,16 @@ function corpsTest(t, { programmer, annuler, ouvrir } = {}) {
     etapes(t.etape),
     rangees(t),
     t.verdict ? el("p", { class: `ta-phrase${t.verdict.net ? "" : " ta-faible"}` }, t.verdict.phrase) : null,
-    t.verdict ? el("p", { class: "ta-note doux" }, `${t.verdict.net ? "" : "C'est une indication, pas une preuve : tu choisis. "}Chiffre utilisé : ${CRITERES[t.verdict.critere] || CRITERES.reste}, relevé${t.versions.length > 1 ? "s" : ""} vers 24 h après chaque version.`) : null,
+    t.verdict ? el("p", { class: "ta-note doux" }, noteVerdict(t)) : null,
+    t.etape === "resultat" ? null : boutonResultats(t, resultats),
     boutonGagnante(t, programmer),
+    t.etape === "resultat" ? boutonResultats(t, resultats) : null,
   ];
 }
+
+// Où le récapitulatif de la gagnante s'ouvre : « maintenant » quand le verdict a été demandé avant l'heure prévue
+// (24/12/2026), sinon l'heure proposée de la gagnante.
+export const quandGagnante = (t) => (t?.gagnante_maintenant ? "maintenant" : t?.gagnante_quand);
 
 // Les étapes qui ont leur ligne dans « Poster ».
 export const ETAPES_LIGNE = ["programme", "en_test", "resultat", "gagnante_postee"];
@@ -179,7 +226,7 @@ export const ETAPES_LIGNE = ["programme", "en_test", "resultat", "gagnante_poste
 // Page « Poster » (22/12/2026) : un reel d'essai = une ligne repliée (titre, nombre de versions, mini-barres, état court,
 // verdict, chevron) ; un clic la déplie avec le détail (étapes, versions, Annuler, Ouvrir le dossier). Le détail est
 // toujours dans la page (caché) : déplier ne remplace rien, le défilement ne saute pas. Rend null hors des étapes suivies.
-// e : la carte (résumé test_accroches) ; actions : { programmer(slug, quand), annuler(slug), ouvrir(slug) } ;
+// e : la carte (résumé test_accroches) ; actions : { programmer(slug, quand), annuler(slug), ouvrir(slug), resultats(slug) } ;
 // ouvert : déplié au dessin ; basculer(slug, ouvrir) : appelé au clic (la page garde l'état et referme les autres).
 export function ligneReelEssai(e, actions = {}, { ouvert = false, basculer } = {}) {
   const t = e?.test_accroches;
@@ -187,8 +234,9 @@ export function ligneReelEssai(e, actions = {}, { ouvert = false, basculer } = {
   const id = `ta-detail-${e.slug}`;
   const n = t.versions?.length || t.n || 0;
   const corps = corpsTest(t, {
-    programmer: actions.programmer ? () => actions.programmer(e.slug, t.gagnante_quand) : null,
+    programmer: actions.programmer ? () => actions.programmer(e.slug, quandGagnante(t)) : null,
     annuler: actions.annuler ? () => actions.annuler(e.slug) : null,
+    resultats: actions.resultats ? () => actions.resultats(e.slug) : null,
     ouvrir: actions.ouvrir ? () => actions.ouvrir(e.slug) : null });
   const verdict = verdictCourt(t);
   const tete = el("button", { class: "ta-ligne-tete", type: "button", "aria-expanded": String(Boolean(ouvert)), "aria-controls": id },
@@ -252,7 +300,8 @@ export function monterEssais(zone, d, studio) {
   const annuler = async () => { const r = await studio.api.essaisAnnuler(d.slug); annoncer(r.message); };
   // « Programmer la V3 en reel normal » : le récapitulatif pré-rempli à l'heure de la gagnante (TJ du 19/12/2026 : depuis
   // le dossier, il s'ouvrait à l'heure habituelle).
-  const corps = corpsTest(t, { programmer: () => studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug, vers_quand: t.gagnante_quand }), annuler });
+  const corps = corpsTest(t, { programmer: () => studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug, vers_quand: quandGagnante(t) }), annuler,
+    resultats: () => studio.api.essaisResultats(d.slug) });
   // Résultat : la vidéo de la gagnante en reel normal, à regarder si Yoan le veut.
   if (t.etape === "resultat" && t.normale?.video_url) {
     corps.splice(corps.length - 1, 0, el("div", { class: "ta-videos ta-videos-une" },

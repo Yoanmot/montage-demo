@@ -7,7 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { etatTest, tousLesEssais, maitreDe, noterVue, jourPlus, racines, heuresEssais } from "../publication/test-accroches.mjs";
+import { etatTest, tousLesEssais, maitreDe, noterVue, jourPlus, racines, heuresEssais, jourLisible, heureLisible } from "../publication/test-accroches.mjs";
+import { contact } from "./client.mjs";
 import { ecartsReglage } from "../interface/app/essais-heures.js";
 import { dateZurich, lancerZernio } from "../publication/publication.mjs";
 import { configBrute } from "./publication.mjs";
@@ -92,8 +93,11 @@ export function carteTest(config, slug, maintenant = new Date()) {
     etape: t.etape, jour: t.jour || null, horaires: t.reglage.horaires, verdict_prevu: t.verdict_prevu || null, n: t.n,
     partis: t.partis, vivants: t.vivants, peut_annuler: t.peut_annuler, gagnante_prete: t.gagnante_prete,
     gagnante_quand: t.gagnante_quand || null,
+    // Résultats à la demande (24/12/2026) : posés seulement quand ils servent (réponses d'avant identiques sinon).
+    ...(t.resultats_possibles ? { resultats_possibles: true } : {}), ...(t.gagnante_maintenant ? { gagnante_maintenant: true } : {}),
     versions: t.versions.map((v) => ({ id: v.id, texte: sansLocuteur(v.texte), statut: v.statut, quand: v.quand, reste: v.reste, vues: v.vues })),
-    verdict: t.verdict ? { gagnante: t.verdict.gagnante, net: t.verdict.net, critere: t.verdict.critere, phrase: t.verdict.phrase } : null,
+    verdict: t.verdict ? { gagnante: t.verdict.gagnante, net: t.verdict.net, critere: t.verdict.critere, phrase: t.verdict.phrase,
+      ...(t.verdict.a_la_demande ? { a_la_demande: true, tot: t.verdict.tot, ages_h: t.verdict.ages_h } : {}) } : null,
     normale: { version: t.normale.version, a_jour: t.normale.a_jour, ouverte: t.normale.ouverte },
   };
 }
@@ -104,6 +108,9 @@ export function carteTest(config, slug, maintenant = new Date()) {
 // envoyerJson, isoZurich } ; m : méthode ; p : segments après /api/ ; corps : JSON lu ; res : la réponse.
 //   POST /api/cartes/:slug/essais/vue { version }  une vidéo finale (essai ou normale) dont la lecture a démarré
 //   POST /api/cartes/:slug/essais/annuler {}       « Annuler le test » : les essais pas encore partis sont retirés
+//   POST /api/cartes/:slug/essais/resultats {}     « Voir les résultats maintenant » / « Relire les chiffres » (24/12/2026) :
+//                                                  relevé et verdict tout de suite (ctx.jobTest, sous son verrou), puis la
+//                                                  normale gagnante se fabrique derrière
 export async function routesTest(ctx, m, p, corps, res) {
   if (p[0] !== "cartes" || p[2] !== "essais" || p.length !== 4 || m !== "POST") return false;
   const { config } = ctx;
@@ -133,7 +140,48 @@ export async function routesTest(ctx, m, p, corps, res) {
     ctx.envoyerJson(res, r.ok ? 200 : 409, r.ok ? r : { erreur: "ANNULATION", message: r.message });
     return true;
   }
+  if (p[3] === "resultats") {
+    const t = testDe(config, slug, maintenant);
+    if (!t?.resultats_possibles) {
+      const message = !t || !["programme", "en_test", "resultat"].includes(t.etape) ? "Ce reel n'a pas de reel d'essai en cours."
+        : t.etape === "resultat" ? "Ta version gagnante est déjà programmée en reel normal : les chiffres ne se relisent plus."
+          : `Les résultats se lisent dès que toutes les versions sont parties. La dernière part ${quandDerniere(t)}.`;
+      ctx.envoyerJson(res, 409, { erreur: "PAS_ENCORE", message });
+      return true;
+    }
+    if (!ctx.jobTest) {
+      ctx.envoyerJson(res, 409, { erreur: "INDISPONIBLE", message: "Je ne peux pas lire les chiffres pour l'instant. Réessaie dans un moment." });
+      return true;
+    }
+    const r = await ctx.jobTest.resultats(slug);
+    ctx.diffuser("test_accroches", { slug });
+    ctx.rafraichir();
+    ctx.envoyerJson(res, r.ok ? 200 : 409, r);
+    if (r.ok) ctx.jobTest.fabriquerNormale(slug).catch(() => {});
+    return true;
+  }
   return false;
+}
+
+// « samedi 26 décembre à 13 h » : l'heure de la dernière version pas encore partie.
+function quandDerniere(t) {
+  const q = t.versions.filter((v) => v.statut !== "publié" && ["programmé", "envoyé"].includes(v.statut) && v.quand).map((v) => v.quand).sort().pop();
+  if (!q) return "bientôt";
+  return `${jourLisible(q.slice(0, 10))} à ${heureLisible(q.slice(11, 16))}`;
+}
+
+// Ce que dit une lecture à la demande refusée par zernio.py (BLOQUE <CODE> ...), en clair. Rien n'a changé.
+function messageResultats(sortie) {
+  const b = /^BLOQUE (\S+)(.*)$/m.exec(String(sortie || ""));
+  const code = b?.[1] || null;
+  if (code === "PAS_TOUS_PARTIS") {
+    const ids = (b[2].trim().match(/\bv[1-5]\b/g) || []).map((x) => `V${x.slice(1)}`);
+    const qui = ids.length > 1 ? `Les versions ${ids.slice(0, -1).join(", ")} et ${ids[ids.length - 1]} ne sont pas encore sorties` : ids.length ? `La ${ids[0]} n'est pas encore sortie` : "Une version n'est pas encore sortie";
+    return { erreur: code, message: `${qui} sur Instagram : réessaie dans quelques minutes. Rien n'a changé.` };
+  }
+  if (code === "AUCUN_CHIFFRE") return { erreur: code, message: "Instagram n'a encore aucun chiffre pour ces versions : réessaie dans un moment. Rien n'a changé." };
+  if (code === "NORMALE_PROGRAMMEE") return { erreur: code, message: "Ta version gagnante est déjà programmée en reel normal : les chiffres ne se relisent plus." };
+  return { erreur: "LECTURE", message: `Je n'ai pas pu lire les chiffres. Rien n'a changé. Réessaie, et si ça recommence, préviens ${contact()}.` };
 }
 
 // Le travail périodique du test (lot D) : relevés, verdict, fabrication de la normale gagnante. Rien n'est publié ici.
@@ -162,6 +210,66 @@ export class JobTestAccroches {
     clearTimeout(this.premier);
     if (this.minuterie) clearInterval(this.minuterie);
     this.minuterie = null;
+  }
+
+  // Prend le verrou du job (le même que le passage périodique : jamais deux lectures en même temps), attend le passage en
+  // cours s'il y en a un.
+  async sousVerrou(travail) {
+    while (this.enCours) await this.enCours.catch(() => {});
+    this.enCours = (async () => { try { return await travail(); } finally { this.enCours = null; } })();
+    return this.enCours;
+  }
+
+  // « Voir les résultats maintenant » / « Relire les chiffres » (24/12/2026) : relevé de chaque version quel que soit son
+  // âge, puis verdict, par zernio.py --tout-de-suite (lecture seule chez Zernio). Rend { ok, gagnante, phrase } ou
+  // { ok: false, erreur, message } (rien d'écrit). Rien n'est publié.
+  resultats(slug) {
+    return this.sousVerrou(async () => {
+      const { config, journal = () => {} } = this.ctx;
+      const reglage = testAccrochesActif(config);
+      if (!reglage) return { ok: false, erreur: "ETEINT", message: "Ce reel n'a pas de reel d'essai en cours." };
+      const d = tousLesEssais(config).find(([s]) => s === slug)?.[1];
+      if (!d) return { ok: false, erreur: "AUCUN_TEST", message: "Ce reel n'a pas de reel d'essai en cours." };
+      const iso = this.maintenant().toISOString();
+      const r = await this.zernio(["essais-releve", slug, "--tout-de-suite", "--maintenant", iso, "--pousser"], { timeoutMs: 120000 });
+      journal("essais_releve_demande", { slug, code: r.code, ligne: derniere(r.sortie) });
+      if (r.code !== 0 || !/^OK releves=/m.test(r.sortie || "")) return { ok: false, ...messageResultats(r.sortie) };
+      const h = heuresEssais(d, ecartsReglage(reglage));
+      const prevu = h?.verdict || `${jourPlus(d.jour, 1)} ${reglage.verdict}`;
+      const v = await this.zernio(["essais-verdict", slug, "--tout-de-suite", "--prevu", prevu, "--heure", prevu.slice(11),
+        "--ecart-reste", String(reglage.verdict_regle.ecart_reste_points), "--ecart-temps", String(reglage.verdict_regle.ecart_temps_pct),
+        "--vues-min", String(reglage.verdict_regle.vues_min), "--maintenant", iso, "--pousser"], { timeoutMs: 120000 });
+      journal("essais_verdict_demande", { slug, code: v.code, ligne: derniere(v.sortie) });
+      const ok = /^OK gagnante=(v[1-5])/m.exec(v.sortie || "");
+      if (v.code !== 0 || !ok) return { ok: false, ...messageResultats(v.sortie) };
+      const phrase = /^VERDICT (.+)$/m.exec(v.sortie || "")?.[1] || "";
+      return { ok: true, gagnante: ok[1], phrase, message: phrase ? `Résultat prêt. ${phrase}` : "Résultat prêt." };
+    });
+  }
+
+  // La normale gagnante d'un contenu, tout de suite après un verdict demandé (même étape que le passage périodique).
+  fabriquerNormale(slug) {
+    return this.sousVerrou(async () => {
+      const faits = [];
+      await this.normaleDe(slug, this.maintenant(), faits);
+      if (faits.length) { this.ctx.rafraichir?.(); this.ctx.diffuser?.("test_accroches", { slug }); }
+      return faits;
+    });
+  }
+
+  // Verdict posé : la normale gagnante (nK) se fabrique si elle n'est pas à jour. Jamais publiée ici.
+  async normaleDe(slug, now, faits) {
+    const { config, journal = () => {} } = this.ctx;
+    const t = etatTest(config, slug, now);
+    if (t?.etape === "resultat" && !t.normale.a_jour && !t.normale.en_fabrication) {
+      const m = maitreDe(config, slug);
+      if (m) {
+        const c = await this.versions(config, ["composer", m.dossier, "--versions", t.normale.version]);
+        const f = c.code === 0 ? await this.versions(config, ["fabriquer", m.dossier, "--versions", t.normale.version, "--fond"]) : c;
+        faits.push({ slug, quoi: "normale", version: t.normale.version, code: f.code });
+        journal("essais_normale", { slug, version: t.normale.version, code: f.code, ligne: derniere(f.sortie) });
+      }
+    }
   }
 
   verifier() {
@@ -193,17 +301,7 @@ export class JobTestAccroches {
               journal("essais_verdict", { slug, code: v.code, ligne: derniere(v.sortie) });
             }
           }
-          // Verdict posé : la normale gagnante (nK) se fabrique si elle n'est pas à jour. Jamais publiée ici.
-          const t = etatTest(config, slug, now);
-          if (t?.etape === "resultat" && !t.normale.a_jour && !t.normale.en_fabrication) {
-            const m = maitreDe(config, slug);
-            if (m) {
-              const c = await this.versions(config, ["composer", m.dossier, "--versions", t.normale.version]);
-              const f = c.code === 0 ? await this.versions(config, ["fabriquer", m.dossier, "--versions", t.normale.version, "--fond"]) : c;
-              faits.push({ slug, quoi: "normale", version: t.normale.version, code: f.code });
-              journal("essais_normale", { slug, version: t.normale.version, code: f.code, ligne: derniere(f.sortie) });
-            }
-          }
+          await this.normaleDe(slug, now, faits);
         }
         if (faits.length) { this.ctx.rafraichir?.(); for (const f of faits) this.ctx.diffuser?.("test_accroches", { slug: f.slug }); }
         return faits;

@@ -362,6 +362,12 @@
 .ta-faible { font-weight: 500; }
 .ta-note, .ta-raison { margin: 0; font-size: 12.5px; line-height: 1.4; }
 .ta-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* « Voir les résultats maintenant » / « Relire les chiffres » (24/12/2026) : l'icône tourne pendant la lecture. */
+.ta-resultats { display: inline-flex; align-items: center; gap: 8px; }
+.ta-resultats > span:first-child { display: inline-flex; }
+.ta-resultats.ta-lit > span:first-child svg { animation: tourne 1s linear infinite; }
+.ta-erreur { flex-basis: 100%; margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--rouge); }
+@media (prefers-reduced-motion: reduce) { .ta-resultats.ta-lit > span:first-child svg { animation: none; } }
 /* Rangées sans chiffre encore : pas de barre vide, l'heure de départ suffit (22/12/2026). */
 .ta-sans-chiffres .ta-rangee { grid-template-columns: 28px minmax(0, 1fr) auto; }
 /* Le bandeau « Reels d'essai » (22/12/2026) : une ligne repliée par contenu, dépliable, une seule ouverte à la fois. */

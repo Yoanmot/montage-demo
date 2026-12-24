@@ -106,6 +106,8 @@ export function creerApiServeur() {
     versionsFabriquer: (slug) => appel("POST", `/api/cartes/${enc(slug)}/versions/fabriquer`, {}),
     essaisVue: (slug, version) => appel("POST", `/api/cartes/${enc(slug)}/essais/vue`, { version }),
     essaisAnnuler: (slug) => appel("POST", `/api/cartes/${enc(slug)}/essais/annuler`, {}),
+    // « Voir les résultats maintenant » / « Relire les chiffres » (24/12/2026).
+    essaisResultats: (slug) => appel("POST", `/api/cartes/${enc(slug)}/essais/resultats`, {}),
     // Les sons d'Instagram (client « choix_son ») : tendances (sans mot) ou recherche, un son par son identifiant.
     sons: (q = "") => appel("GET", `/api/sons${q ? `?q=${encodeURIComponent(q)}` : ""}`),
     son: (id) => appel("GET", `/api/sons/${enc(id)}`),

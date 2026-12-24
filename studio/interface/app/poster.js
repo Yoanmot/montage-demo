@@ -241,6 +241,7 @@ export class PagePoster {
         const r = await this.api.essaisAnnuler(slug);
         annoncer(r.message);
       },
+      resultats: (slug) => this.api.essaisResultats(slug),
       ouvrir: (slug) => this.studio.selectionner({ genre: "dossier", cle: slug }),
     };
     if (this.testOuvert && !tests.some((c) => c.slug === this.testOuvert)) this.testOuvert = null;
@@ -263,8 +264,10 @@ export class PagePoster {
   }
 
   // « Programmer la V3 en reel normal » : le récapitulatif habituel, pré-rempli à l'heure de la gagnante (ou au prochain
-  // créneau libre si elle est passée ou à moins de 30 minutes).
+  // créneau libre si elle est passée ou à moins de 30 minutes) ; « Poster la V3 en reel normal » : tout de suite.
   programmerGagnante(slug, quand) {
+    // Verdict demandé avant l'heure prévue (24/12/2026) : le récapitulatif réglé sur « tout de suite ».
+    if (quand === "maintenant") { this.ouvrir([slug], new Map([[slug, "maintenant"]])); return; }
     const q = lireQuand(quand);
     const d = q ? new Date(`${q.jour}T${q.heure}:00`) : null;
     const libre = q && d && !Number.isNaN(d.getTime()) && d.getTime() > Date.now() + 30 * 60 * 1000 && !this.joursPris().has(q.jour);

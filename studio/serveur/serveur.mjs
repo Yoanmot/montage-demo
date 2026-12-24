@@ -359,7 +359,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     maintenant: env.STUDIO_MAINTENANT ? () => new Date(env.STUDIO_MAINTENANT) : () => new Date() });
   // Ce que reçoivent les routes des versions et du test d'accroches (versions.mjs, test-accroches.mjs).
   const ctxAccroches = { config, env, file, pont, journal, diffuser: (e, d) => diffuser(e, d), rafraichir: () => rafraichir(),
-    outilClic, avantAction: () => avantAction(), publication, etatLocal, envoyerJson, isoZurich };
+    outilClic, avantAction: () => avantAction(), publication, etatLocal, envoyerJson, isoZurich, jobTest: jobTestAccroches };
   // L'aperçu de chaque version (22/12/2026) : un rattrapage en fond quand il manque (versions.mjs).
   brancherApercusVersions(ctxAccroches);
 

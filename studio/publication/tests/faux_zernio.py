@@ -32,8 +32,9 @@ if "--pousser" in sys.argv:
         print("FAUX_ZERNIO_POUSSER_INTERDIT")
         sys.exit(97)
     # verifier --pousser aligne la copie des scripts sur le dépôt en ligne : pas de git ici, la copie
-    # de test est déjà la bonne.
-    sys.argv.remove("--pousser")
+    # de test est déjà la bonne. (24/12/2026 : retiré une seule fois ; les essais l'avaient déjà enlevé.)
+    if "--pousser" in sys.argv:
+        sys.argv.remove("--pousser")
 
 spec = importlib.util.spec_from_file_location("zernio_reel", os.environ["FAUX_ZERNIO_REEL"])
 z = importlib.util.module_from_spec(spec)
