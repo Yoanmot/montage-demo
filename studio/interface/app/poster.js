@@ -230,9 +230,9 @@ export class PagePoster {
   // dépliage ne redessine rien (le détail est déjà dans la page, caché) ; il est gardé dans this.testOuvert, et un
   // redessin de la page (retour du serveur) le remet tel quel.
   bandeTests() {
-    // Gagnante postée : la carte reste, repliée, tant que son reel normal est programmé (puis il est dans le calendrier).
-    const tests = this.cartes().filter((c) => TESTS_EN_BANDE.includes(c.test_accroches?.etape)
-      || (c.test_accroches?.etape === "gagnante_postee" && c.stade === "programme"))
+    // Gagnante postée : la ligne quitte la bande dès que son reel normal est programmé (25/12/2026, Yoan) ; il est dans
+    // le calendrier, et le résumé reste dans le dossier du contenu.
+    const tests = this.cartes().filter((c) => TESTS_EN_BANDE.includes(c.test_accroches?.etape))
       .sort((a, b) => String(a.test_accroches.jour).localeCompare(String(b.test_accroches.jour)));
     if (!tests.length) return null;
     const actions = {
