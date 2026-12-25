@@ -143,8 +143,8 @@ export async function routesTest(ctx, m, p, corps, res) {
   if (p[3] === "resultats") {
     const t = testDe(config, slug, maintenant);
     if (!t?.resultats_possibles) {
-      const message = !t || !["programme", "en_test", "resultat"].includes(t.etape) ? "Ce reel n'a pas de reel d'essai en cours."
-        : t.etape === "resultat" ? "Ta version gagnante est déjà programmée en reel normal : les chiffres ne se relisent plus."
+      const message = !t || !["programme", "en_test", "resultat", "gagnante_postee"].includes(t.etape) ? "Ce reel n'a pas de reel d'essai en cours."
+        : ["resultat", "gagnante_postee"].includes(t.etape) ? "Ta version gagnante est déjà programmée en reel normal : les chiffres ne se relisent plus."
           : `Les résultats se lisent dès que toutes les versions sont parties. La dernière part ${quandDerniere(t)}.`;
       ctx.envoyerJson(res, 409, { erreur: "PAS_ENCORE", message });
       return true;

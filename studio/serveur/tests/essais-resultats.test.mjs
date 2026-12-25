@@ -104,7 +104,16 @@ test("état : les résultats se demandent dès que tout est parti, puis se relis
   assert.deepEqual([t.resultats_possibles, t.gagnante_maintenant, "a_la_demande" in t.verdict], [true, false, false]);
   // La normale au registre (programmée) : plus de relecture.
   registre({ [SLUG]: { type: "reel", plateformes: { instagram: { statut: "programmé", zernio_post: "6aa000000000000000000001" } } } });
-  assert.equal(testDe(config, SLUG, new Date("2026-12-22T17:40:00+01:00")).resultats_possibles, false);
+  t = testDe(config, SLUG, new Date("2026-12-22T17:40:00+01:00"));
+  assert.deepEqual([t.etape, t.resultats_possibles, t.normale.programmee], ["gagnante_postee", undefined, true], "la gagnante postée quitte « Résultat prêt » (25/12/2026)");
+  // Une entrée du registre enregistrée AVANT le verdict (post d'avant le test) ne compte pas.
+  registre({ [SLUG]: { type: "reel", enregistre_le: "2026-12-01T10:00:00+01:00", plateformes: { instagram: { statut: "publié" } } } });
+  t = testDe(config, SLUG, new Date("2026-12-22T17:40:00+01:00"));
+  assert.equal(t.etape, "resultat");
+  // Enregistrée après le verdict, avec son heure prévue.
+  registre({ [SLUG]: { type: "reel", enregistre_le: "2099-01-01T10:00:00+01:00", prevu_le: "2099-01-02 18:30", plateformes: { instagram: { statut: "programmé" } } } });
+  t = testDe(config, SLUG, new Date("2026-12-22T17:40:00+01:00"));
+  assert.deepEqual([t.etape, t.normale.quand], ["gagnante_postee", "2099-01-02 18:30"]);
 });
 
 test("job : la lecture à la demande attend le passage en cours (même verrou), puis relevé et verdict tout de suite", async () => {
@@ -216,7 +225,7 @@ test("route : refusée avant la dernière sortie ; 10 min après, verdict avec l
   assert.equal(r.statut, 409);
   assert.equal(r.json.message, "Ta version gagnante est déjà programmée en reel normal : les chiffres ne se relisent plus.");
   t = (await st.api(`/api/cartes/${SLUG}`)).json.test_accroches;
-  assert.equal(t.resultats_possibles, false);
+  assert.deepEqual([t.etape, Boolean(t.resultats_possibles)], ["gagnante_postee", false]);
   await st.s.arreter("fin");
 
   // Témoin éteint : la route n'existe pas.

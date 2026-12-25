@@ -220,6 +220,10 @@ export function etatTest(config, slug, maintenant = new Date()) {
     video_url: nv?.video && m ? urlVideo(slug, m, nv.video, nv.fabrication?.empreinte) : null,
     en_fabrication: ['en_file', 'en_cours'].includes(nv?.fabrication?.etat),
     programmee: Boolean(essais?.normale?.zernio_post) || essais?.statut === 'normale_programmee', quand: essais?.normale?.programmee_le || null };
+  // Le reel normal programmé depuis le récapitulatif n'est noté qu'au registre (25/12/2026 : les tests déjà repostés
+  // restaient « Résultat prêt » en haut de Poster) : une entrée enregistrée après le verdict compte comme gagnante postée.
+  const auRegistre = essais?.statut === 'verdict' && normaleAuRegistre(config, slug, essais.verdict?.le);
+  if (auRegistre) { o.normale.programmee = true; o.normale.quand = o.normale.quand || (typeof auRegistre === 'string' ? auRegistre : null); }
 
   const actif = essais && STATUTS_ACTIFS.includes(essais.statut);
   if (essais) {
@@ -243,7 +247,7 @@ export function etatTest(config, slug, maintenant = new Date()) {
   const vivants = versions.filter((v) => ['programmé', 'publié', 'envoyé'].includes(v.statut)).length;
   o.partis = partis;
   o.vivants = vivants;
-  if (actif && essais.statut === 'normale_programmee') o.etape = 'gagnante_postee';
+  if (actif && (essais.statut === 'normale_programmee' || auRegistre)) o.etape = 'gagnante_postee';
   else if (actif && essais.statut === 'verdict') o.etape = 'resultat';
   else if (actif && (essais.statut === 'en_test' || essais.statut === 'releve' || partis > 0)) o.etape = 'en_test';
   else if (actif) o.etape = 'programme';
@@ -276,11 +280,18 @@ export function etatTest(config, slug, maintenant = new Date()) {
 
 // Le reel normal d'un contenu testé est-il au registre (programmé ou publié) ? Il n'y entre qu'une fois programmé, et
 // zernio.py ne réécrit pas le fichier du test à ce moment-là.
-function normaleAuRegistre(config, slug) {
+// apres (ISO, facultatif) : l'entrée doit avoir été enregistrée après cet instant (le verdict), sinon elle date d'avant le
+// test. Rend le « prévu le » de l'entrée (ou true), false sinon.
+function normaleAuRegistre(config, slug, apres = null) {
   const e = lireJson(path.join(racines(config).depot || '', 'publications', 'registre.json'), {})?.publications?.[slug];
   if (!e) return false;
   const st = e.plateformes && typeof e.plateformes === 'object' ? e.plateformes.instagram?.statut : e.statut;
-  return ['programmé', 'publié', 'envoyé'].includes(st);
+  if (!['programmé', 'publié', 'envoyé'].includes(st)) return false;
+  if (apres) {
+    const a = Date.parse(apres), q = Date.parse(e.enregistre_le || '');
+    if (Number.isFinite(a) && Number.isFinite(q) && q < a) return false;
+  }
+  return e.prevu_le || true;
 }
 
 // La vidéo normale d'un contenu après un verdict (nK) : celle que `videoMontee` doit prendre. null sinon.
