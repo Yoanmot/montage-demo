@@ -208,11 +208,14 @@ function blocMot(t, brancher) {
   const b = m.ressource && brancher ? el("button", { class: "bouton bouton-accent bouton-petit", type: "button" }, `Brancher ${m.mot}`) : null;
   b?.addEventListener("click", async () => {
     b.disabled = true; b.textContent = "Je branche le mot";
-    try { const r = await brancher(m.ressource); sortie.textContent = r?.message || ""; b.remove(); }
+    // La ligne se redessine dès que le mot est branché (elle n'en parle plus) : la réponse part aussi en annonce.
+    try { const r = await brancher(m.ressource); sortie.textContent = r?.message || ""; b.remove(); if (r?.message) annoncer(r.message); }
     catch (e) { sortie.textContent = e?.message || "Je n'ai pas pu brancher le mot. Réessaie dans un moment."; b.disabled = false; b.textContent = `Brancher ${m.mot}`; }
   });
   return el("div", { class: "ta-actions ta-mot" },
     el("p", { class: "ta-mot-texte" }, `Tes versions finissent par « Commente ${m.mot} », mais le mot n'est pas encore branché : ceux qui commentent ne reçoivent rien.`),
+    m.ressource && m.message ? el("p", { class: "ta-mot-message" }, el("span", { class: "doux" }, "Ce qu'ils recevront : "), m.message) : null,
+    m.ressource && m.a_valider ? el("p", { class: "ta-raison doux" }, "Brancher le mot valide aussi ce message.") : null,
     m.ressource ? b : el("p", { class: "ta-raison doux" }, "Demande la ressource gratuite à ton head of content : dès qu'elle est en ligne, tu la branches ici."),
     sortie);
 }

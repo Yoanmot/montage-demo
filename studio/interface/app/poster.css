@@ -463,3 +463,10 @@
   .ta-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vf-versions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
+
+/* Reel d'essai dont les versions disent le mot (26/12/2026) : la phrase, le message que recevront ceux qui commentent, le
+   bouton qui branche le mot. */
+.ta-mot { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--rouge) 45%, transparent); }
+.ta-mot-texte { margin: 0; font-weight: 600; font-size: 13.5px; line-height: 1.4; }
+.ta-mot-message { margin: 0; font-size: 13px; line-height: 1.45; white-space: pre-line; max-width: 62ch; }

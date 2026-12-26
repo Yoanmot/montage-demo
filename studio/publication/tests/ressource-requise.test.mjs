@@ -192,6 +192,8 @@ describe('ressource requise au récapitulatif', { skip: SAUTER }, () => {
     assert.match(s.message, /le mot serait branché sur 5 posts déjà programmés/);
     const a = appels().find((y) => y.argv[0] === 'mot-posts');
     assert.ok(a && !a.argv.includes('--envoyer'));
+    const v = appels().find((y) => y.argv[0] === 'valider-message');
+    assert.deepEqual(v.argv, ['valider-message', R, '--contenu', SLUG, '--essai'], 'le clic vaut validation (simulation : contrôle seul)');
     fs.rmSync(path.join(depot, 'publications'), { recursive: true, force: true });
     await assert.rejects(relierPosts(SLUG, R, config), /pas encore de post programmé/);
     fs.renameSync(path.join(depot, 'site', R), path.join(racine, 'site-de-cote'));

@@ -1803,33 +1803,53 @@ export async function relierPosts(slug, ressource, config, opts = {}) {
   const simulation = enSimulation(config);
   const executer = opts.executer || ((args, o) => lancerZernio(config, args, o));
   const args = ['mot-posts', slug, '--ressource', ressource];
-  const { code, sortie } = simulation
-    ? await executer(args, { ecriture: false })
-    : await executer([...args, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 5 * 60 * 1000 });
-  const s = /^SIMULATION_OK posts=(\d+) deja=(\d+)/m.exec(sortie);
-  if (simulation && s) {
-    const n = Number(s[1]);
-    return { simulation, statut: 'simulation', message: n
-      ? `Simulation, rien n'est parti : en vrai, le mot serait branché sur ${n > 1 ? `${n} posts déjà programmés` : 'le post déjà programmé'}.`
-      : 'Simulation : le mot est déjà branché sur chaque post, rien à refaire.' };
+  // D'abord ce qui partirait (rien n'est envoyé) : ressource pas en ligne, aucun post, tout déjà branché.
+  const essai = await executer(args, { ecriture: false });
+  refusRelier(essai.sortie, ressource);
+  const s = /^SIMULATION_OK posts=(\d+) deja=(\d+)/m.exec(essai.sortie || '');
+  if (!s) motNonPose(essai.sortie);
+  const n = Number(s[1]);
+  if (!n) return { simulation, statut: 'pose', message: 'Le mot était déjà branché sur chaque post : rien à refaire.' };
+  // Le clic vaut validation du message de la ressource (montré à côté du bouton), comme le clic qui programme.
+  const v = ['valider-message', ressource, ...(ressource !== slug ? ['--contenu', slug] : []), simulation ? '--essai' : '--pousser'];
+  const { sortie: sv } = await executer(v, { ecriture: false, dans: 'depot', script: 'zernio.py', timeoutMs: 2 * 60 * 1000 });
+  if (!/^OK /m.test(sv)) {
+    const b = blocageOutil(sv);
+    if (b && b.code === 'MESSAGE') throw new ErreurPublication('MOT_BLOQUE', phrase('BLOQUE', `ressource ${ressource} : ${b.texte}`));
+    throw new ErreurPublication('MOT_BLOQUE', (b && PHRASES_ECRITURE[b.code]) || `Je n'ai pas pu valider le message de ta ressource : rien n'est parti. Préviens ${contact()} si ça recommence.`);
   }
+  if (simulation) {
+    return { simulation, statut: 'simulation',
+      message: `Simulation, rien n'est parti : en vrai, le mot serait branché sur ${n > 1 ? `${n} posts déjà programmés` : 'le post déjà programmé'}.` };
+  }
+  const { code, sortie } = await executer([...args, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 5 * 60 * 1000 });
   const ok = /^OK poses=(\d+) deja=(\d+)/m.exec(sortie);
-  if (!simulation && code === 0 && ok) {
-    const n = Number(ok[1]);
-    return { simulation, statut: 'pose', poses: n, deja: Number(ok[2]), message: n
-      ? `Le mot est branché sur ${n > 1 ? `${n} posts` : 'le post'} : ceux qui commentent reçoivent la ressource.`
+  if (code === 0 && ok) {
+    const p = Number(ok[1]);
+    return { simulation, statut: 'pose', poses: p, deja: Number(ok[2]), message: p
+      ? `Le mot est branché sur ${p > 1 ? `${p} posts` : 'le post'} : ceux qui commentent reçoivent la ressource.`
       : 'Le mot était déjà branché sur chaque post : rien à refaire.' };
   }
-  const b = /^BLOQUE (\S+) ?(.*)$/m.exec(sortie || '');
-  if (b && b[1] === 'AUCUN_POST') throw new ErreurPublication('PAS_DE_POST', "Ce contenu n'a pas encore de post programmé : le mot se branche au moment où tu le programmes.");
-  if (b && b[1] === 'RESSOURCE') {
-    if (/n'est pas en ligne/.test(b[2])) throw new ErreurPublication('MOT_BLOQUE', "La ressource choisie n'est pas encore en ligne : demande-la à ton head of content, puis reviens.");
-    throw new ErreurPublication('MOT_BLOQUE', phrase('BLOQUE', `ressource ${ressource} : ${b[2].replace(/^\S+ : /, '')}`));
-  }
-  if (b && b[1] === 'PARTIEL') {
+  refusRelier(sortie, ressource);
+  if (/^BLOQUE PARTIEL/m.test(sortie)) {
     const refus = [...String(sortie).matchAll(/^MOT (\S+) REFUSE (.*)$/gm)].map((m) => (m[1] === 'reel' ? 'le reel' : m[1].toUpperCase()));
     return { simulation, statut: 'partiel', message: `Le mot est branché, sauf sur ${refus.join(', ') || 'un post'} : Instagram ne l'a pas encore rendu, ou il n'est plus programmé. Réessaie dans quelques minutes.` };
   }
+  motNonPose(sortie);
+}
+
+// Les refus de `mot-posts` avant tout envoi, en phrases.
+function refusRelier(sortie, ressource) {
+  const b = /^BLOQUE (\S+) ?(.*)$/m.exec(sortie || '');
+  if (!b) return;
+  if (b[1] === 'AUCUN_POST') throw new ErreurPublication('PAS_DE_POST', "Ce contenu n'a pas encore de post programmé : le mot se branche au moment où tu le programmes.");
+  if (b[1] === 'RESSOURCE') {
+    if (/n'est pas en ligne/.test(b[2])) throw new ErreurPublication('MOT_BLOQUE', "La ressource choisie n'est pas encore en ligne : demande-la à ton head of content, puis reviens.");
+    throw new ErreurPublication('MOT_BLOQUE', phrase('BLOQUE', `ressource ${ressource} : ${b[2].replace(/^\S+ : /, '')}`));
+  }
+}
+
+function motNonPose(sortie) {
   const a = arret(sortie);
   if (a) throw new ErreurPublication('MOT_ARRET', phrase('ARRET', a));
   throw new ErreurPublication('MOT_NON_POSE', `Le mot n'a pas pu être branché. Ne relance pas plusieurs fois : préviens ${contact()} avec le message ci-dessous.`);

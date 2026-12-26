@@ -14,6 +14,7 @@ import { dateZurich, lancerZernio } from "../publication/publication.mjs";
 import { configBrute } from "./publication.mjs";
 import { cheminVersionsPy } from "../rangement/versions.mjs";
 import { motParLeStudio, ressourceDuDossier } from "./ressources.mjs";
+import { ficheRessource } from "./liaisons.mjs";
 
 // Le texte d'une accroche tel que Yoan le lit : sans l'indication de qui la dit (« [à gauche] », consigne de tournage du
 // brief), apparue dans Poster le 22/12/2026.
@@ -114,8 +115,21 @@ export function motDuTest(config, slug, t) {
   if (!t?.mots?.length || !["programme", "en_test"].includes(t.etape) || !motParLeStudio(config)) return null;
   const vivantes = t.versions.filter((v) => ["programmé", "envoyé", "publié"].includes(v.statut));
   const r = ressourceDuDossier(config, slug);
-  return { mot: t.mots[0], branche: vivantes.length > 0 && vivantes.every((v) => v.mot_branche),
-    ressource: t.ressource || (r?.slug && r.etat === "en_ligne" ? r.slug : null) };
+  const ressource = t.ressource || (r?.slug && r.etat === "en_ligne" ? r.slug : null);
+  return { mot: t.mots[0], branche: vivantes.length > 0 && vivantes.every((v) => v.mot_branche), ressource,
+    ...(ressource ? messageDeLaFiche(config.depot, ressource) : {}) };
+}
+
+// Le message automatique de la fiche (section « Message automatique », lignes « > »), tel que la personne le lira, et s'il
+// reste à valider (« Validé par » vide) : le clic sur « Brancher » le valide, comme le clic qui programme.
+export function messageDeLaFiche(depot, ressource) {
+  let t = "";
+  try { t = fs.readFileSync(ficheRessource(depot, ressource) || "", "utf8"); } catch { return {}; }
+  const s = (/^## Message automatique\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(t) || [])[1] || "";
+  const message = s.split("\n").filter((l) => /^\s*>/.test(l)).map((l) => l.replace(/^\s*>\s?/, "")).join("\n").trim()
+    .replace(/\{\{\s*first_name\s*\}\}/g, "[son prénom]");
+  const valide = /^-\s*Validé par [^:]*:\s*\S/m.test(s);
+  return message ? { message, a_valider: !valide } : {};
 }
 
 // Routes du test (lot D) : appelée dans la route des cartes de serveur.mjs, après `routesVersions`. Rend `true` quand
