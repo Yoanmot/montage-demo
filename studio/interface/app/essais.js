@@ -199,7 +199,25 @@ function noteVerdict(t) {
   return `${t.verdict.net ? "" : "C'est une indication, pas une preuve : tu choisis. "}Chiffre utilisé : ${CRITERES[t.verdict.critere] || CRITERES.reste}, ${quand}.`;
 }
 
-function corpsTest(t, { programmer, annuler, ouvrir, resultats } = {}) {
+// Les versions finissent par « Commente MOT » (26/12/2026) mais le mot n'est pas branché sur toutes : la phrase, et le bouton
+// qui le branche sur chaque version déjà programmée (une fois la ressource en ligne).
+function blocMot(t, brancher) {
+  const m = t.mot;
+  if (!m || m.branche) return null;
+  const sortie = el("p", { class: "ta-raison doux", role: "status" });
+  const b = m.ressource && brancher ? el("button", { class: "bouton bouton-accent bouton-petit", type: "button" }, `Brancher ${m.mot}`) : null;
+  b?.addEventListener("click", async () => {
+    b.disabled = true; b.textContent = "Je branche le mot";
+    try { const r = await brancher(m.ressource); sortie.textContent = r?.message || ""; b.remove(); }
+    catch (e) { sortie.textContent = e?.message || "Je n'ai pas pu brancher le mot. Réessaie dans un moment."; b.disabled = false; b.textContent = `Brancher ${m.mot}`; }
+  });
+  return el("div", { class: "ta-actions ta-mot" },
+    el("p", { class: "ta-mot-texte" }, `Tes versions finissent par « Commente ${m.mot} », mais le mot n'est pas encore branché : ceux qui commentent ne reçoivent rien.`),
+    m.ressource ? b : el("p", { class: "ta-raison doux" }, "Demande la ressource gratuite à ton head of content : dès qu'elle est en ligne, tu la branches ici."),
+    sortie);
+}
+
+function corpsTest(t, { programmer, annuler, ouvrir, resultats, brancher } = {}) {
   const ouvrirB = ouvrir ? el("button", { class: "bouton bouton-discret bouton-petit", type: "button" }, "Ouvrir le dossier") : null;
   ouvrirB?.addEventListener("click", () => ouvrir());
   return [
@@ -207,6 +225,7 @@ function corpsTest(t, { programmer, annuler, ouvrir, resultats } = {}) {
       el("div", {}, el("p", { class: "ta-sous" }, sousTitre(t))),
       el("div", { class: "ta-tete-boutons" }, boutonAnnuler(t, annuler), ouvrirB)),
     etapes(t.etape),
+    blocMot(t, brancher),
     rangees(t),
     t.verdict ? el("p", { class: `ta-phrase${t.verdict.net ? "" : " ta-faible"}` }, t.verdict.phrase) : null,
     t.verdict ? el("p", { class: "ta-note doux" }, noteVerdict(t)) : null,
@@ -237,6 +256,7 @@ export function ligneReelEssai(e, actions = {}, { ouvert = false, basculer } = {
     programmer: actions.programmer ? () => actions.programmer(e.slug, quandGagnante(t)) : null,
     annuler: actions.annuler ? () => actions.annuler(e.slug) : null,
     resultats: actions.resultats ? () => actions.resultats(e.slug) : null,
+    brancher: actions.brancher ? (r) => actions.brancher(e.slug, r) : null,
     ouvrir: actions.ouvrir ? () => actions.ouvrir(e.slug) : null });
   const verdict = verdictCourt(t);
   const tete = el("button", { class: "ta-ligne-tete", type: "button", "aria-expanded": String(Boolean(ouvert)), "aria-controls": id },
@@ -301,7 +321,7 @@ export function monterEssais(zone, d, studio) {
   // « Programmer la V3 en reel normal » : le récapitulatif pré-rempli à l'heure de la gagnante (TJ du 19/12/2026 : depuis
   // le dossier, il s'ouvrait à l'heure habituelle).
   const corps = corpsTest(t, { programmer: () => studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug, vers_quand: quandGagnante(t) }), annuler,
-    resultats: () => studio.api.essaisResultats(d.slug) });
+    resultats: () => studio.api.essaisResultats(d.slug), brancher: (r) => studio.api.relierPosts(d.slug, r) });
   // Résultat : la vidéo de la gagnante en reel normal, à regarder si Yoan le veut.
   if (t.etape === "resultat" && t.normale?.video_url) {
     corps.splice(corps.length - 1, 0, el("div", { class: "ta-videos ta-videos-une" },
@@ -406,7 +426,10 @@ export function blocTestRecap(e, ctx, auChangement) {
     el("div", { class: "ta-recap-jour" }, el("label", { for: tous.id }, "Toutes les versions le "), tous,
       el("span", { class: "doux" }, " chacune garde son heure ; tu peux aussi changer le jour et l'heure de chaque version plus bas.")),
     resume,
-    el("p", { class: "ta-recap-note doux" }, "Chaque version est montrée seulement aux gens qui ne te suivent pas, sans mot en commentaire. Instagram ne la passe jamais en reel normal toute seule : la gagnante repart en reel normal quand tu le décides."),
+    el("p", { class: "ta-recap-note doux" }, t.mots?.length
+      ? `Chaque version est montrée seulement aux gens qui ne te suivent pas. Elles finissent par « Commente ${t.mots[0]} » : la ressource gratuite choisie plus bas part avec chacune. Instagram ne la passe jamais en reel normal toute seule : la gagnante repart en reel normal quand tu le décides.`
+      : "Chaque version est montrée seulement aux gens qui ne te suivent pas, sans mot en commentaire. Instagram ne la passe jamais en reel normal toute seule : la gagnante repart en reel normal quand tu le décides."),
+    t.mot_requis ? el("p", { class: "recap-champ-erreur ta-mot-requis", role: "alert" }, t.mot_requis) : null,
     listeV);
   function maj() {
     for (const l of lignes) l.verif();

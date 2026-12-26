@@ -12,7 +12,7 @@ import path from 'node:path';
 import { developper } from './carrousels.mjs';
 import { clientActif, contact } from '../serveur/client.mjs';
 import { testAccrochesActif } from '../serveur/test-accroches.mjs';
-import { dateZurich, quandLisible, enSimulation, lancerZernio } from './publication.mjs';
+import { dateZurich, quandLisible, enSimulation, lancerZernio, motsDemandes } from './publication.mjs';
 import { ecartsReglage, heuresDuTest, estQuand, erreurQuandEssai } from '../interface/app/essais-heures.js';
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -202,6 +202,8 @@ export function etatTest(config, slug, maintenant = new Date()) {
       video: v?.video && m ? path.resolve(m.dossier, v.video) : e.video || null,
       video_url: v?.video && m ? urlVideo(slug, m, v.video, v.fabrication?.empreinte) : null,
       quand: e.quand || null, statut: e.statut || null, lien: e.lien || null, erreur: e.erreur || null,
+      // La règle du mot en commentaire posée sur ce post (26/12/2026).
+      mot_branche: Boolean(e.regle_mot?.id),
       reste: cl?.reste ?? (r && typeof r.reelsSkipRate === 'number' ? Math.round((100 - r.reelsSkipRate) * 10) / 10 : null),
       temps_s: cl?.temps_s ?? (r && typeof r.igReelsAvgWatchTime === 'number' ? Math.round(r.igReelsAvgWatchTime / 100) / 10 : null),
       vues: cl?.vues ?? r?.views ?? null, age_h: cl?.age_h ?? r?.age_h ?? null,
@@ -210,7 +212,9 @@ export function etatTest(config, slug, maintenant = new Date()) {
   const n = versions.length;
   const hs = horairesDe(reglage, n);
   const ecarts = ecartsReglage(reglage);
-  const o = { reglage: { verdict: reglage.verdict, gagnante: reglage.gagnante, horaires: hs, min_versions: reglage.min_versions,
+  // Les mots que la fin des versions demande de commenter (« Commente CLAVIER »), et la ressource du test si elle est posée.
+  const mots = motsDemandes(brief?.fin_essai);
+  const o = { ...(mots.length ? { mots, ressource: essais?.ressource || null } : {}), reglage: { verdict: reglage.verdict, gagnante: reglage.gagnante, horaires: hs, min_versions: reglage.min_versions,
     verdict_apres_min: ecarts.verdict_apres_min, gagnante_apres_min: ecarts.gagnante_apres_min }, versions, n };
 
   // La normale (n1 sans test, nK après le verdict).
@@ -380,9 +384,13 @@ export function essaisSimules(sortie) {
   while ((m = re.exec(sortie))) {
     try {
       const c = JSON.parse(m[2]);
+      // La règle du mot de cette version (« vK-4-mot »), si elle partirait.
+      const r = new RegExp(`^REQUETE ${m[1]}-4-mot POST \\S+.*\\n(\\{[\\s\\S]*?\\n\\})`, 'm').exec(sortie);
+      let mot = false;
+      try { mot = r ? (JSON.parse(r[1]).keywords || [])[0] || false : false; } catch { mot = false; }
       out.push({ id: m[1], quand: String(c.scheduledFor || '').replace('T', ' ').slice(0, 16), legende: c.content,
         essai: c.platforms?.[0]?.platformSpecificData?.trialParams?.graduationStrategy || null,
-        mot: false });
+        mot });
     } catch { /* bloc illisible */ }
   }
   return out;
@@ -418,6 +426,17 @@ export async function confirmerTest(el, choix, config, opts = {}) {
   for (const [i, q] of quands.entries()) {
     if (minutes.has(q)) return { statut: 'bloque', message: `Pas programmé : la version ${i + 1} part ${quandLisible(q)}, à la même minute que « ${minutes.get(q)} ». Change son heure.` };
   }
+  // La fin des versions dit « commente MOT » (26/12/2026) : une ressource en ligne choisie, ou rien ne part ; son message
+  // est validé par ce clic comme pour un reel normal, puis sa règle se pose sur chaque version.
+  const avecMot = Array.isArray(t.mots) && t.mots.length > 0;
+  if (avecMot && t.mot_requis) return { statut: 'bloque', message: `Pas programmé : ${t.mot_requis}` };
+  if (avecMot && !el.ressource) return { statut: 'bloque', message: `Pas programmé : ${t.mots[0]} n'a pas de ressource gratuite choisie.` };
+  if (avecMot && opts.enregistrer) {
+    const x = await opts.enregistrer();
+    if (x) return { statut: 'bloque', message: `Pas programmé : ${x}` };
+  }
+  const argsMot = avecMot ? ['--ressource', el.ressource] : [];
+  const phraseMot = avecMot ? `ceux qui commentent ${el.mot || t.mots[0]} sous une version ${simulation ? 'recevraient' : 'reçoivent'} ${el.ressource_titre ? `« ${el.ressource_titre} »` : 'ta ressource gratuite'}` : null;
   const legendes = choix.legendes && typeof choix.legendes === 'object' ? choix.legendes : {};
   const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'studio-essais-'));
   (opts.temporaires || []).push(d);
@@ -451,17 +470,22 @@ export async function confirmerTest(el, choix, config, opts = {}) {
   const verdict = `${jourLisible(h.verdict.slice(0, 10))} vers ${heureLisible(h.verdict.slice(11))}`;
   const base = { test: { jour, versions: versions.map((v) => ({ id: v.id, quand: v.quand })) }, plateformes_choisies: ['instagram'] };
   if (simulation) {
-    const { sortie } = await executer(['essais', el.slug, '--plan', plan], { ecriture: false });
+    const { sortie } = await executer(['essais', el.slug, '--plan', plan, ...argsMot], { ecriture: false });
     if (/^SIMULATION_OK essais=\d+/m.test(sortie)) {
       return { ...base, statut: 'simulation', essais_envoi: essaisSimules(sortie),
-        message: `Simulation, rien n'est parti : en vrai, les ${n} versions de ton reel d'essai partiraient ${quand}, montrées seulement aux gens qui ne te suivent pas, sans mot en commentaire. Verdict ${verdict}.` };
+        message: `Simulation, rien n'est parti : en vrai, les ${n} versions de ton reel d'essai partiraient ${quand}, montrées seulement aux gens qui ne te suivent pas, ${phraseMot ? `et ${phraseMot}` : 'sans mot en commentaire'}. Verdict ${verdict}.` };
     }
     return { statut: 'erreur', message: messageBloque(sortie), detail: derniere(sortie) };
   }
-  const { code, sortie } = await executer(['essais', el.slug, '--plan', plan, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 30 * 60 * 1000 });
+  const { code, sortie } = await executer(['essais', el.slug, '--plan', plan, ...argsMot, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 30 * 60 * 1000 });
   if (code === 0 && /^OK essais=\d+/m.test(sortie)) {
     return { ...base, statut: 'programmé',
-      message: `Ton reel d'essai est programmé : ses ${n} versions partent ${quand}. Elles ne sont montrées qu'aux gens qui ne te suivent pas. Verdict ${verdict} : je te dis alors laquelle garde le mieux les gens. Tu peux fermer ton Mac.` };
+      message: `Ton reel d'essai est programmé : ses ${n} versions partent ${quand}. Elles ne sont montrées qu'aux gens qui ne te suivent pas${phraseMot ? `, et ${phraseMot}` : ''}. Verdict ${verdict} : je te dis alors laquelle garde le mieux les gens. Tu peux fermer ton Mac.` };
+  }
+  // Les versions sont parties, pas toutes les règles du mot : « Brancher le mot » les pose (zernio.py mot-posts), une fois.
+  if (code === 6 && /^MOT_NON_POSE\b/m.test(sortie) && avecMot) {
+    return { ...base, statut: 'mot_non_pose', detail: derniere(sortie), relier_posts: { slug: el.slug, ressource: el.ressource },
+      message: `Ton reel d'essai est programmé : ses ${n} versions partent ${quand}. Mais le mot ${el.mot || t.mots[0]} n'est pas encore branché sur toutes : ceux qui commentent ne recevraient rien. Clique sur « Brancher le mot », une seule fois.` };
   }
   if (code === 7 || /BLOQUE ESSAI_REFUSE/m.test(sortie)) {
     return { statut: 'bloque', reel_normal: true, detail: derniere(sortie),

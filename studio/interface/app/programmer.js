@@ -389,7 +389,8 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
   const test = e.test && (e.test.possible || e.test.raison) ? blocTestRecap(e, ctx, () => { majModeTest(); ctx.majTete.get(e.slug)?.(); ctx.maj(); }) : null;
   if (test) ctx.tests.set(e.slug, test);
   const modeTest = () => test?.mode() === "test";
-  const verdictTest = () => ([...ctx.erreurs.keys()].some((k) => k.startsWith(`${e.slug}:essai-`)) ? VERDICTS.BLOQUE : VERDICTS.OK);
+  // La fin des versions dit le mot (26/12/2026) : sans ressource en ligne choisie, le test ne part pas.
+  const verdictTest = () => (e.test?.mot_requis || [...ctx.erreurs.keys()].some((k) => k.startsWith(`${e.slug}:essai-`)) ? VERDICTS.BLOQUE : VERDICTS.OK);
   const verdictTout = () => (modeTest() ? verdictTest() : verdictToutNormal());
   ctx.verdicts.set(e.slug, () => verdictTout()?.cls || null);
   const blocIg = el("div", { class: "rp-bloc rp-bloc-instagram" });
@@ -486,7 +487,7 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
       blocTest,
       el("dl", { class: "recap-champs rp-sans-test" }, el("dt", {}, "Où il part"), el("dd", {}, plateformes)),
       blocIg, blocTk,
-      ressource.length ? el("dl", { class: "recap-champs rp-sans-test" }, ...ressource) : null,
+      ressource.length ? el("dl", { class: `recap-champs${e.test?.mots?.length ? "" : " rp-sans-test"}` }, ...ressource) : null,
       el("dl", { class: "recap-champs rp-sans-test" },
         // Après la préparation : quand ce post part.
         el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
@@ -611,7 +612,7 @@ function lignePanneau(e, n, { media, verdict, plateformes, blocIg, blocTk, resso
         el("dl", { class: "recap-champs rp-sans-test" }, el("dt", {}, "Quand"), el("dd", {}, champQuand(e, ctx))),
         el("dl", { class: "recap-champs rp-sans-test" }, el("dt", {}, "Où il part"), el("dd", {}, plateformes)),
         blocIg, blocTk,
-        ressource.length ? el("dl", { class: "recap-champs rp-sans-test" }, ...ressource) : null)));
+        ressource.length ? el("dl", { class: `recap-champs${e.test?.mots?.length ? "" : " rp-sans-test"}` }, ...ressource) : null)));
   tete.addEventListener("click", () => {
     const o = corps.hidden;
     corps.hidden = !o; tete.setAttribute("aria-expanded", String(o)); n.classList.toggle("ouvert", o);
@@ -1351,7 +1352,9 @@ export function liensPlateformes(plateformes) {
 export function itemResultat(studio, r, e, titre) {
   const bon = /programm|publi|simulation/i.test(r.statut || "");
   // Le post est parti, pas la règle du mot : un bouton pour la brancher, une fois.
-  const brancher = r.poser_mot ? boutonUneFois("Brancher le mot", "Je branche le mot", () => studio.api.poserMot(r.poser_mot.slug, r.poser_mot.ressource)) : null;
+  const brancher = r.poser_mot ? boutonUneFois("Brancher le mot", "Je branche le mot", () => studio.api.poserMot(r.poser_mot.slug, r.poser_mot.ressource))
+    // Versions d'essai parties sans toutes leurs règles (26/12/2026) : le mot posé sur chaque post déjà programmé.
+    : r.relier_posts ? boutonUneFois("Brancher le mot", "Je branche le mot", () => studio.api.relierPosts(r.relier_posts.slug, r.relier_posts.ressource)) : null;
   // Une plateforme a refusé, l'autre est partie : renvoyer seulement celle-là, au clic.
   // YouTube : la vidéo est partie, sa miniature refusée : la reposer seule, au clic, une fois la chaîne vérifiée.
   const miniature = r.miniature ? boutonUneFois("Reposer la miniature", "Je repose la miniature", () => studio.api.reposerMiniature(r.miniature.slug)) : null;

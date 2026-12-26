@@ -242,6 +242,7 @@ export class PagePoster {
         annoncer(r.message);
       },
       resultats: (slug) => this.api.essaisResultats(slug),
+      brancher: (slug, r) => this.api.relierPosts(slug, r),
       ouvrir: (slug) => this.studio.selectionner({ genre: "dossier", cle: slug }),
     };
     if (this.testOuvert && !tests.some((c) => c.slug === this.testOuvert)) this.testOuvert = null;

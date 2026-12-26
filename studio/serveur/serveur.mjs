@@ -2171,6 +2171,11 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         rafraichir();
         return envoyerJson(res, 200, r);
       }
+      if (p[1] === "relier-posts") {
+        const r = await publication.relierPosts(corps.slug, corps.ressource);
+        rafraichir();
+        return envoyerJson(res, 200, r);
+      }
       if (p[1] === "confirmer") {
         const textes = corps.textes && typeof corps.textes === "object" && !Array.isArray(corps.textes) ? corps.textes : {};
         // Le quand de chaque post, choisi après la préparation (lot 10) : « maintenant » ou « AAAA-MM-JJ HH:MM ».

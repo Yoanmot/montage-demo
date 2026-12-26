@@ -11,6 +11,7 @@ Il charge le VRAI outils/zernio.py du head of content (FAUX_ZERNIO_REEL) pour qu
     l'enlève (la copie de test n'a rien à aligner) après l'avoir noté.
 Le vrai script porte le test d'accroches (mot TEST_ACCROCHES, 19/12/2026) : `essais` en simulation, `essais-releve` et
 `essais-verdict` (lectures données par FAUX_ZERNIO_ANALYTICS, --pousser enlevé), `essais-annuler` sans --envoyer.
+Le vrai script pose aussi le mot sur les versions d'essai (mot MOT_ESSAIS, 26/12/2026 : `essais --ressource`, `mot-posts`).
 """
 import importlib.util
 import json

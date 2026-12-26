@@ -13,6 +13,7 @@ import { ecartsReglage } from "../interface/app/essais-heures.js";
 import { dateZurich, lancerZernio } from "../publication/publication.mjs";
 import { configBrute } from "./publication.mjs";
 import { cheminVersionsPy } from "../rangement/versions.mjs";
+import { motParLeStudio, ressourceDuDossier } from "./ressources.mjs";
 
 // Le texte d'une accroche tel que Yoan le lit : sans l'indication de qui la dit (« [à gauche] », consigne de tournage du
 // brief), apparue dans Poster le 22/12/2026.
@@ -82,7 +83,8 @@ export function testAccrochesActif(config) {
 export function testDe(config, slug, maintenant = new Date()) {
   const t = etatTest(config, slug, maintenant);
   if (!t || !t.etape) return null;
-  return { ...t, versions: t.versions.map(({ video, ...v }) => v), normale: (({ video, ...n }) => n)(t.normale) };
+  const mot = motDuTest(config, slug, t);
+  return { ...t, versions: t.versions.map(({ video, ...v }) => v), normale: (({ video, ...n }) => n)(t.normale), ...(mot ? { mot } : {}) };
 }
 
 // Le résumé d'un test pour la liste des cartes (calendrier et page « Poster ») : étape, jour, horaires, barres, verdict.
@@ -99,7 +101,21 @@ export function carteTest(config, slug, maintenant = new Date()) {
     verdict: t.verdict ? { gagnante: t.verdict.gagnante, net: t.verdict.net, critere: t.verdict.critere, phrase: t.verdict.phrase,
       ...(t.verdict.a_la_demande ? { a_la_demande: true, tot: t.verdict.tot, ages_h: t.verdict.ages_h } : {}) } : null,
     normale: { version: t.normale.version, a_jour: t.normale.a_jour, ouverte: t.normale.ouverte },
+    // Versions programmées qui disent le mot (26/12/2026) : branché sur chacune, ou la ressource à brancher (posée seulement
+    // quand ça sert : réponses d'avant identiques sinon).
+    ...(motDuTest(config, slug, t) ? { mot: motDuTest(config, slug, t) } : {}),
   };
+}
+
+// Le mot en commentaire d'un test programmé dont les versions finissent par « commente MOT » : { mot, branche, ressource }.
+// ressource : celle qu'offre le contenu (sa liaison ou sa fiche), seulement si sa page est en ligne ; null sinon (le studio dit
+// alors de la demander au head of content). null hors de ce cas (pas de mot, client dont le serveur pose le mot, test fini).
+export function motDuTest(config, slug, t) {
+  if (!t?.mots?.length || !["programme", "en_test"].includes(t.etape) || !motParLeStudio(config)) return null;
+  const vivantes = t.versions.filter((v) => ["programmé", "envoyé", "publié"].includes(v.statut));
+  const r = ressourceDuDossier(config, slug);
+  return { mot: t.mots[0], branche: vivantes.length > 0 && vivantes.every((v) => v.mot_branche),
+    ressource: t.ressource || (r?.slug && r.etat === "en_ligne" ? r.slug : null) };
 }
 
 // Routes du test (lot D) : appelée dans la route des cartes de serveur.mjs, après `routesVersions`. Rend `true` quand

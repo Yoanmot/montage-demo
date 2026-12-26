@@ -707,6 +707,77 @@ export function annonceUnMot(legende, attention, pretes) {
     || new RegExp(`«\\s*${r.mot}\\s*»`).test(t)));
 }
 
+// ------------------------------------------------------------------ ressource requise (26/12/2026)
+// Un contenu qui annonce un mot en commentaire (« Commente CLAVIER et je t'envoie le prompt ») ne part pas tant qu'aucune
+// ressource gratuite EN LIGNE n'est choisie pour lui : sinon ceux qui commentent ne reçoivent rien (reel d'essai
+// « Ton prénom écrit sur ton clavier », programmé le 25/12/2026 sans ressource). Où le mot se dit : la légende, le texte du
+// brief (texte complet, texte à l'écran, fin normale), le CTA du montage (zernio.py le dit), et pour un reel d'essai la fin
+// de ses versions. Seulement chez un client dont le studio pose le mot (config.ressources) : rien chez Romain.
+
+// Les mots qu'un texte demande de commenter, même règle que zernio.py (COMMENTE_MOT) : le verbe en toutes casses, le mot
+// en capitales.
+const COMMENTE_MOT = /(?:^|[^A-Za-zÀ-ÿ])(?:[Cc]omment(?:e|ez)|COMMENTE[Z]?)\s*(?:le mot\s*)?[«"“]?\s*([A-ZÀ-Ý][A-ZÀ-Ý]+(?:-[A-ZÀ-Ý]+)*)(?![A-Za-zà-ÿÀ-Ý])/g;
+const motNormal = (m) => sansAccents(m).toUpperCase().replace(/[^A-Z]/g, '');
+export function motsDemandes(...textes) {
+  const out = [];
+  for (const t of textes) for (const m of String(t || '').matchAll(COMMENTE_MOT)) {
+    const n = motNormal(m[1]);
+    if (n && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+// Les sections d'un brief (« ## Texte complet », « ### Fin normale »...), mises bout à bout.
+function sectionsDe(texte, titres) {
+  const lignes = String(texte || '').split('\n');
+  const out = [];
+  let dedans = false;
+  for (const l of lignes) {
+    const h = /^(#{2,3})\s+(.+?)\s*$/.exec(l);
+    if (h) { dedans = titres.some((x) => x.test(h[2])); continue; }
+    if (dedans) out.push(l);
+  }
+  return out.join('\n');
+}
+
+// Ce que le brief d'un reel fait dire (hors fin d'essai), et la fin de ses versions d'essai (versions-brief.json écrit par le
+// studio au tournage, sinon « ### Fin essai » du brief).
+function textesDuBrief(slug, config) {
+  const { depot, media } = chemins(config);
+  const s = lireTexte(path.join(depot, 'contenus', slug, 'script.md')) || '';
+  const brief = ['face', 'b-roll'].map((d) => lireJson(path.join(media, slug, d, 'versions-brief.json'), null)).find(Boolean);
+  return {
+    normal: sectionsDe(s, [/^Texte complet/i, /^Texte à l'écran/i, /^Fin normale/i]) + '\n' + (brief?.fin_normale || ''),
+    essai: brief?.fin_essai || sectionsDe(s, [/^Fin essai/i]),
+  };
+}
+
+// La phrase du blocage : la ressource n'est pas en ligne, ou elle l'est mais n'est pas choisie (ou n'a pas le bon mot).
+export function phraseRessourceRequise(mots, offrable) {
+  const dit = `« Commente ${mots[0]} »`;
+  if (offrable) return `La ressource gratuite promise par ${dit} est en ligne : choisis « ${offrable.titre} » dans « Ressource gratuite », sinon ceux qui commentent ne recevraient rien.`;
+  return `La ressource gratuite promise par ${dit} n'est pas encore en ligne : demande-la à ton head of content, puis reviens.`;
+}
+
+// Le mot d'une ressource pour ce contenu (sa liaison, sinon la fiche).
+const motPour = (r, slug) => motNormal((Array.isArray(r?.contenus) && r.contenus.find((c) => c.slug === slug)?.mot) || r?.mot || '');
+
+// Rend null si le contenu peut partir pour ces mots, sinon la phrase. pretes : la liste des ressources en ligne
+// (disponible faux : elle ne peut pas être offerte).
+export function ressourceRequise(mots, ressource, pretes, slug) {
+  if (!mots.length) return null;
+  const choisie = ressource ? (pretes || []).find((r) => r.slug === ressource && r.disponible !== false) : null;
+  if (choisie && mots.includes(motPour(choisie, slug))) return null;
+  if (choisie) return `Ta vidéo dit « Commente ${mots[0]} », mais la ressource choisie attend ${motPour(choisie, slug) || 'un autre mot'} : choisis la ressource qui va avec ce mot, ou demande à ton head of content de régler le mot.`;
+  const offrable = (pretes || []).find((r) => r.disponible !== false && mots.includes(motPour(r, slug)));
+  return phraseRessourceRequise(mots, offrable);
+}
+
+// L'outil de Zernio sait-il poser le mot sur des versions d'essai (zernio.py essais --ressource, mot MOT_ESSAIS) ?
+export function motEssaisPossible(config) {
+  try { return /\bMOT_ESSAIS\b/.test(fs.readFileSync(chemins(config).zernio, 'utf8')); } catch { return false; }
+}
+
 export const PHRASE_MOT_SANS_RESSOURCE = 'Ta légende demande de commenter un mot : choisis la ressource que recevront ceux qui commentent. Sans elle, personne ne recevrait rien.';
 
 // TikTok (lot 13) : relié ou non pour ce client (lu par `zernio.py tiktok`, côté serveur), ce que le contenu
@@ -892,10 +963,30 @@ async function verifierUn(demande, config, maintenant, executer, pretes, tiktokE
     el.messages.push(PHRASE_MOT_SANS_RESSOURCE);
     el.bloque = true;
   }
+  // Le mot annoncé ailleurs que dans la légende (vidéo, brief) sans ressource en ligne choisie : bloqué aussi.
+  let requis = null;
+  if (config.ressources && !el.ressource && !motSansRessource) {
+    const brief = el.type === 'reel' ? textesDuBrief(slug, config) : { normal: '', essai: '' };
+    const video = v.attention.map((a) => /^ta vidéo dit « commente (\S+) »/i.exec(a)?.[1]).filter(Boolean).map(motNormal);
+    const mots = [...new Set([...motsDemandes(v.legende, brief.normal), ...video])];
+    requis = ressourceRequise(mots, el.ressource, pretes, slug);
+    if (requis) { el.messages.push(requis); el.bloque = true; }
+  }
+  // Reel d'essai dont la fin dit le mot : la ressource choisie part avec chaque version (zernio.py essais --ressource).
+  if (config.ressources && el.test?.versions) {
+    const mots = motsDemandes(textesDuBrief(slug, config).essai);
+    if (mots.length) {
+      el.test.mots = mots;
+      el.test.mot_requis = !motEssaisPossible(config)
+        ? `Ce reel d'essai dit « Commente ${mots[0]} », mais ses versions ne peuvent pas encore offrir de ressource : préviens ${contact()}.`
+        : ressourceRequise(mots, el.ressource, pretes, slug);
+    }
+  }
   for (const a of v.attention) {
     // Le studio choisit lui-même la dernière retouche (-monte-2.mp4...) : pas d'alerte pour elle.
     if (/^le fichier ne finit pas par -monte\.mp4/.test(a) && el.video && MONTE.test(el.video.nom)) continue;
     if (motSansRessource && /^la légende semble demander un mot en commentaire/.test(a)) continue;
+    if (requis && /^ta vidéo dit « commente /i.test(a)) continue;
     // « La légende ne cite pas le mot » : gardé à part, le studio le recalcule pendant que la légende se
     // retouche (même règle que zernio.py, motAbsent) et le retire dès qu'elle cite le mot.
     const absent = /^la légende ne cite pas le mot (\S+)/.exec(a);
@@ -1308,7 +1399,9 @@ export async function confirmer(recapOuId, config, opts = {}) {
     }
     // « Tester les N accroches » : les essais partent par leur propre chemin (zernio.py essais), jamais par publier.
     if (el.test && choixTests[el.slug]?.choix === 'test') {
-      const rt = await confirmerTest(el, choixTests[el.slug], config, { executer, maintenant, simulation, temporaires });
+      const rt = await confirmerTest(el, choixTests[el.slug], config, { executer, maintenant, simulation, temporaires,
+        // Le message de la ressource offerte par les versions : validé (et relié au contenu) par ce clic, comme d'habitude.
+        enregistrer: () => { el.choisies = ['instagram']; return enregistrerTextes(el, textes[el.slug], config, executer, simulation, temporaires); } });
       if (rt) {
         const { stop: arreter, ...x } = rt;
         resultats.push({ slug: el.slug, ...x });
@@ -1695,6 +1788,48 @@ export async function poserMot(slug, ressource, config, opts = {}) {
   }
   if (b && /^(aucune ressource gratuite|la ressource \S+ n'est pas en ligne)/.test(b)) throw new ErreurPublication('MOT_BLOQUE', phrase('BLOQUE', b));
   if (b) throw new ErreurPublication('MOT_BLOQUE', phrase('BLOQUE', `ressource ${ressource} : ${b}`));
+  const a = arret(sortie);
+  if (a) throw new ErreurPublication('MOT_ARRET', phrase('ARRET', a));
+  throw new ErreurPublication('MOT_NON_POSE', `Le mot n'a pas pu être branché. Ne relance pas plusieurs fois : préviens ${contact()} avec le message ci-dessous.`);
+}
+
+// « Brancher le mot » sur les posts DÉJÀ programmés d'un contenu (26/12/2026) : son reel normal et chaque version d'essai,
+// au clic (`zernio.py mot-posts`). Idempotent (un post qui a sa règle est sauté), refusé si la ressource n'est pas en ligne.
+// En simulation : les requêtes sont montrées, rien ne part.
+export async function relierPosts(slug, ressource, config, opts = {}) {
+  if (!config.ressources) throw new ErreurPublication('RESSOURCES_ABSENTES', "Il n'y a pas de ressources gratuites dans ce studio.");
+  if (!slugValide(slug) || !slugValide(ressource)) throw new ErreurPublication('RIEN_A_POSER', 'Je ne retrouve pas ce post ou cette ressource.');
+  if (!motEssaisPossible(config)) throw new ErreurPublication('MOT_BLOQUE', `Je ne sais pas encore brancher le mot sur des posts déjà programmés : préviens ${contact()}.`);
+  const simulation = enSimulation(config);
+  const executer = opts.executer || ((args, o) => lancerZernio(config, args, o));
+  const args = ['mot-posts', slug, '--ressource', ressource];
+  const { code, sortie } = simulation
+    ? await executer(args, { ecriture: false })
+    : await executer([...args, '--envoyer', '--pousser'], { ecriture: true, timeoutMs: 5 * 60 * 1000 });
+  const s = /^SIMULATION_OK posts=(\d+) deja=(\d+)/m.exec(sortie);
+  if (simulation && s) {
+    const n = Number(s[1]);
+    return { simulation, statut: 'simulation', message: n
+      ? `Simulation, rien n'est parti : en vrai, le mot serait branché sur ${n > 1 ? `${n} posts déjà programmés` : 'le post déjà programmé'}.`
+      : 'Simulation : le mot est déjà branché sur chaque post, rien à refaire.' };
+  }
+  const ok = /^OK poses=(\d+) deja=(\d+)/m.exec(sortie);
+  if (!simulation && code === 0 && ok) {
+    const n = Number(ok[1]);
+    return { simulation, statut: 'pose', poses: n, deja: Number(ok[2]), message: n
+      ? `Le mot est branché sur ${n > 1 ? `${n} posts` : 'le post'} : ceux qui commentent reçoivent la ressource.`
+      : 'Le mot était déjà branché sur chaque post : rien à refaire.' };
+  }
+  const b = /^BLOQUE (\S+) ?(.*)$/m.exec(sortie || '');
+  if (b && b[1] === 'AUCUN_POST') throw new ErreurPublication('PAS_DE_POST', "Ce contenu n'a pas encore de post programmé : le mot se branche au moment où tu le programmes.");
+  if (b && b[1] === 'RESSOURCE') {
+    if (/n'est pas en ligne/.test(b[2])) throw new ErreurPublication('MOT_BLOQUE', "La ressource choisie n'est pas encore en ligne : demande-la à ton head of content, puis reviens.");
+    throw new ErreurPublication('MOT_BLOQUE', phrase('BLOQUE', `ressource ${ressource} : ${b[2].replace(/^\S+ : /, '')}`));
+  }
+  if (b && b[1] === 'PARTIEL') {
+    const refus = [...String(sortie).matchAll(/^MOT (\S+) REFUSE (.*)$/gm)].map((m) => (m[1] === 'reel' ? 'le reel' : m[1].toUpperCase()));
+    return { simulation, statut: 'partiel', message: `Le mot est branché, sauf sur ${refus.join(', ') || 'un post'} : Instagram ne l'a pas encore rendu, ou il n'est plus programmé. Réessaie dans quelques minutes.` };
+  }
   const a = arret(sortie);
   if (a) throw new ErreurPublication('MOT_ARRET', phrase('ARRET', a));
   throw new ErreurPublication('MOT_NON_POSE', `Le mot n'a pas pu être branché. Ne relance pas plusieurs fois : préviens ${contact()} avec le message ci-dessous.`);

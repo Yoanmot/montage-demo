@@ -216,6 +216,19 @@ export class Publication {
     }
   }
 
+  // « Brancher le mot » sur les posts déjà programmés d'un contenu (reel normal, versions d'essai), au clic (26/12/2026).
+  async relierPosts(slug, ressource) {
+    await this.pousser();
+    try {
+      const r = await this.file.suivre("publication", {}, () => pub.relierPosts(slug, ressource, configBrute(this.config)));
+      await this.tirer();
+      this.journal("relier_posts", { slug, ressource, statut: r.statut });
+      return r;
+    } catch (e) {
+      throw traduireErreur(e);
+    }
+  }
+
   // « Reposer la miniature » (YouTube, 11/12) : seulement la miniature d'une vidéo déjà sortie, au clic.
   async reposerMiniature(slug) {
     await this.pousser();

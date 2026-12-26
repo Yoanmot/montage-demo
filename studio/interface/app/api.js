@@ -118,6 +118,7 @@ export function creerApiServeur() {
     reessayer: (slug, plateforme) => appel("POST", "/api/publication/reessayer", { slug, plateforme }),
     reposerMiniature: (slug) => appel("POST", "/api/publication/miniature", { slug }),
     poserMot: (slug, ressource) => appel("POST", "/api/publication/poser-mot", { slug, ressource }),
+    relierPosts: (slug, ressource) => appel("POST", "/api/publication/relier-posts", { slug, ressource }),
     ressources: () => appel("GET", "/api/ressources"),
     // Les filtres de la page « Poster » en calendrier, écrits par le serveur (relus avec l'état du studio).
     posterFiltres: (filtres) => appel("POST", "/api/poster/filtres", { filtres }),
