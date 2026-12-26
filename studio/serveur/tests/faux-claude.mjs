@@ -15,7 +15,8 @@
 //                         | intermediaire (textes entre deux outils, dont un en anglais, puis une question finale)
 //                         | fond (le flux réel du 06/12/2026 : une commande passe en arrière-plan, task_started, le tour
 //                           finit ; FAUX_CLAUDE_ATTENTE ms plus tard, task_updated + task_notification, puis l'agent reparle ;
-//                           FAUX_CLAUDE_FOND=muet : il sort sans reparler ; =premier-plan : la tâche finit avant le résultat)
+//                           FAUX_CLAUDE_FOND=muet : il sort sans reparler ; =premier-plan : la tâche finit avant le résultat ;
+//                           =coupe : Claude coupe la tâche encore en cours et le dit sur stderr, phrase réelle de 2.1.328)
 //                         | rendu (faux monteur : un faux rendu par message, limite possible en plein rendu ; voir rendu() ;
 //                           les descriptions de la Galerie y sont répondues comme en normal)
 //   FAUX_CLAUDE_ECHECS    fichier : nombre d'échecs restants pour limite et surcharge (décompté ; à 0, réponse normale)
@@ -270,6 +271,10 @@ function fond() {
 
 async function finDuFond() {
   await pause(Number(process.env.FAUX_CLAUDE_ATTENTE || 300));
+  if (process.env.FAUX_CLAUDE_FOND === "coupe") {
+    process.stderr.write('Background tasks still running 10m after the last turn (subagent "Test du prompt effet clavier"); stopping them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.\n');
+    return;
+  }
   const base = { session_id: session };
   ecrire({ type: "system", subtype: "task_updated", task_id: TACHE, patch: { status: "completed", end_time: Date.now() }, ...base });
   ecrire({ type: "system", subtype: "task_notification", task_id: TACHE, tool_use_id: "toolu_f1", status: "completed", output_file: "", summary: "", ...base });

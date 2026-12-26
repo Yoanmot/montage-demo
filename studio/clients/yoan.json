@@ -91,6 +91,7 @@
   "claude": {
     "modele": "opus",
     "modele_rangement": "opus",
-    "modele_sous_agents": "opus"
+    "modele_sous_agents": "opus",
+    "attente_fond_minutes": 60
   }
 }

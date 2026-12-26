@@ -175,6 +175,11 @@ export function reglagesChat(chatId, config, { besoin = {} } = {}) {
   // Modèle des sous-agents (fichier du client, « claude.modele_sous_agents ») : sans lui, un sous-agent intégré
   // peut tourner sur un modèle plus petit que la session.
   if (config.claude?.modeleSousAgents) env.CLAUDE_CODE_SUBAGENT_MODEL = config.claude.modeleSousAgents;
+  // Claude (mode -p) coupe les sous-agents encore en cours 10 min après le dernier tour (25/12/2026 : la vérification d'une
+  // ressource gratuite tuée, Yoan sans réponse). Le fichier du client peut allonger cette attente, toujours bornée : un
+  // sous-agent figé ne tient jamais le chat indéfiniment. Les commandes en arrière-plan, elles, ne sont pas coupées
+  // (essai réel sur Claude Code 2.1.328, rapport du 26/12/2026).
+  if (config.claude?.attenteFondMinutes) env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = String(config.claude.attenteFondMinutes * 60000);
   // Les scripts du Mac lancés depuis une session du dépôt (a-rendre.py de la mise en page) tournent
   // dans leur propre copie, jamais dans DEPOT (contrat, section 12).
   if (t.genre !== "monteur" && config.depotMac) env.RENDUS_DEPOT = config.depotMac;

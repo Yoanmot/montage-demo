@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { Pont } from "../pont.mjs";
+import { Pont, PHRASE_FOND_COUPE, PHRASE_SANS_FIN } from "../pont.mjs";
 import { Normaliseur } from "../normalisation.mjs";
 import { superposition } from "../stades.mjs";
 import { monde, attendreQue } from "./aide.mjs";
@@ -52,14 +52,30 @@ test("travail en arrière-plan après la fin du tour : chat, carte et action res
   assert.ok(!pont.actives().includes(chat));
 });
 
-test("travail en arrière-plan : la session sort sans reparler, sa sortie finit le tour", async () => {
+test("travail en arrière-plan : la session sort sans reparler, le chat le dit (26/12/2026, jamais le silence)", async () => {
   const { pont, chat } = preparer("rendu-muet", "muet");
   pont.envoyer(chat, { texte: "fabrique la vidéo" });
   await attendreQue(() => textes(pont, chat).some((t) => /en cours de fabrication/.test(t)));
   assert.equal(pont.etat(chat), "en_cours");
   await attendreQue(() => !pont.actif(chat), { delaiMs: 8000 });
-  assert.deepEqual(etats(pont, chat), ["en_cours", "a_toi"]);
-  assert.equal(pont.etat(chat), "a_toi");
+  assert.deepEqual(etats(pont, chat), ["en_cours", "erreur"]);
+  assert.equal(pont.historique(chat).at(-1).texte, PHRASE_SANS_FIN);
+});
+
+test("travail en arrière-plan coupé par Claude (plafond d'attente) : le chat reçoit la phrase claire", async () => {
+  const { pont, journal, chat } = preparer("ton-prenom-coupe", "coupe");
+  const fins = [];
+  pont.on("fin", (e) => fins.push(e));
+  pont.envoyer(chat, { texte: "crée la ressource" });
+  await attendreQue(() => textes(pont, chat).some((t) => /en cours de fabrication/.test(t)));
+  await attendreQue(() => !pont.actif(chat), { delaiMs: 8000 });
+  assert.deepEqual(etats(pont, chat), ["en_cours", "erreur"]);
+  const dernier = pont.historique(chat).at(-1);
+  assert.equal(dernier.texte, PHRASE_FOND_COUPE);
+  assert.doesNotMatch(dernier.texte, /Background|CLAUDE_|sous-agent|\u2014/);
+  assert.ok(journal.some((x) => x.evenement === "taches_de_fond_coupees" && x.attendait === true));
+  assert.equal(fins.length, 1);
+  assert.equal(fins[0].etat, "erreur");
 });
 
 test("une tâche finie avant la fin du tour ne retient rien", async () => {
