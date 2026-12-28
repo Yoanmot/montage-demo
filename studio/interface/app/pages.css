@@ -423,3 +423,14 @@ a.logo-bascule { display: inline-grid; place-items: center; text-decoration: non
 :root[data-interface="2"] .chat-champ { flex: 1 0 100%; order: -1; }
 :root[data-interface="2"] .chat-champ:placeholder-shown { min-height: 44px; }
 :root[data-interface="2"] .chat-envoyer, :root[data-interface="2"] .chat-stop { margin-left: auto; }
+
+/* Le script en trois parts (28/12/2026) : accroche, corps, fin, chacune avec son crayon ; un plan retouché en champs. */
+.sc-part + .sc-part { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--trait); }
+.sc-part-t { display: flex; align-items: center; justify-content: space-between; min-height: 30px; margin-bottom: 4px; font: 500 11.5px var(--chiffres); letter-spacing: .09em; text-transform: uppercase; color: var(--encre-3); }
+.sc-part-t .bouton-icone { width: 30px; height: 30px; margin-right: -8px; } .sc-part-t .ico { width: 15px; height: 15px; } .sc-part-t .bouton-icone[hidden] { display: none; }
+.sc-parts .sc-acc { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+.sc-part-acc .sc-part-corps > div > .sc-p p { font-size: 22px; font-weight: 650; line-height: 1.36; letter-spacing: -.01em; text-wrap: pretty; }
+.sc-champ { display: grid; gap: 6px; margin-bottom: 12px; } .sc-champ[hidden] { display: none; } .sc-champ label { font-size: 13px; color: var(--encre-2); } .sc-champ .champ { width: 100%; font-size: 15px; line-height: 1.5; }
+.sc-champ-court .champ { max-width: 140px; }
+.pl-c.pl-edition { grid-column: 1 / -1; } .pl-c.pl-edition > .pl-img { display: none; }
+.pl-form { padding-top: 2px; } .pl-types { margin-bottom: 12px; }

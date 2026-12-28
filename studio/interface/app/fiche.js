@@ -8,6 +8,7 @@ import { marqueFormat } from "./accueil.js";
 import { boutonReference, ouvrirEtiquette, fenetre } from "./menu.js";
 import { Selecteur, phraseEcart } from "./galerie.js";
 import { etatFichier } from "./arbre.js";
+import { lirePlan, ecrirePlan, remplacerPlan } from "./plan-ligne.js";
 const NOMS = { ...NOMS_FICHIERS, idee: "Idée", video: "Vidéo finale", ressource: "Ressource", autres: "Fichiers" };
 
 // L'étiquette : une pastille à côté du format. Elle s'ajoute ou se change par le clic droit, ou en cliquant dessus.
@@ -74,6 +75,60 @@ export function section(vue, d, k, titre, valeur, lecture, { classe = "", droite
   return el("section", { class: `br-s ${classe}` }, el("header", {}, el("h2", { class: "titre-carte" }, titre), outils), corps);
 }
 
+// Une partie du script (accroche, corps, fin : 28/12/2026) : lue, ou retouchée seule avec ses champs (enregistrement
+// explicite, écrit par l'outil du head of content). `envoyer(valeurs)` rend ce qui part au serveur (null : rien n'a changé).
+let numeroChamp = 0;
+function champ({ libelle, valeur, lignes = 1, court = false }) {
+  const id = `ch-${++numeroChamp}`;
+  const z = court ? el("input", { class: "champ", id, type: "text", autocomplete: "off" }) : el("textarea", { class: "champ", id, rows: String(lignes) });
+  z.value = valeur || "";
+  return { z, bloc: el("div", { class: "sc-champ" }, el("label", { for: id }, libelle), z) };
+}
+export function libreBrief(d) {
+  return !["en_cours", "en_file"].includes(d.activite) && !["programme", "publie", "abandonne"].includes(d.stade);
+}
+function enregistre(d) {
+  annoncer(d.stade === "valide" || d.stade === "tournage_prevu" ? "C'est enregistré. Relis ton brief, puis revalide-le." : "C'est enregistré.");
+}
+function partie(vue, d, { nom, titre, lecture, champs, envoyer, classe = "" }) {
+  const corps = el("div", { class: "sc-part-corps" }, lecture);
+  const libre = libreBrief(d) && champs?.length;
+  const crayon = libre ? el("button", { class: "bouton-icone sc-crayon", type: "button", title: `Retoucher ${titre.toLowerCase()}`, "aria-label": `Retoucher ${titre.toLowerCase()}`, html: icone("crayon") }) : null;
+  const tete = el("div", { class: "sc-part-t" }, el("span", {}, titre), crayon);
+  const racine = el("div", { class: `sc-part ${classe}`.trim(), dataset: { partie: nom } }, tete, corps);
+  crayon?.addEventListener("click", () => {
+    vue.edition = `partie:${nom}`; crayon.hidden = true; racine.classList.add("en-edition");
+    const cs = champs.map((c) => champ(c));
+    const fin = () => { vue.edition = null; vue.afficher(); };
+    const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button" }, "Enregistrer");
+    const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button", onclick: fin }, "Annuler");
+    ok.addEventListener("click", async () => {
+      const r = envoyer(cs.map((c) => c.z.value));
+      if (r && r.erreur) { annoncer(r.erreur, "erreur"); return; }
+      if (!r) { fin(); return; }
+      ok.disabled = true;
+      try { await vue.api.brief(d.slug, { empreinte: d.brief.empreinte, ...r }); enregistre(d); fin(); }
+      catch (e) { annoncer(e.message, "erreur"); ok.disabled = false; if (e.code === "CHANGE") fin(); }
+    });
+    racine.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fin(); }
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ok.click(); }
+      if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); ok.click(); }
+    });
+    corps.replaceChildren(...cs.map((c) => c.bloc), el("div", { class: "bloc-pied" }, ok, non));
+    const z = cs[0].z; z.focus({ preventScroll: true }); z.setSelectionRange(z.value.length, z.value.length);
+  });
+  return racine;
+}
+const plat = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+const memeTexte = (a, b) => String(a ?? "").replace(/\r/g, "").trim() === String(b ?? "").replace(/\r/g, "").trim();
+// Le texte complet coupé en sa première ligne (l'accroche) et le reste.
+function couper(t) {
+  const lignes = String(t || "").replace(/\r/g, "").split("\n");
+  const i = lignes.findIndex((l) => l.trim());
+  return i < 0 ? { premiere: "", reste: "" } : { premiere: lignes[i].trim(), reste: lignes.slice(i + 1).join("\n").trim() };
+}
+
 export function script(vue, d) {
   const b = d.brief; const a = b.accroches?.find((x) => x.n === b.accroche); const t = String(b.texte || "").trim();
   const ouvre = a && t.startsWith(a.texte) ? a.texte : null; const suite = ouvre ? t.slice(ouvre.length).trim() : t;
@@ -88,6 +143,18 @@ export function script(vue, d) {
     tete.append(bt, liste);
   }
   const paras = paragraphes(suite);
+  // Accroche et corps retouchés chacun à part (28/12/2026), quand l'outil le sait et que le texte commence par l'accroche
+  // choisie, seule sur sa ligne. Sinon, le texte se retouche en entier comme avant.
+  const { premiere, reste } = couper(t);
+  if (b.parties && a && plat(premiere) === plat(a.texte)) {
+    const pAcc = partie(vue, d, { nom: "accroche", titre: "Accroche", lecture: tete, classe: "sc-part-acc",
+      champs: [{ libelle: "Ton accroche", valeur: a.texte, court: true }],
+      envoyer: ([v]) => (plat(v) === plat(a.texte) ? null : !plat(v) ? { erreur: "Ton accroche ne peut pas être vide." } : { accroches: { [a.n]: v } }) });
+    const pCorps = partie(vue, d, { nom: "corps", titre: "Corps", lecture: el("div", {}, ...paragraphes(reste)),
+      champs: [{ libelle: "Ton texte, après l'accroche", valeur: reste, lignes: 16 }],
+      envoyer: ([v]) => (memeTexte(v, reste) ? null : !v.trim() ? { erreur: "Ton texte ne peut pas être vide." } : { corps: v }) });
+    return section(vue, d, "texte", "Script", t, el("div", { class: "sc sc-parts" }, pAcc, pCorps), { classe: "br-script", droite: dureeDe(b), retouche: false });
+  }
   return section(vue, d, "texte", "Script", t, el("div", { class: "sc" }, tete, ...paras), { classe: "br-script", lignes: 18, droite: dureeDe(b) });
 }
 const paragraphes = (texte, classe = "sc-p") => String(texte || "").split(/\n\s*\n/).filter((p) => p.trim()).map((p) => el("div", { class: classe }, ...p.split("\n").filter((l) => l.trim()).map((l) => (/^#{1,4} /.test(l) ? el("h3", { class: "sc-ch" }, l.replace(/^#+ /, "")) : el("p", { html: markdown(l).replace(/^<p>|<\/p>$/g, "") })))));
@@ -135,7 +202,8 @@ export function briefVersions(vue, d) {
   const barreChoix = el("div", { class: "sv-barre" },
     el("div", { class: "vs-groupe", role: "group", "aria-label": "Accroche" }, ...accroches.map(([, bt]) => bt)),
     el("div", { class: "vs-groupe", role: "group", "aria-label": "Fin" }, ...fins.map(([, bt]) => bt)));
-  const zoneScript = el("div", { class: "sc sv" }); const zoneLegende = el("div", { class: "sv-bas" });
+  const parTrois = Boolean(b.parties) && v.levier !== "tout" && v.corps != null;
+  const zoneScript = el("div", { class: `sc sv${parTrois ? " sc-parts" : ""}` }); const zoneLegende = el("div", { class: "sv-bas" });
   const marquer = (bt, oui) => { bt.classList.toggle("choisi", oui); bt.setAttribute("aria-pressed", String(oui)); };
   const dessiner = () => {
     vue.choixVersions.set(d.slug, choix);
@@ -143,8 +211,31 @@ export function briefVersions(vue, d) {
     const defile = [vue.racine, document.scrollingElement].filter(Boolean).map((z) => [z, z.scrollTop]);
     for (const [id, bt] of accroches) marquer(bt, id === a.x.id);
     for (const [k, bt] of fins) marquer(bt, k === choix.fin);
-    // Le script d'un seul bloc ; le début en une petite ligne au-dessus.
-    zoneScript.replaceChildren(el("p", { class: "sv-debut" }, `Début : ${debutVersion(a.x, d)}`), ...paragraphes(a.texte));
+    // Le début en une petite ligne au-dessus. Le script en trois parts retouchables chacune (28/12/2026) : l'accroche de la
+    // version choisie, le corps commun, la fin (les deux fins se retouchent ensemble) ; sinon d'un seul bloc comme avant.
+    if (vue.edition?.startsWith?.("partie:")) vue.edition = null;
+    const debut = el("p", { class: "sv-debut" }, `Début : ${debutVersion(a.x, d)}`);
+    if (parTrois) {
+      const x = a.x; const essaiFin = choix.fin === "essai";
+      const nomFin = essaiFin ? "Fin des essais" : "Fin du reel normal";
+      zoneScript.replaceChildren(debut,
+        partie(vue, d, { nom: "accroche", titre: `Accroche ${x.accroche ?? ""}`.trim(), classe: "sc-part-acc",
+          lecture: el("div", {}, ...paragraphes(x.texte || "")),
+          champs: x.accroche != null && x.texte ? [{ libelle: `Accroche ${x.accroche}`, valeur: x.texte, court: true }] : null,
+          envoyer: ([t]) => (plat(t) === plat(x.texte) ? null : !plat(t) ? { erreur: "Ton accroche ne peut pas être vide." } : { accroches: { [x.accroche]: t } }) }),
+        partie(vue, d, { nom: "corps", titre: "Corps", lecture: el("div", {}, ...paragraphes(v.corps)),
+          champs: [{ libelle: "Ton texte, après l'accroche, commun à toutes les versions", valeur: v.corps, lignes: 16 }],
+          envoyer: ([t]) => (memeTexte(t, v.corps) ? null : !t.trim() ? { erreur: "Ton texte ne peut pas être vide." } : { corps: t }) }),
+        partie(vue, d, { nom: "fin", titre: nomFin, lecture: el("div", {}, ...paragraphes(essaiFin ? v.fin_essai : v.fin_normale)),
+          champs: [{ libelle: "Fin des essais (abonne-toi)", valeur: v.fin_essai || "", lignes: 3 }, { libelle: "Fin du reel normal", valeur: v.fin_normale || "", lignes: 3 }],
+          envoyer: ([fe, fn]) => {
+            if (!fe.trim() || !fn.trim()) return { erreur: "Une fin ne peut pas être vide." };
+            const r = {};
+            if (!memeTexte(fe, v.fin_essai)) r.fin_essai = fe;
+            if (!memeTexte(fn, v.fin_normale)) r.fin_normale = fn;
+            return Object.keys(r).length ? r : null;
+          } }));
+    } else zoneScript.replaceChildren(debut, ...paragraphes(a.texte));
     const essai = choix.fin === "essai";
     const leg = essai ? a.x.legende : b.legende;
     const carteLegende = essai
@@ -154,7 +245,7 @@ export function briefVersions(vue, d) {
     for (const [z, t] of defile) if (z.scrollTop !== t) z.scrollTop = t;
   };
   dessiner();
-  return el("div", { class: "sv-zone" }, barreChoix, section(vue, d, "texte", "Script", b.texte, zoneScript, { classe: "br-script br-versions", lignes: 18, droite: dureeDe(b), copie: () => assembler().texte }), zoneLegende);
+  return el("div", { class: "sv-zone" }, barreChoix, section(vue, d, "texte", "Script", b.texte, zoneScript, { classe: "br-script br-versions", lignes: 18, droite: dureeDe(b), copie: () => assembler().texte, retouche: !parTrois }), zoneLegende);
 }
 
 // Les gestes d'un plan (comme avant) : regarder celui pris dans la Galerie, en tourner un nouveau, en prendre un autre,
@@ -179,8 +270,68 @@ function gestes(vue, d, p, li) {
     if (ouvert) li.after(el("li", { class: "pl-choisir" }, new Selecteur({ api: vue.api, type: p.type === "photo" ? "photo" : "b-roll", pour: d.slug,
       prendre: (id) => vue.choisirPlan(d, p.n, { choix: "stock", id }, "C'est noté : pris dans ta Galerie.") }).racine));
   }
+  // Retoucher un plan seul (28/12/2026) : des champs, la ligne réécrite au format du brief.
+  if (!enC && ["script_ecrit", "valide", "tournage_prevu"].includes(d.stade) && p.n != null && p.texte && d.brief?.plans) {
+    a.append(petit("crayon", "Retoucher", () => retoucherPlan(vue, d, p, li)));
+  }
   if (vue.plansRetirables(d) && p.n != null) a.append(vue.boutonRetirer(d, p.n, p.texte));
   return a.childNodes.length ? a : null;
+}
+
+// Le plan en champs : vidéo ou photo, durée, ce qu'on voit, la phrase qu'il illustre. Une ligne que ces champs ne savent
+// pas réécrire telle quelle se retouche en entier, toujours seule. L'outil du head of content enregistre le brief.
+function retoucherPlan(vue, d, p, li) {
+  const lu = lirePlan(p.texte);
+  vue.edition = `plan:${p.n}`; li.classList.add("pl-edition");
+  const fin = () => { vue.edition = null; vue.afficher(); };
+  const cs = [];
+  let type = lu?.type || "video";
+  let corps;
+  const typeBoutons = [["video", "Vidéo"], ["photo", "Photo"]].map(([k, nom]) => {
+    const bt = el("button", { class: "vs-choix", type: "button", "aria-pressed": String(k === type) }, nom);
+    bt.addEventListener("click", () => { type = k; for (const [kk, b2] of typeBoutons) { b2.classList.toggle("choisi", kk === type); b2.setAttribute("aria-pressed", String(kk === type)); } duree.bloc.hidden = type === "photo"; });
+    bt.classList.toggle("choisi", k === type);
+    return [k, bt];
+  });
+  const duree = champ({ libelle: "Durée, en secondes", valeur: lu?.duree != null ? String(lu.duree).replace(".", ",") : "", court: true });
+  duree.z.setAttribute("inputmode", "decimal"); duree.bloc.classList.add("sc-champ-court"); duree.bloc.hidden = type === "photo";
+  if (lu) {
+    const voit = champ({ libelle: "Ce qu'on voit", valeur: lu.voit, lignes: 4 });
+    const pour = champ({ libelle: "Pour quelle phrase du texte", valeur: lu.pour || "", lignes: 2 });
+    cs.push(voit, pour);
+    corps = [el("div", { class: "vs-groupe pl-types", role: "group", "aria-label": "Vidéo ou photo" }, ...typeBoutons.map(([, bt]) => bt)), duree.bloc, voit.bloc, pour.bloc];
+  } else {
+    const ligne = champ({ libelle: "Ton plan", valeur: p.texte, lignes: 5 });
+    cs.push(ligne);
+    corps = [ligne.bloc];
+  }
+  const ok = el("button", { class: "bouton bouton-plein bouton-petit", type: "button" }, "Enregistrer");
+  const non = el("button", { class: "bouton bouton-discret bouton-petit", type: "button", onclick: fin }, "Annuler");
+  ok.addEventListener("click", async () => {
+    let nouvelle;
+    if (lu) {
+      nouvelle = ecrirePlan(lu, { type, duree: duree.z.value, voit: cs[0].z.value, pour: cs[1].z.value });
+      if (nouvelle.erreur) { annoncer(nouvelle.erreur, "erreur"); return; }
+    } else {
+      nouvelle = plat(cs[0].z.value).replace(/^[-*]\s*/, "");
+      if (!/^(vidéo|video|photo)\b/i.test(nouvelle)) { annoncer("Ton plan commence par « Vidéo » ou « Photo ».", "erreur"); return; }
+    }
+    if (plat(nouvelle) === plat(p.texte)) { fin(); return; }
+    const plans = remplacerPlan(d.brief.plans, p.texte, nouvelle);
+    if (plans == null) { annoncer("Je ne trouve plus ce plan dans ton brief : recharge.", "erreur"); return; }
+    ok.disabled = true;
+    try { await vue.api.brief(d.slug, { empreinte: d.brief.empreinte, plans }); enregistre(d); fin(); }
+    catch (e) { annoncer(e.message, "erreur"); ok.disabled = false; if (e.code === "CHANGE") fin(); }
+  });
+  const form = el("div", { class: "pl-form", role: "group", "aria-label": "Retoucher ce plan" }, ...corps, el("div", { class: "bloc-pied" }, ok, non));
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fin(); }
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey || e.target.tagName === "INPUT")) { e.preventDefault(); ok.click(); }
+  });
+  li.lastElementChild.replaceChildren(form);
+  // La carte en retouche prend toute la largeur (une ligne à elle) : on l'amène à l'écran sans sauter ailleurs.
+  li.scrollIntoView({ block: "nearest" });
+  (cs[0]?.z || duree.z).focus({ preventScroll: true });
 }
 
 export function plans(vue, d) {
@@ -196,7 +347,8 @@ export function plans(vue, d) {
       el("div", {}, el("p", { class: "pl-g" }, geste.charAt(0).toUpperCase() + geste.slice(1)), cadre.length ? el("p", { class: "pl-k" }, cadre.join(", ")) : null, m[4] ? el("p", { class: "pl-q" }, `« ${m[4]} »`) : null,
         pourquoi ? el("p", { class: "pl-k" }, pourquoi) : null, gestes(vue, d, p, li)));
   }
-  return section(vue, d, "plans", "Plans", b.plans, ol, { classe: "br-plans" });
+  // Plus de retouche de toute la section (28/12/2026) : chaque plan se retouche seul, avec ses champs.
+  return section(vue, d, "plans", "Plans", b.plans, ol, { classe: "br-plans", retouche: false });
 }
 
 export const barre = (t, bt) => el("div", { class: "br-barre" }, el("p", {}, t), bt);

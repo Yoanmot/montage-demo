@@ -868,6 +868,10 @@ export function retraitPossible(config) {
   return /\bretirer-plan\b/.test(lireTexte(path.join(config.depot, "outils", "brief.py"), "") || "");
 }
 
+export function partiesPossibles(config) {
+  return /\bPARTIES\b/.test(lireTexte(path.join(config.depot, "outils", "brief.py"), "") || "");
+}
+
 export function briefDe(config, slug, format) {
   const f = fichierBrief(config, slug, format);
   if (!f) return null;
@@ -903,6 +907,9 @@ export function briefDe(config, slug, format) {
     // Les plans un par un, numérotés comme l'outil du head of content : chacun se retire d'un clic (22/11/2026).
     plans_liste: plansDuScript(texte).map(({ n, type, texte: t }) => ({ n, type, texte: t })),
     plans_retirables: retraitPossible(config),
+    // L'outil du head of content retouche-t-il le texte par partie (accroche, corps, fins : PARTIES, 28/12/2026) ? Posé
+    // seulement quand oui : un dépôt qui ne le sait pas (Romain) garde la retouche du texte entier, réponse inchangée.
+    ...(partiesPossibles(config) ? { parties: true } : {}),
     // Lot 12 : les accroches proposées, et celle par laquelle le texte commence (sinon celle de l'en-tête).
     accroches, accroche: dans ?? (accroches.some((a) => a.n === retenue) ? retenue : null),
     message_auto: textes.message_auto || null, a_verifier: textes.a_verifier || null,

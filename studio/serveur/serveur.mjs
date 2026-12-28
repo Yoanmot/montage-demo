@@ -1333,10 +1333,18 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (occupe) throw new ErreurStudio("OCCUPE", "Je travaille encore sur ce texte : attends que j'aie fini pour le retoucher.", 409);
         const entree = {};
         // Vidéo YouTube (11/12) : son titre et sa description se retouchent comme la légende d'un reel.
-        for (const k of ["texte", "plans", "legende", "titre_youtube", "description_youtube"]) {
+        // Le texte par partie (studio de Yoan, 28/12/2026) : corps, fins d'un brief à versions, une accroche par numéro.
+        for (const k of ["texte", "plans", "legende", "titre_youtube", "description_youtube", "corps", "fin_essai", "fin_normale"]) {
           if (corps[k] === undefined) continue;
           if (typeof corps[k] !== "string") throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
           entree[k] = corps[k].slice(0, 20000);
+        }
+        if (corps.accroches !== undefined) {
+          const a = corps.accroches;
+          if (!a || typeof a !== "object" || Array.isArray(a)) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
+          const ok = Object.entries(a).filter(([n, t]) => /^\d{1,2}$/.test(n) && typeof t === "string").slice(0, 20);
+          if (!ok.length || ok.length !== Object.keys(a).length) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
+          entree.accroches = Object.fromEntries(ok.map(([n, t]) => [n, t.slice(0, 2000)]));
         }
         if (corps.slides !== undefined) {
           if (!Array.isArray(corps.slides)) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
