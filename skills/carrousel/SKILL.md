@@ -79,6 +79,8 @@ Pour chaque slide :
 - `fond` (styles affiche et texte) : `noir`, `photo` (la photo remplit la slide, un voile sombre côté texte) ou `photo-haut` (la photo en haut, coupée en biais, le texte dessous sur fond noir). **Préfère toujours `photo`**, la photo en plein cadre : `photo-haut` seulement s'il le demande. Si une photo en largeur oblige à couper une personne, garde-le lui (cadrage sur lui) et dis-le-lui.
 - `photo` : le chemin complet de sa photo (JPEG, PNG ou HEIC).
 - `cadrage` : quelle partie de la photo garder, en `horizontal% vertical%`. `50% 50%` = le centre, `50% 20%` = garder le haut (la tête), `30% 50%` = garder la gauche. Le visage ne doit jamais être coupé.
+- `zoom` (facultatif) : resserre la photo autour du point de `cadrage`, qui reste à sa place sur la slide. `1` = toute la photo (par défaut), `1.2` = 20 % plus serrée, `1.4` = nettement plus serrée, au plus `3` (en dessous de `1`, rien ne change). Pour zoomer sur lui, mets le `cadrage` sur lui (par exemple sur son visage, `45% 30%`) : c'est autour de ce point que la photo grossit. Marche sur toutes les photos de fond (affiche, texte, tweet, étiquettes, photo assombrie, photo du haut) ; en style libre, tu l'écris toi-même dans ton HTML.
+- **Photo qui laisse de la place vide : resserre-la** (son goût, 28/12/2026 : « des fois il y a des photos où on a pas mal d'espace, tu peux faire un zoom pour augmenter un peu l'expression de la photo, n'hésite pas »). Quand il paraît petit dans le cadre (beaucoup de mur, de plafond, de sol ou de salle vide autour de lui), mets `zoom` entre `1.15` et `1.4` avec le `cadrage` sur lui, sans lui demander. Garde la place du texte (le texte ne passe toujours pas sur son visage), ne coupe jamais sa tête, et pas de zoom au point que la photo devienne floue ou qu'on ne comprenne plus où il est. Une photo déjà serrée sur lui ne se zoome pas. Un `zoom` ou un `cadrage` déjà écrit sur une slide (par son head of content, à sa demande) se garde tel quel.
 - `position` : `haut`, `centre` ou `bas`, pour le texte (ou la carte tweet) sur une photo. Mets le texte dans la zone sans visage. En photo assombrie, `position` place le bloc titre et texte : au milieu par défaut, `haut` ou `bas` quand le milieu tombe sur son visage (la chute reste en bas).
 - Dans les styles tweet, étiquettes et photo assombrie, une slide avec `photo` a la photo en fond ; sans `photo`, fond noir.
 - **Les retours à la ligne** : la mise en page coupe les lignes elle-même, comme un graphiste (lignes équilibrées, jamais un mot seul sur une ligne, jamais une ligne qui finit par « à » ou « de » ou par le début de la phrase suivante). N'ajoute pas de `\n` toi-même : garde seulement ceux de son texte. En style tweet, les lignes se coupent comme sur X.
@@ -133,12 +135,13 @@ Fabrique `slide-01.png`, `slide-02.png`… et `planche.jpg` (toutes les slides e
 Ouvre `planche.jpg`, puis chaque slide où tu as un doute. Vérifie :
 - le texte est **exactement** le sien, rien ne manque, rien n'est coupé ;
 - le texte se lit bien, il ne passe pas sur son visage ni sur une zone trop claire (en photo assombrie, monte `voile` si besoin) ;
-- personne n'a la tête coupée par le cadrage.
-Si quelque chose cloche, corrige `carrousel.json` (cadrage, position, `photo-haut`, taille) et refais la slide. C'est instantané.
+- personne n'a la tête coupée par le cadrage ;
+- aucune photo ne le laisse perdu dans de la place vide (sinon un `zoom`, voir plus haut), et aucun zoom ne lui coupe la tête.
+Si quelque chose cloche, corrige `carrousel.json` (cadrage, zoom, position, `photo-haut`, taille) et refais la slide. C'est instantané.
 
 ### 7. Rendre compte
 Dis où sont les slides et combien il y en a. Rappelle qu'elles se postent dans l'ordre des numéros.
-Propose les retouches possibles, sans jargon : « texte plus gros », « mets le texte en haut sur la slide 3 », « décale la photo vers la gauche », « photo en haut et texte dessous », « photo plus sombre », « mets cette slide en tweet », « enlève l'orange », « sans les numéros ». Chaque retouche, c'est quelques secondes.
+Propose les retouches possibles, sans jargon : « texte plus gros », « mets le texte en haut sur la slide 3 », « décale la photo vers la gauche », « resserre la photo sur moi », « photo en haut et texte dessous », « photo plus sombre », « mets cette slide en tweet », « enlève l'orange », « sans les numéros ». Chaque retouche, c'est quelques secondes.
 
 ### 8. Apprendre de ses remarques
 Quand il te demande une retouche, fais-la d'abord. Puis demande-toi si c'est un **goût durable** ou une **retouche ponctuelle** :
