@@ -1167,3 +1167,16 @@ video:fullscreen, video:-webkit-full-screen {
   aspect-ratio: auto !important; object-fit: contain !important; border-radius: 0 !important; background: #000 !important;
   transform: none !important;
 }
+
+/* Posté depuis l'appli Instagram (29/12/2026, deja-poste.js) : préfixe « dp- ». */
+.dp-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.dp-zone { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dp-phrase { margin: 0; font-size: 13px; line-height: 1.4; max-width: 46ch; }
+.dp-boutons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dp-petit .dp-bouton { align-self: flex-start; }
+.dp-petit .dp-phrase { font-size: 12px; }
+.dp-questions { display: grid; gap: 10px; margin-bottom: 12px; }
+.dp-question { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--rayon-petit, 10px); border: 1px solid var(--trait-fort, currentColor); }
+.dp-question p { margin: 0; line-height: 1.45; }
+.dp-extrait { font-size: 12.5px; color: var(--encre-3, inherit); overflow-wrap: anywhere; }
+.pc-pret-bloc, .po-bloc { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

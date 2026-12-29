@@ -345,7 +345,12 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // Paramètres (04/12/2026) : les comptes suivis par la veille, pour un client qui a « veille_comptes ».
   const comptesVeille = new ComptesVeille({ config, journal, diffuser: (e, d) => diffuser(e, d),
     direct: actionsDirectes ? { env: ENV_DIFFERE, apres: () => envoyerEnFond() } : null });
-  const stats = new Stats({ config, journal });
+  // Après chaque relecture des chiffres : les posts faits depuis l'appli Instagram rapprochés des contenus prêts
+  // (29/12/2026) ; un contenu retrouvé passe publié (registre tiré, cartes relues).
+  const stats = new Stats({ config, journal, apres: async () => {
+    const r = await publication.rapprocher([...cartes.values()]);
+    if (r) rafraichir();
+  } });
   // Les déclinaisons de la semaine (réglage « declinaisons » du client, studio de Yoan, 04/12) : lundi 7 h, ou à la
   // première ouverture après. L'outil écrit la semaine faite dans le dépôt (jamais retenue ici).
   // La miniature d'une vidéo YouTube (11/12/2026) : enregistrée dans Blender, son image se refait seule.
@@ -2239,6 +2244,12 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       }
       if (p[1] === "reessayer") {
         const r = await publication.reessayer(String(corps.slug || ""), String(corps.plateforme || ""));
+        rafraichir();
+        return envoyerJson(res, 200, r);
+      }
+      // Posté depuis l'appli Instagram (29/12/2026) : { slug, post? } ; « deja-poste/annuler » : { slug }. Au clic seulement.
+      if (p[1] === "deja-poste" && (p.length === 2 || (p[2] === "annuler" && p.length === 3))) {
+        const r = await publication.dejaPoste(String(corps.slug || ""), { post: corps.post ? String(corps.post) : null, annuler: p[2] === "annuler" });
         rafraichir();
         return envoyerJson(res, 200, r);
       }

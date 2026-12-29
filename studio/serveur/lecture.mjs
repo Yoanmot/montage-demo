@@ -26,6 +26,7 @@ import { lireVersionsBrief } from "../rangement/versions.mjs";
 import { testDe, carteTest, testAccrochesActif } from "./test-accroches.mjs";
 import { lireEssais } from "../publication/test-accroches.mjs";
 import { envoiDeCarte } from "./envois.mjs";
+import { questionsAppli, TYPES_APPLI } from "../publication/appli.mjs";
 
 // Le statut du test d'accroches d'un contenu (fichier des essais, seul écrivain zernio.py), seulement chez un client qui a
 // le test : { statut } ou null.
@@ -449,6 +450,14 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     const pl = listePlateformes(fichiers.publication).filter((x) => x.statut !== "failed").map((x) => x.plateforme);
     if (pl.length) carte.publication_plateformes = pl;
   }
+  // Posté depuis l'appli Instagram (29/12/2026) : noté au registre par zernio.py (clic « Je l'ai déjà posté » ou
+  // rapprochement d'un post de l'appli) ; et, pour un contenu prêt, les posts de l'appli qui lui ressemblent autant qu'à un
+  // autre (« C'est lequel ? », dernier rapprochement).
+  if (fichiers.publication?.source === "appli" && r.stade === "publie") carte.publication_source = "appli";
+  if (["monte", "mis_en_page"].includes(r.stade) && TYPES_APPLI.includes(contenu.format)) {
+    const q = questionsAppli(config.home, slug, depotLu.pub);
+    if (q.length) carte.deja_poste_question = q;
+  }
   carte.semaine = lundiDe(etat?.jour_prevu || (quand ? quand.slice(0, 10) : null)) || null;
   const t = tournageDe(depotLu, slug, config);
   if (t) carte.tournage_id = t.id || t.fichier.replace(/\.json$/, "");
@@ -696,6 +705,11 @@ export function detail(config, slug, etatLocal) {
     // Lot 12 : l'heure prévue est passée, Instagram n'a pas encore confirmé (relu chez Zernio après chaque synchro).
     if (sortieAConfirmer(pub)) r.publication.a_confirmer = true;
     if (pub.statut === "failed") r.publication.refuse = true;
+    // Posté depuis l'appli (29/12/2026) : « Pas encore posté » reste possible tant qu'aucun lien n'est rattaché.
+    if (pub.source === "appli" && pub.statut === "publié") {
+      r.publication.source = "appli";
+      if (!pub.lien) r.publication.annulable = true;
+    }
   }
   // Le test d'accroches (studio de Yoan, 19/12) : posés seulement quand ils existent (détail identique ailleurs).
   const versions = versionsDe(config, slug);

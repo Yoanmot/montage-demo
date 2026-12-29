@@ -19,6 +19,7 @@ import { el, icone, annoncer, pluriel } from "./outils.js";
 import { recapDans } from "./programmer.js";
 import { ligneReelEssai, deplierLigne, miniBarres } from "./essais.js";
 import { pastillesBientot } from "./bientot.js";
+import { boutonDejaPoste, peutDejaPoste } from "./deja-poste.js";
 import { svgFormat, formatsActifs, infoFormat } from "./formats.js";
 import {
   semaines, textePeriode, nomSemaine, elementsCalendrier, normaliserFiltres, filtresParDefaut, ecartsAuDefaut,
@@ -120,7 +121,8 @@ export class PagePoster {
       this.zoneDeplacer = el("div", { class: "pc-dep-zone" });
       this.dessinerGrille();
       this.dessinerDeplacer();
-      article.append(this.tete(), this.tiroir(), this.bandeTests(), this.barrePeriode(), this.zoneDeplacer, this.zoneGrille);
+      // Un morceau absent (pas de reel d'essai, filtre « à poster » retiré) ne s'écrit jamais « null » (append du DOM).
+      article.append(...[this.tete(), this.tiroir(), this.bandeTests(), this.barrePeriode(), this.zoneDeplacer, this.zoneGrille].filter(Boolean));
     }
     return article;
   }
@@ -217,7 +219,8 @@ export class PagePoster {
     const f = this.lesFiltres();
     const prets = this.prets();
     if (f.sans.statuts.includes("a_poster")) return null;
-    const corps = prets.length ? prets.map((c) => this.carteprete(c))
+    // Posté depuis l'appli (29/12/2026) : « Je l'ai déjà posté » sous chaque carte qui peut l'être.
+    const corps = prets.length ? prets.map((c) => (peutDejaPoste(c) ? el("div", { class: "pc-pret-bloc" }, this.carteprete(c), boutonDejaPoste(this.vue, c, { petit: true })) : this.carteprete(c)))
       : [el("p", { class: "vide-doux pc-tiroir-vide" }, "Rien de prêt pour l'instant : une vidéo montée ou un carrousel mis en page arrive ici.")];
     const n = prets.filter(estProgrammable).length;
     return el("section", { class: "pc-tiroir", "aria-label": "Prêts à poster" },

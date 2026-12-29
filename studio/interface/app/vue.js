@@ -14,6 +14,7 @@ import { vueRessources as ressourcesBraise } from "./ressources-vue.js";
 import { pageCarrousel, pageYoutube } from "./fiche-formats.js";
 import { Calendrier as CalendrierBraise } from "./calendrier-vue.js";
 import { recapDans, liensPlateformes, erreurReponses } from "./programmer.js";
+import { boutonDejaPoste, questionAppli, annulerAppli, peutDejaPoste } from "./deja-poste.js";
 import { morceauxDuTexte } from "./morceaux.js";
 import { rangerParVideo } from "./plan-ordre.js";
 import { nomFormat, nomRole, aCocher } from "./genres.js";
@@ -1527,6 +1528,12 @@ export class Vue {
     if (d.stade === "programme" && d.publication?.a_confirmer) return this.etape(`<strong>Prévu ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> J'attends la confirmation qu'il est en ligne : ça se met à jour tout seul. S'il n'apparaît pas d'ici une heure, ${previens()}.${echec}`, boutons(...relance));
     if (d.stade === "programme" && d.publication && this.studio.config?.changer_programmation) return this.etapeProgramme(d, `<strong>Programmé ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> Ça part tout seul, même Mac fermé.${echec}`, boutons(...relance));
     if (d.stade === "programme" && d.publication) return this.etape(`<strong>Programmé ${quandLisible(d.publication.quand)}${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong> Ça part tout seul, même Mac fermé.${echec}`, boutons(...relance));
+    // Posté depuis l'appli Instagram (29/12/2026) : dit tel quel, avec son lien dès qu'il est retrouvé, « Pas encore posté »
+    // tant qu'il ne l'est pas.
+    if (d.stade === "publie" && d.publication?.source === "appli") {
+      return this.etape(d.publication.lien ? "<strong>Publié depuis l'appli.</strong>"
+        : "<strong>Publié depuis l'appli.</strong> Je retrouve son lien tout seul dès qu'Instagram me le montre.", boutons(liens, annulerAppli(this, d)));
+    }
     if (d.stade === "publie") return this.etape(`<strong>Publié${parties.length ? ` sur ${surQuoi(parties)}` : ""}.</strong>${echec}`, boutons(liens, ...relance)
       || (d.publication?.lien ? el("a", { class: "bouton", href: d.publication.lien, target: "_blank", rel: "noopener", html: `${icone("lien")}<span>Voir la publication</span>` }) : null));
     if (["monte", "mis_en_page"].includes(d.stade) && d.publication?.refuse) {
@@ -1544,9 +1551,13 @@ export class Vue {
           onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug }) }));
     }
     if (["monte", "mis_en_page"].includes(d.stade)) {
-      return this.etape(`<strong>Prêt à poster.</strong> Tu le prépares dans « Poster » : tu choisis où il part (Instagram, TikTok ou les deux), tu relis sa légende et ce qu'il offre, puis tu choisis quand il part.`,
-        el("button", { class: "bouton", type: "button", html: `${icone("envoi")}<span>Ouvrir Poster</span>`,
-          onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug }) }));
+      // Posté depuis l'appli (29/12/2026) : « Je l'ai déjà posté », et « C'est lequel ? » quand un post lui ressemble.
+      const ouvrir = el("button", { class: "bouton", type: "button", html: `${icone("envoi")}<span>Ouvrir Poster</span>`,
+        onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "publier", vers: d.slug }) });
+      const etape = this.etape(`<strong>Prêt à poster.</strong> Tu le prépares dans « Poster » : tu choisis où il part (Instagram, TikTok ou les deux), tu relis sa légende et ce qu'il offre, puis tu choisis quand il part.`,
+        peutDejaPoste(d) ? el("div", { class: "dp-actions" }, ouvrir, boutonDejaPoste(this, d)) : ouvrir);
+      const q = peutDejaPoste(d) ? questionAppli(this, d) : null;
+      return q ? el("div", {}, q, etape) : etape;
     }
     return null;
   }

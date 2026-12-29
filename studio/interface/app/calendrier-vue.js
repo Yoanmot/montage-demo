@@ -12,6 +12,7 @@ import { recapDans, itemResultat } from "./programmer.js";
 import { semaines, textePeriode, nomSemaine, avertissementJour, lundiDe, PERIODES, elementsCalendrier, apercuDeplacement, estProgrammable, jourDe } from "./calendrier.js";
 import { lireQuand } from "./programmes.js";
 import { image, marqueFormat } from "./accueil.js";
+import { boutonDejaPoste, peutDejaPoste } from "./deja-poste.js";
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const nb = (n) => Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, "\u00a0");
 // L'heure qu'il est à Zurich (« tout de suite » se place à cette heure dans la grille).
@@ -182,7 +183,9 @@ export class Calendrier extends PagePoster {
     if (!prets.length) return el("div", { class: "boite-vide" }, el("p", {}, "Rien de prêt à poster pour l'instant."));
     return el("div", {}, el("div", { class: "po-liste" }, ...prets.map((c) => { const ok = estProgrammable(c);
       const b = el("button", { class: "po-t", type: "button", "aria-pressed": String(p.coches.has(c.slug)), disabled: ok ? null : true }, image(c), el("span", { class: "po-c", html: icone("coche") }), el("span", { class: "po-b" }, marqueFormat(c), el("strong", {}, c.titre)));
-      b.addEventListener("click", () => { if (p.coches.has(c.slug)) p.coches.delete(c.slug); else p.coches.add(c.slug); b.setAttribute("aria-pressed", String(p.coches.has(c.slug))); maj(); }); return b; })),
+      b.addEventListener("click", () => { if (p.coches.has(c.slug)) p.coches.delete(c.slug); else p.coches.add(c.slug); b.setAttribute("aria-pressed", String(p.coches.has(c.slug))); maj(); });
+      // Posté depuis l'appli (29/12/2026) : « Je l'ai déjà posté » sous la vignette, hors du bouton qui la coche.
+      return peutDejaPoste(c) ? el("div", { class: "po-bloc" }, b, boutonDejaPoste(this.vue, c, { petit: true })) : b; })),
     el("footer", { class: "boite-pied" }, go));
   }
   dessinerPanneau() {

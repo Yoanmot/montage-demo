@@ -3,6 +3,7 @@
 // confirmation dans la file. Erreurs du lot 5 -> réponses JSON du contrat (section 10).
 import * as pub from "../publication/publication.mjs";
 import * as chg from "../publication/changements.mjs";
+import * as appli from "../publication/appli.mjs";
 import { construireCartes } from "./lecture.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { motParLeStudio, motParLeServeur } from "./ressources.mjs";
@@ -253,6 +254,29 @@ export class Publication {
     } catch (e) {
       throw traduireErreur(e);
     }
+  }
+
+  // Posté depuis l'appli Instagram (29/12/2026) : « Je l'ai déjà posté », « C'est celui-là » (post choisi), « Pas encore
+  // posté ». Le registre seul change, écrit par zernio.py dans la copie des scripts du Mac ; DEPOT poussé avant, tiré après.
+  async dejaPoste(slug, { post = null, annuler = false } = {}) {
+    await this.pousser();
+    try {
+      const r = await this.file.suivre("publication", {}, () => appli.dejaPoste(slug, { post, annuler }, configBrute(this.config)));
+      await this.tirer();
+      this.journal("deja_poste", { slug, post: Boolean(post), annuler, statut: r.statut });
+      return r;
+    } catch (e) {
+      throw traduireErreur(e);
+    }
+  }
+
+  // Le rapprochement des posts faits depuis l'appli (après chaque relecture des chiffres, stats.mjs) : lecture chez Zernio,
+  // registre écrit par zernio.py s'il retrouve un contenu prêt ; DEPOT tiré après une écriture.
+  async rapprocher(cartes, opts = {}) {
+    await this.pousser();
+    const r = await appli.rapprocher(configBrute(this.config), cartes, { home: this.config.home, journal: this.journal, ...opts });
+    if (r?.ecrit) await this.tirer();
+    return r;
   }
 
   // Ce qui est programmé, changé au clic (01/12) : déplacer, inverser, retirer. Les posts sont relus chez Zernio et le

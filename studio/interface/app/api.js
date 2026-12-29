@@ -116,6 +116,9 @@ export function creerApiServeur() {
     confirmerChangements: (id) => appel("POST", "/api/publication/changements/confirmer", { id }),
     refuserChangements: (id) => appel("POST", "/api/publication/changements/refuser", { id }),
     reessayer: (slug, plateforme) => appel("POST", "/api/publication/reessayer", { slug, plateforme }),
+    // Posté depuis l'appli Instagram (29/12/2026) : « Je l'ai déjà posté » (post : celui choisi à « C'est lequel ? »).
+    dejaPoste: (slug, post = null) => appel("POST", "/api/publication/deja-poste", post ? { slug, post } : { slug }),
+    annulerDejaPoste: (slug) => appel("POST", "/api/publication/deja-poste/annuler", { slug }),
     reposerMiniature: (slug) => appel("POST", "/api/publication/miniature", { slug }),
     poserMot: (slug, ressource) => appel("POST", "/api/publication/poser-mot", { slug, ressource }),
     relierPosts: (slug, ressource) => appel("POST", "/api/publication/relier-posts", { slug, ressource }),

@@ -218,7 +218,10 @@ export function parFormat(publications, normale) {
 }
 
 export class Stats {
-  constructor({ config, journal = () => {}, lire, lireVisites: lv } = {}) {
+  // apres : appelé après chaque lecture réussie des vrais chiffres d'Instagram (le rapprochement des posts faits depuis
+  // l'appli, 29/12/2026) ; jamais après une lecture du fichier d'exemple ni avec la clé de lecture d'une installation d'essai.
+  constructor({ config, journal = () => {}, lire, lireVisites: lv, apres = null } = {}) {
+    this.apres = apres;
     this.config = config;
     this.journal = journal;
     this.lireExterne = lire || null; // tests : remplace la lecture
@@ -274,6 +277,11 @@ export class Stats {
         const { semaines: _s, visites_ressources: _v, ...donnees } = d;
         ecrireJson(this.fichierCache, { ...c, version: 1, maj: essai, essai_le: essai, source, donnees, historique: h, semaines, erreur: null });
         this.journal("stats_ok", { source, semaines_depuis: depuis, semaines_lues: Array.isArray(d.semaines) ? d.semaines.length : 0 });
+        if (this.apres && source === "instagram" && !cleLecturePosee(this.config.stats?.lecture)) {
+          // En fond : les chiffres s'affichent sans attendre (this.dernierApres, pour les tests).
+          this.dernierApres = Promise.resolve().then(() => this.apres())
+            .catch((e) => this.journal("apres_stats_erreur", { erreur: String(e?.message || e).slice(0, 200) }));
+        }
       } catch (e) {
         ecrireJson(this.fichierCache, { ...c, version: 1, essai_le: essai, erreur: e.code || "ERREUR" });
         this.journal("stats_erreur", { source, erreur: String(e.message || e).slice(0, 200) });

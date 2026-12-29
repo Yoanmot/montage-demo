@@ -55,6 +55,9 @@ export function refusCommuns(client = clientActif(), config = null) {
     // (--tiktok-consentement, que seul le clic donne) aussi, même en simulation.
     "Bash(*ZERNIO_ECRITURE_ROMAIN*)", "Bash(*ZERNIO_ECRITURE*)", "Bash(*zernio.py publier*--envoyer*)",
     "Bash(*zernio.py reessayer*--envoyer*)", "Bash(*zernio.py poser-mot*--envoyer*)", "Bash(*zernio.py mot-posts*--envoyer*)", "Bash(*zernio.py deplacer*--envoyer*)", "Bash(*zernio.py deprogrammer*--envoyer*)", "Bash(*zernio.py miniature*--envoyer*)", "Bash(*--tiktok-consentement*)",
+    // Posté depuis l'appli (29/12/2026) : « déjà posté » ne s'écrit que par le clic du client, le rapprochement que par le
+    // serveur ; jamais par une session.
+    "Bash(*zernio.py deja-poste*)", "Bash(*zernio.py rapprocher*)",
     // Installation d'essai qui lit les vrais chiffres (stats_reelles) : la clé de lecture (<racine>/zernio-lecture.env,
     // déjà illisible par Read comme tout <racine>/*.env) ne passe pas non plus par une commande, ni par les variables
     // qui la donneraient à zernio.py.
