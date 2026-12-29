@@ -41,6 +41,7 @@ body { position: relative; font-family: "Manrope", sans-serif; color: var(--clai
 /* Fonds */
 .fond { position: absolute; inset: 0; }
 .fond-noir { background: var(--noir); }
+.fond-photo, .bloc-photo { overflow: hidden; }
 .fond-photo img, .bloc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .voile { position: absolute; inset: 0; }
 .bloc-photo { position: absolute; left: 0; top: 0; width: 100%; height: 60%;
@@ -203,11 +204,21 @@ u { text-decoration: none; }
     }).join("") + '</div>';
   }
 
+  // La photo de fond : « cadrage » dit quel point de la photo garder, « zoom » la resserre autour de ce point
+  // (1 = toute la photo, 1.2 = 20 % plus serrée). Jamais en dessous de 1 (des bords vides), au plus 3.
+  function imgPhoto(cadrageDefaut) {
+    var c = s.cadrage || cadrageDefaut;
+    var z = Number(s.zoom);
+    z = isFinite(z) && z > 1 ? Math.min(z, 3) : 1;
+    var st = "object-position:" + c + (z > 1 ? ";transform:scale(" + z + ");transform-origin:" + c : "");
+    return '<img src="' + s.photo + '" style="' + st + '">';
+  }
+
   // --- Fond ---
   var h = "";
   if (fond === "noir") h += '<div class="fond fond-noir"></div>';
   if (fond === "photo") {
-    h += '<div class="fond fond-photo"><img src="' + s.photo + '" style="object-position:' + (s.cadrage || "50% 50%") + '"></div>';
+    h += '<div class="fond fond-photo">' + imgPhoto("50% 50%") + '</div>';
     var v = null;
     if (style === "sombre") {
       // Photo assombrie partout, un peu plus en bas où se lit la chute
@@ -227,7 +238,7 @@ u { text-decoration: none; }
   }
   if (fond === "photo-haut") {
     h += '<div class="fond fond-photo-haut"></div>';
-    h += '<div class="bloc-photo"><img src="' + s.photo + '" style="object-position:' + (s.cadrage || "50% 30%") + '"></div>';
+    h += '<div class="bloc-photo">' + imgPhoto("50% 30%") + '</div>';
   }
 
   // --- Contenu ---

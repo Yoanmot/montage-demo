@@ -95,7 +95,9 @@ Lance `attente`. Puis dis à Romain, en quelques lignes :
    (`PHOTO slide=N`), par exemple : « Slide 1 : toi au rayon riz du supermarché, en pied. » Les
    slides « aucune, fond noir » n'ont besoin de rien.
 4. Dans `carrousel.json` du dossier, pour chaque slide : remplace la clé `photo-a-prevoir` par
-   `photo` (chemin complet de sa photo), `cadrage` et `position`, comme le décrit le skill carrousel.
+   `photo` (chemin complet de sa photo), `cadrage` et `position`, comme le décrit le skill carrousel (et `zoom` quand il
+   le prévoit : une photo qui laisse de la place vide autour de lui). Un `cadrage` ou un `zoom` déjà écrit sur une slide (par
+   son head of content) se garde.
    Une slide sans photo : retire seulement `photo-a-prevoir`.
 5. Suis le skill carrousel à partir de son étape « Rendre » (lis son `SKILL.md` et son
    `preferences.md` s'il existe), sur ce dossier : mise en page, vérification, présentation à

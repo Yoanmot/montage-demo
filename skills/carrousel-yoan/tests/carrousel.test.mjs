@@ -98,3 +98,43 @@ test("styles : rendu réel des quatre, mélange, trop long refusé, style inconn
     assert.match(rendre({ style: "photo", slides: [{ titre: "x", photo: "/nulle/part.jpg" }] }).stdout, /PHOTO_ILLISIBLE/);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+// Zoom par slide en style photo (29/12/2026, même réglage que le carrousel de Romain) : sans « zoom », la page est
+// exactement celle d'avant ; avec, la photo se resserre autour du point de cadrage.
+test("style photo : zoom autour du cadrage, rien de changé sans zoom", async () => {
+  const { pageStyle } = await import("../scripts/styles.mjs");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "carrousel-yoan-zoom-unit-"));
+  try {
+    const img = path.join(d, "p.png");
+    fs.writeFileSync(img, "");
+    const page = (en_plus) => pageStyle({ style: "photo", slides: [{ titre: "Titre", photo: img, cadrage: "20% 30%", ...en_plus }] }, 0,
+      { da: path.join(ICI, "../da"), src: d, hauteur: 1350 });
+    assert.ok(!/transform/.test(page({})), "sans zoom, aucune transformation");
+    assert.equal(page({}), page({ zoom: 1 }));
+    assert.equal(page({}), page({ zoom: 0.5 }));
+    assert.equal(page({}), page({ zoom: "beaucoup" }));
+    assert.match(page({ zoom: 1.3 }), /body::before\{[^}]*transform:scale\(1\.3\);transform-origin:20% 30%\}/);
+    assert.match(page({ zoom: 9 }), /transform:scale\(3\)/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test("style photo : rendu réel du zoom", { skip: !CHROME && "pas de navigateur" }, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "carrousel-yoan-zoom-test-"));
+  try {
+    // Mire 4:5 : moitié gauche rouge, moitié droite bleue.
+    const mire = path.join(d, "mire.png");
+    const r0 = spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xd02020:s=200x500", "-f", "lavfi", "-i",
+      "color=c=0x2040d0:s=200x500", "-filter_complex", "[0][1]hstack", "-frames:v", "1", mire], { encoding: "utf8" });
+    assert.equal(r0.status, 0, r0.stderr);
+    fs.writeFileSync(path.join(d, "carrousel.json"), JSON.stringify({ style: "photo", slides: [
+      { titre: "Titre", photo: mire, position: "bas", voile: 0 },
+      { titre: "Titre", photo: mire, position: "bas", voile: 0, cadrage: "0% 50%", zoom: 2 }] }));
+    const r = spawnSync(process.execPath, [path.join(ICI, "../scripts/carrousel.mjs"), "rendre", d], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const px = (n, x, y) => [...spawnSync("ffmpeg", ["-nostdin", "-v", "error", "-i", path.join(d, `slide-0${n}.png`), "-vf", `crop=1:1:${x}:${y}`,
+      "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).stdout.subarray(0, 3)];
+    const rouge = (p) => p[0] > p[2] + 60, bleu = (p) => p[2] > p[0] + 60;
+    assert.ok(rouge(px(1, 80, 200)) && bleu(px(1, 1000, 200)), `sans zoom : ${px(1, 80, 200)} / ${px(1, 1000, 200)}`);
+    assert.ok(rouge(px(2, 80, 200)) && rouge(px(2, 1000, 200)), `zoom à gauche : ${px(2, 80, 200)} / ${px(2, 1000, 200)}`);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
