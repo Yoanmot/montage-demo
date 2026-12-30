@@ -15,7 +15,10 @@ génériques, qui sonnent comme tout le monde.
   chute en grand (SF Pro 720, 98 px).
 - Entrée et sortie franches (une coupe), comme l'original.
 
-`grilleIdentiques(p, { entree, sortie?, haut: [[mot, t]...], bas: [[mot, t]...], voile?, post?, y: 800, fin })`
+`grilleIdentiques(p, { entree, sortie?, haut: [[mot, t]...], bas: [[mot, t]...], voile?, post?, y: 800, tailleBas?, tailleHaut?, fin })`
+
+La chute garde 98 px (l'original) tant qu'elle tient dans la zone sûre (880 px) ; plus longue (« comme tout le monde. »), elle
+est réduite juste assez (93 px).
 
 Dans le plan : `motion`, support `camera` (le gabarit couvre tout le cadre lui-même, coupes franches comme l'original),
 avec `"efface_sous_titres": true` (la phrase est déjà à l'écran). Elle couvre tout le cadre : une coupe qu'elle recouvre ou
