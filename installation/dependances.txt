@@ -18,4 +18,4 @@ pip Vision pyobjc-framework-Vision
 brew ffmpeg ffmpeg
 brew ffprobe ffmpeg
 npx hyperframes@0.7.55 browser ensure
-claude 2.1.328
+claude 2.1.358
