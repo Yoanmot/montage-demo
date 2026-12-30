@@ -358,7 +358,10 @@ export async function outilGalerie(config, args, { delaiMs = 10 * 60000 } = {}) 
     e.detail = v.message || null;
     throw e;
   }
-  throw new ErreurStudio("GALERIE_ECHEC", `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.`, 500);
+  // L'outil s'est arrêté sans verdict : ce qu'il a écrit en erreur part au journal du serveur (refus), jamais au client.
+  const e = new ErreurStudio("GALERIE_ECHEC", `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.`, 500);
+  e.detail = `code ${r.code} ${String(r.erreurs || "").trim().slice(-500)}`;
+  throw e;
 }
 
 function phraseRecente(message) {

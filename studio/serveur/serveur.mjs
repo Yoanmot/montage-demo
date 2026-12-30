@@ -2529,7 +2529,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       try {
         return await api(req, res, url);
       } catch (e) {
-        if (e instanceof ErreurStudio) return envoyerJson(res, e.statut, { erreur: e.code, message: e.messageRomain, ...(e.donnees || {}) });
+        if (e instanceof ErreurStudio) {
+          // Un refus qui finit en « Ça n'a pas marché » (message générique, panne d'un outil) ou une écriture refusée :
+          // noté, avec ce que l'outil a dit, pour qu'un bandeau rouge chez le client se retrouve dans le journal
+          // (30/12/2026 : deux bandeaux après un choix de plan, rien dans le journal).
+          if (e.statut >= 500 || e.messageRomain === MESSAGE_GENERIQUE || (req.method !== "GET" && req.method !== "HEAD")) {
+            journal("refus", { route: url.pathname, methode: req.method, statut: e.statut, code: e.code, ...(e.detail ? { detail: String(e.detail).slice(-600) } : {}) });
+          }
+          return envoyerJson(res, e.statut, { erreur: e.code, message: e.messageRomain, ...(e.donnees || {}) });
+        }
         journal("erreur_route", { route: url.pathname, erreur: String(e?.message || e) });
         return erreur(res, 500, "ERREUR", MESSAGE_GENERIQUE);
       }

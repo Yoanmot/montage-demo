@@ -70,8 +70,11 @@ export async function outilDepot(config, script, args, { delaiMs = 120000, env =
   });
   const v = lireVerdict(r.sortie);
   if (v?.ok) return { ...v, sortie: r.sortie };
-  if (v && !v.ok) throw new ErreurStudio(v.code, PHRASES[v.code] || MESSAGE_GENERIQUE, 409);
-  throw new ErreurStudio("ECHEC", MESSAGE_GENERIQUE, 500);
+  if (v && !v.ok) { const e = new ErreurStudio(v.code, PHRASES[v.code] || MESSAGE_GENERIQUE, 409); e.detail = `${script} ${v.message || ""}`.trim(); throw e; }
+  // Sans verdict : ce que l'outil a écrit en erreur va au journal du serveur (refus), jamais au client.
+  const e = new ErreurStudio("ECHEC", MESSAGE_GENERIQUE, 500);
+  e.detail = `${script} code ${r.code} ${String(r.erreurs || "").trim().slice(-500)}`;
+  throw e;
 }
 
 // --------------------------------------------------------------- rangement (lot 4)
