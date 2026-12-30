@@ -57,6 +57,7 @@
     "essai": "MANUAL",
     "verdict_regle": { "ecart_reste_points": 5, "ecart_temps_pct": 10, "vues_min": 150 }
   },
+  "angles_accroches": { "modele": "meta/muse-video-2", "plafond_usd": 3, "prix_usd_par_s": 0.16 },
   "plateformes_bientot": [],
   "veille_comptes": {"depot": "git@github.com:Yoanmot/head-of-content.git", "cle_ssh": "~/.ssh/studio_veille_yoan", "fichier": "veille/selection.json", "format": "selection"},
   "arrivees": "~/Library/Mobile Documents/com~apple~CloudDocs/Studio",

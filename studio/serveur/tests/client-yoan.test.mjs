@@ -50,7 +50,10 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   // La Galerie en ligne (19/12) : une clé chez Yoan seul, absente ailleurs (= rien en ligne).
   assert.equal(brutDe(y).stockage?.fournisseur, "r2");
   for (const c of ["romain", "romain-test", "temoin"]) assert.equal("stockage" in brutDe(chargerClient({ id: c })), false, c);
-  assert.deepEqual(cles(y).filter((k) => k !== "test_accroches" && k !== "interface" && k !== "stockage" && k !== "montages_en_lot"), cles(r));
+  // Les débuts de versions refaits sous un autre angle (30/12) : une clé chez Yoan seul, absente ailleurs (= éteint).
+  assert.equal(typeof brutDe(y).angles_accroches, "object");
+  for (const c of ["romain", "romain-test", "temoin"]) assert.equal("angles_accroches" in brutDe(chargerClient({ id: c })), false, c);
+  assert.deepEqual(cles(y).filter((k) => k !== "test_accroches" && k !== "interface" && k !== "stockage" && k !== "montages_en_lot" && k !== "angles_accroches"), cles(r));
   assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "choix_son", "claude", "config_claude", "contact", "couper_fin_marge_s", "declinaisons", "ecran_partage", "etiquettes", "formats", "galerie_analyse", "galerie_d_abord", "galerie_decrire", "galerie_description_souci", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
     "miniature", "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "regle_3_videos", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.
@@ -180,7 +183,7 @@ test("sessions : consigne au prénom du client, config Claude du client, secrets
     "Edit(//Users/Shared/studio-yoan/claude/settings.json)", "Edit(//Users/Shared/studio-yoan/claude/agents/**)",
     "Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)",
     "Read(~/.ssh/**)", "Bash(*ZERNIO_ECRITURE*)", "Bash(*zernio.py publier*--envoyer*)", "Bash(*elevenlabs.env*)",
-    "Bash(*openai.env*)", "Bash(*OPENAI_API_KEY*)",
+    "Bash(*openai.env*)", "Bash(*OPENAI_API_KEY*)", "Bash(*openrouter.env*)", "Bash(*OPENROUTER_API_KEY*)",
   ]) assert.ok(refus.includes(x), x);
   // Romain : la liste d'avant (secrets sous ~/.montage-yoan, ~/.claude), plus le garde-fou générique.
   const rr = refusCommuns(chargerClient({ id: "romain" }));
@@ -188,9 +191,10 @@ test("sessions : consigne au prénom du client, config Claude du client, secrets
     assert.ok(rr.includes(x), x);
   }
   assert.ok(!rr.some((x) => x.includes("/Users/Shared")));
-  assert.ok(!rr.some((x) => /openai/i.test(x)), "chez Romain, la liste des refus ne change pas");
-  const env = environnement({ HOME: "/h", ZERNIO_ECRITURE: "ia.yoan", ZERNIO_ECRITURE_ROMAIN: "oui", OPENAI_API_KEY: "x" }, r.env);
+  assert.ok(!rr.some((x) => /openai|openrouter/i.test(x)), "chez Romain, la liste des refus ne change pas");
+  const env = environnement({ HOME: "/h", ZERNIO_ECRITURE: "ia.yoan", ZERNIO_ECRITURE_ROMAIN: "oui", OPENAI_API_KEY: "x", OPENROUTER_API_KEY: "y" }, r.env);
   assert.equal(env.OPENAI_API_KEY, undefined);
+  assert.equal(env.OPENROUTER_API_KEY, undefined);
   assert.equal(env.ZERNIO_ECRITURE, undefined);
   assert.equal(env.ZERNIO_ECRITURE_ROMAIN, undefined);
   assert.equal(env.CLAUDE_CONFIG_DIR, CFG);

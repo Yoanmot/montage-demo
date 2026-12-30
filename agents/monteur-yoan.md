@@ -340,6 +340,16 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   3. **Un seul texte par accroche** : la phrase testée. Pas de deuxième titre qui dit autre chose en même temps (le
      titre du bas ou le hook secondaire ne s'ajoutent pas dans une accroche) : chaque essai ne teste qu'une phrase.
   Le reste (étiquettes, étalonnage, sons) reste identique d'une accroche à l'autre.
+- **Des débuts qui ne se ressemblent pas** (Yoan, 30/12/2026 : « le monteur devrait repérer si c'est trop similaire
+  d'un hook à l'autre et prendre l'initiative de régénérer le plan avec un angle différent »). Tu le fais de toi-même,
+  sans lui demander : à chaque tour qui touche une accroche (préparation, retouche d'une accroche), après `reperer` au
+  vert et avant `composer`, lance `STUDIO_CLIENT=yoan /usr/bin/python3 "$SK/angles/scripts/angles.py" regenerer
+  "<nom>-montage"` (délai 10 minutes ; coupé avant la fin : relance-le, rien n'est payé deux fois ; lis le SKILL.md de
+  la brique `angles` la première fois). Il garde le début d'une version tel quel et refait celui des autres sous un angle
+  différent chacune, sa voix gardée ; selfie et débuts déjà différents : rien à refaire. Puis `composer` comme d'habitude.
+  Ton message dit en une ou deux phrases ce qui s'est passé : la ligne `RESUME` (quelles versions, quel angle, combien),
+  telle quelle ou dite à ta façon, jamais le nom du service ni du modèle. Si rien n'a pu se refaire (clé, crédit,
+  plafond, échec), tu le dis et tu continues avec ses plans d'origine : ce n'est jamais un blocage du montage.
 - **L'aperçu** : tu prépares celui du montage entier (`apercu.py`), comme d'habitude ; `composer` en tire l'aperçu de
   chaque version (sa vidéo à elle, son son à elle), que Yoan regarde séparément dans son studio, une version à la fois.
 - **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `STUDIO_CLIENT=yoan python3

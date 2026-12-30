@@ -48,7 +48,7 @@ FINS = ["fin-essai", "fin-normale"]
 ORDRE = ["a1", "corps", "a2", "a3", "a4", "a5", "fin-essai", "fin-normale"]
 SEUIL = 0.8                                 # part des racines d'une partie retrouvées dans l'ordre : partie complète
 COMPOSES = ["edl.json", "filtre.txt", "words.cut.json", "info.json", "format.json", "cadre.json", "ecran-partage.json",
-            "style-video.json", "zooms.json", "b-roll.json", "calques.json", "sons.json"]
+            "style-video.json", "zooms.json", "b-roll.json", "calques.json", "sons.json", "angle.json"]
 DERIVES = ["zooms.txt", "zooms-donnees.json", "b-roll.txt", "ouverture.json"]   # écrits par les briques zooms et b-roll
 ACTIFS = ("programme", "en_test", "releve", "verdict", "normale_programmee")    # statuts d'un test qui verrouille
 
@@ -607,14 +607,50 @@ def recale(T, f):
     return None
 
 
-def partie_contenu(M, p, parties, cache):
-    """Tout ce qui tombe dans la partie p, en temps relatifs à son début : la matière de son empreinte."""
-    a, b = parties[p]["images"]
+def segments_de(M, a, b):
+    """Les morceaux de la vidéo d'origine (images à 30 i/s) montrés dans les images [a, b) du maître."""
     segs = []
     for s in M.segs:
         x0, x1 = max(a, s["outInF"]), min(b, s["outOutF"])
         if x1 > x0:
             segs.append([s["srcInF"] + x0 - s["outInF"], s["srcInF"] + x1 - s["outInF"]])
+    return segs
+
+
+# ------------------------------------------------------------------------------------------------ angles d'ouverture
+# Brique `angles` (30/12/2026) : quand les ouvertures des versions se ressemblent trop (même rush, caméra au même
+# endroit), l'ouverture d'une accroche peut être refaite sous un autre angle (angles/angles.json du maître, seul
+# écrivain : angles.py). Un plan refait ne vaut que pour l'ouverture exacte qui l'a produit (signature : vidéo, morceaux
+# coupés, recadrage) ; une accroche recoupée le rend caduc, il n'entre plus dans rien. Sans angles.json, rien ne change.
+def signature_ouverture(M, p, parties):
+    a, b = parties[p]["images"]
+    return sha({"video": [M.video().name, M.info.get("id")], "segments": segments_de(M, a, b), "cadre": lire(M.w / "cadre.json")})
+
+
+def angle_de(M, p, parties):
+    """Le plan refait de l'accroche p ({angle, fichier absolu, images}) s'il vaut pour son ouverture actuelle, sinon None."""
+    if not p.startswith("a") or p not in parties:
+        return None
+    e = (lire(M.w / "angles" / "angles.json", {}) or {}).get("parties", {}).get(p)
+    if not e or not e.get("fichier"):
+        return None
+    f = M.w / e["fichier"]
+    a, b = parties[p]["images"]
+    if e.get("signature") != signature_ouverture(M, p, parties) or not f.is_file() or int(e.get("images", -1)) != b - a:
+        return None
+    return {"angle": e.get("angle"), "fichier": str(f), "images": b - a}
+
+
+def angles_perimes(M, parties):
+    """Les accroches dont le plan refait ne vaut plus (accroche recoupée depuis)."""
+    notes = (lire(M.w / "angles" / "angles.json", {}) or {}).get("parties", {})
+    return [p for p in notes if p in parties and angle_de(M, p, parties) is None]
+
+
+def partie_contenu(M, p, parties, cache):
+    """Tout ce qui tombe dans la partie p, en temps relatifs à son début : la matière de son empreinte."""
+    a, b = parties[p]["images"]
+    segs = segments_de(M, a, b)
     idx = M.mots_de(a, b)
     mots = [[M.words[i]["text"], round(M.words[i]["start"] - a / FPS, 3), round(M.words[i]["end"] - a / FPS, 3)] for i in idx]
     base_mot = idx[0] if idx else 0
@@ -662,7 +698,11 @@ def partie_contenu(M, p, parties, cache):
         if a <= fa < b and not (fa <= 0 and x.get("fin") is None):
             vx.append({k: (round(float(x[k]) - a / FPS, 3) if k in ("debut", "fin") and x.get(k) is not None else x[k])
                        for k in x if k != "pourquoi"})
-    return {"segments": segs, "mots": mots, "calques": cal, "zooms": zo, "b-roll": br, "sons": so, "voix": vx}
+    out = {"segments": segs, "mots": mots, "calques": cal, "zooms": zo, "b-roll": br, "sons": so, "voix": vx}
+    ang = angle_de(M, p, parties)
+    if ang:   # seulement quand un plan refait vaut : sans lui, l'empreinte reste celle d'avant
+        out["angle"] = {"angle": ang["angle"], "fichier": sha_fichier(ang["fichier"])}
+    return out
 
 
 def empreintes_parties(M, parties):
@@ -758,6 +798,11 @@ def composer_version(M, e, vid, emp_parties, com, nom):
     ecrire(D / "words.cut.json", {**{k: v for k, v in M.wc.items() if k not in ("words", "text")}, "text": texte, "words": mots}, indent=None)
     info = dict(M.info); info["video"] = str(M.video())
     ecrire(D / "info.json", info)
+    ang = angle_de(M, ids[0], parties)   # l'ouverture refaite sous un autre angle (brique angles), posée par rendu.py
+    if ang:
+        ecrire(D / "angle.json", {"partie": ids[0], **ang})
+    else:
+        (D / "angle.json").unlink(missing_ok=True)
     for f in ("format.json", "cadre.json", "ecran-partage.json"):
         if (M.w / f).exists():
             shutil.copyfile(M.w / f, D / f)
@@ -963,6 +1008,8 @@ def cmd_composer(M, args):
             cibles[vid] = h
         for p, h in emp.items():
             e["parties"][p]["empreinte"] = h
+        for p in angles_perimes(M, e["parties"]):
+            dire(f"AVERTISSEMENT ANGLE {p} PERIME l'ouverture a changé depuis le plan refait : relance angles.py regenerer")
         e.setdefault("versions", {})
         n_change = 0
         for vid in voulues:
@@ -1371,12 +1418,14 @@ def ffmpeg_apercu(cmd, quoi, A):
         raise Bloque("APERCU", f"{quoi} : {r.stderr.strip()[-300:]}")
 
 
-def image_version(R, ff, src, morceaux, total, A):
-    """La vidéo légère du maître coupée aux parties de la version, sans son, réencodée en léger (720 x 1280)."""
+def image_version(R, ff, src, morceaux, total, A, angle=None):
+    """La vidéo légère du maître coupée aux parties de la version, sans son, réencodée en léger (720 x 1280).
+    angle : l'ouverture refaite (angle.json de la version), posée sur ses premières images ; sans lui, rien ne change."""
     cache = A / "cache"
     cache.mkdir(parents=True, exist_ok=True)
     st = src.stat()
-    cle = R.empreinte(src.name, st.st_size, int(st.st_mtime), json.dumps(morceaux), total, CRF_APERCU, GOP_APERCU, "image-version-1")[:12]
+    plus = [sha_fichier(angle["fichier"]), angle["images"]] if angle else []
+    cle = R.empreinte(src.name, st.st_size, int(st.st_mtime), json.dumps(morceaux), total, CRF_APERCU, GOP_APERCU, *plus, "image-version-1")[:12]
     out = cache / f"image-{cle}.mp4"
     if out.exists():
         return out
@@ -1384,8 +1433,17 @@ def image_version(R, ff, src, morceaux, total, A):
     L = [("[0:v]split=" + str(n) + "".join(f"[s{i}]" for i in range(n)) + ";") if n > 1 else "[0:v]null[s0];"]
     for i, (a, b) in enumerate(morceaux):
         L.append(f"[s{i}]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS[m{i}];")
-    L.append("".join(f"[m{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0,format=yuv420p,"
-             "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vout]")
+    if angle:
+        R.angle_chemin_sur(angle["fichier"])
+        lw, lh = taille_video(ff, src)
+        L.append("".join(f"[m{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[mc];")
+        L.append(f"movie={angle['fichier']},fps={FPS},trim=end_frame={int(angle['images'])},setpts=N/({FPS}*TB),"
+                 f"scale={lw}:{lh}:flags=bicubic,setsar=1[ma];")
+        L.append("[mc][ma]overlay=0:0:eof_action=pass,format=yuv420p,"
+                 "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vout]")
+    else:
+        L.append("".join(f"[m{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0,format=yuv420p,"
+                 "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[vout]")
     gp = cache / "image-graphe.txt"
     gp.write_text("\n".join(L), encoding="utf-8")
     tmp = cache / f"image-{cle}.partiel.mp4"
@@ -1400,6 +1458,17 @@ def image_version(R, ff, src, morceaux, total, A):
         if vieux != out:
             vieux.unlink()
     return out
+
+
+def taille_video(ff, f):
+    fp = str(Path(ff).with_name("ffprobe"))
+    r = subprocess.run([fp if Path(fp).exists() else "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height", "-of", "csv=p=0", str(f)], capture_output=True, text=True, timeout=60)
+    try:
+        w, h = (int(x) for x in r.stdout.strip().split(",")[:2])
+        return w, h
+    except ValueError:
+        raise Bloque("APERCU", f"taille illisible : {Path(f).name}")
 
 
 def apercu_version(M, e, vid, A0, emp_maitre, outils):
@@ -1419,7 +1488,7 @@ def apercu_version(M, e, vid, A0, emp_maitre, outils):
     if not src.is_file():
         raise Bloque("APERCU", f"vidéo légère du maître introuvable : {src.name}")
     morceaux = [[a, b] for _, a, b, _ in T if b > a]
-    image = image_version(R, ff, src, morceaux, total, A)
+    image = image_version(R, ff, src, morceaux, total, A, lire(D / "angle.json"))
     # le son de la version, comme son rendu (couches de l'aperçu du maître : sans « sons », la voix seule)
     R.regler_definition(D)
     C = R.constantes(node, biblio, D)

@@ -636,7 +636,38 @@ def filtre_coupes(w, video, ff, cache, etalonnage_camera=None):
             echec(e.sortie, e.message)
     cad = cadre_camera(w)   # recadrage de toute la vidéo (cadre.json, monteur de Yoan) : avant les coupes et les zooms
     tete = ",".join(x for x in (sdr, cad) if x)
-    return f.replace("[0:v]", f"[0:v]{tete},", 1) if tete else f
+    return angle_ouverture(w, f.replace("[0:v]", f"[0:v]{tete},", 1) if tete else f)
+
+
+def angle_chemin_sur(fichier):
+    """Un chemin posé tel quel dans un graphe ffmpeg (filtre movie) : rien qui coupe ou échappe une option."""
+    if re.search(r"[\\':,;\[\]=\n]", str(fichier)):
+        echec(3, f"ANGLE_ILLISIBLE : le chemin du plan refait contient un caractère que le rendu ne sait pas lire ({fichier})")
+    return str(fichier)
+
+
+def angle_ouverture(w, f):
+    """angle.json (brique angles, versions d'essai de Yoan, 30/12/2026) : l'ouverture de la version refaite sous un
+    autre angle de caméra. {"fichier": "<plan refait, absolu>", "images": N} : ses N premières images remplacent celles
+    de la vidéo coupée, avant les zooms ; les zooms, les masques, l'aperçu, la planche et le rendu le voient donc tous,
+    et calques et sous-titres restent calés (même nombre d'images). La voix reste celle de la vidéo d'origine ([a]
+    n'est pas touché). Sans fichier : graphe inchangé."""
+    p = Path(w) / "angle.json"
+    if not p.exists():
+        return f
+    a = lit_json(p, 3, "ANGLE")
+    fichier, n = Path(str(a.get("fichier", ""))), int(a.get("images") or 0)
+    if not fichier.is_absolute() or not fichier.is_file() or n <= 0:
+        echec(2, f"ANGLE_INTROUVABLE : {fichier} ({n} images) ; relance versions.py composer")
+    angle_chemin_sur(fichier)
+    m = re.search(r"\[v\]\[a\]\s*$", f)
+    if not m:
+        echec(3, "ANGLE_ILLISIBLE : filtre.txt ne finit pas par [v][a] (coupes d'un autre format)")
+    info = lit_json(Path(w) / "info.json", 3, "INFO")
+    W0, H0 = int(info["largeur"]), int(info["hauteur"])
+    return (f[:m.start()] + "[vca][a];\n"
+            f"movie={fichier},fps={FPS},trim=end_frame={n},setpts=N/({FPS}*TB),scale={W0}:{H0}:flags=lanczos,setsar=1[vang];\n"
+            "[vca][vang]overlay=0:0:eof_action=pass:format=auto[v]")
 
 
 def cadre_camera(w):

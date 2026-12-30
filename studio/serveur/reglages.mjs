@@ -48,8 +48,10 @@ export function refusCommuns(client = clientActif(), config = null) {
     "Bash(git push --force-with-lease*)", "Bash(git push * --force-with-lease*)",
     "Bash(git reset --hard*)", "Bash(git clean *)",
     "Bash(*/.ssh*)", "Bash(*~/.ssh*)", "Bash(*zernio.env*)", "Bash(*monteur-romain/.env*)",
-    // Hors Romain : la clé des images (OpenAI, 14/12/2026) non plus, ni par son fichier ni par sa variable.
-    ...(maison ? [] : ["Bash(*elevenlabs.env*)", "Bash(*claude.env*)", "Bash(*openai.env*)", "Bash(*OPENAI_API_KEY*)"]),
+    // Hors Romain : la clé des images (OpenAI, 14/12/2026) non plus, ni par son fichier ni par sa variable ; ni celle des
+    // ouvertures refaites (OpenRouter, 30/12/2026 : seul l'outil du monteur la lit, jamais une commande).
+    ...(maison ? [] : ["Bash(*elevenlabs.env*)", "Bash(*claude.env*)", "Bash(*openai.env*)", "Bash(*OPENAI_API_KEY*)",
+      "Bash(*openrouter.env*)", "Bash(*OPENROUTER_API_KEY*)"]),
     // La publication ne part que d'un clic sur le récapitulatif du studio (ZERNIO_ECRITURE=<compte>, et
     // l'ancien ZERNIO_ECRITURE_ROMAIN=oui). Lot 13 : le renvoi d'une plateforme (reessayer) et l'accord TikTok
     // (--tiktok-consentement, que seul le clic donne) aussi, même en simulation.
@@ -233,7 +235,7 @@ function reglagesDescription(config, client) {
 // sur l'abonnement du client) ni verrou de publication.
 export function environnement(base, ajout) {
   const env = { ...base, ...ajout };
-  for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", ...VARIABLES_ECRITURE, "ZERNIO_API_KEY", "OPENAI_API_KEY", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"]) {
+  for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", ...VARIABLES_ECRITURE, "ZERNIO_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"]) {
     delete env[k];
   }
   return env;

@@ -4,7 +4,7 @@
 #   /bin/bash <racine>/montage-demo/installation/cles.sh            les clés qui manquent
 #   /bin/bash <racine>/montage-demo/installation/cles.sh elevenlabs  une seule (la remplace si elle existe)
 #   (noms : elevenlabs, zernio, code, claude ; zernio-lecture pour une installation d'essai à stats_reelles ;
-#    openai et r2 seulement sur demande, jamais avec « les clés qui manquent »)
+#    openai, openrouter et r2 seulement sur demande, jamais avec « les clés qui manquent »)
 #   ... | cles.sh --stdin <nom>   la valeur lue sur l'entrée standard (une ligne, jamais affichée) au lieu
 #                                 de la fenêtre : jeton de « claude setup-token » collé dans le Terminal,
 #                                 clé lue d'un .env (cles.sh --stdin zernio < <(sed -n 's/^ZERNIO_API_KEY=//p' .env))
@@ -18,6 +18,8 @@
 #                 qu'à `zernio.py stats` ; la publication reste simulée ; jamais demandée sans le nom)
 #   openai     -> <racine>/openai.env              OPENAI_API_KEY=...      (images sur demande du head of content,
 #                 outils/image.py ; vérifiée par la lecture du modèle d'images, sans rien générer)
+#   openrouter -> <racine>/openrouter.env          OPENROUTER_API_KEY=...  (ouvertures des versions d'essai refaites sous
+#                 un autre angle, brique angles du monteur ; vérifiée par la lecture de la clé, sans rien générer)
 #   r2         -> <racine>/r2.env                  R2_COMPTE, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 #                 (Galerie en ligne, contrat 18.2 ter : clé S3 « Object Read & Write » limitée au bucket du client ;
 #                 deux champs masqués, l'identifiant puis la clé secrète ; compte et bucket tirés du réglage
@@ -48,6 +50,7 @@ main() {
   local CONF="$BASE/config"
   local ENV_CL="$BASE/claude.env"
   local ENV_OA="$BASE/openai.env"
+  local ENV_OR="$BASE/openrouter.env"
   local ENV_R2="$BASE/r2.env"
   local SIGV4; SIGV4="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../studio/cloud/sigv4.mjs"
   umask 077
@@ -153,6 +156,18 @@ OSA
       401) echo "CLE_REFUSEE openai";;
       403|404) echo "CLE_LIMITEE openai sans droit : modèle d'images";;
       *) echo "CLE_NON_VERIFIEE openai http=$s";;
+    esac
+  }
+
+  # La clé des ouvertures refaites : lire la fiche de la clé (gratuit, rien n'est généré).
+  verifier_openrouter() {
+    local v; v="$(sed -n 's/^OPENROUTER_API_KEY=//p' "$ENV_OR" | tail -1 | tr -d "\"'")"
+    local s; s="$(printf 'Authorization: Bearer %s\n' "$v" | statut_http "https://openrouter.ai/api/v1/key")"
+    v=""
+    case "$s" in
+      200) echo "CLE_OK openrouter";;
+      401|403) echo "CLE_REFUSEE openrouter";;
+      *) echo "CLE_NON_VERIFIEE openrouter http=$s";;
     esac
   }
 
@@ -266,6 +281,10 @@ print(v if isinstance(v, str) and v.replace("-", "").isalnum() else "")' "$CLIEN
         v="$(demander "Images : clé OpenAI" "Colle ici la clé OpenAI (elle commence par sk-), puis clique sur OK.")"
         [ -n "$v" ] || { echo "CLE_ANNULEE openai"; return; }
         v="$(nettoie "$v")"; ecrire_cle "$ENV_OA" OPENAI_API_KEY "$v"; v=""; verifier_openai;;
+      openrouter)
+        v="$(demander "Montage : clé OpenRouter" "Colle ici la clé OpenRouter (elle commence par sk-or-), puis clique sur OK.")"
+        [ -n "$v" ] || { echo "CLE_ANNULEE openrouter"; return; }
+        v="$(nettoie "$v")"; ecrire_cle "$ENV_OR" OPENROUTER_API_KEY "$v"; v=""; verifier_openrouter;;
       r2)
         local compte bucket id
         compte="$(r2_reglage compte)"; bucket="$(r2_reglage bucket)"
@@ -281,7 +300,7 @@ print(v if isinstance(v, str) and v.replace("-", "").isalnum() else "")' "$CLIEN
         ecrire_cle "$ENV_R2" R2_ACCESS_KEY_ID "$(nettoie "$id")"
         ecrire_cle "$ENV_R2" R2_SECRET_ACCESS_KEY "$(nettoie "$v")"
         id=""; v=""; verifier_r2;;
-      *) echo "NOM_INCONNU $1 (elevenlabs, zernio, code, claude, zernio-lecture, openai, r2)";;
+      *) echo "NOM_INCONNU $1 (elevenlabs, zernio, code, claude, zernio-lecture, openai, openrouter, r2)";;
     esac
     v=""
   }
