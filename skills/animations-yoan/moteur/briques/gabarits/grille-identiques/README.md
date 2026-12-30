@@ -18,7 +18,8 @@ génériques, qui sonnent comme tout le monde.
 `grilleIdentiques(p, { entree, sortie?, haut: [[mot, t]...], bas: [[mot, t]...], voile?, post?, y: 800, fin })`
 
 Dans le plan : `motion`, support `camera` (le gabarit couvre tout le cadre lui-même, coupes franches comme l'original),
-avec `"efface_sous_titres": true` (la phrase est déjà à l'écran) :
+avec `"efface_sous_titres": true` (la phrase est déjà à l'écran). Elle couvre tout le cadre : une coupe qu'elle recouvre ou
+sur laquelle elle finit compte comme cachée (`PLEIN_CADRE` du validateur), sans faisceau :
 ```json
 {"type": "motion", "gabarit": "grille-identiques", "support": "camera", "de": "sauf-0.04", "a": "@coupe9",
  "efface_sous_titres": true,

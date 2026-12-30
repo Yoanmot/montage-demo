@@ -117,3 +117,14 @@ test('imager le propos : logo nommé, objets mystère, grille de posts identique
   assert.match(tout, /verras/);
   x.fin();
 });
+
+test('grille-identiques couvre tout le cadre : une coupe sur laquelle elle finit est cachée (sans faisceau)', () => {
+  const grille = (a) => ({ type: 'motion', gabarit: 'grille-identiques', support: 'camera', de: '@coupe3-0.5', a, efface_sous_titres: true,
+    params: { entree: { '@': '@coupe3-0.5' }, haut: [], bas: [] } });
+  const sans = dossier(PLAN([FAISCEAUX[0], FAISCEAUX[1], { type: 'sous_titres', auto: true }]));
+  let r = lance(YOAN, 'valider', sans.w);
+  assert.match(r.stdout, /jointure 3 \(@coupe3, [\d.]+ s\) visible/); sans.fin();
+  const x = dossier(PLAN([FAISCEAUX[0], FAISCEAUX[1], grille('@coupe3'), { type: 'sous_titres', auto: true }]));
+  r = lance(YOAN, 'valider', x.w);
+  assert.equal(r.status, 0, r.stdout + r.stderr); x.fin();
+});

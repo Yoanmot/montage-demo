@@ -33,6 +33,9 @@ COUPES_FRANCHES = False   # plan « coupes »: « franches » (montage simple, 2
 # aucun élément ne traverse une frontière de partie.
 VERSIONS = None
 COMMANDE = False   # --commande : un sur_mesure sans calque est commandé au constructeur (passe 2 du planificateur)
+# Gabarits qui couvrent tout le cadre eux-mêmes, même posés sur la caméra (leur propre fond, entrée et sortie franches) :
+# une coupe qu'ils recouvrent ou sur laquelle ils finissent est cachée (grille-identiques, montage libre du 30/12/2026)
+PLEIN_CADRE = ("grille-identiques",)
 COUPES = ("cachees", "franches")   # « coupes » du plan : cachées (défaut, chaque coupe a son geste) ou franches (voulues)
 
 
@@ -673,6 +676,7 @@ def regles(res, A, fautes, avert):
         or any(r["type"] == "faisceau" and abs(r["de"] - j) <= TOL for r in E)
         or any(r["type"] in ("plein_ecran", "broll") and r["de"] - TOL <= j <= r["a"] + TOL for r in E)
         or any(r["type"] in ("motion", "sur_mesure") and r.get("support", "plein" if r.get("plein") else "") == "plein" and r["de"] - TOL <= j <= r["a"] + TOL for r in E)
+        or any(r["type"] == "motion" and r.get("gabarit") in PLEIN_CADRE and r["de"] - TOL <= j <= r["a"] + TOL for r in E)
         or any(r["type"] == "telephone" and (r["plein"] or r["flou"]) and r["de"] - TOL <= j <= r["a"] + TOL for r in E)
         or any(r["type"] == "demi_ecran" and (
             (r["de"] - TOL <= j <= r["de"] + DESCENTE_DEMI and j < r["a"])
@@ -686,7 +690,7 @@ def regles(res, A, fautes, avert):
         # Écran partagé (monteur de Yoan) : la coupe se voit sur les deux moitiés à la fois, comme dans un tutoriel
         # d'écran ; elle n'a pas à être cachée (un faisceau reste possible).
         if not caches(j) and not ECRAN_PARTAGE and not YOUTUBE and not COUPES_FRANCHES: fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
-    caches_cam = [(r["de"], r["a"], r["_nom"]) for r in E if r["type"] in ("plein_ecran", "broll", "telephone") or (r["type"] == "motion" and r["support"] == "plein")]
+    caches_cam = [(r["de"], r["a"], r["_nom"]) for r in E if r["type"] in ("plein_ecran", "broll", "telephone") or (r["type"] == "motion" and (r["support"] == "plein" or r.get("gabarit") in PLEIN_CADRE))]
     for r in E:
         if r["type"] != "zoom": continue
         ts = [r["a"]] + ([r["sortie"]["a"]] if r.get("sortie") else [])
