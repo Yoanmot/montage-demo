@@ -10,6 +10,7 @@
   },
   "port": 4748,
   "theme": "yoan",
+  "interface": "2",
   "formats": ["reel", "carrousel", "youtube"],
   "miniature": true,
   "etiquettes": true,
@@ -40,6 +41,7 @@
   "reponses_modifiables": true,
   "reutiliser_brolls": true,
   "regle_3_videos": false,
+  "montages_en_lot": false,
   "couper_fin_marge_s": 0.45,
   "galerie_sons": true,
   "actions_directes": true,
@@ -47,9 +49,27 @@
   "declinaisons": true,
   "tournage_par_video": true,
   "poster_calendrier": true,
+  "test_accroches": {
+    "horaires": ["09:00", "11:00", "13:00", "15:00", "17:00"],
+    "verdict": "17:30",
+    "gagnante": "18:30",
+    "min_versions": 3,
+    "essai": "MANUAL",
+    "verdict_regle": { "ecart_reste_points": 5, "ecart_temps_pct": 10, "vues_min": 150 }
+  },
   "plateformes_bientot": [],
   "veille_comptes": {"depot": "git@github.com:Yoanmot/head-of-content.git", "cle_ssh": "~/.ssh/studio_veille_yoan", "fichier": "veille/selection.json", "format": "selection"},
   "arrivees": "~/Library/Mobile Documents/com~apple~CloudDocs/Studio",
+  "stockage": {
+    "fournisseur": "r2",
+    "compte": "0b2d08eff8c536a7d62786b02e512cb2",
+    "bucket": "studio-yoan-galerie",
+    "envoi": "https://studio-envoi.studio-envoi-ddnmxk.workers.dev",
+    "cache_go": 40,
+    "ia_apres_jours": 30,
+    "corbeille_jours": 30,
+    "menage": { "jamais_utilise_mois": 6 }
+  },
   "galerie_types": [
     { "id": "face", "nom": "Face caméra" },
     { "id": "ecran", "nom": "Écran" },
@@ -71,6 +91,7 @@
   "claude": {
     "modele": "opus",
     "modele_rangement": "opus",
-    "modele_sous_agents": "opus"
+    "modele_sous_agents": "opus",
+    "attente_fond_minutes": 60
   }
 }

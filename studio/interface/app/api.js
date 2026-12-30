@@ -89,15 +89,25 @@ export function creerApiServeur() {
     noteApercu: (slug, note) => appel("POST", `/api/cartes/${enc(slug)}/apercu/notes`, note),
     garderVideo: (slug) => appel("POST", `/api/cartes/${enc(slug)}/apercu/garder`, {}),
     fabriquer: (slug) => appel("POST", `/api/cartes/${enc(slug)}/apercu/fabriquer`, {}),
-    telecharger: (slug) => appel("POST", `/api/cartes/${enc(slug)}/telecharger`, {}),
+    // version (« v2 », « n1 »...) : une seule version d'un reel à versions (test d'accroches, 22/12/2026).
+    telecharger: (slug, version = null) => appel("POST", `/api/cartes/${enc(slug)}/telecharger`, version ? { version } : {}),
     // Une slide (n, à partir de 1) ou toutes dans un zip (n absent) : déposées dans Téléchargements.
     telechargerSlides: (slug, n = null) => appel("POST", `/api/cartes/${enc(slug)}/slides/telecharger`, n ? { slide: n } : {}),
     placer: (fichier, slug, type, arrivee = false) => appel("POST", "/api/rangement/placer", { fichier, slug, type, ...(arrivee ? { arrivee: true } : {}) }),
     relancerRangement: () => appel("POST", "/api/rangement/relancer", {}),
     recap: (elements) => appel("POST", "/api/publication/recap", { elements }),
-    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons, youtube) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
+    // fond : la programmation part en arrière-plan (« Poster » de Yoan, 22/12/2026) ; la réponse revient tout de suite.
+    confirmer: (recap_id, textes, quands, plateformes, tiktok, sons, youtube, tests, { fond = false } = {}) => appel("POST", "/api/publication/confirmer", { recap_id, ...(textes ? { textes } : {}), ...(quands ? { quands } : {}),
       ...(plateformes ? { plateformes } : {}), ...(tiktok ? { tiktok } : {}), ...(sons && Object.keys(sons).length ? { sons } : {}),
-      ...(youtube && Object.keys(youtube).length ? { youtube } : {}) }),
+      ...(youtube && Object.keys(youtube).length ? { youtube } : {}), ...(tests && Object.keys(tests).length ? { tests } : {}), ...(fond ? { fond: true } : {}) }),
+    envoiVu: (id, slug) => appel("POST", "/api/publication/envoi/vu", { id, slug }),
+    // Le test d'accroches (studio de Yoan, 19/12) : routes des lots C (versions) et D (essais), contrat test-accroches.
+    versionsVue: (slug, vue) => appel("POST", `/api/cartes/${enc(slug)}/apercu/vue`, vue),
+    versionsFabriquer: (slug) => appel("POST", `/api/cartes/${enc(slug)}/versions/fabriquer`, {}),
+    essaisVue: (slug, version) => appel("POST", `/api/cartes/${enc(slug)}/essais/vue`, { version }),
+    essaisAnnuler: (slug) => appel("POST", `/api/cartes/${enc(slug)}/essais/annuler`, {}),
+    // « Voir les résultats maintenant » / « Relire les chiffres » (24/12/2026).
+    essaisResultats: (slug) => appel("POST", `/api/cartes/${enc(slug)}/essais/resultats`, {}),
     // Les sons d'Instagram (client « choix_son ») : tendances (sans mot) ou recherche, un son par son identifiant.
     sons: (q = "") => appel("GET", `/api/sons${q ? `?q=${encodeURIComponent(q)}` : ""}`),
     son: (id) => appel("GET", `/api/sons/${enc(id)}`),
@@ -106,8 +116,12 @@ export function creerApiServeur() {
     confirmerChangements: (id) => appel("POST", "/api/publication/changements/confirmer", { id }),
     refuserChangements: (id) => appel("POST", "/api/publication/changements/refuser", { id }),
     reessayer: (slug, plateforme) => appel("POST", "/api/publication/reessayer", { slug, plateforme }),
+    // Posté depuis l'appli Instagram (29/12/2026) : « Je l'ai déjà posté » (post : celui choisi à « C'est lequel ? »).
+    dejaPoste: (slug, post = null) => appel("POST", "/api/publication/deja-poste", post ? { slug, post } : { slug }),
+    annulerDejaPoste: (slug) => appel("POST", "/api/publication/deja-poste/annuler", { slug }),
     reposerMiniature: (slug) => appel("POST", "/api/publication/miniature", { slug }),
     poserMot: (slug, ressource) => appel("POST", "/api/publication/poser-mot", { slug, ressource }),
+    relierPosts: (slug, ressource) => appel("POST", "/api/publication/relier-posts", { slug, ressource }),
     ressources: () => appel("GET", "/api/ressources"),
     // Les filtres de la page « Poster » en calendrier, écrits par le serveur (relus avec l'état du studio).
     posterFiltres: (filtres) => appel("POST", "/api/poster/filtres", { filtres }),
@@ -138,6 +152,11 @@ export function creerApiServeur() {
     choixPlan: (slug, n, corps) => appel("POST", `/api/cartes/${enc(slug)}/plans/${enc(String(n))}`, corps),
     retirerPlan: (slug, n, corps) => appel("POST", `/api/cartes/${enc(slug)}/plans/${enc(String(n))}/retirer`, corps),
     envoyerGalerie,
+    // La Galerie en ligne (studio de Yoan, réglage « stockage », contrat 18.2 ter) : récupérer des fichiers sur le Mac,
+    // effacer ce que le ménage propose (après son clic), le code d'envoi du raccourci (copié, jamais affiché).
+    rapatrierGalerie: (ids) => appel("POST", "/api/galerie/rapatrier", { ids }),
+    menageGalerie: (ids) => appel("POST", "/api/galerie/menage", { ids }),
+    codeEnvoi: () => appel("GET", "/api/stockage/code"),
     stats: () => appel("GET", "/api/stats"),
     actualiserStats: () => appel("POST", "/api/stats/actualiser", {}),
     ecouter: ecouterServeur,
@@ -230,7 +249,7 @@ function envoyerJoint(chatId, fichier, onProgres = () => {}) {
 // Flux d'événements : reconnexion automatique avec attente croissante.
 // À chaque reconnexion, l'appli recharge l'état complet (onConnexion("ok")) pour ne rien rater.
 function ecouterServeur({ onEvenement, onConnexion }) {
-  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "changements", "galerie", "conso", "comptes", "ping"];
+  const TYPES = ["carte", "carte_retiree", "chat", "chat_reinitialise", "file", "alertes", "a_ranger", "sync", "stats", "tournages", "changements", "galerie", "conso", "comptes", "versions", "test_accroches", "ping"];
   let source = null; let attente = 1000; let minuteur = null; let ferme = false; let dernierSignal = Date.now();
   let veille = null;
 

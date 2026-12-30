@@ -17,7 +17,9 @@
 // Classes préfixées « pc- » : aucune n'est partagée avec le reste de l'interface.
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { recapDans } from "./programmer.js";
+import { ligneReelEssai, deplierLigne, miniBarres } from "./essais.js";
 import { pastillesBientot } from "./bientot.js";
+import { boutonDejaPoste, peutDejaPoste } from "./deja-poste.js";
 import { svgFormat, formatsActifs, infoFormat } from "./formats.js";
 import {
   semaines, textePeriode, nomSemaine, elementsCalendrier, normaliserFiltres, filtresParDefaut, ecartsAuDefaut,
@@ -25,12 +27,19 @@ import {
   heureHabituelle, jourDe, lireQuand, lundiDe, estDeplacable, propositionDeplacement, apercuDeplacement, quandCourt, PHRASE_TROP_TOT,
 } from "./calendrier.js";
 
+// Test d'accroches (19/12/2026), « reel d'essai » pour Yoan (22/12/2026) : chacun a sa ligne repliée au-dessus de la grille
+// (une par contenu, jamais une par version), dépliable ; au calendrier, un bloc par contenu et par jour (ses versions
+// regroupées), qui ouvre sa ligne.
+const TESTS_EN_BANDE = ["programme", "en_test", "resultat"];
+
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const NOMS_JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const fNombre = new Intl.NumberFormat("fr-FR");
 // Espace insécable ordinaire entre les milliers : visible dans chaque police, et « 16 110 » ne se coupe jamais en fin de ligne.
 const nombre = (n) => fNombre.format(n).replace(/[\u00a0\u202f]/g, "\u00a0");
+// « 9 h », « 17 h 30 » (le bloc d'un reel d'essai au calendrier).
+const heureLisible = (h) => { const [a, b] = String(h || "").split(":"); return a ? `${Number(a)} h${b && b !== "00" ? ` ${b}` : ""}` : ""; };
 const nomFormatCourt = (f) => (f === "carrousel" ? "Carrousel" : f === "youtube" ? "YouTube" : "Reel");
 
 // Un titre qui ne tient pas dans sa case : autant de mots entiers que possible, puis « … ». Un seul mot plus large que la
@@ -64,6 +73,7 @@ export class PagePoster {
     this.fenetreFiltres = false;
     this.glisse = null;            // slug du contenu glissé
     this.deplacement = null;       // { slug, jour, heure, choix, envoi, resultat } : un programmé qu'on déplace, avant le clic
+    this.testOuvert = null;        // slug du reel d'essai déplié dans le bandeau (gardé aux redessins de la page)
   }
 
   // ---------------------------------------------------------------- données
@@ -77,7 +87,9 @@ export class PagePoster {
     return this.filtres;
   }
   auj() { return jourDe(); }
-  // Les jours déjà pris par un post programmé (le bloc « pour les N » ne met jamais deux posts le même jour).
+  // Les jours déjà pris par un post programmé (le bloc « pour les N » ne met jamais deux posts le même jour). Un jour
+  // d'essais d'un test d'accroches n'est pas pris (22/12/2026, Yoan veut poster un reel normal à côté) : les essais ne
+  // sont montrés qu'aux gens qui ne le suivent pas, ils ne prennent pas la place d'un post.
   joursPris() {
     return new Set(this.cartes().filter((c) => c.stade === "programme").map((c) => lireQuand(c.publication_quand)?.jour).filter(Boolean));
   }
@@ -86,13 +98,15 @@ export class PagePoster {
   // ---------------------------------------------------------------- page
   rendre({ meme = true } = {}) {
     const s = this.studio;
-    // Revenu sur la page depuis ailleurs : une proposition de déplacement pas confirmée est oubliée (rien n'a changé).
-    if (!meme) this.deplacement = null;
+    // Revenu sur la page depuis ailleurs : une proposition de déplacement pas confirmée est oubliée (rien n'a changé), les
+    // reels d'essai sont repliés.
+    if (!meme) { this.deplacement = null; this.testOuvert = null; }
     // Arrivé depuis « Vidéo montée » ou « Images » (bouton « Ouvrir Poster ») : ce contenu s'ouvre dans le panneau.
+    // Depuis le dossier d'un test d'accroches (« Programmer la V3 en reel normal ») : pré-rempli à l'heure de la gagnante.
     if (s.sel.vers) {
-      const k = s.sel.vers; delete s.sel.vers;
+      const k = s.sel.vers, q = s.sel.vers_quand; delete s.sel.vers; delete s.sel.vers_quand;
       const c = s.cartes.get(k);
-      if (c && estProgrammable(c)) this.ouvrir([k]);
+      if (c && estProgrammable(c)) { if (q) this.programmerGagnante(k, q); else this.ouvrir([k]); }
     }
     const ouvert = Boolean(this.panneau);
     // Pendant une proposition de déplacement, la page ne se redessine pas sous les doigts de Yoan.
@@ -107,7 +121,8 @@ export class PagePoster {
       this.zoneDeplacer = el("div", { class: "pc-dep-zone" });
       this.dessinerGrille();
       this.dessinerDeplacer();
-      article.append(this.tete(), this.tiroir(), this.barrePeriode(), this.zoneDeplacer, this.zoneGrille);
+      // Un morceau absent (pas de reel d'essai, filtre « à poster » retiré) ne s'écrit jamais « null » (append du DOM).
+      article.append(...[this.tete(), this.tiroir(), this.bandeTests(), this.barrePeriode(), this.zoneDeplacer, this.zoneGrille].filter(Boolean));
     }
     return article;
   }
@@ -204,13 +219,63 @@ export class PagePoster {
     const f = this.lesFiltres();
     const prets = this.prets();
     if (f.sans.statuts.includes("a_poster")) return null;
-    const corps = prets.length ? prets.map((c) => this.carteprete(c))
+    // Posté depuis l'appli (29/12/2026) : « Je l'ai déjà posté » sous chaque carte qui peut l'être.
+    const corps = prets.length ? prets.map((c) => (peutDejaPoste(c) ? el("div", { class: "pc-pret-bloc" }, this.carteprete(c), boutonDejaPoste(this.vue, c, { petit: true })) : this.carteprete(c)))
       : [el("p", { class: "vide-doux pc-tiroir-vide" }, "Rien de prêt pour l'instant : une vidéo montée ou un carrousel mis en page arrive ici.")];
     const n = prets.filter(estProgrammable).length;
     return el("section", { class: "pc-tiroir", "aria-label": "Prêts à poster" },
       el("div", { class: "pc-tiroir-tete" }, el("h2", {}, "Prêts à poster"),
         el("span", {}, n ? `${pluriel(n, "contenu", "contenus")}. Glisse-${n > 1 ? "les" : "le"} sur un jour, ou clique pour ${n > 1 ? "les" : "le"} préparer.` : "Rien à programmer pour l'instant.")),
       el("div", { class: "pc-tiroir-liste" }, ...corps));
+  }
+
+  // Les reels d'essai en cours ou au résultat : une ligne repliée chacun (22/12/2026), une seule dépliée à la fois. Le
+  // dépliage ne redessine rien (le détail est déjà dans la page, caché) ; il est gardé dans this.testOuvert, et un
+  // redessin de la page (retour du serveur) le remet tel quel.
+  bandeTests() {
+    // Gagnante postée : la ligne quitte la bande dès que son reel normal est programmé (25/12/2026, Yoan) ; il est dans
+    // le calendrier, et le résumé reste dans le dossier du contenu.
+    const tests = this.cartes().filter((c) => TESTS_EN_BANDE.includes(c.test_accroches?.etape))
+      .sort((a, b) => String(a.test_accroches.jour).localeCompare(String(b.test_accroches.jour)));
+    if (!tests.length) return null;
+    const actions = {
+      programmer: (slug, quand) => this.programmerGagnante(slug, quand),
+      annuler: async (slug) => {
+        const r = await this.api.essaisAnnuler(slug);
+        annoncer(r.message);
+      },
+      resultats: (slug) => this.api.essaisResultats(slug),
+      brancher: (slug, r) => this.api.relierPosts(slug, r),
+      ouvrir: (slug) => this.studio.selectionner({ genre: "dossier", cle: slug }),
+    };
+    if (this.testOuvert && !tests.some((c) => c.slug === this.testOuvert)) this.testOuvert = null;
+    const basculer = (slug, ouvrir) => { this.testOuvert = ouvrir ? slug : null; deplierLigne(this.zoneTests, this.testOuvert); };
+    this.zoneTests = el("section", { class: "ta-bande", "aria-label": "Reels d'essai" },
+      el("h2", { class: "ta-bande-titre" }, `Reels d'essai (${tests.length})`),
+      el("div", { class: "ta-lignes" }, ...tests.map((c) => ligneReelEssai(c, actions, { ouvert: c.slug === this.testOuvert, basculer }))));
+    return this.zoneTests;
+  }
+
+  // Le bloc d'un reel d'essai au calendrier : sa ligne du bandeau s'ouvre et se montre (les autres se replient).
+  ouvrirTest(slug) {
+    const ligne = this.zoneTests?.isConnected ? this.zoneTests.querySelector(`.ta-ligne[data-slug="${CSS.escape(slug)}"]`) : null;
+    if (!ligne) { this.studio.selectionner({ genre: "dossier", cle: slug }); return; }
+    this.testOuvert = slug;
+    deplierLigne(this.zoneTests, slug);
+    const tete = ligne.querySelector(".ta-ligne-tete");
+    ligne.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    tete?.focus({ preventScroll: true });
+  }
+
+  // « Programmer la V3 en reel normal » : le récapitulatif habituel, pré-rempli à l'heure de la gagnante (ou au prochain
+  // créneau libre si elle est passée ou à moins de 30 minutes) ; « Poster la V3 en reel normal » : tout de suite.
+  programmerGagnante(slug, quand) {
+    // Verdict demandé avant l'heure prévue (24/12/2026) : le récapitulatif réglé sur « tout de suite ».
+    if (quand === "maintenant") { this.ouvrir([slug], new Map([[slug, "maintenant"]])); return; }
+    const q = lireQuand(quand);
+    const d = q ? new Date(`${q.jour}T${q.heure}:00`) : null;
+    const libre = q && d && !Number.isNaN(d.getTime()) && d.getTime() > Date.now() + 30 * 60 * 1000 && !this.joursPris().has(q.jour);
+    this.ouvrir([slug], libre ? new Map([[slug, `${q.jour} ${q.heure}`]]) : new Map());
   }
 
   carteprete(c) {
@@ -287,6 +352,7 @@ export class PagePoster {
         if (t?.vues != null) bilan.push(el("span", { class: "pc-mono" }, `${nombre(t.vues)} vues`));
         else if (t?.publies) bilan.push(el("span", {}, pluriel(t.publies, "publié", "publiés")));
         if (t?.programmes) bilan.push(el("span", {}, pluriel(t.programmes, "programmé", "programmés")));
+        if (t?.tests) bilan.push(el("span", {}, pluriel(t.tests, "reel d'essai", "reels d'essai")));
         if (t?.declinaisons) bilan.push(el("span", {}, pluriel(t.declinaisons, "déclinaison prévue", "déclinaisons prévues")));
         if (!bilan.length) bilan.push(el("span", {}, sem.lundi > lundiDe(auj) || sem.lundi === lundiDe(auj) ? "rien de prévu" : "rien de publié"));
         return el("div", { class: "pc-ligne", role: "row" },
@@ -386,7 +452,14 @@ export class PagePoster {
         if (q && !this.panneau) etiquette([`Lâche ici : ${NOMS_JOURS[new Date(`${jour}T12:00:00Z`).getUTCDay()]} ${Number(jour.slice(8, 10))} à `, el("span", { class: "pc-mono" }, q.slice(11))]);
       }
     });
-    n.addEventListener("dragleave", (e) => { if (!n.contains(e.relatedTarget)) { n.classList.remove("pc-vise"); n.querySelector(".pc-lache")?.remove(); } });
+    // Safari (l'appli) ne donne pas relatedTarget sur dragleave : passer sur un enfant de la case (son étiquette en bas,
+    // un post) ressemblait à une sortie et la case clignotait. On ne sort que si le pointeur a vraiment quitté la case.
+    n.addEventListener("dragleave", (e) => {
+      if (e.relatedTarget && n.contains(e.relatedTarget)) return;
+      const r = n.getBoundingClientRect();
+      if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) return;
+      n.classList.remove("pc-vise"); n.querySelector(".pc-lache")?.remove();
+    });
     n.addEventListener("drop", (e) => {
       e.preventDefault();
       n.classList.remove("pc-vise"); n.querySelector(".pc-lache")?.remove();
@@ -424,6 +497,7 @@ export class PagePoster {
 
   evenement(e, fond) {
     const plateforme = e.format === "youtube" ? "youtube" : "instagram";
+    let apres = null;
     const marque = el("span", { class: `pc-f p-${plateforme}`, "aria-hidden": "true", html: svgFormat(e.format, 11) });
     const pls = (e.plateformes || []).map((p) => PLATEFORMES.find((x) => x.id === p)?.court).filter(Boolean);
     let ligne = null, etiquette;
@@ -440,6 +514,22 @@ export class PagePoster {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, e.heure || ""),
         pls.length ? el("span", { class: "pc-ev-plat" }, ...pls.map((x) => el("i", {}, x))) : null);
       etiquette = `programmé à ${e.heure || ""}${e.plateformes?.length ? `, ${e.plateformes.map((p) => PLATEFORMES.find((x) => x.id === p)?.nom).join(" et ")}` : ""}${e.souci ? `, ${e.souci}` : ""}${e.deplace ? ", irait ici si tu confirmes" : ""}`;
+    } else if (e.genre === "test" && e.membres) {
+      // Les versions d'un reel d'essai le même jour : un seul bloc (22/12/2026), « 9 h → 17 h », « 5 versions » et ses
+      // mini-barres. Un clic ouvre sa ligne dans le bandeau.
+      const n = e.membres.length;
+      // Insécables dans chaque heure : une case étroite coupe la plage entre ses deux heures, jamais dans « 17 h ».
+      const hl = (h) => heureLisible(h).replace(/ /g, "\u00a0");
+      const plage = e.heure && e.heure_fin && e.heure_fin !== e.heure ? `${hl(e.heure)} → ${hl(e.heure_fin)}` : hl(e.heure);
+      ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", { class: "pc-mono" }, plage));
+      const t = this.studio.cartes.get(e.slug)?.test_accroches;
+      apres = el("span", { class: "pc-ev-versions" }, el("span", {}, pluriel(n, "version", "versions")),
+        t?.versions ? miniBarres(t, e.membres.map((m) => m.essai)) : null);
+      etiquette = `reel d'essai, ${pluriel(n, "version", "versions")} ${e.heure_fin && e.heure_fin !== e.heure ? `de ${heureLisible(e.heure)} à ${heureLisible(e.heure_fin)}` : `à ${heureLisible(e.heure)}`}${e.partis ? `, ${e.parti ? (n > 1 ? "toutes parties" : "partie") : `${e.partis} ${e.partis > 1 ? "parties" : "partie"}`}` : ""}`;
+    } else if (e.genre === "test") {
+      // Le bloc unique d'un test d'avant (sans heure par essai).
+      ligne = el("span", { class: "pc-ev-ligne" }, el("span", { html: icone("horloge") }), el("span", {}, e.texte));
+      etiquette = `reel d'essai, ${e.texte}`;
     } else if (e.genre === "declinaison") {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", {}, `à poster vers le ${Number(e.jour.slice(8, 10))}`));
       etiquette = `déclinaison prévue, à poster vers le ${Number(e.jour.slice(8, 10))}`;
@@ -447,10 +537,16 @@ export class PagePoster {
       ligne = el("span", { class: "pc-ev-ligne" }, el("span", { class: "pc-mono" }, e.heure || ""));
       etiquette = `nouveau, à ${e.heure || ""}, pas encore programmé`;
     }
-    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`, dataset: e.slug ? { slug: e.slug } : {} },
+    // Envoi en arrière-plan (22/12/2026) : déjà à sa place, l'état discret « envoi en cours » jusqu'à la fin de l'envoi.
+    if (e.envoi) etiquette += ", envoi en cours";
+    const b = el("button", { class: `pc-ev pc-ev-${e.genre} p-${plateforme}${e.deplace ? " pc-ev-va" : ""}${e.envoi ? " pc-ev-envoi" : ""}`, type: "button", "aria-label": `${e.titre}, ${etiquette}`,
+      dataset: e.slug ? { slug: e.slug, cle: e.cle, ...(e.cles ? { cles: e.cles.join(" ") } : {}) } : {} },
       e.genre === "nouveau" ? el("span", { class: "pc-ev-mark" }, "nouveau") : e.deplace ? el("span", { class: "pc-ev-mark" }, "va ici") : null,
-      fond ? null : marque, el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), ligne,
-      e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null);
+      e.genre === "test" ? el("span", { class: "pc-ev-mark" }, "Reel d'essai") : null,
+      fond ? null : marque, el("span", { class: "pc-ev-titre", dataset: { titre: e.titre } }, e.titre), ligne, apres,
+      e.gagnante ? el("span", { class: "pc-ev-gagnante" }, `version gagnante (V${String(e.gagnante).slice(1)})`) : null,
+      e.souci && !fond ? el("span", { class: "pc-ev-souci" }, e.souci) : null,
+      e.envoi ? el("span", { class: "pc-ev-envoi-etat", "aria-hidden": "true" }, el("i"), el("span", {}, "envoi en cours")) : null);
     if (e.genre === "nouveau") {
       // Dans le panneau : un clic déplie son réglage ; on peut aussi le glisser sur un autre jour.
       b.draggable = true;
@@ -461,6 +557,8 @@ export class PagePoster {
         if (t && t.getAttribute("aria-expanded") === "false") t.click();
         t?.scrollIntoView({ block: "nearest" }); t?.focus();
       });
+    } else if (e.genre === "test" && e.slug) {
+      b.addEventListener("click", () => { if (!this.panneau) this.ouvrirTest(e.slug); });
     } else if (e.slug || e.proposition_id) {
       b.addEventListener("click", () => {
         if (this.panneau) return;
@@ -604,7 +702,8 @@ export class PagePoster {
 
   // ---------------------------------------------------------------- le panneau « Poster des contenus »
   // liste : les contenus déjà choisis (vide : on commence par les choisir) ; deposes : Map slug -> quand (lâchés).
-  ouvrir(liste, deposes = new Map()) {
+  // reprise : ce qui avait été réglé au dernier clic (« Réessayer » après un envoi qui n'est pas parti, 22/12/2026).
+  ouvrir(liste, deposes = new Map(), reprise = null) {
     this.deplacement = null;
     const programmables = new Set(this.prets().filter(estProgrammable).map((c) => c.slug));
     const ok = liste.filter((s) => programmables.has(s));
@@ -614,7 +713,7 @@ export class PagePoster {
       for (const [s, q] of deposes) this.panneau.quands.set(s, q);
       this.completerQuands();
     } else {
-      this.panneau = { etape: ok.length ? "regler" : "choix", liste: ok, quands: new Map(deposes), mode: deposes.size ? "garder" : "habituels", coches: new Set(ok) };
+      this.panneau = { etape: ok.length ? "regler" : "choix", liste: ok, quands: new Map(deposes), mode: deposes.size ? "garder" : "habituels", coches: new Set(ok), ...(reprise ? { reprise } : {}) };
       if (ok.length) this.completerQuands();
     }
     this.fenetreFiltres = false;

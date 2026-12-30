@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "maitre": "rush-montage",
+  "brief_empreinte": "sha256:c05292537f0d700d16357e2234e8a3fbfed507c6a027a5bc3f719beaecc91ca2",
+  "levier": "accroche-dite",
+  "parties": {
+    "a1": {
+      "images": [
+        0,
+        73
+      ],
+      "mots": [
+        0,
+        9
+      ],
+      "empreinte": "sha256:4d505584d40359a6fa78d7cffc50101bbe111017b5205aed0babb5cfda3cbd86"
+    },
+    "corps": {
+      "images": [
+        73,
+        510
+      ],
+      "mots": [
+        10,
+        71
+      ],
+      "empreinte": "sha256:6c97be884058b4efd8f616c808648176754864ce0cb83336d60fb8313611e50c"
+    },
+    "a2": {
+      "images": [
+        510,
+        588
+      ],
+      "mots": [
+        72,
+        82
+      ],
+      "empreinte": "sha256:7afc881c63f0782e2064e37f2621ca439e457501326fccab8126b07a1a69f162"
+    },
+    "a3": {
+      "images": [
+        588,
+        647
+      ],
+      "mots": [
+        83,
+        90
+      ],
+      "empreinte": "sha256:150a64a29fa09b266e9286315a722a4512fbef2734220f4329d1b0c043e63678"
+    },
+    "a4": {
+      "images": [
+        647,
+        726
+      ],
+      "mots": [
+        91,
+        101
+      ],
+      "empreinte": "sha256:d5eafbae5eb6763d5163a06f872685435169bb0b7412a352e91d244aa208021c"
+    },
+    "a5": {
+      "images": [
+        726,
+        824
+      ],
+      "mots": [
+        102,
+        115
+      ],
+      "empreinte": "sha256:2de00248fba3fdc33055e13c6714aa9c756c4aa09d7854d4d3b893d90783121d"
+    },
+    "fin-essai": {
+      "images": [
+        824,
+        936
+      ],
+      "mots": [
+        116,
+        131
+      ],
+      "empreinte": "sha256:e67afc18d579106f66714352a14ea7a0441a8b59e49e39090129b223ac9dfb24"
+    },
+    "fin-normale": {
+      "images": [
+        936,
+        988
+      ],
+      "mots": [
+        132,
+        138
+      ],
+      "empreinte": "sha256:af38a4f4ee87239726ea73d5c6bd090bb335c28004e9ead2a5bebbfff5aca3a0"
+    }
+  },
+  "manquantes": [],
+  "versions": {
+    "v1": {
+      "parties": [
+        "a1",
+        "corps",
+        "fin-essai"
+      ],
+      "images": 622,
+      "empreinte": "sha256:d51ae8fbb20f7d002a5b006fc68617c314c8cffa3ba9d4f8be7aa638d0e64b0c",
+      "composee_le": "2026-12-20T14:02:00+01:00",
+      "video": "versions/v1/rush-v1.mp4",
+      "fabrication": {
+        "etat": "faite",
+        "empreinte": "sha256:d51ae8fbb20f7d002a5b006fc68617c314c8cffa3ba9d4f8be7aa638d0e64b0c",
+        "le": "2026-12-20T14:06:10+01:00",
+        "duree_s": 61,
+        "erreur": null
+      },
+      "a_jour": true
+    },
+    "v2": {
+      "parties": [
+        "a2",
+        "corps",
+        "fin-essai"
+      ],
+      "images": 627,
+      "empreinte": "sha256:0cbe2d38e9de68cb73a8ccc0f1446bf6114b5b9bea6cea541f45f68191c7cf9d",
+      "composee_le": "2026-12-20T14:02:00+01:00",
+      "video": "versions/v2/rush-v2.mp4",
+      "fabrication": {
+        "etat": "faite",
+        "empreinte": "sha256:0cbe2d38e9de68cb73a8ccc0f1446bf6114b5b9bea6cea541f45f68191c7cf9d",
+        "le": "2026-12-20T14:07:12+01:00",
+        "duree_s": 62,
+        "erreur": null
+      },
+      "a_jour": true
+    },
+    "v3": {
+      "parties": [
+        "a3",
+        "corps",
+        "fin-essai"
+      ],
+      "images": 608,
+      "empreinte": "sha256:915bbb418078112cca00d87f1e9d8300dfbe126cd8e7207b319e504c966737cb",
+      "composee_le": "2026-12-20T14:02:00+01:00",
+      "video": "versions/v3/rush-v3.mp4",
+      "fabrication": {
+        "etat": "en_cours",
+        "empreinte": null,
+        "le": null,
+        "duree_s": null,
+        "erreur": null
+      },
+      "a_jour": false
+    },
+    "v4": {
+      "parties": [
+        "a4",
+        "corps",
+        "fin-essai"
+      ],
+      "images": 628,
+      "empreinte": "sha256:2db7649db784fa23611d625b1e2c39fcff40229769763d38be4f7412a88bdfe1",
+      "composee_le": "2026-12-20T14:02:00+01:00",
+      "video": "versions/v4/rush-v4.mp4",
+      "fabrication": {
+        "etat": "en_file",
+        "empreinte": null,
+        "le": null,
+        "duree_s": null,
+        "erreur": null
+      },
+      "a_jour": false
+    },
+    "v5": {
+      "parties": [
+        "a5",
+        "corps",
+        "fin-essai"
+      ],
+      "images": 647,
+      "empreinte": "sha256:a0dff94811c9a5457fc69f2ade062eef116627b9f6e9d0ace42384e9cb834ba7",
+      "composee_le": "2026-12-20T14:02:00+01:00",
+      "video": "versions/v5/rush-v5.mp4",
+      "fabrication": {
+        "etat": "en_file",
+        "empreinte": null,
+        "le": null,
+        "duree_s": null,
+        "erreur": null
+      },
+      "a_jour": false
+    },
+    "n1": {
+      "parties": [
+        "a1",
+        "corps",
+        "fin-normale"
+      ],
+      "images": 562,
+      "empreinte": "sha256:b2e4f3d8159c01d8878bd56f8a7e75469aedb1bb04d86136aba48fee2193a509",
+      "composee_le": "2026-12-20T14:02:00+01:00",
+      "video": "../rush-monte.mp4",
+      "fabrication": {
+        "etat": "en_file",
+        "empreinte": null,
+        "le": null,
+        "duree_s": null,
+        "erreur": null
+      },
+      "a_jour": false
+    }
+  },
+  "fabrication": {
+    "pid": 81234,
+    "groupe": 81234,
+    "depuis": "2026-12-20T14:05:09+01:00",
+    "file": [
+      "v3",
+      "v4",
+      "v5",
+      "n1"
+    ]
+  }
+}

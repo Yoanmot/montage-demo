@@ -10,6 +10,7 @@ import { dansLePlan } from "../rangement/lib/commun.mjs";
 import { lireDepot, videoFace, videosFace, brolls, genreDuContenu, videosEcran, ecranPartagePrevu, briefEcrit, reelSansBrief } from "./lecture.mjs";
 import { contact, clientActif } from "./client.mjs";
 import { messageDeclinaisons } from "./declinaisons.mjs";
+import { ecrireVersionsBrief } from "./versions.mjs";
 import { quandReprise, PHRASE_CONNEXION } from "./normalisation.mjs";
 import { messageDescription, ecrireDescriptionDeSession, noterEchecDescription, descriptionSansObjet } from "./galerie.mjs";
 import { plansEffectifs, Galerie, dossierGalerie, sonsActifs, resumeSon, galerieDAbord } from "../rangement/lib/galerie.mjs";
@@ -168,6 +169,7 @@ export function messageAction(a, config) {
       stock: stockDuMontage(config, a.slug),
       sons: sonsDuMontage(config),
       ecran: ligneEcran(config, a.slug),
+      versions: ligneVersions(config, a.slug),
     }) + demandeDuMontage(a, prenom);
   }
   if (a.type === "mise_en_page") {
@@ -185,6 +187,16 @@ export function messageAction(a, config) {
     });
   }
   return "";
+}
+
+// Test d'accroches (studio de Yoan, 19/12/2026) : un reel dont le brief a ses versions d'essai. La copie de la lecture du
+// brief est refaite au lancement du montage, à côté de sa vidéo, et le monteur suit « Versions d'essai » de ses
+// consignes. Vide sans le réglage ou sans versions (toujours chez Romain).
+function ligneVersions(config, slug) {
+  try {
+    const f = ecrireVersionsBrief(config, slug, { creer: true });
+    return f ? `\nVersions d'essai : ${f}. Ce reel se monte en un seul maître avec toutes ses accroches et ses deux fins à la suite. Suis « Versions d'essai » de tes consignes.` : "";
+  } catch { return ""; }
 }
 
 // Ce que le client a demandé pour ce montage à son head of content, qui l'envoie au montage (13/12/2026) : ses mots
@@ -261,7 +273,10 @@ export class File extends EventEmitter {
           repris += 1;
         } else {
           a.statut = "erreur";
-          a.erreur = "Le studio s'est arrêté pendant ce travail. Relance-le.";
+          // Une programmation en arrière-plan coupée (22/12/2026) : on ne sait pas si elle est partie ; la carte le dit,
+          // et la programmation lue dans les fichiers fait foi (lecture.mjs, envoiDeCarte).
+          a.erreur = a.envoi ? "Le studio s'est fermé pendant l'envoi." : "Le studio s'est arrêté pendant ce travail. Relance-le.";
+          if (a.envoi) a.interrompu = true;
           a.fin = isoZurich();
         }
       }
@@ -489,6 +504,42 @@ export class File extends EventEmitter {
       a.fin = isoZurich();
       this.sauver();
     }
+  }
+
+  // Action hors Claude lancée en arrière-plan (programmation de « Poster », 22/12/2026) : l'action est écrite « en_cours »
+  // tout de suite et rendue ; le travail continue (travail(a) peut noter son résultat dans l'action avant qu'elle soit
+  // close). `fin` : la promesse du travail, qui ne rejette jamais (l'erreur est notée dans l'action).
+  lancer(type, details, travail) {
+    const a = {
+      id: this.nouvelId("a"), type, ...details, lot: `l-${horodatage()}-${++this.compteur}`,
+      statut: "en_cours", cree_le: isoZurich(), debut: isoZurich(), fin: null, session: null, erreur: null,
+    };
+    this.actions.push(a);
+    this.sauver();
+    const fin = (async () => {
+      try {
+        const r = await travail(a);
+        a.statut = "fini";
+        return r;
+      } catch (e) {
+        a.statut = "erreur";
+        a.erreur = e?.message || `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.`;
+        return null;
+      } finally {
+        a.fin = isoZurich();
+        this.sauver();
+      }
+    })();
+    return { action: a, fin };
+  }
+
+  // Une action modifiée hors de son déroulé (un résultat lu par le client) : écrite, et la file prévient.
+  noter(id, f) {
+    const a = this.trouver(id);
+    if (!a) return null;
+    f(a);
+    this.sauver();
+    return a;
   }
 
   trouver(id) {

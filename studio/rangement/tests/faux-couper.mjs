@@ -23,4 +23,6 @@ if (process.env.FAUX_COUPER_SONDAGE) fs.appendFileSync(process.env.FAUX_COUPER_S
 const texte = JSON.parse(process.env.FAUX_COUPER_TEXTES || '{}')[nom] || '';
 const dossier = path.join(path.dirname(fichier), `${nom}-montage`);
 fs.mkdirSync(dossier, { recursive: true });
-fs.writeFileSync(path.join(dossier, 'words.json'), JSON.stringify({ words: texte.split(/\s+/).filter(Boolean).map((text) => ({ text })) }));
+// FAUX_COUPER_MOTS : une transcription horodatée toute faite (fixture words-rush-*.json), recopiée telle quelle.
+if (process.env.FAUX_COUPER_MOTS) fs.copyFileSync(process.env.FAUX_COUPER_MOTS, path.join(dossier, 'words.json'));
+else fs.writeFileSync(path.join(dossier, 'words.json'), JSON.stringify({ words: texte.split(/\s+/).filter(Boolean).map((text) => ({ text })) }));

@@ -101,11 +101,15 @@ function photo(s, i, n, c, da, image) {
   const m = morceaux(s);
   const et = (t, k) => `<div class="e ${k}"><span>${riche(t, 'photo')}</span></div>`;
   const voile = typeof s.voile === 'number' ? Math.min(.9, Math.max(0, s.voile)) : .22;
-  const fond = image ? `linear-gradient(rgba(30,14,4,${voile}),rgba(30,14,4,${voile})),url("${urlFichier(image)}") ${/^[\d.%\s]+$/.test(s.cadrage || '') ? s.cadrage : '50% 50%'}/cover` : BRUN;
+  const cadrage = /^[\d.%\s]+$/.test(s.cadrage || '') ? s.cadrage : '50% 50%';
+  const fond = image ? `linear-gradient(rgba(30,14,4,${voile}),rgba(30,14,4,${voile})),url("${urlFichier(image)}") ${cadrage}/cover` : BRUN;
+  // « zoom » (facultatif) : la photo resserrée autour du point de cadrage (1,2 = 20 % plus serrée, au plus 3).
+  // Absent ou 1 : rien ne change.
+  const z = Number(s.zoom), zoom = image && isFinite(z) && z > 1 ? Math.min(z, 3) : 1;
   const place = { haut: 'flex-start', centre: 'center', bas: 'flex-end' }[s.position] || (image ? 'flex-start' : 'center');
   return {
     fond, base: 46,
-    css: `body{font-family:${SF}}body::before{${image ? 'filter:sepia(.18) saturate(1.12) contrast(1.06)' : ''}}.in{justify-content:${place};gap:.75em}.e{text-align:center;line-height:1.5;font-weight:600;letter-spacing:-.012em;text-wrap:balance}
+    css: `body{font-family:${SF}}body::before{${image ? 'filter:sepia(.18) saturate(1.12) contrast(1.06)' : ''}${zoom > 1 ? `;transform:scale(${zoom});transform-origin:${cadrage}` : ''}}.in{justify-content:${place};gap:.75em}.e{text-align:center;line-height:1.5;font-weight:600;letter-spacing:-.012em;text-wrap:balance}
       .e span{padding:.1em .34em .13em;border-radius:.26em;-webkit-box-decoration-break:clone;background:#fff;color:#111}.e.h{font-size:1.42em;letter-spacing:-.02em}.e.k span{background:#120B07;color:#fff}.e.g span{background:${DORE};color:${ENCRE}}b{font-weight:700}
       .z{left:64px;right:64px;top:96px;bottom:110px}`,
     html: et(m.titre, 'h') + m.avant.map((t) => et(t, 'k')).join('') + m.etapes.map((t) => et(t, 'w')).join('') + m.apres.map((t) => et(t, 'g')).join(''),

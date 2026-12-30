@@ -1,0 +1,714 @@
+{
+ "language": "fra",
+ "text": "Bon, c'est parti. Combien de clients ton tableur t'a fait perdre ce mois-ci? Le problème, c'est pas le tableur lui-même, c'est que personne ne le relit au bon moment. Un client qui ne répond plus depuis dix jours, dans une colonne, ça ne se voit pas. Ce qui marche chez les coachs que j'accompagne, c'est une alerte simple quand un client décroche. Tu gardes ton tableur, tu ajoutes juste ce qui te prévient à temps. Trois clients sur dix lâchent parce que personne ne les relance. Arrête de suivre tes clients dans un tableur. Abonne-toi si tu veux voir la suite: je montre comment je le règle chez mes clients. Commente TABLEUR et je t'envoie le modèle. Voilà.",
+ "words": [
+  {
+   "text": "Bon,",
+   "start": 1.0,
+   "end": 1.2,
+   "logprob": 0
+  },
+  {
+   "text": "c'est",
+   "start": 1.22,
+   "end": 1.42,
+   "logprob": 0
+  },
+  {
+   "text": "parti.",
+   "start": 1.44,
+   "end": 1.64,
+   "logprob": 0
+  },
+  {
+   "text": "Combien",
+   "start": 2.66,
+   "end": 2.86,
+   "logprob": 0
+  },
+  {
+   "text": "de",
+   "start": 2.88,
+   "end": 3.08,
+   "logprob": 0
+  },
+  {
+   "text": "clients",
+   "start": 3.1,
+   "end": 3.3,
+   "logprob": 0
+  },
+  {
+   "text": "ton",
+   "start": 3.32,
+   "end": 3.52,
+   "logprob": 0
+  },
+  {
+   "text": "tableur",
+   "start": 3.54,
+   "end": 3.74,
+   "logprob": 0
+  },
+  {
+   "text": "t'a",
+   "start": 3.76,
+   "end": 3.96,
+   "logprob": 0
+  },
+  {
+   "text": "fait",
+   "start": 3.98,
+   "end": 4.18,
+   "logprob": 0
+  },
+  {
+   "text": "perdre",
+   "start": 4.2,
+   "end": 4.4,
+   "logprob": 0
+  },
+  {
+   "text": "ce",
+   "start": 4.42,
+   "end": 4.62,
+   "logprob": 0
+  },
+  {
+   "text": "mois-ci?",
+   "start": 4.64,
+   "end": 4.84,
+   "logprob": 0
+  },
+  {
+   "text": "Le",
+   "start": 5.16,
+   "end": 5.36,
+   "logprob": 0
+  },
+  {
+   "text": "problème,",
+   "start": 5.38,
+   "end": 5.58,
+   "logprob": 0
+  },
+  {
+   "text": "c'est",
+   "start": 5.6,
+   "end": 5.8,
+   "logprob": 0
+  },
+  {
+   "text": "pas",
+   "start": 5.82,
+   "end": 6.02,
+   "logprob": 0
+  },
+  {
+   "text": "le",
+   "start": 6.04,
+   "end": 6.24,
+   "logprob": 0
+  },
+  {
+   "text": "tableur",
+   "start": 6.26,
+   "end": 6.46,
+   "logprob": 0
+  },
+  {
+   "text": "lui-même,",
+   "start": 6.48,
+   "end": 6.68,
+   "logprob": 0
+  },
+  {
+   "text": "c'est",
+   "start": 6.7,
+   "end": 6.9,
+   "logprob": 0
+  },
+  {
+   "text": "que",
+   "start": 6.92,
+   "end": 7.12,
+   "logprob": 0
+  },
+  {
+   "text": "personne",
+   "start": 7.14,
+   "end": 7.34,
+   "logprob": 0
+  },
+  {
+   "text": "ne",
+   "start": 7.36,
+   "end": 7.56,
+   "logprob": 0
+  },
+  {
+   "text": "le",
+   "start": 7.58,
+   "end": 7.78,
+   "logprob": 0
+  },
+  {
+   "text": "relit",
+   "start": 7.8,
+   "end": 8.0,
+   "logprob": 0
+  },
+  {
+   "text": "au",
+   "start": 8.02,
+   "end": 8.22,
+   "logprob": 0
+  },
+  {
+   "text": "bon",
+   "start": 8.24,
+   "end": 8.44,
+   "logprob": 0
+  },
+  {
+   "text": "moment.",
+   "start": 8.46,
+   "end": 8.66,
+   "logprob": 0
+  },
+  {
+   "text": "Un",
+   "start": 8.93,
+   "end": 9.13,
+   "logprob": 0
+  },
+  {
+   "text": "client",
+   "start": 9.15,
+   "end": 9.35,
+   "logprob": 0
+  },
+  {
+   "text": "qui",
+   "start": 9.37,
+   "end": 9.57,
+   "logprob": 0
+  },
+  {
+   "text": "ne",
+   "start": 9.59,
+   "end": 9.79,
+   "logprob": 0
+  },
+  {
+   "text": "répond",
+   "start": 9.81,
+   "end": 10.01,
+   "logprob": 0
+  },
+  {
+   "text": "plus",
+   "start": 10.03,
+   "end": 10.23,
+   "logprob": 0
+  },
+  {
+   "text": "depuis",
+   "start": 10.25,
+   "end": 10.45,
+   "logprob": 0
+  },
+  {
+   "text": "dix",
+   "start": 10.47,
+   "end": 10.67,
+   "logprob": 0
+  },
+  {
+   "text": "jours,",
+   "start": 10.69,
+   "end": 10.89,
+   "logprob": 0
+  },
+  {
+   "text": "dans",
+   "start": 10.91,
+   "end": 11.11,
+   "logprob": 0
+  },
+  {
+   "text": "une",
+   "start": 11.13,
+   "end": 11.33,
+   "logprob": 0
+  },
+  {
+   "text": "colonne,",
+   "start": 11.35,
+   "end": 11.55,
+   "logprob": 0
+  },
+  {
+   "text": "ça",
+   "start": 11.57,
+   "end": 11.77,
+   "logprob": 0
+  },
+  {
+   "text": "ne",
+   "start": 11.79,
+   "end": 11.99,
+   "logprob": 0
+  },
+  {
+   "text": "se",
+   "start": 12.01,
+   "end": 12.21,
+   "logprob": 0
+  },
+  {
+   "text": "voit",
+   "start": 12.23,
+   "end": 12.43,
+   "logprob": 0
+  },
+  {
+   "text": "pas.",
+   "start": 12.45,
+   "end": 12.65,
+   "logprob": 0
+  },
+  {
+   "text": "Ce",
+   "start": 13.47,
+   "end": 13.67,
+   "logprob": 0
+  },
+  {
+   "text": "qui",
+   "start": 13.69,
+   "end": 13.89,
+   "logprob": 0
+  },
+  {
+   "text": "marche",
+   "start": 13.91,
+   "end": 14.11,
+   "logprob": 0
+  },
+  {
+   "text": "chez",
+   "start": 14.13,
+   "end": 14.33,
+   "logprob": 0
+  },
+  {
+   "text": "les",
+   "start": 14.35,
+   "end": 14.55,
+   "logprob": 0
+  },
+  {
+   "text": "coachs",
+   "start": 14.57,
+   "end": 14.77,
+   "logprob": 0
+  },
+  {
+   "text": "que",
+   "start": 14.79,
+   "end": 14.99,
+   "logprob": 0
+  },
+  {
+   "text": "j'accompagne,",
+   "start": 15.01,
+   "end": 15.21,
+   "logprob": 0
+  },
+  {
+   "text": "c'est",
+   "start": 15.23,
+   "end": 15.43,
+   "logprob": 0
+  },
+  {
+   "text": "une",
+   "start": 15.45,
+   "end": 15.65,
+   "logprob": 0
+  },
+  {
+   "text": "alerte",
+   "start": 15.67,
+   "end": 15.87,
+   "logprob": 0
+  },
+  {
+   "text": "simple",
+   "start": 15.89,
+   "end": 16.09,
+   "logprob": 0
+  },
+  {
+   "text": "quand",
+   "start": 16.11,
+   "end": 16.31,
+   "logprob": 0
+  },
+  {
+   "text": "un",
+   "start": 16.33,
+   "end": 16.53,
+   "logprob": 0
+  },
+  {
+   "text": "client",
+   "start": 16.55,
+   "end": 16.75,
+   "logprob": 0
+  },
+  {
+   "text": "décroche.",
+   "start": 16.77,
+   "end": 16.97,
+   "logprob": 0
+  },
+  {
+   "text": "Tu",
+   "start": 17.24,
+   "end": 17.44,
+   "logprob": 0
+  },
+  {
+   "text": "gardes",
+   "start": 17.46,
+   "end": 17.66,
+   "logprob": 0
+  },
+  {
+   "text": "ton",
+   "start": 17.68,
+   "end": 17.88,
+   "logprob": 0
+  },
+  {
+   "text": "tableur,",
+   "start": 17.9,
+   "end": 18.1,
+   "logprob": 0
+  },
+  {
+   "text": "tu",
+   "start": 18.12,
+   "end": 18.32,
+   "logprob": 0
+  },
+  {
+   "text": "ajoutes",
+   "start": 18.34,
+   "end": 18.54,
+   "logprob": 0
+  },
+  {
+   "text": "juste",
+   "start": 18.56,
+   "end": 18.76,
+   "logprob": 0
+  },
+  {
+   "text": "ce",
+   "start": 18.78,
+   "end": 18.98,
+   "logprob": 0
+  },
+  {
+   "text": "qui",
+   "start": 19.0,
+   "end": 19.2,
+   "logprob": 0
+  },
+  {
+   "text": "te",
+   "start": 19.22,
+   "end": 19.42,
+   "logprob": 0
+  },
+  {
+   "text": "prévient",
+   "start": 19.44,
+   "end": 19.64,
+   "logprob": 0
+  },
+  {
+   "text": "à",
+   "start": 19.66,
+   "end": 19.86,
+   "logprob": 0
+  },
+  {
+   "text": "temps.",
+   "start": 19.88,
+   "end": 20.08,
+   "logprob": 0
+  },
+  {
+   "text": "Trois",
+   "start": 21.1,
+   "end": 21.3,
+   "logprob": 0
+  },
+  {
+   "text": "clients",
+   "start": 21.32,
+   "end": 21.52,
+   "logprob": 0
+  },
+  {
+   "text": "sur",
+   "start": 21.54,
+   "end": 21.74,
+   "logprob": 0
+  },
+  {
+   "text": "dix",
+   "start": 21.76,
+   "end": 21.96,
+   "logprob": 0
+  },
+  {
+   "text": "lâchent",
+   "start": 21.98,
+   "end": 22.18,
+   "logprob": 0
+  },
+  {
+   "text": "parce",
+   "start": 22.2,
+   "end": 22.4,
+   "logprob": 0
+  },
+  {
+   "text": "que",
+   "start": 22.42,
+   "end": 22.62,
+   "logprob": 0
+  },
+  {
+   "text": "personne",
+   "start": 22.64,
+   "end": 22.84,
+   "logprob": 0
+  },
+  {
+   "text": "ne",
+   "start": 22.86,
+   "end": 23.06,
+   "logprob": 0
+  },
+  {
+   "text": "les",
+   "start": 23.08,
+   "end": 23.28,
+   "logprob": 0
+  },
+  {
+   "text": "relance.",
+   "start": 23.3,
+   "end": 23.5,
+   "logprob": 0
+  },
+  {
+   "text": "Arrête",
+   "start": 24.52,
+   "end": 24.72,
+   "logprob": 0
+  },
+  {
+   "text": "de",
+   "start": 24.74,
+   "end": 24.94,
+   "logprob": 0
+  },
+  {
+   "text": "suivre",
+   "start": 24.96,
+   "end": 25.16,
+   "logprob": 0
+  },
+  {
+   "text": "tes",
+   "start": 25.18,
+   "end": 25.38,
+   "logprob": 0
+  },
+  {
+   "text": "clients",
+   "start": 25.4,
+   "end": 25.6,
+   "logprob": 0
+  },
+  {
+   "text": "dans",
+   "start": 25.62,
+   "end": 25.82,
+   "logprob": 0
+  },
+  {
+   "text": "un",
+   "start": 25.84,
+   "end": 26.04,
+   "logprob": 0
+  },
+  {
+   "text": "tableur.",
+   "start": 26.06,
+   "end": 26.26,
+   "logprob": 0
+  },
+  {
+   "text": "Abonne-toi",
+   "start": 27.28,
+   "end": 27.48,
+   "logprob": 0
+  },
+  {
+   "text": "si",
+   "start": 27.5,
+   "end": 27.7,
+   "logprob": 0
+  },
+  {
+   "text": "tu",
+   "start": 27.72,
+   "end": 27.92,
+   "logprob": 0
+  },
+  {
+   "text": "veux",
+   "start": 27.94,
+   "end": 28.14,
+   "logprob": 0
+  },
+  {
+   "text": "voir",
+   "start": 28.16,
+   "end": 28.36,
+   "logprob": 0
+  },
+  {
+   "text": "la",
+   "start": 28.38,
+   "end": 28.58,
+   "logprob": 0
+  },
+  {
+   "text": "suite:",
+   "start": 28.6,
+   "end": 28.8,
+   "logprob": 0
+  },
+  {
+   "text": "je",
+   "start": 28.82,
+   "end": 29.02,
+   "logprob": 0
+  },
+  {
+   "text": "montre",
+   "start": 29.04,
+   "end": 29.24,
+   "logprob": 0
+  },
+  {
+   "text": "comment",
+   "start": 29.26,
+   "end": 29.46,
+   "logprob": 0
+  },
+  {
+   "text": "je",
+   "start": 29.48,
+   "end": 29.68,
+   "logprob": 0
+  },
+  {
+   "text": "le",
+   "start": 29.7,
+   "end": 29.9,
+   "logprob": 0
+  },
+  {
+   "text": "règle",
+   "start": 29.92,
+   "end": 30.12,
+   "logprob": 0
+  },
+  {
+   "text": "chez",
+   "start": 30.14,
+   "end": 30.34,
+   "logprob": 0
+  },
+  {
+   "text": "mes",
+   "start": 30.36,
+   "end": 30.56,
+   "logprob": 0
+  },
+  {
+   "text": "clients.",
+   "start": 30.58,
+   "end": 30.78,
+   "logprob": 0
+  },
+  {
+   "text": "Commente",
+   "start": 31.8,
+   "end": 32.0,
+   "logprob": 0
+  },
+  {
+   "text": "TABLEUR",
+   "start": 32.02,
+   "end": 32.22,
+   "logprob": 0
+  },
+  {
+   "text": "et",
+   "start": 32.24,
+   "end": 32.44,
+   "logprob": 0
+  },
+  {
+   "text": "je",
+   "start": 32.46,
+   "end": 32.66,
+   "logprob": 0
+  },
+  {
+   "text": "t'envoie",
+   "start": 32.68,
+   "end": 32.88,
+   "logprob": 0
+  },
+  {
+   "text": "le",
+   "start": 32.9,
+   "end": 33.1,
+   "logprob": 0
+  },
+  {
+   "text": "modèle.",
+   "start": 33.12,
+   "end": 33.32,
+   "logprob": 0
+  },
+  {
+   "text": "Voilà.",
+   "start": 34.34,
+   "end": 34.54,
+   "logprob": 0
+  }
+ ]
+}

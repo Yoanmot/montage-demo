@@ -69,7 +69,8 @@ test("tour neuf : de la préparation à l'aperçu, étape par étape, la barre n
   assert.equal(point().etape, "apercu");
   m.ecrire("apercu/apercu.json", min(19));
   const fin = point();
-  assert.equal(fin.pourcentage, 100);
+  // Tout écrit, tour pas fini : « finitions » à 99, jamais 100 % tant que c'est en cours.
+  assert.deepEqual([fin.etape, fin.pourcentage], ["finitions", 99]);
   const pcts = vu.map((x) => x.pourcentage);
   assert.deepEqual(pcts, [...pcts].sort((x, y) => x - y), `jamais en arrière : ${pcts.join(" ")}`);
   // Poids réalistes : écrire le plan pèse plus que la transcription, les moments clés et l'aperçu pèsent lourd.
@@ -127,7 +128,7 @@ test("retouche : rien de touché, l'étape n'a pas de chiffre ; puis seules les 
   m.ecrire("planche/planche.png", min(4), "x");
   assert.equal(calculer(m.r, m.slug, tour()).etape, "apercu");
   m.ecrire("apercu/apercu.json", min(6));
-  assert.equal(calculer(m.r, m.slug, tour()).pourcentage, 100);
+  assert.equal(calculer(m.r, m.slug, tour()).pourcentage, 99);
 });
 
 test("retouche « garde l'autre prise » : coupes refaites, tout ce qui suit est attendu, animations comptées", () => {

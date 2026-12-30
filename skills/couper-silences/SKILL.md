@@ -47,7 +47,12 @@ Les règles, dans cet ordre :
 3. **Auto-corrections** : la tentative ratée se coupe avec son amorce, pas seulement le mot fautif.
 4. **Répétition voulue** : une formule répétée exprès pour l'effet n'est pas une reprise, garde-la.
 5. **Début et fin** : coupe ce qui précède la première vraie phrase (« c'est bon ça tourne ? ») et ce qui suit la dernière phrase complète.
-6. **Ne touche à rien d'autre.** Les blancs, les « euh » et les petits mots isolés sont coupés automatiquement : ne les liste pas. Ne coupe jamais un passage pour raccourcir ou « améliorer » le propos : tu enlèves les ratés, pas le contenu. Dans le doute, garde.
+6. **Versions d'essai** (monteur de Yoan, test d'accroches) : quand le monteur te dit que la vidéo a des versions d'essai,
+   les accroches dites à la suite après le corps, puis la fin « abonne-toi » et la fin normale, ne sont **pas** des
+   reprises ni un récapitulatif : chaque accroche différente et chaque fin se garde (une prise de chacune, la dernière
+   complète). Seule une même accroche redite se traite comme une reprise. Le monteur vérifie ensuite avec
+   `versions.py reperer` qu'aucune n'a été coupée.
+7. **Ne touche à rien d'autre.** Les blancs, les « euh » et les petits mots isolés sont coupés automatiquement : ne les liste pas. Ne coupe jamais un passage pour raccourcir ou « améliorer » le propos : tu enlèves les ratés, pas le contenu. Dans le doute, garde.
 
 ### 4. Compiler : `compiler "<dossier>"`
 Le script affiche le **discours final** : les passages gardés séparés par `//`.

@@ -135,7 +135,11 @@ const plateformeFormat = (format) => (format === "youtube" ? "youtube" : "instag
 // Rend { jours: Map jour -> [element], parSemaine: Map lundi -> { vues, programmes, declinaisons, publies } }.
 // `deplaces` : Map slug -> quand des programmés en cours de déplacement (proposition pas encore confirmée) : chacun est
 // montré à sa nouvelle place (`deplace`), et une trace (`genre: "parti"`) reste à l'ancienne, hors des totaux.
-export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new Map(), deplaces = new Map(), filtres = filtresParDefaut(), debut, fin }) {
+// `envois` (« Poster » de Yoan, 22/12/2026) : Map slug -> { quand } | { essais: [{ id, quand }] } des contenus en train de
+// partir en arrière-plan : chacun est montré à sa place tout de suite (`envoi`), avec les mêmes clés que le post ou les
+// essais qu'il deviendra (la carte ne saute pas quand l'envoi finit). Un contenu déjà à sa place (programmé, test en
+// cours) n'est pas montré deux fois.
+export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new Map(), deplaces = new Map(), envois = new Map(), filtres = filtresParDefaut(), debut, fin }) {
   const sans = filtres.sans;
   const vuesDe = new Map();
   for (const p of stats?.publications || []) if (p.slug && typeof p.vues === "number") vuesDe.set(p.slug, Math.max(vuesDe.get(p.slug) || 0, p.vues));
@@ -143,6 +147,43 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
   const slugsCartes = new Set();
   for (const c of cartes) {
     if (c.slug) slugsCartes.add(c.slug);
+    // Test d'accroches : chaque essai à son jour et à son heure (22/12/2026 : Yoan les choisit un par un). Un essai annulé
+    // ou refusé ne part pas : il n'est pas montré. Un test sans heure par essai (fichier d'avant) garde son bloc unique.
+    // Les essais d'un même jour portent la même clé `groupe` : la grille en fait un seul bloc (regrouperParContenu).
+    const ta = c.test_accroches;
+    if (ta?.jour && TEST_AU_CALENDRIER.includes(ta.etape)) {
+      const avecHeure = (ta.versions || []).filter((v) => lireQuand(v.quand)?.heure);
+      const n = ta.n || ta.versions?.length || 0;
+      if (avecHeure.length) {
+        for (const v of avecHeure.filter((x) => !["failed", "annulé"].includes(x.statut))) {
+          const q = lireQuand(v.quand);
+          const k = Number(String(v.id).slice(1)) || 0;
+          elements.push({ genre: "test", cle: `t:${c.slug}:${v.id}`, groupe: `t:${c.slug}:${q.jour}`, slug: c.slug, titre: c.titre, format: "reel", jour: q.jour, heure: q.heure,
+            plateformes: ["instagram"], etape: ta.etape, essai: v.id, parti: v.statut === "publié", texte: `version ${k} sur ${n}` });
+        }
+      } else {
+        const hs = ta.horaires || [];
+        elements.push({ genre: "test", cle: `t:${c.slug}`, slug: c.slug, titre: c.titre, format: "reel", jour: ta.jour, heure: hs[0] || null,
+          plateformes: ["instagram"], etape: ta.etape, texte: texteTest(ta) });
+      }
+    }
+    const env = c.slug ? envois.get(c.slug) : null;
+    if (env && !["programme", "publie"].includes(c.stade) && !TEST_AU_CALENDRIER.includes(ta?.etape)) {
+      if (Array.isArray(env.essais)) {
+        const n = env.essais.length;
+        for (const [i, v] of env.essais.entries()) {
+          const q = lireQuand(v.quand);
+          const k = Number(String(v.id).slice(1)) || i + 1;
+          if (q) elements.push({ genre: "test", cle: `t:${c.slug}:${v.id}`, groupe: `t:${c.slug}:${q.jour}`, slug: c.slug, titre: c.titre, format: "reel", jour: q.jour, heure: q.heure,
+            plateformes: ["instagram"], etape: "programme", essai: v.id, parti: false, texte: `version ${k} sur ${n}`, envoi: true });
+        }
+      } else {
+        const q = lireQuand(env.quand);
+        if (q) elements.push({ genre: "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure,
+          plateformes: [plateformeFormat(c.format)], vues: null, souci: null, envoi: true });
+      }
+      continue;
+    }
     if (c.slug && nouveaux.has(c.slug)) {
       const q = lireQuand(nouveaux.get(c.slug));
       if (q) elements.push({ genre: "nouveau", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure, plateformes: [] });
@@ -154,7 +195,8 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
       const pl = Array.isArray(c.publication_plateformes) && c.publication_plateformes.length ? c.publication_plateformes : [plateformeFormat(c.format)];
       const vers = c.stade === "programme" && deplaces.has(c.slug) ? lireQuand(deplaces.get(c.slug)) : null;
       if (vers) elements.push({ genre: "parti", cle: `${c.slug}:de`, slug: c.slug, titre: c.titre, format: c.format, jour: q.jour, heure: q.heure, plateformes: pl });
-      elements.push({ genre: c.stade === "publie" ? "publie" : "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: (vers || q).jour, heure: (vers || q).heure,
+      elements.push({ ...(c.test_accroches?.etape === "gagnante_postee" ? { gagnante: c.test_accroches.verdict?.gagnante || null } : {}),
+        genre: c.stade === "publie" ? "publie" : "programme", cle: c.slug, slug: c.slug, titre: c.titre, format: c.format, jour: (vers || q).jour, heure: (vers || q).heure,
         plateformes: pl, vues: c.stade === "publie" ? (vuesDe.has(c.slug) ? vuesDe.get(c.slug) : null) : null, souci: c.stade === "programme" && !/^programmé( |$)/.test(c.libelle || "") ? c.libelle : null,
         ...(vers ? { deplace: true, de: c.publication_quand } : {}) });
     } else if (c.stade === "proposee" && c.declinaison?.poster_vers) {
@@ -170,21 +212,28 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
     elements.push({ genre: "publie", cle: `stats:${p.le}:${p.titre || ""}`, slug: null, titre: p.titre || (p.type === "carrousel" ? "Carrousel" : "Reel"),
       format: p.type === "carrousel" ? "carrousel" : "reel", jour: q.jour, heure: q.heure, plateformes: ["instagram"], vues: typeof p.vues === "number" ? p.vues : null, lien: p.lien || null });
   }
-  const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre === "parti" ? "programme" : e.genre);
+  const statutDe = (e) => (e.genre === "nouveau" ? "a_poster" : e.genre === "parti" ? "programme"
+    : e.genre === "test" ? (["programme", "en_test"].includes(e.etape) && !e.parti ? "programme" : "publie") : e.genre);
   const visibles = elements.filter((e) => (!debut || e.jour >= debut) && (!fin || e.jour <= fin)
     && (e.genre === "nouveau" || !sans.statuts.includes(statutDe(e)))
     && (e.genre === "nouveau" || !sans.formats.includes(e.format))
     && (e.genre === "nouveau" || e.plateformes.some((p) => !sans.plateformes.includes(p))));
-  const ordre = { publie: 0, programme: 1, parti: 1.5, nouveau: 2, declinaison: 3 };
+  const ordre = { publie: 0, test: 0.5, programme: 1, parti: 1.5, nouveau: 2, declinaison: 3 };
   visibles.sort((a, b) => String(a.heure || "99").localeCompare(String(b.heure || "99")) || ordre[a.genre] - ordre[b.genre] || String(a.titre).localeCompare(String(b.titre), "fr"));
   const jours = new Map();
   const parSemaine = new Map();
-  for (const e of visibles) {
+  const testsDeSemaine = new Map(); // lundi -> slugs : un test compte une fois par semaine, quel que soit son nombre d'essais
+  for (const e of regrouperParContenu(visibles)) {
     if (!jours.has(e.jour)) jours.set(e.jour, []);
     jours.get(e.jour).push(e);
     if (e.genre === "parti") continue;
     const l = lundiDe(e.jour);
-    const s = parSemaine.get(l) || { vues: null, publies: 0, programmes: 0, declinaisons: 0, nouveaux: 0 };
+    const s = parSemaine.get(l) || { vues: null, publies: 0, programmes: 0, declinaisons: 0, nouveaux: 0, tests: 0 };
+    if (e.genre === "test") {
+      const vus = testsDeSemaine.get(l) || new Set();
+      if (!vus.has(e.slug)) { vus.add(e.slug); s.tests += 1; }
+      testsDeSemaine.set(l, vus);
+    }
     if (e.genre === "publie") { s.publies += 1; if (typeof e.vues === "number") s.vues = (s.vues || 0) + e.vues; }
     if (e.genre === "programme") s.programmes += 1;
     if (e.genre === "declinaison") s.declinaisons += 1;
@@ -194,13 +243,60 @@ export function elementsCalendrier({ cartes = [], stats = null, nouveaux = new M
   return { jours, parSemaine };
 }
 
+// Une case par contenu, pas par publication (22/12/2026, Yoan : « 5 essais le même jour = case immense », et les stories
+// viendront) : les éléments qui portent la même clé `groupe` (les versions d'un reel d'essai le même jour ; plus tard, les
+// stories d'un même contenu) deviennent un seul élément, à la place du premier (la liste est déjà dans l'ordre des
+// heures). Il garde les champs du premier, prend `cle` = la clé du groupe, et ajoute `membres` (les éléments d'origine),
+// `cles` (leurs clés : l'envol vise le bloc), `heure` et `heure_fin` (première et dernière), `partis` (combien sont partis),
+// `parti` (tous partis) et `envoi` (l'un d'eux part en ce moment). Un élément sans `groupe` passe tel quel.
+export function regrouperParContenu(liste) {
+  const sortie = [];
+  const groupes = new Map();
+  for (const e of liste) {
+    if (!e.groupe) { sortie.push(e); continue; }
+    let g = groupes.get(e.groupe);
+    if (!g) {
+      const { essai, texte, ...premier } = e;
+      g = { ...premier, cle: e.groupe, membres: [] };
+      groupes.set(e.groupe, g);
+      sortie.push(g);
+    }
+    g.membres.push(e);
+  }
+  for (const g of groupes.values()) {
+    const hs = g.membres.map((m) => m.heure).filter(Boolean);
+    g.heure = hs[0] || null;
+    g.heure_fin = hs[hs.length - 1] || null;
+    g.cles = g.membres.map((m) => m.cle);
+    g.partis = g.membres.filter((m) => m.parti).length;
+    g.parti = g.partis === g.membres.length;
+    g.envoi = g.membres.some((m) => m.envoi) || undefined;
+    if (!g.envoi) delete g.envoi;
+  }
+  return sortie;
+}
+
 // ---------------------------------------------------------------- programmer
 
 // Ce qui peut se poster d'ici : monté ou mis en page. Une vidéo YouTube part sur YouTube (11/12/2026), seulement chez
 // un client dont la chaîne est reliée (config.youtube, posé par relierYoutube au chargement de la configuration).
 let youtubeRelie = false;
 export function relierYoutube(v) { youtubeRelie = Boolean(v); }
-export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade);
+// Un reel en test d'accroches n'est pas prêt pendant le test, ni après le verdict tant que sa gagnante en reel normal
+// n'est pas fabriquée et à jour (vue ou pas : « Programmer la V3 en reel normal » s'allume alors).
+export const enTestAccroches = (c) => ["programme", "en_test"].includes(c?.test_accroches?.etape)
+  || (c?.test_accroches?.etape === "resultat" && !c.test_accroches.gagnante_prete);
+// Un contenu en train de partir (envoi en arrière-plan, 22/12/2026) n'est plus prêt : il est déjà à sa place.
+export const estPret = (c) => Boolean(c?.slug) && ["monte", "mis_en_page"].includes(c.stade) && !enTestAccroches(c) && c.envoi?.etat !== "en_cours";
+// Les étapes d'un test qui ont leur bloc au calendrier (le jour du test).
+export const TEST_AU_CALENDRIER = ["programme", "en_test", "resultat", "gagnante_postee"];
+// « 5 versions, 9 h à 17 h » (bloc unique d'un test d'avant, sans heure par essai)
+const heureCourte = (h) => { const [a, b] = String(h || "").split(":"); return `${Number(a)} h${b && b !== "00" ? ` ${b}` : ""}`; };
+export function texteTest(ta) {
+  const hs = ta.horaires || [];
+  const n = ta.n || hs.length;
+  return `${n} version${n > 1 ? "s" : ""}${hs.length ? `, ${heureCourte(hs[0])} à ${heureCourte(hs[hs.length - 1])}` : ""}`;
+}
 export const estProgrammable = (c, { youtube = youtubeRelie } = {}) => estPret(c) && (c.format !== "youtube" || Boolean(youtube));
 export const RAISON_YOUTUBE = "Ta chaîne YouTube n'est pas encore reliée au studio.";
 
@@ -252,12 +348,20 @@ export function appliquerLot(elements, { mode = "habituels", heures = {}, joursH
   return r;
 }
 
-// Un jour où une déclinaison est prévue : un avertissement, jamais un blocage.
+// Un jour où une déclinaison est prévue : un avertissement, jamais un blocage. Un jour d'essais d'un test d'accroches
+// (22/12/2026) : une information, pour dire que le post part quand même normalement (« reel d'essai » pour Yoan).
 export function avertissementJour(jour, cartes = []) {
   const d = cartes.filter((c) => c.stade === "proposee" && c.declinaison?.poster_vers === jour);
-  if (!d.length) return null;
   const t = d.map((c) => `« ${c.titre} »`).join(" et ");
-  return `${d.length > 1 ? "Des déclinaisons sont prévues" : "Une déclinaison est prévue"} ce jour-là (${t}). Tu peux garder ce jour, ou en choisir un autre pour ne pas poster deux fois.`;
+  const decl = d.length ? `${d.length > 1 ? "Des déclinaisons sont prévues" : "Une déclinaison est prévue"} ce jour-là (${t}). Tu peux garder ce jour, ou en choisir un autre pour ne pas poster deux fois.` : null;
+  const parTest = cartes.filter((c) => ["programme", "en_test"].includes(c.test_accroches?.etape))
+    .map((c) => ({ titre: c.titre, heures: (c.test_accroches.versions || []).filter((v) => v.statut === "programmé" && lireQuand(v.quand)?.jour === jour).map((v) => lireQuand(v.quand).heure).sort() }))
+    .filter((x) => x.heures.length);
+  const essais = parTest.flatMap((x) => x.heures).sort();
+  const h = essais.map((x) => heureCourte(x));
+  const de = parTest.length === 1 ? `de ton reel d'essai « ${parTest[0].titre} »` : "de tes reels d'essai";
+  const test = essais.length ? `Ce jour-là, ${essais.length > 1 ? `${essais.length} versions ${de} partent aussi (${h.slice(0, -1).join(", ")} et ${h[h.length - 1]})` : `une version ${de} part aussi (${h[0]})`} : ${essais.length > 1 ? "elles ne vont" : "elle ne va"} qu'aux gens qui ne te suivent pas, ton post part normalement.` : null;
+  return [decl, test].filter(Boolean).join(" ") || null;
 }
 
 // « 3 contenus, du mardi 8 au dimanche 13 déc. »

@@ -247,7 +247,9 @@ export function creerApiMaquette() {
   // thème de Romain) ; ?poster=liste garde l'ancienne page.
   const choixPoster = new URLSearchParams(location.search).get("poster");
   const config = { prenom: document.documentElement.dataset.prenom || "Romain", jours_par_defaut: ["mardi", "jeudi", "dimanche"], heures_par_defaut: { reel: "18:30", carrousel: "12:15" },
-    poster_calendrier: choixPoster ? choixPoster === "calendrier" : formatsActifs().some((f) => f.id === "youtube") };
+    poster_calendrier: choixPoster ? choixPoster === "calendrier" : formatsActifs().some((f) => f.id === "youtube"),
+    // Le test d'accroches (19/12) : éteint dans la maquette tant que les lots C et D ne l'ont pas dessiné.
+    test_accroches: null };
   // Chez Yoan : le lien en clair et les réponses publiques retouchables (comme son vrai studio).
   if (config.poster_calendrier) Object.assign(config, { lien_en_clair: true, reponses_modifiables: true });
   let posterFiltres = null;

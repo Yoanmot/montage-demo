@@ -11,6 +11,8 @@ import { estMonte } from "./stades.mjs";
 import { dossierMontage } from "./outils.mjs";
 import { executer } from "./commandes.mjs";
 import { slidesDe } from "../publication/carrousels.mjs";
+import { maitreDe } from "../publication/test-accroches.mjs";
+import { testAccrochesActif } from "./test-accroches.mjs";
 
 // plistlib.dumps(["Studio"], fmt=FMT_BINARY) : la provenance, comme un navigateur l'écrit.
 const PROVENANCE = "62706c6973743030a1015653747564696f080a0000000000000101000000000000000200000000000000000000000000000011";
@@ -50,6 +52,26 @@ export async function telechargerVideo(config, slug, { montrer = true } = {}) {
   const source = videoMontee(config, slug);
   if (!source) return null;
   return deposer(config, slug, ".mp4", (partiel) => fs.promises.copyFile(source, partiel, fs.constants.COPYFILE_FICLONE), { montrer });
+}
+
+// Une seule version d'un reel à versions (test d'accroches, « Vidéo finale », 22/12/2026) : « v2 » (essai) ou « n1 »
+// (reel normal), seulement si elle est fabriquée pour son état actuel. Nom lisible : « <titre> - essai 2.mp4 »,
+// « <titre> - reel normal.mp4 » (« - reel normal accroche 3 » pour une autre accroche). null : pas de test d'accroches
+// chez ce client, version inconnue ou pas encore fabriquée.
+export async function telechargerVersion(config, slug, version, { titre = null, montrer = true } = {}) {
+  const m = /^([vn])([1-5])$/.exec(String(version || ""));
+  if (!m || !testAccrochesActif(config)) return null;
+  const maitre = maitreDe(config, slug);
+  let vj = null;
+  try { vj = maitre ? JSON.parse(fs.readFileSync(path.join(maitre.dossier, "versions", "versions.json"), "utf8")) : null; } catch { vj = null; }
+  const v = vj?.versions?.[version];
+  if (!v || typeof v.video !== "string" || v.fabrication?.etat !== "faite" || !v.fabrication.empreinte || v.fabrication.empreinte !== v.empreinte) return null;
+  const source = path.resolve(maitre.dossier, v.video);
+  if (!source.startsWith(path.resolve(maitre.dossier, "..", "..") + path.sep)) return null; // jamais hors du dossier du contenu
+  try { if (!fs.statSync(source).isFile()) return null; } catch { return null; }
+  const quoi = m[1] === "v" ? `essai ${m[2]}` : m[2] === "1" ? "reel normal" : `reel normal accroche ${m[2]}`;
+  return deposer(config, `${nomDepuisTitre(titre, slug)} - ${quoi}`, ".mp4",
+    (partiel) => fs.promises.copyFile(source, partiel, fs.constants.COPYFILE_FICLONE), { montrer });
 }
 
 // Le nom d'un fichier tiré du titre du contenu : lisible dans le Finder (accents gardés), sans ce que macOS refuse

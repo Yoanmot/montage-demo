@@ -39,19 +39,26 @@ import { adresser, clientActif } from "./client.mjs";
 import { formatsDuClient, estVideo } from "../interface/app/formats.js";
 import { vignetteReel, apercuRessource } from "./vignettes.mjs";
 import { fichierAutre } from "./autres.mjs";
+import { aUneMindmap, construireMindmap, reponseMindmap } from "./mindmap.mjs";
 import { nomJoint, genreJoint, refusJoint, dossierJoints, placerJoint, ligneJoints, JOINTS_PAR_MESSAGE } from "./joints.mjs";
-import { telechargerVideo, telechargerSlides } from "./telecharger.mjs";
+import { telechargerVideo, telechargerSlides, telechargerVersion } from "./telecharger.mjs";
 import {
   vueGalerie, ficheGalerie, galerieSansChemins, outilGalerie, messagePlansAjoutes, aDecrire, retoucherDescription, galerieDe, cheminVignette, ID_GALERIE,
   phraseFormat, reglerSon, finDeMontage, galerieDuPlan,
 } from "./galerie.mjs";
 import { lienVersId, plansDuScript, sonsActifs, estSon, galerieDAbord, typesGalerie, TYPES_VIDEO, typeVu, avecExercices } from "../rangement/lib/galerie.mjs";
 import { ArriveesGalerie } from "./arrivees.mjs";
+import { ArriveesCloud } from "./arrivees-cloud.mjs";
+import { stockageDe, lancerNuage, codeEnvoi, menagePropose } from "./stockage.mjs";
+import { R2 } from "../rangement/lib/r2.mjs";
+import { arriere, nuageEnCours, estLocal } from "../rangement/lib/nuage.mjs";
 import { JobDeclinaisons, declinaisonsActives, marquerVues } from "./declinaisons.mjs";
 import { etiquettesActives, appliquerEtiquettes, etiquettesConnues, poserEtiquette } from "./etiquettes.mjs";
 import { posterCalendrierActif, plateformesBientot, lireFiltres, ecrireFiltres } from "./poster.mjs";
 import { VeilleMiniatures, miniatureActive, exigerMiniature, revenirVersion, refaireImage, ouvrirDansBlender } from "./miniature.mjs";
 import { ligneScript } from "./file.mjs";
+import { routesVersions, noteVersions, brancherApercusVersions } from "./versions.mjs";
+import { routesTest, testAccrochesActif, JobTestAccroches } from "./test-accroches.mjs";
 
 const DEJA_FILME = "Tu as déjà filmé ce plan : je ne le retire plus d'ici. Si tu ne veux pas t'en servir, dis-le au montage.";
 const PHRASE_CHANGE = "Ton brief a changé entre-temps. Je te remets la dernière version : regarde si ce plan y est encore.";
@@ -110,11 +117,20 @@ export function pageAccueil(html, config) {
   const liens = theme === "romain"
     ? '<link rel="preload" href="/app/polices/manrope.woff2" as="font" type="font/woff2" crossorigin>\n  <link rel="stylesheet" href="/app/themes/romain.css">'
     : `<link rel="stylesheet" href="/app/themes/${theme}.css">`;
-  return html
+  // L'interface « braise » (studio de Yoan, 19/12/2026, `"interface": "2"` de son fichier) : sombre tout le temps, ses deux
+  // feuilles après les autres. Sans le réglage, la page servie ne change pas d'un caractère.
+  // STUDIO_INTERFACE=avant (tests seulement) : la page d'avant chez un client qui a le réglage, pour éprouver le code
+  // commun que tout client sans le réglage garde (calendrier avec tiroir, récapitulatif en panneau).
+  const braise = String(config.client?.interface ?? "") === "2" && process.env.STUDIO_INTERFACE !== "avant";
+  const page = braise
+    ? html.replace('<script type="module" src="/app/app.js"></script>', '<link rel="stylesheet" href="/app/braise.css">\n  <link rel="stylesheet" href="/app/pages.css">\n  <script type="module" src="/app/app.js"></script>')
+      .replace('<meta name="color-scheme" content="light dark">', '<meta name="color-scheme" content="dark">')
+    : html;
+  return page
     .replace(/<!-- theme :[^>]*-->[\s\S]*?<!-- \/theme -->/, liens)
     .replace("<title>Studio</title>", `<title>${nom}</title>`)
     .replace(/(<(span|p) class="mot">)Studio(<\/\2>)/g, `$1${nom}$3`)
-    .replace('<html lang="fr">', `<html lang="fr" data-prenom="${echapper(config.prenom)}" data-contact="${echapper(config.contact)}" data-theme-client="${theme}"${formats ? ` data-formats="${formats.join(",")}"` : ""}>`);
+    .replace('<html lang="fr">', `<html lang="fr" data-prenom="${echapper(config.prenom)}" data-contact="${echapper(config.contact)}" data-theme-client="${theme}"${braise ? ' data-interface="2" data-theme="dark"' : ""}${formats ? ` data-formats="${formats.join(",")}"` : ""}>`);
 }
 
 const PAGE_ATTENTE = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Studio</title>
@@ -329,7 +345,12 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // Paramètres (04/12/2026) : les comptes suivis par la veille, pour un client qui a « veille_comptes ».
   const comptesVeille = new ComptesVeille({ config, journal, diffuser: (e, d) => diffuser(e, d),
     direct: actionsDirectes ? { env: ENV_DIFFERE, apres: () => envoyerEnFond() } : null });
-  const stats = new Stats({ config, journal });
+  // Après chaque relecture des chiffres : les posts faits depuis l'appli Instagram rapprochés des contenus prêts
+  // (29/12/2026) ; un contenu retrouvé passe publié (registre tiré, cartes relues).
+  const stats = new Stats({ config, journal, apres: async () => {
+    const r = await publication.rapprocher([...cartes.values()]);
+    if (r) rafraichir();
+  } });
   // Les déclinaisons de la semaine (réglage « declinaisons » du client, studio de Yoan, 04/12) : lundi 7 h, ou à la
   // première ouverture après. L'outil écrit la semaine faite dans le dépôt (jamais retenue ici).
   // La miniature d'une vidéo YouTube (11/12/2026) : enregistrée dans Blender, son image se refait seule.
@@ -337,6 +358,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   const jobDeclinaisons = new JobDeclinaisons({ config, file, journal,
     outil: (script, args) => outilClic(script, args, "declinaisons"),
     ...(env.STUDIO_MAINTENANT ? { maintenant: () => new Date(env.STUDIO_MAINTENANT) } : {}) });
+  // Le test d'accroches (réglage « test_accroches » du client, studio de Yoan, 19/12) : relevés, verdict, normale gagnante.
+  const jobTestAccroches = new JobTestAccroches({ config, file, journal,
+    outil: (script, args) => outilClic(script, args, "test_accroches"), rafraichir: () => rafraichir(), diffuser: (e, d) => diffuser(e, d),
+    maintenant: env.STUDIO_MAINTENANT ? () => new Date(env.STUDIO_MAINTENANT) : () => new Date() });
+  // Ce que reçoivent les routes des versions et du test d'accroches (versions.mjs, test-accroches.mjs).
+  const ctxAccroches = { config, env, file, pont, journal, diffuser: (e, d) => diffuser(e, d), rafraichir: () => rafraichir(),
+    outilClic, avantAction: () => avantAction(), publication, etatLocal, envoyerJson, isoZurich, jobTest: jobTestAccroches };
+  // L'aperçu de chaque version (22/12/2026) : un rattrapage en fond quand il manque (versions.mjs).
+  brancherApercusVersions(ctxAccroches);
 
   // ------------------------------------------------------------ SSE
 
@@ -539,7 +569,63 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   // Galerie d'abord (réglage « galerie_d_abord » du client, studio de Yoan, 30/11/2026) : ce qui arrive entre dans la
   // Galerie (arrivees.mjs) et s'y analyse en fond ; le client choisit lui-même les fichiers de chaque vidéo. Le
   // rangement automatique ne part plus chez lui ; chez Romain (faux), rien ne change.
-  const arrivees = gda ? new ArriveesGalerie({ config, journal }) : null;
+  // Galerie en ligne (réglage « stockage » du client, studio de Yoan, 19/12/2026, contrat 18.2 ter) : les arrivées viennent
+  // du stockage en ligne (raccourci de l'iPhone), le dossier d'arrivée n'est plus lu ; les originaux nés sur le Mac partent
+  // en ligne en fond (nuage.mjs, détaché du serveur) ; le cache du Mac garde les plus récents.
+  const stockage = gda ? stockageDe(config) : null;
+  const arrivees = gda ? (stockage ? new ArriveesCloud({ config, journal }) : new ArriveesGalerie({ config, journal })) : null;
+  // Le stockage en ligne du client (null sans clé : rien ne part, rien ne se récupère, l'interface le dit).
+  const r2De = () => (stockage ? R2.depuis(config) : null);
+  // La récupération en cours d'originaux (choisir, au-montage, rapatrier) : { ids, octets_total, octets_faits }.
+  let rapatriement = null;
+  let horsLigne = false;
+  const HORS_LIGNE = "Pas de connexion : je la récupère dès que tu es connecté.";
+  // Récupère les originaux absents du Mac avant de les poser. Rend le nombre récupéré ; 503 HORS_LIGNE sans connexion.
+  async function rapatrierAvant(ids) {
+    if (!stockage) return 0;
+    const g = galerieDe(config);
+    const absents = [...new Set(ids)].filter((x) => { const f = g.fiche(x); return f?.distant && !estLocal(g, f); });
+    if (!absents.length) return 0;
+    const r2 = r2De();
+    const j = r2 ? await r2.joignable() : { ok: false };
+    if (!j.ok) { horsLigne = true; throw new ErreurStudio("HORS_LIGNE", HORS_LIGNE, 503); }
+    horsLigne = false;
+    rapatriement = { ids: absents, octets_total: absents.reduce((n, x) => n + (Number(g.fiche(x)?.distant?.taille) || 0), 0), octets_faits: 0 };
+    diffuser("galerie", { le: isoZurich(), rapatriement });
+    let dernier = 0;
+    try {
+      await g.rapatrier(r2, absents, { progression: (faits, total) => {
+        rapatriement = { ...rapatriement, octets_faits: faits, octets_total: total };
+        if (Date.now() - dernier > 500) { dernier = Date.now(); diffuser("galerie", { le: isoZurich(), rapatriement }); }
+      } });
+      journal("galerie_rapatriement", { n: absents.length, octets: rapatriement.octets_total });
+      nuageAuBesoin({ cache: true });
+      return absents.length;
+    } catch (e) {
+      journal("galerie_rapatriement_erreur", { code: e.code || null });
+      if (e.code === "RESEAU" || e.code === "ARRET") { horsLigne = true; throw new ErreurStudio("HORS_LIGNE", HORS_LIGNE, 503); }
+      throw e;
+    } finally {
+      rapatriement = null;
+      diffuser("galerie", { le: isoZurich(), rapatriement: null });
+    }
+  }
+  // L'envoi en fond : dès qu'un original sur le Mac n'est pas confirmé en ligne, et toutes les heures (passage du cache).
+  let dernierPassageNuage = 0;
+  // cache : un passage du cache demandé tout de suite (après un téléchargement), même sans rien à envoyer.
+  function nuageAuBesoin({ cache = false } = {}) {
+    if (!stockage) return;
+    try {
+      const g = galerieDe(config);
+      if (nuageEnCours(g) || !r2De()) return;
+      const n = arriere(g).length;
+      if (!n && !cache && Date.now() - dernierPassageNuage < (Number(env.NUAGE_CACHE_MS) || 3600e3)) return;
+      dernierPassageNuage = Date.now();
+      if (lancerNuage(config, ["envoyer"])) journal("nuage_lance", { arriere: n });
+    } catch (e) { journal("nuage_impossible", { erreur: String(e.message || e).slice(0, 200) }); }
+  }
+  const veilleNuage = stockage ? setInterval(nuageAuBesoin, Number(env.NUAGE_PAS_MS) || 60000) : null;
+  veilleNuage?.unref?.();
   function ouvrirFenetreTournage(id) {
     const s = lireSuivi(config, id);
     if (s.valide_le || s.fenetre?.ouverte_le) return;
@@ -549,7 +635,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   }
   if (arrivees) {
     arrivees.on("entre", () => { apresGalerie(); rafraichir(); });
-    arrivees.on("analyse", () => { apresGalerie(); rafraichir(); });
+    arrivees.on("analyse", (x) => { apresGalerie(); rafraichir(); if (!x?.image) nuageAuBesoin({ cache: true }); });
     arrivees.on("reception", (reception) => diffuser("galerie", { le: isoZurich(), reception }));
   }
   const rangementsTournage = new Set(); // plans dont le rangement tourne (lot 12)
@@ -954,6 +1040,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       // description (b-roll, photo) part ensuite d'elle-même.
       if (!doublon && r.champs.type !== "son") { if (arrivees) arrivees.analyser(r.champs.id); else file.ajouterDescription(r.champs.id); }
       apresGalerie({ slug });
+      nuageAuBesoin();
       return envoyerJson(res, 200, { id: r.champs.id, type: r.champs.type, ...(doublon ? { doublon: true } : {}) });
     } finally {
       fs.rmSync(recu.dossier, { recursive: true, force: true });
@@ -1119,12 +1206,20 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           declinaisons: declinaisonsActives(config),
           // Le dossier d'arrivée dans iCloud Drive (studio de Yoan, 03/12) : son nom (« Studio »), pour que les textes
           // disent où enregistrer ses vidéos. Null : Téléchargements et AirDrop (Romain).
-          arrivees_icloud: nomICloud(config.arrivees),
+          // Galerie en ligne (19/12/2026) : le dossier d'arrivée n'est plus lu, les textes parlent du raccourci.
+          arrivees_icloud: stockage ? null : nomICloud(config.arrivees),
+          ...(stockage ? { stockage: true } : {}),
           // La page « Paramètres » (04/12/2026) : seulement pour un client dont la veille a une liste réglable.
           parametres: comptesVeilleActifs(config),
           // La page « Poster » en calendrier (studio de Yoan, 04/12) : grille des semaines, tiroir des prêts, panneau
           // « Poster des contenus ». Faux (Romain) : l'ancienne page « Poster » reste.
           poster_calendrier: posterCalendrierActif(config),
+          // « Plusieurs vidéos au montage » (22/12/2026) : faux chez Yoan, qui donne un brief différent à chaque montage.
+          // Seulement quand il est coupé : rien de neuf dans la réponse chez Romain.
+          ...(config.client?.montages_en_lot === false ? { montages_en_lot: false } : {}),
+          // Le test d'accroches (studio de Yoan, 19/12) : le réglage complété, seulement quand les outils du head of
+          // content suivent ; null sinon (Romain : rien de neuf nulle part).
+          test_accroches: testAccrochesActif(config),
           // Les plateformes « bientôt » (05/12, Romain : LinkedIn) : grisées là où l'on choisit où part un contenu.
           plateformes_bientot: plateformesBientot(config),
           // Les étiquettes des contenus (studio de Yoan, 13/12) : pastille, choix dans la vue, filtre. Faux (Romain) : rien.
@@ -1155,6 +1250,15 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (!f) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce fichier.", 404);
         return servirFichier(req, res, f, { cache: "private, max-age=86400",
           entetes: { "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox", "Content-Disposition": "inline" } });
+      }
+      // La mindmap d'un reel en écran partagé (14/12/2026) : la page telle qu'elle sera filmée, pour le cadre de son
+      // entrée « Mindmap » ; autonome et isolée (mindmap.mjs). Toujours une page : la mindmap, ou une phrase claire.
+      if (m === "GET" && p[2] === "mindmap" && p.length === 3) {
+        if (!aUneMindmap(config, slug)) throw new ErreurStudio("INTROUVABLE", "Ce contenu n'a pas de mindmap.", 404);
+        const r = reponseMindmap(await construireMindmap(config, slug));
+        if (r.statut !== 200) journal("mindmap_illisible", { slug, statut: r.statut });
+        res.writeHead(r.statut, { ...r.entetes, "Content-Length": Buffer.byteLength(r.corps) });
+        return res.end(req.method === "HEAD" ? undefined : r.corps);
       }
       if (m === "GET" && p.length === 2) {
         const d = detail(config, slug, etatLocal());
@@ -1188,6 +1292,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         return envoyerJson(res, 200, {});
       }
       if (m === "POST" && p[2] === "telecharger" && p.length === 3) {
+        // Une seule version d'un reel à versions ({ version: "v2" }), chez un client qui a le test d'accroches (22/12/2026).
+        if (corps.version !== undefined && corps.version !== null && testAccrochesActif(config)) {
+          const titre = [...cartes.values()].find((c) => c.slug === slug)?.titre || null;
+          const v = await telechargerVersion(config, slug, corps.version, { titre, montrer: process.env.STUDIO_SANS_FINDER !== "1" });
+          if (!v) throw new ErreurStudio("INTROUVABLE", "Cette version n'est pas encore fabriquée.", 404);
+          journal("video_telechargee", { slug, version: corps.version, nom: v.nom });
+          return envoyerJson(res, 200, { nom: v.nom });
+        }
         const r = await telechargerVideo(config, slug, { montrer: process.env.STUDIO_SANS_FINDER !== "1" });
         if (!r) throw new ErreurStudio("INTROUVABLE", "Pas encore de vidéo montée pour ce contenu.", 404);
         journal("video_telechargee", { slug, nom: r.nom });
@@ -1226,10 +1338,18 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         if (occupe) throw new ErreurStudio("OCCUPE", "Je travaille encore sur ce texte : attends que j'aie fini pour le retoucher.", 409);
         const entree = {};
         // Vidéo YouTube (11/12) : son titre et sa description se retouchent comme la légende d'un reel.
-        for (const k of ["texte", "plans", "legende", "titre_youtube", "description_youtube"]) {
+        // Le texte par partie (studio de Yoan, 28/12/2026) : corps, fins d'un brief à versions, une accroche par numéro.
+        for (const k of ["texte", "plans", "legende", "titre_youtube", "description_youtube", "corps", "fin_essai", "fin_normale"]) {
           if (corps[k] === undefined) continue;
           if (typeof corps[k] !== "string") throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
           entree[k] = corps[k].slice(0, 20000);
+        }
+        if (corps.accroches !== undefined) {
+          const a = corps.accroches;
+          if (!a || typeof a !== "object" || Array.isArray(a)) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
+          const ok = Object.entries(a).filter(([n, t]) => /^\d{1,2}$/.test(n) && typeof t === "string").slice(0, 20);
+          if (!ok.length || ok.length !== Object.keys(a).length) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
+          entree.accroches = Object.fromEntries(ok.map(([n, t]) => [n, t.slice(0, 2000)]));
         }
         if (corps.slides !== undefined) {
           if (!Array.isArray(corps.slides)) throw new ErreurStudio("CORPS_ILLISIBLE", MESSAGE_GENERIQUE, 400);
@@ -1437,15 +1557,16 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           const traits = traitsPropres(corps.traits);
           const zone = zoneDe(traits);
           const notes = notesApercu(dossier);
-          const note = { n: notes.reduce((x, y) => Math.max(x, Number(y.n) || 0), 0) + 1, le: isoZurich(), image,
-            instant: Math.round(image / 30 * 1000) / 1000, texte: t, zone, traits };
+          // Test d'accroches : la partie et les versions touchées par la note, et la phrase de portée pour le monteur.
+          const { note, portee } = noteVersions(config, slug, dossier, { n: notes.reduce((x, y) => Math.max(x, Number(y.n) || 0), 0) + 1,
+            le: isoZurich(), image, instant: Math.round(image / 30 * 1000) / 1000, texte: t, zone, traits, selection: corps.selection });
           ecrireJson(path.join(dossier, "notes-apercu.json"), { notes: [...notes, note] });
           texte = `À ${instantLisible(image)} (image ${image}) : ${t}${zone ? " (zone entourée)" : ""}`;
           const ou = zone
             ? `Zone entourée sur l'écran (en part de la largeur et de la hauteur, depuis le coin en haut à gauche) : x de ${zone.x} à ${Math.round((zone.x + zone.l) * 1000) / 1000}, y de ${zone.y} à ${Math.round((zone.y + zone.h) * 1000) / 1000} (traits complets dans le fichier).`
             : "Pas de zone entourée.";
           envoi = `Note de correction de ${prenom} sur l'aperçu, n°${note.n} dans ${path.join(dossier, "notes-apercu.json")} : `
-            + `image ${image} de la vidéo coupée (${note.instant} s). « ${t} » ${ou}`;
+            + `image ${image} de la vidéo coupée (${note.instant} s). « ${t} » ${ou}${portee ? ` ${portee}` : ""}`;
         } else {
           if (pont.actif(chat)) throw new ErreurStudio("OCCUPE", "Ton monteur travaille encore : attends qu'il ait fini pour fabriquer la vidéo.", 409);
           texte = "C'est bon, fabrique la vidéo.";
@@ -1466,12 +1587,14 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const ids = Array.isArray(corps.ids) ? [...new Set(corps.ids.map(String))] : [];
         if (!ids.length || ids.length > 60 || ids.some((x) => !ID_GALERIE.test(x))) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
         exigerMontageLibre(slug);
+        // Galerie en ligne : les originaux qui ne sont plus sur le Mac sont récupérés d'abord (attente comprise).
+        const rapatries = await rapatrierAvant(ids);
         const r = await outilGalerie(config, ["choisir", slug, ...ids]);
         const poses = [...r.sortie.matchAll(/^POSE \S+ -> \S+\/(\S+)$/gm)].map((x) => x[1]);
         journal("galerie_choisir", { slug, n: ids.length, dossiers: poses });
         apresGalerie({ slug });
         rafraichir();
-        return envoyerJson(res, 200, { poses: poses.length });
+        return envoyerJson(res, 200, { poses: poses.length, ...(stockage ? { rapatries } : {}) });
       }
       // Ajouter un plan de la Galerie pendant le montage (06/12/2026), depuis le chat du monteur : le client coche un ou
       // plusieurs plans (b-rolls, photos) et dit s'il veut où les mettre. Les fichiers sont posés dans le contenu par le
@@ -1492,6 +1615,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const chatId = `${slug}:monteur`;
         if (!existe(path.join(config.media, slug))) throw new ErreurStudio("PAS_DE_VIDEO", "Il n'y a pas encore de vidéo pour ce contenu.", 409);
         if (!montageCommence(slug)) throw new ErreurStudio("PAS_COMMENCE", "Ton montage n'a pas encore commencé : choisis tes fichiers dans l'onglet Montage.", 409);
+        const rapatries = await rapatrierAvant(ids);
         // Un rangement tient le dossier des vidéos quelques secondes : on attend qu'il le rende au lieu de refuser.
         let r = null;
         for (let essai = 0; !r; essai++) {
@@ -1506,7 +1630,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         journal("galerie_au_montage", { slug, n: poses.length, note: Boolean(note), dossiers: poses.map((x) => x.dossier) });
         apresGalerie({ slug });
         rafraichir();
-        return envoyerJson(res, 200, { poses: poses.length });
+        return envoyerJson(res, 200, { poses: poses.length, ...(stockage ? { rapatries } : {}) });
       }
       // Galerie d'abord : la fin de montage. La vidéo est fabriquée et vérifiée (stade « monté » ou après, plus de montage
       // en cours) ; pour chaque fichier de la Galerie posé dans ce contenu, « garder » ou « supprimer » (Corbeille du Mac,
@@ -1587,6 +1711,9 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         rafraichir();
         return envoyerJson(res, 200, {});
       }
+      // Le test d'accroches (studio de Yoan, 19/12) : routes des versions (aperçu à sélecteurs, fabrication), puis du test.
+      if (await routesVersions(ctxAccroches, m, p, corps, res)) return;
+      if (await routesTest(ctxAccroches, m, p, corps, res)) return;
     }
 
     // Chiffres Instagram (contrat, section 15) : le cache tout de suite ; s'il est vieux, une relecture
@@ -1603,6 +1730,7 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     if (p[0] === "tournages" && p.length >= 2) {
       const id = decodeURIComponent(p[1]);
       if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce plan de tournage.", 404);
+      if (m === "GET") arrivees?.regarde?.();
       const t = lireTournage(config, id);
       if (!t) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce plan de tournage.", 404);
       const { brut, titres, ...lisible } = t;
@@ -1648,22 +1776,25 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         }
         const place = dispositionTournage(zoneDeTournage(await ecransDuMac(),
           { largeur: corps.largeur, haut: corps.haut, hauteur: corps.hauteur, gauche: corps.gauche }));
-        const ouvertes = [];
-        try {
-          if (p[2] !== "mindmap") {
-            const md = lireTexte(path.join(config.depot, "contenus", slug, "script.md"), "") || "";
-            ouvertes.push(await ouvrirFenetre(config, "notes", preparerNotes(config, slug, md).url, place.notes));
-          }
-          if (p[2] !== "notes") ouvertes.push(await ouvrirFenetre(config, "mindmap", lien, place.mindmap));
-        } catch (e) {
-          journal("ecran_tournage_erreur", { slug, quoi: p[2], erreur: String(e.message || e) });
-          throw new ErreurStudio("FENETRES", p[2] === "notes" ? "Je n'ai pas pu ouvrir tes notes." : p[2] === "mindmap"
-            ? "Je n'ai pas pu ouvrir ta mindmap." : "Je n'ai pas pu préparer ton écran de tournage.", 500);
+        // Chaque fenêtre n'est dite ouverte que si le Mac l'affiche vraiment (fenetres.mjs, bug du 14/12/2026) ; une qui
+        // manque est dite, l'autre reste ouverte.
+        const ouvertes = [], ratees = [];
+        const ouvrir = async (role, url) => {
+          try { ouvertes.push({ role, ...(await ouvrirFenetre(config, role, url(), place[role])) }); }
+          catch (e) { ratees.push(role); journal("ecran_tournage_erreur", { slug, quoi: p[2], role, erreur: String(e.message || e) }); }
+        };
+        if (p[2] !== "mindmap") await ouvrir("notes", () => preparerNotes(config, slug, lireTexte(path.join(config.depot, "contenus", slug, "script.md"), "") || "").url);
+        if (p[2] !== "notes") await ouvrir("mindmap", () => lien);
+        if (ratees.length) {
+          throw new ErreurStudio("FENETRES", ratees.length === 2 ? "Je n'ai pas pu préparer ton écran de tournage : ni tes notes ni ta mindmap ne se sont affichées. Réessaie ; si ça recommence, dis-le dans le chat."
+            : ratees[0] === "notes" ? (p[2] === "notes" ? "Tes notes ne se sont pas affichées. Réessaie ; si ça recommence, dis-le dans le chat." : "Ta mindmap est ouverte, mais tes notes ne se sont pas affichées. Réessaie avec « Ouvrir tes notes ».")
+            : (p[2] === "mindmap" ? "Ta mindmap ne s'est pas affichée. Réessaie ; si ça recommence, dis-le dans le chat." : "Tes notes sont ouvertes, mais ta mindmap ne s'est pas affichée. Réessaie avec « Ouvrir ta mindmap »."), 500);
         }
         const fenetre = ouvertes.every((o) => o.fenetre);
         // Galerie d'abord : préparer son écran de tournage ouvre la fenêtre de tournage (ce qui arrive va dans la Galerie).
         if (gda) ouvrirFenetreTournage(id);
-        journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place, reprises: ouvertes.map((o) => Boolean(o.reprise)) });
+        const mesurees = Object.fromEntries(ouvertes.map((o) => [o.role, o.place || null]));
+        journal(p[2] === "notes" ? "notes_ouvertes" : p[2] === "mindmap" ? "mindmap_ouverte" : "ecran_tournage_ouvert", { slug, fenetre, place, mesurees, reprises: ouvertes.map((o) => Boolean(o.reprise)) });
         return envoyerJson(res, 200, { fenetre });
       }
       if (m === "POST" && p[2] === "cocher" && p.length === 3) {
@@ -2053,6 +2184,11 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         rafraichir();
         return envoyerJson(res, 200, r);
       }
+      if (p[1] === "relier-posts") {
+        const r = await publication.relierPosts(corps.slug, corps.ressource);
+        rafraichir();
+        return envoyerJson(res, 200, r);
+      }
       if (p[1] === "confirmer") {
         const textes = corps.textes && typeof corps.textes === "object" && !Array.isArray(corps.textes) ? corps.textes : {};
         // Le quand de chaque post, choisi après la préparation (lot 10) : « maintenant » ou « AAAA-MM-JJ HH:MM ».
@@ -2061,8 +2197,24 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         const objet = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
         // Le son d'Instagram de chaque reel (client « choix_son ») : ignoré ailleurs.
         // YouTube (11/12) : la visibilité choisie au clic, { <slug>: { visibilite } }.
+        // Le test d'accroches (19/12) : { <slug>: { choix, jour, legendes } }, transmis tel quel jusqu'à la publication.
+        // En arrière-plan (« Poster » de Yoan, 22/12/2026) : la réponse revient dès que l'envoi est pris en charge ; la carte
+        // suit l'envoi (lecture.mjs, envoiDeCarte), l'alerte dit ce qui n'est pas parti.
+        if (corps.fond === true) {
+          const { fin, ...r } = publication.confirmerEnFond(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok),
+            objet(corps.sons), objet(corps.youtube), objet(corps.tests));
+          fin.then(() => rafraichir());
+          rafraichir();
+          return envoyerJson(res, 202, r);
+        }
         const r = await publication.confirmer(String(corps.recap_id || ""), textes, quands, objet(corps.plateformes), objet(corps.tiktok), objet(corps.sons),
-          objet(corps.youtube));
+          objet(corps.youtube), objet(corps.tests));
+        rafraichir();
+        return envoyerJson(res, 200, r);
+      }
+      // Ce qui n'est pas parti, lu par Yoan (« Fermer » ou « Réessayer » de l'alerte) : { id, slug }.
+      if (p[1] === "envoi" && p[2] === "vu") {
+        const r = publication.envoiVu(corps.id, String(corps.slug || ""));
         rafraichir();
         return envoyerJson(res, 200, r);
       }
@@ -2095,7 +2247,21 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
         rafraichir();
         return envoyerJson(res, 200, r);
       }
+      // Posté depuis l'appli Instagram (29/12/2026) : { slug, post? } ; « deja-poste/annuler » : { slug }. Au clic seulement.
+      if (p[1] === "deja-poste" && (p.length === 2 || (p[2] === "annuler" && p.length === 3))) {
+        const r = await publication.dejaPoste(String(corps.slug || ""), { post: corps.post ? String(corps.post) : null, annuler: p[2] === "annuler" });
+        rafraichir();
+        return envoyerJson(res, 200, r);
+      }
       if (p[1] === "semaine") return envoyerJson(res, 200, await publication.semaine(corps.lundi));
+    }
+
+    // Galerie en ligne : le code d'envoi du raccourci (Paramètres, « Copier ton code d'envoi »), jamais journalisé.
+    if (m === "GET" && p[0] === "stockage" && p[1] === "code" && p.length === 2) {
+      if (!stockage) throw new ErreurStudio("INTROUVABLE", "Je ne trouve pas ce que tu demandes.", 404);
+      const code = codeEnvoi(config);
+      if (!code) throw new ErreurStudio("SANS_CODE", `Ton code d'envoi n'est pas encore posé sur ce Mac. Préviens ${config.contact || "Yoan"}.`, 404);
+      return envoyerJson(res, 200, { code });
     }
 
     // ---------------------------------------------------------------- la Galerie (lot 15, contrat section 18)
@@ -2103,8 +2269,43 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       if (m === "POST" && p[1] === "envoyer" && p.length === 2) return recevoirEnvoiGalerie(req, res, url);
       if (m === "GET" && p.length === 1) {
         const pour = url.searchParams.get("pour");
+        arrivees?.regarde?.();
         return envoyerJson(res, 200, vueGalerie(config, { actions: actionsFile(), pour: pour && SLUG_RE.test(pour) ? pour : null, cartes: [...cartes.values()],
-          reception: arrivees?.enReception() || [] }));
+          reception: arrivees?.enReception() || [], stockage: { rapatriement, injoignable: Boolean(arrivees?.injoignable) || horsLigne } }));
+      }
+      // Galerie en ligne : récupérer des originaux (progression par l'événement « galerie », { le, rapatriement }).
+      if (m === "POST" && p[1] === "rapatrier" && p.length === 2 && stockage) {
+        const ids = Array.isArray(corps.ids) ? [...new Set(corps.ids.map(String))] : [];
+        if (!ids.length || ids.length > 60 || ids.some((x) => !ID_GALERIE.test(x) || !galerieDe(config).fiche(x))) throw new ErreurStudio("INCONNU", "Ce fichier n'est plus dans ta Galerie.", 404);
+        const g = galerieDe(config);
+        if (!ids.some((x) => !estLocal(g, g.fiche(x)))) return envoyerJson(res, 200, { en_cours: false });
+        if (rapatriement) throw new ErreurStudio("OCCUPE", "Je récupère déjà des vidéos : attends la fin.", 409);
+        const r2 = r2De();
+        if (!r2 || !(await r2.joignable()).ok) { horsLigne = true; throw new ErreurStudio("HORS_LIGNE", HORS_LIGNE, 503); }
+        rapatrierAvant(ids).then(() => { apresGalerie(); }).catch(() => {});
+        return envoyerJson(res, 200, { en_cours: true });
+      }
+      // Galerie en ligne : le ménage proposé, effacé seulement au clic (vers la corbeille en ligne, 30 jours).
+      if (m === "POST" && p[1] === "menage" && p.length === 2 && stockage) {
+        const ids = Array.isArray(corps.ids) ? [...new Set(corps.ids.map(String))] : [];
+        const propose = new Set(menagePropose(config, galerieDe(config).index().fichiers)?.ids || []);
+        if (!ids.length || ids.some((x) => !ID_GALERIE.test(x) || !propose.has(x))) throw new ErreurStudio("INCONNU", "Ces fichiers ne sont plus à effacer : recharge.", 404);
+        if (rangementEnCours) throw new ErreurStudio("OCCUPE", RANGEMENT_OCCUPE, 409);
+        let effaces = 0, octets = 0;
+        for (const x of ids) {
+          try {
+            const r = await outilGalerie(config, ["supprimer", x]);
+            effaces++; octets += Number(/octets=(\d+)/.exec(r.sortie)?.[1] || 0);
+            for (const a of file.liste()) if (a.type === "description" && a.galerie === x && a.statut === "en_file") file.arreter(a.id);
+          } catch (e) {
+            journal("galerie_menage_garde", { code: e.code || null });
+            if (e.code === "HORS_LIGNE") { if (!effaces) throw new ErreurStudio("HORS_LIGNE", "Pas de connexion : réessaie quand tu es connecté.", 503); break; }
+          }
+        }
+        journal("galerie_menage", { effaces, octets });
+        apresGalerie();
+        rafraichir();
+        return envoyerJson(res, 200, { effaces, octets });
       }
       // Un fichier mis de côté par le rangement (photo ou b-roll d'avant la Galerie) : il entre dans la Galerie.
       if (m === "POST" && p[1] === "a-ranger" && p.length === 2) {
@@ -2130,6 +2331,16 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
       }
       if (m === "GET" && p.length === 3 && ["fichier", "vignette"].includes(p[2])) {
         const f = g.fiche(id);
+        // Galerie en ligne : l'original s'il est sur le Mac, sinon la version légère, sinon l'original en ligne (URL
+        // signée de 15 min).
+        if (stockage && f && p[2] === "fichier" && !existe(g.chemin(f))) {
+          const legere = f.legere ? path.join(g.racine, f.legere) : null;
+          if (legere && existe(legere) && dedans(g.racine, legere)) return servirFichier(req, res, legere, { cache: "private, max-age=300" });
+          const r2 = f.distant?.cle ? r2De() : null;
+          if (!r2) return erreur(res, 404, "INTROUVABLE", "Je ne trouve pas ce fichier.");
+          res.writeHead(302, { Location: await r2.urlLecture(f.distant.cle, { expire: 900 }), "Cache-Control": "no-store" });
+          return res.end();
+        }
         const chemin = f ? (p[2] === "fichier" ? g.chemin(f) : cheminVignette(g, f)) : null;
         if (!chemin || !dedans(g.racine, chemin)) return erreur(res, 404, "INTROUVABLE", "Je ne trouve pas ce fichier.");
         return servirFichier(req, res, chemin, { cache: "private, max-age=300" });
@@ -2162,6 +2373,8 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
           try { exigerMontageLibre(slug, { stadeExact: (f.utilisations || []).some((u) => u.slug === slug && u.type === "face") }); }
           catch { throw new ErreurStudio("TROP_TARD", "Ce fichier sert déjà à un montage commencé : son type ne change plus d'ici.", 409); }
         }
+        // Galerie en ligne : passer en face caméra une vidéo posée dans un contenu demande son original sur le Mac.
+        if (voulu === "face" && (f.utilisations || []).length) await rapatrierAvant([id]);
         if (voulu !== typeVu(f, config)) await outilGalerie(config, ["type", id, voulu]);
         journal("galerie_type", { type: corps.type });
         apresGalerie();
@@ -2369,9 +2582,12 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
   function ecouter() {
     brancherVeilleurs();
     arrivees?.demarrer();
+    // Galerie en ligne : reprise d'un envoi coupé par un redémarrage (un envoi encore vivant garde son verrou).
+    if (stockage) setTimeout(nuageAuBesoin, Number(env.NUAGE_DEMARRAGE_MS) || 5000).unref?.();
     remiseAuPropre();
     rafraichir();
     jobDeclinaisons.demarrer(Number(env.STUDIO_DECLINAISONS_DELAI_MS) || 60e3);
+    jobTestAccroches.demarrer();
     // Reprise : un fichier entré dans la Galerie sans description (arrêt pendant un rangement) repart dans la file.
     try { if (existe(config.galerie)) apresGalerie(); } catch { /* Galerie illisible */ }
     // Reprise : une vérification de compte (Paramètres) partie avant un redémarrage est suivie jusqu'à sa réponse.
@@ -2386,11 +2602,13 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     ressources.fermer();
     comptesVeille.arreter();
     arrivees?.arreter();
+    clearInterval(veilleNuage);
     clearInterval(periodique);
     clearInterval(ping); clearInterval(veilleChangements);
     clearInterval(attentes);
     clearInterval(veilleConso);
     jobDeclinaisons.arreter();
+    jobTestAccroches.arreter();
     clearTimeout(attente);
     for (const w of veilleurs) { try { w.close(); } catch { /* rien */ } }
     for (const c of clients) { try { c.end(); } catch { /* rien */ } }
@@ -2398,5 +2616,5 @@ export function creerServeur({ config, jeton, pont, file, synchro, journal = () 
     await new Promise((r) => { serveur.close(() => r()); serveur.closeAllConnections?.(); });
   }
 
-  return { serveur, ecouter, fermer, rafraichir, diffuser, publication, stats, ressources, rangerMaintenant, etatLocal, attenduPresent, jobDeclinaisons };
+  return { serveur, ecouter, fermer, rafraichir, diffuser, publication, stats, ressources, rangerMaintenant, etatLocal, attenduPresent, jobDeclinaisons, jobTestAccroches };
 }

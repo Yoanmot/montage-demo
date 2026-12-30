@@ -29,7 +29,9 @@ Avancement (06/12/2026, lu par le studio pour sa barre de progression) : <dossie
 chaque étape (phase, calques à rendre et déjà rendus en images, détourages, fichier de progression de l'encodage
 écrit par ffmpeg -progress dans rendu-cache/encodage.txt). Rien d'autre ne le lit ; il ne change pas le rendu.
 
-Usage : python3 rendu.py <dossier>-montage <couches>     ex. : coupes,zooms,b-roll,animations,sous-titres,sons
+Usage : python3 rendu.py <dossier>-montage <couches> [--sortie <chemin.mp4>]   ex. : coupes,zooms,b-roll,animations,sous-titres,sons
+        --sortie (versions d'essai) : la vidéo sort à ce chemin (remplacée si elle existe) ; sans elle, <nom>-monte.mp4
+        numéroté à côté de la vidéo d'origine, comme toujours.
 Codes de sortie : 0 ok · 2 couche ou fichier manquant · 3 fichier d'une brique illisible · 4 calque impossible à rendre
                   5 rendu raté · 6 mix saturé · 7 outil manquant ou trop ancien
 """
@@ -842,6 +844,14 @@ def masque_personne(img, Quartz, Vision, NSURL, np, Image, visage=None):
     return Image.fromarray(m), visage, None
 
 
+def son_du_masque(b):
+    """Le son du graphe des masques, jeté, arrêté à la même image que l'image (b, exclue). Laissé jusqu'au bout, ffmpeg 8
+    s'arrêtait sur « Assertion best_input >= 0 » quand les morceaux ne suivent pas l'ordre de la vidéo d'origine (versions
+    d'essai : l'accroche 3, tournée après le corps, passe avant lui) et que l'image finit avant le son (19/12/2026). Les
+    masques ne changent pas (même image)."""
+    return f"[a]atrim=end_sample={b * SR // FPS},anullsink"
+
+
 def calcule_masques(c, ff, w, info, OW, OH, zooms, calques_geo, cache):
     """Masque de personne Apple Vision, image par image, sur le plan coupé, zoomé (et décalé) non étalonné, pour les
     images du calque. Écrit un mkv gris sans perte (FFV1) à 1080 x 1920. Recalculé seulement si le plan change."""
@@ -864,9 +874,9 @@ def calcule_masques(c, ff, w, info, OW, OH, zooms, calques_geo, cache):
         from Foundation import NSURL
     except ImportError as e:
         echec(7, f"OUTIL_MANQUANT détourage : {e} (pip3 install numpy pillow pyobjc-framework-Vision pyobjc-framework-Quartz).")
-    lignes = [filtre, "[a]anullsink"]
-    g = geometrie(lignes, "v", info, OW, OH, zooms, calques_geo, w)
     a, b = c["debut"], c["debut"] + c["images"]
+    lignes = [filtre, son_du_masque(b)]
+    g = geometrie(lignes, "v", info, OW, OH, zooms, calques_geo, w)
     lignes.append(f"[{g}]trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS,scale={BASE_W}:{BASE_H}:flags=bicubic,format=rgb24[m]")
     gp = cache / "masques" / f"{c['id']}-graphe.txt"
     gp.write_text(";\n".join(lignes))
@@ -932,13 +942,15 @@ def decontamine(lignes, cam, masque, p, OW, on="1"):
 
 
 # ------------------------------------------------------------------------------------------------ audio
-def voix_coupee(ff, w, info, total, C, cache):
+def voix_coupee(ff, w, info, total, C, cache, filtre=None):
     """La voix de la vidéo coupée telle que le rendu la pose : piste coupée de l'original, mono, loudnorm en deux passes
     (-16 LUFS mesurés sur un canal, crête -1,5 dBTP, LRA 11), 48 kHz, exactement la durée de la vidéo coupée.
-    Partagée avec l'écoute des sons (sound-design/scripts/ecoute.py) : l'écoute mesure le même mix que le rendu."""
+    Partagée avec l'écoute des sons (sound-design/scripts/ecoute.py) : l'écoute mesure le même mix que le rendu.
+    filtre : un graphe des coupes donné à la place de filtre.txt (l'aperçu d'une version d'essai : le même son, sans
+    décoder l'image de l'original) ; il pose [a] et [v]. Sans lui, rien ne change."""
     import numpy as np
     V = C["SONS"]["voix"]
-    filtre = (w / "filtre.txt").read_text(encoding="utf-8-sig").strip()
+    filtre = filtre.strip() if filtre else (w / "filtre.txt").read_text(encoding="utf-8-sig").strip()
     ln = f"loudnorm=I={V['lufs']}:TP={V['crete']}:LRA=11"
     Path(cache).mkdir(parents=True, exist_ok=True)
     gp = Path(cache) / "voix-graphe.txt"
@@ -1010,7 +1022,7 @@ def limite_crete(x, plafond_db, np):
     return y, float(-20 * np.log10(g.min())), touche
 
 
-def bande_son(ff, w, info, total, sons, C, biblio, cache, musique=None):
+def bande_son(ff, w, info, total, sons, C, biblio, cache, musique=None, filtre_voix=None):
     """Voix (voix_coupee) + sons de sons.json aux niveaux mesurés (repris de mix21.py du labo). Écrit
     rendu-cache/audio.wav (48 kHz stéréo 24 bits) ; renvoie les mesures.
     musique (clé « musique » de sons.json, null chez Romain) : { "fichier": piste déjà réglée sous la voix, de la durée
@@ -1021,7 +1033,7 @@ def bande_son(ff, w, info, total, sons, C, biblio, cache, musique=None):
     except ImportError as e:
         echec(7, f"OUTIL_MANQUANT audio : {e} (pip3 install numpy scipy).")
     N = total * SR // FPS
-    v = voix_coupee(ff, w, info, total, C, cache)
+    v = voix_coupee(ff, w, info, total, C, cache, filtre=filtre_voix)
 
     # Sonie K pondérée (UIT-R BS.1770), copie de kpond.py du labo
     B1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]; A1 = [1.0, -1.69065929318241, 0.73248077421585]
@@ -1116,7 +1128,21 @@ def bande_son(ff, w, info, total, sons, C, biblio, cache, musique=None):
 
 
 # ------------------------------------------------------------------------------------------------ rendu
+def option_sortie():
+    """--sortie <chemin.mp4> (versions d'essai, 19/12/2026) : la vidéo sort à ce chemin. Retirée de sys.argv ; sans elle,
+    rien ne change (nom -monte numéroté à côté de la vidéo d'origine)."""
+    if "--sortie" not in sys.argv:
+        return None
+    i = sys.argv.index("--sortie")
+    if i + 1 >= len(sys.argv) or not sys.argv[i + 1].lower().endswith(".mp4"):
+        echec(2, "Usage : rendu.py <dossier>-montage <couches> [--sortie <chemin.mp4>]")
+    chemin = Path(sys.argv[i + 1]).expanduser().resolve()
+    del sys.argv[i:i + 2]
+    return chemin
+
+
 def main():
+    sortie = option_sortie()
     if len(sys.argv) < 3:
         echec(2, "Usage : rendu.py <dossier>-montage <couches>  (couches : " + ", ".join(COUCHES) + ")")
     w = Path(sys.argv[1]).expanduser().resolve()
@@ -1264,6 +1290,8 @@ def main():
     out = video.with_name(f"{base}-monte.mp4"); n = 2
     while out.exists():
         out = video.with_name(f"{base}-monte-{n}.mp4"); n += 1
+    if sortie:
+        out = sortie
     tmp = out.with_name(out.stem + ".partiel.mp4")
     t0 = time.time()
     # Poids : le style plafonne la vidéo finale (RENDU.fullMaxMo, 250 Mo ; débit vidéo RENDU.fullMaxMbps au plus). Le

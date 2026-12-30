@@ -15,6 +15,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 process.env.STUDIO_CLIENT = "yoan";
+// La page d'avant (calendrier avec tiroir, récapitulatif en panneau) : l'interface « braise » a ses propres parcours.
+process.env.STUDIO_INTERFACE = "avant";
 const { demarrer } = await import("../studio.mjs");
 const { monde } = await import("./aide.mjs");
 const C = await import("../../interface/app/calendrier.js");
@@ -139,7 +141,7 @@ before(async () => {
   port = s.config.port;
   const portC = await libre();
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-poster-"));
-  chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
+  chrome = spawn(CHROME, ["--headless=new", "--mute-audio", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
     "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "about:blank"], { detached: true, stdio: "ignore" });
   // Arrêt par groupe de processus, attendu, puis le profil retiré (Chrome écrit encore dedans quelques instants).
   nettoyages.push(async () => {

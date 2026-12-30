@@ -29,6 +29,8 @@ Variables :
   {{format}}    (04/12, studio de Yoan) un saut de ligne puis « Ce contenu est une vidéo YouTube (horizontale) : monte-la en
                 1920 x 1080. » pour un contenu au format youtube ; vide sinon (toujours chez Romain). Sans script.md, {{script}}
                 dit alors qu'il n'y a pas de brief (vlog tourné au fil de l'eau).
+  {{versions}}  (19/12, studio de Yoan, test d'accroches) un saut de ligne puis « Versions d'essai : <MEDIA/<slug>/face/versions-brief.json> »
+                et la consigne de suivre « Versions d'essai » ; vide sans versions dans le brief (toujours chez Romain).
   {{sons}}      (30/11, studio de Yoan) les sons de sa Galerie : l'index (Galerie/sons.json) et une ligne par son (nom,
                 genre, durée, id) ; vide chez Romain ou sans son.
 
@@ -37,7 +39,7 @@ de Romain tel quel avec --resume.
 -->
 Monte la vidéo du contenu {{slug}} : « {{titre}} » (mode studio).{{format}}
 
-Vidéo face caméra : {{video}}{{genre}}{{ecran}}
+Vidéo face caméra : {{video}}{{genre}}{{ecran}}{{versions}}
 
 Ses clips filmés en plus pour ce contenu (liens vers sa bibliothèque et sa Galerie) :
 {{clips}}

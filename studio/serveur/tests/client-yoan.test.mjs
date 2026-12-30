@@ -39,7 +39,18 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   // « appareil » retiré le 07/12/2026 (écrit dans la config à l'installation, lu nulle part).
   const cles = (c) => Object.keys(JSON.parse(fs.readFileSync(c.fichier, "utf8"))).sort();
   assert.equal(JSON.parse(fs.readFileSync(r.fichier, "utf8")).appareil, undefined);
-  assert.deepEqual(cles(y), cles(r));
+  // Le test d'accroches (19/12) : une clé chez Yoan seul. Romain n'en a pas du tout (absente = éteinte), ni son studio de test.
+  const brutDe = (c) => JSON.parse(fs.readFileSync(c.fichier, "utf8"));
+  assert.equal("test_accroches" in brutDe(r), false);
+  assert.equal("test_accroches" in brutDe(chargerClient({ id: "romain-test" })), false);
+  assert.equal(typeof brutDe(y).test_accroches, "object");
+  // L'interface « braise » (19/12) : une clé chez Yoan seul, absente ailleurs (= interface d'avant).
+  assert.equal(brutDe(y).interface, "2");
+  assert.equal("interface" in brutDe(r), false);
+  // La Galerie en ligne (19/12) : une clé chez Yoan seul, absente ailleurs (= rien en ligne).
+  assert.equal(brutDe(y).stockage?.fournisseur, "r2");
+  for (const c of ["romain", "romain-test", "temoin"]) assert.equal("stockage" in brutDe(chargerClient({ id: c })), false, c);
+  assert.deepEqual(cles(y).filter((k) => k !== "test_accroches" && k !== "interface" && k !== "stockage" && k !== "montages_en_lot"), cles(r));
   assert.deepEqual(cles(r), ["actions_directes", "appli", "arrivees", "branche_mise_a_jour", "changer_programmation", "choix_son", "claude", "config_claude", "contact", "couper_fin_marge_s", "declinaisons", "ecran_partage", "etiquettes", "formats", "galerie_analyse", "galerie_d_abord", "galerie_decrire", "galerie_description_souci", "galerie_sons", "galerie_types", "head_of_content", "id", "label_launchd", "message_lien_en_clair",
     "miniature", "monteur", "planning_programmes", "plateformes_bientot", "polices_locales", "port", "poster_calendrier", "prenom", "racine", "rangement", "reels_essai", "regle_3_videos", "reponses_modifiables", "ressources", "reutiliser_brolls", "skill_carrousel", "theme", "tournage_par_video", "veille_comptes", "zernio"]);
   // Paramètres (04/12) : où vit la liste des comptes de la veille. Romain : dans son dépôt ; Yoan : dans le dépôt de sa veille.
@@ -52,6 +63,8 @@ test("fichiers de client : même format pour les deux, Romain = les valeurs d'av
   // Polices hors dépôt (lot 10) : Satoshi chez Yoan, depuis son fichier à lui ; rien chez Romain.
   assert.deepEqual(r.polices_locales || {}, {});
   assert.deepEqual(Object.keys(y.polices_locales), ["Satoshi-Black.woff2"]);
+  // « Plusieurs vidéos au montage » (22/12) : coupé chez Yoan (un brief différent à chaque montage), absent = proposé (Romain).
+  assert.deepEqual([r.montages_en_lot, y.montages_en_lot], [undefined, false]);
   // Reel d'essai : proposé chez Yoan seulement.
   assert.equal(y.reels_essai, true);
   // Le son d'Instagram sous un reel (10/12) : chez Yoan seulement (le compte de Romain est relié sans Facebook).
@@ -167,6 +180,7 @@ test("sessions : consigne au prénom du client, config Claude du client, secrets
     "Edit(//Users/Shared/studio-yoan/claude/settings.json)", "Edit(//Users/Shared/studio-yoan/claude/agents/**)",
     "Edit(~/.claude/settings.json)", "Edit(~/.claude/CLAUDE.md)",
     "Read(~/.ssh/**)", "Bash(*ZERNIO_ECRITURE*)", "Bash(*zernio.py publier*--envoyer*)", "Bash(*elevenlabs.env*)",
+    "Bash(*openai.env*)", "Bash(*OPENAI_API_KEY*)",
   ]) assert.ok(refus.includes(x), x);
   // Romain : la liste d'avant (secrets sous ~/.montage-yoan, ~/.claude), plus le garde-fou générique.
   const rr = refusCommuns(chargerClient({ id: "romain" }));
@@ -174,7 +188,9 @@ test("sessions : consigne au prénom du client, config Claude du client, secrets
     assert.ok(rr.includes(x), x);
   }
   assert.ok(!rr.some((x) => x.includes("/Users/Shared")));
-  const env = environnement({ HOME: "/h", ZERNIO_ECRITURE: "ia.yoan", ZERNIO_ECRITURE_ROMAIN: "oui" }, r.env);
+  assert.ok(!rr.some((x) => /openai/i.test(x)), "chez Romain, la liste des refus ne change pas");
+  const env = environnement({ HOME: "/h", ZERNIO_ECRITURE: "ia.yoan", ZERNIO_ECRITURE_ROMAIN: "oui", OPENAI_API_KEY: "x" }, r.env);
+  assert.equal(env.OPENAI_API_KEY, undefined);
   assert.equal(env.ZERNIO_ECRITURE, undefined);
   assert.equal(env.ZERNIO_ECRITURE_ROMAIN, undefined);
   assert.equal(env.CLAUDE_CONFIG_DIR, CFG);

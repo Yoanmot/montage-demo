@@ -1,0 +1,122 @@
+{
+  "6c0000000000000000000001": {
+    "_id": "6c0000000000000000000001",
+    "platform": "instagram",
+    "publishedAt": "2026-12-21T08:00:00.000Z",
+    "platformPostUrl": "https://www.instagram.com/reel/ESSAI1/",
+    "analytics": {
+      "views": 612,
+      "reach": 538,
+      "impressions": 612,
+      "likes": 11,
+      "comments": 0,
+      "shares": 2,
+      "saves": 4,
+      "reposts": 0,
+      "reelsSkipRate": 61.0,
+      "igReelsAvgWatchTime": 9800,
+      "igReelsVideoViewTotalTime": 5997600,
+      "retentionCurve": {},
+      "follows": null,
+      "profileViews": 0,
+      "videoDurationSeconds": 31,
+      "lastUpdated": "2026-12-22T07:52:10Z"
+    }
+  },
+  "6c0000000000000000000002": {
+    "_id": "6c0000000000000000000002",
+    "platform": "instagram",
+    "publishedAt": "2026-12-21T10:00:00.000Z",
+    "platformPostUrl": "https://www.instagram.com/reel/ESSAI2/",
+    "analytics": {
+      "views": 650,
+      "reach": 572,
+      "impressions": 650,
+      "likes": 9,
+      "comments": 0,
+      "shares": 1,
+      "saves": 3,
+      "reposts": 0,
+      "reelsSkipRate": 56.0,
+      "igReelsAvgWatchTime": 9100,
+      "igReelsVideoViewTotalTime": 5915000,
+      "retentionCurve": {},
+      "follows": null,
+      "profileViews": 0,
+      "videoDurationSeconds": 31,
+      "lastUpdated": "2026-12-22T09:52:10Z"
+    }
+  },
+  "6c0000000000000000000003": {
+    "_id": "6c0000000000000000000003",
+    "platform": "instagram",
+    "publishedAt": "2026-12-21T12:00:00.000Z",
+    "platformPostUrl": "https://www.instagram.com/reel/ESSAI3/",
+    "analytics": {
+      "views": 801,
+      "reach": 704,
+      "impressions": 801,
+      "likes": 19,
+      "comments": 0,
+      "shares": 4,
+      "saves": 4,
+      "reposts": 0,
+      "reelsSkipRate": 39.0,
+      "igReelsAvgWatchTime": 14200,
+      "igReelsVideoViewTotalTime": 11374200,
+      "retentionCurve": {},
+      "follows": null,
+      "profileViews": 0,
+      "videoDurationSeconds": 31,
+      "lastUpdated": "2026-12-22T11:52:10Z"
+    }
+  },
+  "6c0000000000000000000004": {
+    "_id": "6c0000000000000000000004",
+    "platform": "instagram",
+    "publishedAt": "2026-12-21T14:00:00.000Z",
+    "platformPostUrl": "https://www.instagram.com/reel/ESSAI4/",
+    "analytics": {
+      "views": 540,
+      "reach": 475,
+      "impressions": 540,
+      "likes": 6,
+      "comments": 0,
+      "shares": 0,
+      "saves": 2,
+      "reposts": 0,
+      "reelsSkipRate": 62.0,
+      "igReelsAvgWatchTime": 8700,
+      "igReelsVideoViewTotalTime": 4698000,
+      "retentionCurve": {},
+      "follows": null,
+      "profileViews": 0,
+      "videoDurationSeconds": 31,
+      "lastUpdated": "2026-12-22T13:52:10Z"
+    }
+  },
+  "6c0000000000000000000005": {
+    "_id": "6c0000000000000000000005",
+    "platform": "instagram",
+    "publishedAt": "2026-12-21T16:00:00.000Z",
+    "platformPostUrl": "https://www.instagram.com/reel/ESSAI5/",
+    "analytics": {
+      "views": 590,
+      "reach": 519,
+      "impressions": 590,
+      "likes": 8,
+      "comments": 0,
+      "shares": 1,
+      "saves": 1,
+      "reposts": 0,
+      "reelsSkipRate": 60.0,
+      "igReelsAvgWatchTime": 9300,
+      "igReelsVideoViewTotalTime": 5487000,
+      "retentionCurve": {},
+      "follows": null,
+      "profileViews": 0,
+      "videoDurationSeconds": 31,
+      "lastUpdated": "2026-12-22T15:52:10Z"
+    }
+  }
+}

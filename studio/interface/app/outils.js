@@ -152,6 +152,7 @@ export async function copier(texte) {
 const P = {
   coche: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',
   miniature: '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M8.5 8l4 2-4 2z"/>',
+  mindmap: '<rect x="7" y="7.5" width="6" height="5" rx="1.2"/><rect x="2.5" y="2.5" width="4.5" height="3.5" rx="1"/><rect x="13" y="2.5" width="4.5" height="3.5" rx="1"/><rect x="7.75" y="14.5" width="4.5" height="3" rx="1"/><path d="M5.5 6l2.5 2M14.5 6L12 8M10 12.5v2"/>',
   cadeau: '<rect x="3.5" y="8" width="13" height="8.5" rx="1.5"/><path d="M3 5.5h14V8H3zM10 5.5v11"/><path d="M10 5.5C8.6 3.3 6.2 3.2 6.4 4.6c.1.8 3.6.9 3.6.9zM10 5.5c1.4-2.2 3.8-2.3 3.6-.9-.1.8-3.6.9-3.6.9z"/>',
   croix: '<path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>',
   copier: '<rect x="7" y="7" width="9" height="10" rx="2"/><path d="M4 13V5a2 2 0 0 1 2-2h7"/>',
@@ -159,6 +160,9 @@ const P = {
   arreter: '<rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/>',
   synchro: '<path d="M15.5 8A6 6 0 0 0 4.7 6.3M4.5 12a6 6 0 0 0 10.8 1.7"/><path d="M15.5 3.5V8H11M4.5 16.5V12H9"/>',
   horsligne: '<path d="M3 3l14 14"/><path d="M6.2 6.6A5 5 0 0 0 5.5 16h8.8M9 5.1A5 5 0 0 1 15 9.2a3.4 3.4 0 0 1 1.6 5.4"/>',
+  // La Galerie en ligne (réglage « stockage ») : un fichier en ligne, un fichier sur le Mac.
+  nuage: '<path d="M6 15.5h8.2a3.3 3.3 0 0 0 .6-6.55A4.8 4.8 0 0 0 5.6 8.1 3.7 3.7 0 0 0 6 15.5z"/>',
+  ordi: '<rect x="4" y="4.5" width="12" height="8.5" rx="1.3"/><path d="M2.5 15.5h15"/>',
   calendrier: '<rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/>',
   film: '<rect x="4" y="3" width="12" height="14" rx="2"/><path d="M4 7h3M4 13h3M13 7h3M13 13h3"/>',
   slides: '<rect x="3" y="4.5" width="10" height="11" rx="1.5"/><path d="M15.5 6.5v7M17.5 8v4"/>',

@@ -3,7 +3,8 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { monde } from "./aide.mjs";
-import { genreDe, construireCartes, montageDe, lireDepot } from "../lecture.mjs";
+import { genreDe, construireCartes, montageDe, lireDepot, instantane } from "../lecture.mjs";
+import { stade } from "../stades.mjs";
 import { bulles } from "../tournage.mjs";
 import { messageAction } from "../file.mjs";
 import { nomFormat, nomRole } from "../../interface/app/genres.js";
@@ -101,4 +102,30 @@ test("vue Montage : la vidéo du reel sans parole et la voix seule portent leur 
   assert.match(muet.manquants[0].detail, /pas encore arrivé/);
   const voix = montageDe(m.config, "voix", lireDepot(m.depot), t);
   assert.equal(voix.manquants[0].titre, "Ta voix");
+});
+
+// Romain, 29/12/2026 : tous les plans de son reel avec sa voix sont dans sa Galerie, le plan de tournage n'a que sa voix.
+test("reel avec ta voix, tous ses plans dans la Galerie : une seule carte « Ta voix », attendue, puis le reel part au montage", () => {
+  const m = monde();
+  mondes.push(m);
+  m.json("depot/contenus/voix/etat.json", { version: 1, titre: "Voix", format: "reel", genre: "plans-voix" });
+  m.ecrire("depot/contenus/voix/script.md", "# x\n\n## Texte complet\nTon texte.\n");
+  const t = { version: 1, id: "2026-12-29-2020", contenus: ["voix"], prises: [{ n: 1, type: "face", contenus: [{ slug: "voix", usages: [] }],
+    lieu: "un endroit calme", materiel: [], ce_qu_on_voit: "ta voix seule", mouvements: [], duree_s: 45, deja_en_bibliotheque: null }] };
+  m.json("depot/tournages/2026-12-29-2020.json", t);
+  const b = bulles(m.config, t);
+  assert.equal(b.length, 1);
+  assert.equal(b[0].titre, "Ta voix");
+  assert.equal(b[0].voix, true);
+  const etape = () => { const { contenu, fichiers } = instantane(m.config, "voix", lireDepot(m.depot)); return stade(contenu, fichiers, {}).stade; };
+  assert.equal(etape(), "tournage_prevu");
+  const avant = montageDe(m.config, "voix", lireDepot(m.depot), t);
+  assert.deepEqual(avant.manquants.map((x) => x.titre), ["Ta voix"]);
+  // Sa voix arrive (rangée dans face/) : plus rien ne manque, le reel a ses rushs, le monteur sait que c'est sa voix seule.
+  m.ecrire("Contenu/voix/face/IMG_9.MOV", "v");
+  const apres = montageDe(m.config, "voix", lireDepot(m.depot), t);
+  assert.deepEqual(apres.manquants, []);
+  assert.equal(apres.rushs[0].titre, "Ta voix");
+  assert.equal(etape(), "rushs_recus");
+  assert.match(messageAction({ type: "montage", slug: "voix" }, m.config), /sa voix seule.*couvrir toute la vidéo/);
 });

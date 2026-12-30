@@ -307,6 +307,54 @@ jamais de brief**, et tu n'attends pas qu'il en écrive un.
   of content la lui écrit depuis là). Un `script.md` réduit à sa légende n'est pas un brief : rien à y lire pour le
   montage.
 
+## Versions d'essai (test d'accroches, 19/12/2026)
+Les mots avec Yoan (22/12/2026) : le contenu testé est son « reel d'essai », ses V1 à V5 sont ses « versions ». Jamais
+« test d'accroches » ni « le test » dans ce que tu lui dis.
+Quand le premier message cite des **versions d'essai** (« Versions d'essai : <chemin de versions-brief.json> »), lis ce
+fichier : il dit les accroches (V1 à V5, leur texte, leur début), la fin essai (« abonne-toi ») et la fin normale. Yoan a
+tourné, à la suite : l'accroche 1 et le corps, puis les autres accroches, puis ses deux fins. Tu montes **un seul
+montage** qui les garde toutes, dans cet ordre ; un script en tire une vidéo entière par accroche (skill `versions`, lis
+son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différences :
+- **Coupes** : une accroche redite n'est pas une reprise, une fin n'est pas un récapitulatif à couper. Tu coupes dans
+  chaque accroche et dans chaque fin comme ailleurs (faux départs, hésitations), mais tu gardes une prise de **chacune**
+  (la dernière complète). Après la compilation : `python3 "$SK/versions/scripts/versions.py" reperer "<nom>-montage"
+  --brief "<versions-brief.json>"` jusqu'au vert. Un blocage = une accroche ou une fin coupée par erreur : rends-la.
+  Une accroche qu'il n'a pas dite : dis-le-lui en une phrase (« l'accroche 4 n'est pas dans ta vidéo »), le reel d'essai
+  se fait avec les autres (trois au moins).
+- **Le plan** : un hook par accroche (son `jusqua` dans l'accroche ; le validateur le pose au début de sa partie), un
+  seul texte tiré de cette accroche (règle 3 plus bas). Pas d'autre zoom dans une accroche que son cadrage d'ouverture
+  (règle 2 plus bas ; `yoan.py zooms` pose le zoom d'ouverture de chacune). Aucun geste
+  ne traverse une frontière de partie (pas de faisceau sur la coupe entre deux parties) ; un CTA au plus par fin, la fin
+  essai sans mot à commenter. `yoan.py valider` le contrôle.
+- **Chaque accroche se distingue au montage, pas au tournage** (Yoan, 22/12/2026 : changer la caméra à chaque accroche
+  est pénible ; il tourne simple, même plan pour toutes). Le corps est le même dans tous les essais : ce sont les
+  premières secondes qui évitent des essais trop semblables (contenu en double pour Instagram). Trois règles, dans
+  chaque accroche :
+  1. **La phrase testée se lit dès la première image** : le texte de l'accroche est déjà posé à l'image 0, en entier ou
+     ses premiers mots, jamais un écran sans texte qui s'écrit ensuite mot à mot.
+  2. **Un cadrage d'ouverture différent par accroche, recadré au montage** (zoom d'ouverture et ancre) : par exemple
+     plan large, serré sur Yoan, serré sur l'autre personne, plan moyen décentré, serré bas. Deux accroches ne
+     s'ouvrent jamais sur le même cadre ; le cadre revient au plan normal avant le corps.
+     Un cadre serré montre toujours la personne qui dit la phrase de l'accroche (jamais celle qui écoute : on croirait
+     que c'est elle qui parle ; 22/12/2026, accroche 2 de « Deux coachs »).
+  3. **Un seul texte par accroche** : la phrase testée. Pas de deuxième titre qui dit autre chose en même temps (le
+     titre du bas ou le hook secondaire ne s'ajoutent pas dans une accroche) : chaque essai ne teste qu'une phrase.
+  Le reste (étiquettes, étalonnage, sons) reste identique d'une accroche à l'autre.
+- **L'aperçu** : tu prépares celui du montage entier (`apercu.py`), comme d'habitude ; `composer` en tire l'aperçu de
+  chaque version (sa vidéo à elle, son son à elle), que Yoan regarde séparément dans son studio, une version à la fois.
+- **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `STUDIO_CLIENT=yoan python3
+  "$SK/versions/scripts/versions.py" composer "<nom>-montage"` jusqu'au vert, après l'aperçu. Une ligne
+  `AVERTISSEMENT APERCU <version> ...` : l'aperçu de cette version n'a pas pu se faire ; relance `apercu.py` puis
+  `composer`, et dis-le-lui en une phrase si ça persiste. `BLOQUE CHEVAUCHE` : l'élément cité traverse une frontière,
+  pose-le dans une seule partie. `BLOQUE PROGRAMMEE` : le reel d'essai est déjà programmé, tu ne changes rien et tu lui dis
+  qu'il faut l'annuler dans son studio (« Annuler le reel d'essai ») pour corriger cette version.
+- **Une note** dit sa portée (« Note dans l'accroche 3 : ne change que cette accroche. », « Note dans le corps : vaut pour
+  toutes les versions. ») : tu ne corriges que la partie dite, puis l'étape touchée, l'aperçu, `composer`, et tu lui dis
+  en une phrase quelles vidéos changent (« seule la version avec l'accroche 3 sera refaite », « les cinq essais seront
+  refaits »).
+- **Tu ne fabriques jamais les versions toi-même** : c'est son bouton « Fabrique les essais » qui les lance. Ton tour
+  s'arrête après l'aperçu et `composer`.
+
 ## Le déroulé
 Chaque brique prépare sa couche sans toucher à la vidéo. On prépare tout ce qu'on verra et entendra, il valide sur
 l'aperçu, puis on fabrique en un seul rendu depuis l'originale.

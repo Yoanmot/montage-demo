@@ -51,6 +51,7 @@ const PHRASES = {
   VIDE: "Le texte ne peut pas être vide : rien n'est enregistré.",
   FORMAT: "Je n'arrive pas à retoucher ces images ici : demande la modification dans le chat.",
   ACCROCHE: "Je ne trouve plus cette accroche : recharge le brief.",
+  FIN_MANQUANTE: "Je ne trouve plus cette fin dans ton brief : recharge-le.",
   SUPPRIMEE: "Cette idée a été supprimée.",
   STATUT: "Cette idée a déjà changé de place : recharge.",
   ENTREE: `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.`,

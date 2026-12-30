@@ -28,6 +28,10 @@ PONCT = "«»\"“”.,;:!?…()[]"
 ECRAN_PARTAGE = False   # écran partagé (ecran-partage.json dans le dossier de montage) : les coupes restent visibles
 YOUTUBE = False    # vidéo YouTube (format.json) : coupes franches permises, densité de gestes plus basse
 COUPES_FRANCHES = False   # plan « coupes »: « franches » (montage simple, 2026-12-06) : les coupes se voient, sans geste
+# Versions d'essai (test d'accroches, 19/12/2026) : les parties du maître, {partie: (début s, fin s)}, lues dans
+# <dossier>/versions/versions.json (posé par plan.py) ; None hors versions. Un hook par accroche, au début de sa partie ;
+# aucun élément ne traverse une frontière de partie.
+VERSIONS = None
 COMMANDE = False   # --commande : un sur_mesure sans calque est commandé au constructeur (passe 2 du planificateur)
 COUPES = ("cachees", "franches")   # « coupes » du plan : cachées (défaut, chaque coupe a son geste) ou franches (voulues)
 
@@ -232,6 +236,44 @@ def resoudre(tl):
     return res, fautes, sorted(set(avert), key=avert.index)
 
 
+def partie_a(t):
+    """(partie, début, fin) de la partie des versions d'essai qui contient l'instant t (s), ou None."""
+    for p, (a, b) in (VERSIONS or {}).items():
+        if a - 1e-6 <= t < b - 1e-6: return p, a, b
+    return None
+
+
+def versions_regles(res, fautes, avert):
+    """Versions d'essai : un hook par accroche (au début de sa partie), un CTA au plus par fin, aucun élément qui traverse
+    une frontière de partie (chaque version est faite de parties entières)."""
+    E = res["elements"]
+    par = {}
+    for r in E:
+        if r["type"] == "hook": par.setdefault(r["partie"], []).append(r)
+    for p in sorted(VERSIONS):
+        if p.startswith("a") and not par.get(p): fautes.append(f"versions d'essai : l'accroche {p[1:]} n'a pas de hook (un hook par accroche, au début de sa partie)")
+        if len(par.get(p, [])) > 1: fautes.append(f"versions d'essai : deux hooks dans l'accroche {p[1:]}")
+    bornes = sorted(x for _, x in VERSIONS.values())[:-1]
+    for r in E:
+        if "de" not in r or "a" not in r or r["type"] in ("sous_titres", "sous_titres_hauteur"): continue   # réglages des groupes, coupés par les sous-titres
+        de, a = r["de"], r["a"]
+        if r["type"] == "zoom": a = (r.get("sortie") or {}).get("a", a)
+        for b in bornes:
+            if de < b - TOL and a > b + TOL:
+                p, q = partie_a(b - 1e-3), partie_a(b)
+                fautes.append(f"{r['_nom']} : traverse la frontière entre {p[0] if p else '?'} et {q[0] if q else '?'} ({b:.2f} s) : "
+                              "chaque version est faite de parties entières, pose-le dans une seule partie")
+    for f in ("fin-essai", "fin-normale"):
+        if f not in VERSIONS: continue
+        a, b = VERSIONS[f]
+        ctas = [r for r in E if r["type"] == "cta" and a - TOL <= r["de"] < b]
+        if len(ctas) > 1: fautes.append(f"versions d'essai : deux CTA dans la {f.replace('-', ' ')}")
+        if not ctas: avert.append(f"versions d'essai : pas de CTA dans la {f.replace('-', ' ')}")
+    for F in faisceaux(res):
+        for b in bornes:
+            if abs(F - b) <= 8 / IPS: fautes.append(f"faisceau à {F:.2f} s sur la frontière de partie {b:.2f} s : il serait coupé en deux ; cache cette coupe par le hook, un zoom ou le CTA")
+
+
 def fenetre(e, A, cle_de="de", cle_a="a", **kw):
     if cle_de not in e or cle_a not in e: raise Faute(f"champs « {cle_de} » et « {cle_a} » obligatoires")
     de, a = grille(A.t(e[cle_de], **kw)), grille(A.t(e[cle_a], **kw))   # fenêtres et faisceaux sur la grille des images
@@ -301,6 +343,11 @@ def resoudre_element(e, A, tl):
             raise Faute("hook : « etiquette » n'existe plus (2026-10-23) : écrire « secondaire », un second hook visuel qui donne envie "
                         "de rester (ex. « COMMENT DONNER|TA VOIX À UNE IA »), jamais une catégorie comme « IA POUR COACHS »")
         r.update(lignes=e["lignes"], dore=e["dore"], de=0.0, a=A.t(e["jusqua"]), sortie=e.get("sortie", "dezoom_eclair"))
+        if VERSIONS:   # versions d'essai : le hook part au début de l'accroche où il finit
+            p = partie_a(r["a"] - 1e-3)
+            if not p or not p[0].startswith("a"):
+                raise Faute(f"hook : en versions d'essai, un hook par accroche, dans sa partie (il finit à {r['a']:.2f} s, dans {p[0] if p else 'aucune partie'})")
+            r["de"], r["partie"] = p[1], p[0]
         # cadre (2026-10-23) : « serre » (défaut) ou « large » quand une animation se pose là où pointe la main ; « vers » :
         # côté du geste (la tête se décale de l'autre côté)
         cad = e.get("cadre", "serre"); vers = None
@@ -317,7 +364,7 @@ def resoudre_element(e, A, tl):
             if not isinstance(ouv, dict) or not ouv.get("groupes"): raise Faute("hook : ouverture = {\"depuis\"?: ancre, \"groupes\": [...]}")
             gs = [spec_groupes(g) for g in ouv["groupes"]]
             n = sum(len(g[3]) for g in gs)
-            voix = A.mots_suivants(ouv["depuis"], n) if ouv.get("depuis") else A.mots[:n]
+            voix = A.mots_suivants(ouv["depuis"], n) if ouv.get("depuis") else [m for m in A.mots if m["start"] >= r["de"] - 1e-3][:n]
             titre_n = {norm(w) for w in mots}
             k = 0; groupes = []
             for texte, dore, opt, ms in gs:
@@ -339,9 +386,9 @@ def resoudre_element(e, A, tl):
             r["ouverture"] = groupes
         if e.get("titre"): t_titre = A.t(e["titre"])
         elif fin_ouv is not None: t_titre = round(A.mots[fin_ouv["i"] + 1]["start"] - AV_TEXTE, 4)
-        else: t_titre = STYLE["hook"]["titre"]["rythme"]["debut"]
+        else: t_titre = r["de"] + STYLE["hook"]["titre"]["rythme"]["debut"]
         if fin_ouv is not None and t_titre < fin_ouv["start"]: raise Faute("hook : le titre commence avant le dernier mot de l'ouverture")
-        if not 0 <= t_titre < r["a"]: raise Faute(f"hook : le titre commence à {t_titre:.2f} s, hors du hook")
+        if not r["de"] <= t_titre < r["a"]: raise Faute(f"hook : le titre commence à {t_titre:.2f} s, hors du hook")
         r["titre_t"] = t_titre
         sec = e.get("secondaire")
         if sec is not None:
@@ -565,7 +612,7 @@ def chaines_pleins(E):
 def exclusions_sous_titres(res):
     ex = []
     for r in res["elements"]:
-        if r["type"] == "hook": ex.append((0.0, r["a"], "titre du hook"))
+        if r["type"] == "hook": ex.append((r["de"], r["a"], "titre du hook"))
         elif r["type"] == "plein_ecran": ex.append((r["de"], r["a"], "plein écran à mots"))
         elif r["type"] == "cta": ex.append((r["de"], r["a"], "CTA"))
         # une animation sur mesure qui porte elle-même ce qui est dit (phrase stylisée, sous-titres refaits dans l'animation) :
@@ -593,7 +640,7 @@ def densite(res):
     ev = [(t, "faisceau") for t in faisceaux(res)]
     for r in res["elements"]:
         T = r["type"]
-        if T == "hook": ev += [(0.0, "hook"), (r["a"], "sortie du hook")]
+        if T == "hook": ev += [(r["de"], "hook"), (r["a"], "sortie du hook")]
         elif T == "zoom":
             if r["geste"] in ("eclair", "adouci"): ev.append((r["a"], f"zoom {r['geste']}"))
             s = r.get("sortie")
@@ -632,6 +679,8 @@ def regles(res, A, fautes, avert):
         or any(r["type"] == "cta" and r["support"] == "fond" and r["quand"]["faisceau"] - TOL <= j <= r["a"] for r in E)
         or any(b0 - TOL <= j <= b1 + TOL for b0, b1 in res.get("plans_filmes", [])))
     for k, j in enumerate(res["joints"]):
+        if VERSIONS and any(abs(j - x0) <= TOL for x0, _ in VERSIONS.values()):
+            continue   # frontière de partie : chaque version a sa propre jointure à cet endroit (début d'accroche, de corps, de fin)
         # Écran partagé (monteur de Yoan) : la coupe se voit sur les deux moitiés à la fois, comme dans un tutoriel
         # d'écran ; elle n'a pas à être cachée (un faisceau reste possible).
         if not caches(j) and not ECRAN_PARTAGE and not YOUTUBE and not COUPES_FRANCHES: fautes.append(f"jointure {k + 1} (@coupe{k + 1}, {j:.3f} s) visible : aucun geste ne la cache")
@@ -669,13 +718,15 @@ def regles(res, A, fautes, avert):
         if r["type"] == "son" and r["son"] == "flash" and not any(abs(t - r["de"]) <= TOL for t in F):
             avert.append(f"{r['_nom']} : flash à {r['de']:.2f} s sans faisceau")
     hooks = [r for r in E if r["type"] == "hook"]
-    if len(hooks) > 1: fautes.append("un seul hook")
+    if VERSIONS:
+        versions_regles(res, fautes, avert)
+    elif len(hooks) > 1: fautes.append("un seul hook")
     if any(r["type"] == "suivi" for r in E):
         sv = sorted((r["de"], r["a"]) for r in E if r["type"] == "suivi")
         for (a0, a1), (b0, b1) in zip(sv, sv[1:]):
             if b0 < a1: fautes.append(f"suivis qui se chevauchent ({a0:.2f}-{a1:.2f} et {b0:.2f}-{b1:.2f} s)")
         for h in hooks:
-            if sv[0][0] < h["a"] - TOL: fautes.append("suivi pendant le hook (le cadre du hook est fixe)")
+            if any(a0 < h["a"] - TOL and a1 > h["de"] + TOL for a0, a1 in sv): fautes.append("suivi pendant le hook (le cadre du hook est fixe)")
     for r in E:   # le contenu qui entre pendant la descente du fond traverse les sous-titres (vu au test du 2026-10-23)
         if r["type"] == "demi_ecran":
             en = r["contenu"]["params"].get("entree")

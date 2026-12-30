@@ -14,12 +14,27 @@ import { estVideo } from "../interface/app/formats.js";
 import { ressourcesActives, dossiersDeContenus, ressourceDuDossier } from "./ressources.mjs";
 import { videoMonteeDe, versionVideo } from "./vignettes.mjs";
 import { autresFichiers } from "./autres.mjs";
+import { aUneMindmap, versionMindmap } from "./mindmap.mjs";
 import { aUneMiniature, etatMiniature, etatCourt } from "./miniature.mjs";
 import { listePlateformes } from "../publication/plateformes.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, plansDuScript, galerieDAbord } from "../rangement/lib/galerie.mjs";
 import { stockDuBrief, photosDuCarrousel, urlVignette } from "./galerie.mjs";
 import { dansLePlan, contenusDuPlan } from "../rangement/lib/commun.mjs";
 import { declinaisonsActives, infosDeclinaison, fichierEtat as fichierEtatDecl, vues as vuesDecl } from "./declinaisons.mjs";
+import { versionsDe, essaisFaits, corpsDesVersions, fabricationVersions } from "./versions.mjs";
+import { lireVersionsBrief } from "../rangement/versions.mjs";
+import { testDe, carteTest, testAccrochesActif } from "./test-accroches.mjs";
+import { lireEssais } from "../publication/test-accroches.mjs";
+import { envoiDeCarte } from "./envois.mjs";
+import { questionsAppli, TYPES_APPLI } from "../publication/appli.mjs";
+
+// Le statut du test d'accroches d'un contenu (fichier des essais, seul écrivain zernio.py), seulement chez un client qui a
+// le test : { statut } ou null.
+function statutEssais(config, slug) {
+  if (!testAccrochesActif(config)) return null;
+  const st = lireEssais(config, slug)?.statut;
+  return st ? { statut: st } : null;
+}
 
 export function urlMedia(...segments) {
   return "/api/media/" + segments.flatMap((s) => String(s).split("/")).filter(Boolean)
@@ -301,8 +316,12 @@ export function instantane(config, slug, depotLu) {
     // interne du monteur pour regarder ses moments clés : elle ne fait pas avancer le contenu et ne se montre jamais (19/11).
     planche: montage.some((e) => e.isDirectory() && e.name.endsWith("-montage") && existe(path.join(montageDir, e.name, "apercu", "apercu.json"))),
     retouche: retoucheEnAttente(montageDir, montage),
+    // Test d'accroches (19/12/2026) : toutes les versions d'essai sont fabriquées et à jour (versions/versions.json).
+    ...(montage.some((e) => e.isDirectory() && e.name.endsWith("-montage")) && essaisFaits(montageDir) ? { essais_faits: true } : {}),
     // Un contenu dont toutes les prises du plan ont été sautées, fin validée, n'est plus dans ce plan (2026-12-03).
     tournage: depotLu.tournages.some((t) => dansLePlan(config, t, slug)),
+    // Test d'accroches (22/12/2026) : le fichier des essais (seul écrivain zernio.py), lu seulement chez un client qui l'a.
+    essais: statutEssais(config, slug),
   };
   const contenu = { slug, format: formatDe(etat, idee, fichiers), etat };
   // Vidéo YouTube sans brief mais avec son titre et sa description : le fichier « Brief » les montre, la carte ne
@@ -349,6 +368,9 @@ export function quandPublication(pub) {
 function carteContenu(config, slug, depotLu, etatLocal) {
   const { contenu, fichiers, etat, idee } = instantane(config, slug, depotLu);
   const r = stade(contenu, fichiers, etatLocal);
+  // Essais d'un test d'accroches en fabrication : en cours, avec où en sont les vidéos.
+  const fv = r.activite ? null : fabricationVersions(config, slug);
+  if (fv) r.activite = "en_cours";
   const dossier = path.join(config.depot, "contenus", slug);
   const titre = etat?.titre || titreMarkdown(idee)
     || titreMarkdown(lireTexte(path.join(dossier, "script.md"), ""))
@@ -363,11 +385,12 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     titre,
     format: contenu.format,
     stade: r.stade,
-    libelle: libelle(r.stade, contenu.format, fichiers.publication),
+    libelle: libelle(r.stade, contenu.format, fichiers.publication, fichiers.essais),
     activite: r.activite,
     a_toi: r.a_toi,
     // Le monteur travaille : où en est le montage (barre de la carte et du chat du monteur), déduit de ses fichiers.
-    ...(etatLocal?.montages?.[slug] ? { avancement: avancementMontage(config.media, slug, etatLocal.montages[slug]) } : {}),
+    ...(etatLocal?.montages?.[slug] ? { avancement: avancementMontage(config.media, slug, etatLocal.montages[slug]) }
+      : fv ? { avancement: { etape: "essais", libelle: "Essais en fabrication", detail: `${fv.faites} sur ${fv.total}`, pourcentage: fv.total ? Math.round((100 * fv.faites) / fv.total) : 0 } } : {}),
     ...(r.activite === "erreur" ? { erreur_message: r.erreur_message || `Ça n'a pas marché. Réessaie, et si ça recommence, préviens ${contact()}.` } : {}),
     jour_prevu: etat?.jour_prevu || null,
     semaine: null,
@@ -408,14 +431,32 @@ function carteContenu(config, slug, depotLu, etatLocal) {
     carte.ressource = ressource.etat;
     if (ressource.slug) carte.ressource_slug = ressource.slug;
   }
+  // La mindmap d'un reel en écran partagé (14/12/2026) : juste après le brief, dès que sa source existe. Sa version
+  // (source, brief, outil, style commun) change la carte : la vue ouverte la recharge.
+  if (aUneMindmap(config, slug)) {
+    const i = carte.fichiers.indexOf("brief");
+    carte.fichiers.splice(i >= 0 ? i + 1 : carte.fichiers.indexOf("idee") + 1, 0, "mindmap");
+    carte.mindmap_v = versionMindmap(config, slug);
+  }
   // Les autres fichiers (19/11) : ce que le head of content a rangé dans le dossier hors de la liste connue.
   if (autresFichiers(dossier, { max: 1 }).length) carte.fichiers.push("autres");
   const quand = quandPublication(fichiers.publication);
   if (quand) carte.publication_quand = quand;
+  // Le test d'accroches (lot D, 19/12) : son résumé pour le calendrier et la page « Poster » (absent hors test).
+  const essais = carteTest(config, slug);
+  if (essais) carte.test_accroches = essais;
   // Où il est parti ou part (calendrier de « Poster », 04/12/2026) : les plateformes du registre, sauf un refus.
   if (quand) {
     const pl = listePlateformes(fichiers.publication).filter((x) => x.statut !== "failed").map((x) => x.plateforme);
     if (pl.length) carte.publication_plateformes = pl;
+  }
+  // Posté depuis l'appli Instagram (29/12/2026) : noté au registre par zernio.py (clic « Je l'ai déjà posté » ou
+  // rapprochement d'un post de l'appli) ; et, pour un contenu prêt, les posts de l'appli qui lui ressemblent autant qu'à un
+  // autre (« C'est lequel ? », dernier rapprochement).
+  if (fichiers.publication?.source === "appli" && r.stade === "publie") carte.publication_source = "appli";
+  if (["monte", "mis_en_page"].includes(r.stade) && TYPES_APPLI.includes(contenu.format)) {
+    const q = questionsAppli(config.home, slug, depotLu.pub);
+    if (q.length) carte.deja_poste_question = q;
   }
   carte.semaine = lundiDe(etat?.jour_prevu || (quand ? quand.slice(0, 10) : null)) || null;
   const t = tournageDe(depotLu, slug, config);
@@ -429,6 +470,14 @@ function carteContenu(config, slug, depotLu, etatLocal) {
   // Un reel gardé chez un client à Galerie d'abord n'attend pas forcément un brief (13/12/2026), comme une vidéo YouTube.
   if (r.stade === "gardee" && contenu.format === "reel" && galerieDAbord(config)) carte.libelle = "idée gardée";
   if (etat?.proposition) carte.proposition_id = etat.proposition;
+  // La programmation en arrière-plan de « Poster » (22/12/2026) : l'envoi en cours, ou ce qui n'est pas parti (lu dans la
+  // file, STUDIO_HOME/file.json). Seulement pour un envoi lancé en arrière-plan (interface de Yoan).
+  const envoi = envoiDeCarte(slug, etatLocal?.actions || [], r.stade);
+  if (envoi) {
+    carte.envoi = envoi;
+    if (envoi.etat === "en_cours") carte.libelle = "en cours d'envoi";
+    else if (envoi.etat === "echec") carte.libelle = "pas programmé";
+  }
   return carte;
 }
 
@@ -490,6 +539,9 @@ function fichiersDuDossier(config, slug, format, f, { pret = false } = {}) {
   // Un reel aussi (13/12/2026, un trend monté avec les plans de sa Galerie) : chez un client à Galerie d'abord seulement.
   if (rushs || f.planche || (f.face || []).some(estMonte) || ((pret || format === "youtube" || format === "reel") && galerieDAbord(config))) r.push("montage");
   if ((f.face || []).some(estMonte)) r.push("video");
+  // Test d'accroches (22/12/2026) : la « Vidéo finale » montre chaque version, dès que les essais sont faits (la version
+  // normale, fabriquée en dernier, peut attendre encore).
+  else if (format === "reel" && f.essais_faits && testAccrochesActif(config)) r.push("video");
   return r;
 }
 
@@ -605,6 +657,8 @@ export function detail(config, slug, etatLocal) {
       notes: notesApercu(path.join(montageDir, apercu.dossier)).map((n) => ({
         n: n.n, image: n.image, texte: n.texte, traits: n.traits || [], le: n.le,
         prise: Boolean(Date.parse(n.le) < apercu.fait - 1000),
+        // Test d'accroches (19/12) : la partie où la note est tombée (absente hors versions).
+        ...(typeof n.partie === "string" && testAccrochesActif(config) ? { partie: n.partie } : {}),
       })),
     };
   }
@@ -635,6 +689,7 @@ export function detail(config, slug, etatLocal) {
   const brief = briefDe(config, slug, carte.format);
   if (brief) r.brief = brief;
   if (carte.fichiers.includes("miniature")) r.miniature = etatMiniature(config, slug);
+  if (carte.fichiers.includes("mindmap")) r.mindmap = { url: `/api/cartes/${encodeURIComponent(slug)}/mindmap?v=${carte.mindmap_v}` };
   // Lot 15 : les plans du brief déjà en stock ou à tourner (stock.json du head of content, choix du client), et les
   // photos d'un carrousel choisies slide par slide dans la Galerie (avec les propositions de l'agent s'il y en a).
   try {
@@ -650,7 +705,22 @@ export function detail(config, slug, etatLocal) {
     // Lot 12 : l'heure prévue est passée, Instagram n'a pas encore confirmé (relu chez Zernio après chaque synchro).
     if (sortieAConfirmer(pub)) r.publication.a_confirmer = true;
     if (pub.statut === "failed") r.publication.refuse = true;
+    // Posté depuis l'appli (29/12/2026) : « Pas encore posté » reste possible tant qu'aucun lien n'est rattaché.
+    if (pub.source === "appli" && pub.statut === "publié") {
+      r.publication.source = "appli";
+      if (!pub.lien) r.publication.annulable = true;
+    }
   }
+  // Le test d'accroches (studio de Yoan, 19/12) : posés seulement quand ils existent (détail identique ailleurs).
+  const versions = versionsDe(config, slug);
+  if (versions) {
+    r.versions = versions;
+    // Le brief montre ses versions (onglet Brief, lot C) : la lecture de brief.py, jamais le Markdown.
+    const vb = r.brief?.genre === "reel" ? lireVersionsBrief(config.depot, slug) : null;
+    if (vb) r.brief.versions = { ...vb, corps: corpsDesVersions(r.brief.texte, vb) };
+  }
+  const test = testDe(config, slug);
+  if (test) r.test_accroches = test;
   const res = carte.ressource_slug || slug;
   if (config.apercuRessources && existe(path.join(config.depot, "site", res, "index.html"))) {
     r.ressource_url = `${config.apercuRessources.replace(/\/$/, "")}/${res}/`;
@@ -812,6 +882,10 @@ export function retraitPossible(config) {
   return /\bretirer-plan\b/.test(lireTexte(path.join(config.depot, "outils", "brief.py"), "") || "");
 }
 
+export function partiesPossibles(config) {
+  return /\bPARTIES\b/.test(lireTexte(path.join(config.depot, "outils", "brief.py"), "") || "");
+}
+
 export function briefDe(config, slug, format) {
   const f = fichierBrief(config, slug, format);
   if (!f) return null;
@@ -847,6 +921,9 @@ export function briefDe(config, slug, format) {
     // Les plans un par un, numérotés comme l'outil du head of content : chacun se retire d'un clic (22/11/2026).
     plans_liste: plansDuScript(texte).map(({ n, type, texte: t }) => ({ n, type, texte: t })),
     plans_retirables: retraitPossible(config),
+    // L'outil du head of content retouche-t-il le texte par partie (accroche, corps, fins : PARTIES, 28/12/2026) ? Posé
+    // seulement quand oui : un dépôt qui ne le sait pas (Romain) garde la retouche du texte entier, réponse inchangée.
+    ...(partiesPossibles(config) ? { parties: true } : {}),
     // Lot 12 : les accroches proposées, et celle par laquelle le texte commence (sinon celle de l'en-tête).
     accroches, accroche: dans ?? (accroches.some((a) => a.n === retenue) ? retenue : null),
     message_auto: textes.message_auto || null, a_verifier: textes.a_verifier || null,
@@ -1086,6 +1163,8 @@ export function listeTournages(config, lu = lireDepot(config.depot)) {
         // Sans les contenus dont toutes les prises ont été sautées (fin validée) : ils n'ont pas été tournés ici.
         id, cree_le: t.cree_le || null, contenus: contenusDuPlan(config, t, suivi), duree_estimee_min: t.duree_estimee_min ?? null,
         valide, en_cours: !valide && t.contenus.some((s) => !videosFace(config, s).length),
+        // Le nombre de prises cochées (carte du tournage, interface « braise » seulement, 19/12/2026).
+        ...(String(config.client?.interface ?? "") === "2" ? { tournes: Array.isArray(suivi?.coches) ? suivi.coches.length : 0 } : {}),
         // Validé mais pas fini de ranger (rien trouvé, fichier encore en réception, échec) : il reste en vue.
         ...(aFinir(suivi) ? { a_finir: true } : {}),
       };

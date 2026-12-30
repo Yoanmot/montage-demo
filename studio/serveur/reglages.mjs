@@ -48,12 +48,16 @@ export function refusCommuns(client = clientActif(), config = null) {
     "Bash(git push --force-with-lease*)", "Bash(git push * --force-with-lease*)",
     "Bash(git reset --hard*)", "Bash(git clean *)",
     "Bash(*/.ssh*)", "Bash(*~/.ssh*)", "Bash(*zernio.env*)", "Bash(*monteur-romain/.env*)",
-    ...(maison ? [] : ["Bash(*elevenlabs.env*)", "Bash(*claude.env*)"]),
+    // Hors Romain : la clé des images (OpenAI, 14/12/2026) non plus, ni par son fichier ni par sa variable.
+    ...(maison ? [] : ["Bash(*elevenlabs.env*)", "Bash(*claude.env*)", "Bash(*openai.env*)", "Bash(*OPENAI_API_KEY*)"]),
     // La publication ne part que d'un clic sur le récapitulatif du studio (ZERNIO_ECRITURE=<compte>, et
     // l'ancien ZERNIO_ECRITURE_ROMAIN=oui). Lot 13 : le renvoi d'une plateforme (reessayer) et l'accord TikTok
     // (--tiktok-consentement, que seul le clic donne) aussi, même en simulation.
     "Bash(*ZERNIO_ECRITURE_ROMAIN*)", "Bash(*ZERNIO_ECRITURE*)", "Bash(*zernio.py publier*--envoyer*)",
-    "Bash(*zernio.py reessayer*--envoyer*)", "Bash(*zernio.py poser-mot*--envoyer*)", "Bash(*zernio.py deplacer*--envoyer*)", "Bash(*zernio.py deprogrammer*--envoyer*)", "Bash(*zernio.py miniature*--envoyer*)", "Bash(*--tiktok-consentement*)",
+    "Bash(*zernio.py reessayer*--envoyer*)", "Bash(*zernio.py poser-mot*--envoyer*)", "Bash(*zernio.py mot-posts*--envoyer*)", "Bash(*zernio.py deplacer*--envoyer*)", "Bash(*zernio.py deprogrammer*--envoyer*)", "Bash(*zernio.py miniature*--envoyer*)", "Bash(*--tiktok-consentement*)",
+    // Posté depuis l'appli (29/12/2026) : « déjà posté » ne s'écrit que par le clic du client, le rapprochement que par le
+    // serveur ; jamais par une session.
+    "Bash(*zernio.py deja-poste*)", "Bash(*zernio.py rapprocher*)",
     // Installation d'essai qui lit les vrais chiffres (stats_reelles) : la clé de lecture (<racine>/zernio-lecture.env,
     // déjà illisible par Read comme tout <racine>/*.env) ne passe pas non plus par une commande, ni par les variables
     // qui la donneraient à zernio.py.
@@ -174,6 +178,11 @@ export function reglagesChat(chatId, config, { besoin = {} } = {}) {
   // Modèle des sous-agents (fichier du client, « claude.modele_sous_agents ») : sans lui, un sous-agent intégré
   // peut tourner sur un modèle plus petit que la session.
   if (config.claude?.modeleSousAgents) env.CLAUDE_CODE_SUBAGENT_MODEL = config.claude.modeleSousAgents;
+  // Claude (mode -p) coupe les sous-agents encore en cours 10 min après le dernier tour (25/12/2026 : la vérification d'une
+  // ressource gratuite tuée, Yoan sans réponse). Le fichier du client peut allonger cette attente, toujours bornée : un
+  // sous-agent figé ne tient jamais le chat indéfiniment. Les commandes en arrière-plan, elles, ne sont pas coupées
+  // (essai réel sur Claude Code 2.1.328, rapport du 26/12/2026).
+  if (config.claude?.attenteFondMinutes) env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS = String(config.claude.attenteFondMinutes * 60000);
   // Les scripts du Mac lancés depuis une session du dépôt (a-rendre.py de la mise en page) tournent
   // dans leur propre copie, jamais dans DEPOT (contrat, section 12).
   if (t.genre !== "monteur" && config.depotMac) env.RENDUS_DEPOT = config.depotMac;
@@ -224,7 +233,7 @@ function reglagesDescription(config, client) {
 // sur l'abonnement du client) ni verrou de publication.
 export function environnement(base, ajout) {
   const env = { ...base, ...ajout };
-  for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", ...VARIABLES_ECRITURE, "ZERNIO_API_KEY", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"]) {
+  for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", ...VARIABLES_ECRITURE, "ZERNIO_API_KEY", "OPENAI_API_KEY", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"]) {
     delete env[k];
   }
   return env;

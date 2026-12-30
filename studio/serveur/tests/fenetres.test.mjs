@@ -90,3 +90,29 @@ test("fenêtre fermée par Yoan, ou Chrome resté sans fenêtre : on en rouvre u
   const vc = await vue("mindmap");
   assert.deepEqual([c.reprise, vc.titre, vc.url], [false, "Mindmap du tournage", `${base}/reel-E`]);
 });
+
+// Bug du 14/12/2026 : un Chrome sans fenêtre, relancé seul par une mise à jour (--no-startup-window), tenait le profil
+// de la mindmap sans être noté par le serveur. Chaque Chrome lancé lui passait l'adresse et se fermait aussitôt ; le
+// vieux n'ouvrait rien, et le serveur disait la mindmap ouverte. Ici : il est retrouvé par le verrou du profil,
+// refermé, et la fenêtre neuve tient (même processus vivant, page sur l'adresse, titre stable).
+test("un Chrome sans fenêtre qui tient le profil sans être noté : refermé, la fenêtre neuve s'ouvre vraiment", { skip: SKIP }, async () => {
+  await fermerFenetre(config, "mindmap");
+  const profil = path.join(home, "fenetres", "profil-mindmap");
+  const { spawn } = await import("node:child_process");
+  const vieux = spawn(programmeChrome(), [`--user-data-dir=${profil}`, "--no-first-run", "--use-mock-keychain", "--password-store=basic",
+    "--remote-debugging-port=0", "--no-startup-window", "--headless=new"], { detached: true, stdio: "ignore" });
+  vieux.unref();
+  for (let i = 0; i < 80 && !fs.existsSync(path.join(profil, "SingletonLock")); i++) await pause(100);
+  assert.ok(fs.readlinkSync(path.join(profil, "SingletonLock")).endsWith(`-${vieux.pid}`), "le vieux Chrome tient le profil");
+  assert.ok(!fs.existsSync(path.join(home, "fenetres", "mindmap.json")), "rien de noté par le serveur");
+  try {
+    const a = await ouvrirFenetre(config, "mindmap", `${base}/reel-F`, PLACE);
+    for (let i = 0; i < 30 && vivant(vieux.pid); i++) await pause(100);
+    assert.ok(!vivant(vieux.pid), "le vieux Chrome est refermé");
+    assert.deepEqual([a.fenetre, a.reprise, vivant(a.pid)], [true, false, true], "la fenêtre annoncée tient vraiment");
+    await pause(600);
+    const v = await vue("mindmap");
+    assert.deepEqual([v.titre, v.url], [TITRES.mindmap, `${base}/reel-F`]);
+    assert.deepEqual([a.place.largeur, a.place.hauteur], [PLACE.largeur, PLACE.hauteur], "la place rendue est celle de la fenêtre");
+  } finally { try { process.kill(vieux.pid, "SIGKILL"); } catch {} }
+});

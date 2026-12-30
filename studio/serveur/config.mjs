@@ -67,6 +67,12 @@ export function modelesDuClient(client) {
   return Object.keys(r).length ? r : null;
 }
 
+// « claude.attente_fond_minutes » du fichier du client : un entier de 1 à 240, sinon null (rien de changé).
+export function attenteFondDuClient(client) {
+  const n = Number(client?.claude?.attente_fond_minutes);
+  return Number.isInteger(n) && n >= 1 && n <= 240 ? n : null;
+}
+
 // La lecture des vrais chiffres d'une installation d'essai : seulement un client à simulation forcée qui la demande.
 export function lectureDuClient(client) {
   const compte = client?.stats_reelles?.compte;
@@ -129,6 +135,9 @@ export function chargerConfig({ home = studioHome(), env = process.env } = {}) {
       binaire: env.STUDIO_CLAUDE || brut.claude?.binaire || "claude",
       modele: brut.claude?.modele || modelesDuClient(client)?.modele || null,
       modeleSousAgents: brut.claude?.modele_sous_agents || modelesDuClient(client)?.modele_sous_agents || null,
+      // L'attente des tâches de fond d'une session après son dernier tour (fichier du client, « claude.attente_fond_minutes »,
+      // 26/12/2026) : sans réglage, celle de Claude (10 min), après quoi il coupe ses sous-agents encore en cours.
+      attenteFondMinutes: attenteFondDuClient(client),
       // La description des fichiers de la Galerie (lot 15) : le modèle du regard du rangement (sonnet par défaut).
       modeleDescription: brut.claude?.modele_rangement || modelesDuClient(client)?.modele_rangement
         || (brut.claude?.modele_rangement === undefined ? "sonnet" : null),

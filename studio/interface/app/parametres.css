@@ -56,3 +56,10 @@ a.param-pseudo:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .param-oui { border-color: var(--rouge); color: var(--rouge); }
 .param-oui:hover:not(:disabled) { background: var(--rouge-pale); border-color: var(--rouge); }
 .param-vide { padding: 14px 0; color: var(--encre-3); font-size: 14px; }
+
+/* La Galerie en ligne (studio de Yoan, réglage « stockage », 19/12/2026) : rien de ceci sans le réglage. */
+.param-chiffres { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--trait); border-radius: var(--rayon); background: var(--surface); font-size: 14.5px; color: var(--encre-2); font-variant-numeric: tabular-nums; }
+.param-chiffre strong { color: var(--encre); font-weight: 700; }
+.param-sous-titre { font-size: 15px; font-weight: 700; color: var(--encre); margin-top: 4px; }
+.param-code-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.param-code-ligne .param-aide { flex: 1 1 240px; }

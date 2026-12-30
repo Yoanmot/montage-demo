@@ -22,6 +22,13 @@ const DELAI_KILL_MS = 3000;
 const DELAIS_REESSAI_MS = [15000, 45000];
 const PASSAGERES = new Set(["surcharge", "reseau"]);
 const PERDUE = /No conversation found/i;
+// Claude (mode -p) coupe les tâches de fond encore en cours un moment après le dernier tour (25/12/2026 : « Background
+// tasks still running 10m after the last turn (subagent ...); stopping them. »). Le chat le dit, jamais le silence.
+export const FOND_COUPE = /Background tasks still running .*stopping them/i;
+export const PHRASE_FOND_COUPE = "Je n'ai pas pu finir : ce que j'avais lancé de mon côté a pris trop longtemps et s'est arrêté. "
+  + "Redemande-moi et je reprends où j'en étais.";
+// Sorti après « je reviens dès que c'est fini » sans avoir reparlé : le chat le dit aussi.
+export const PHRASE_SANS_FIN = "Je n'ai pas pu te donner la suite de ce que j'avais lancé. Redemande-moi et je reprends où j'en étais.";
 
 // Ce que reçoit le modèle quand le studio réessaie un tour coupé, ou repart d'une conversation neuve.
 const LIGNE_REESSAI = "[Message du studio : ta réponse précédente a été coupée par une erreur passagère de Claude. "
@@ -501,7 +508,10 @@ export class Pont extends EventEmitter {
       if (this.vivants.get(chatId) === p) this.vivants.delete(chatId);
       this.noterProcessus(chatId, null);
       this.journal("session_terminee", { chat_id: chatId, pid: enfant.pid, code, signal, stderr: p.stderr.slice(-300) || undefined });
-      if (p.suite) this.finirSuite(chatId, p, null, p.arret ? "arrete" : undefined);
+      const coupe = !p.arret && FOND_COUPE.test(p.stderr);
+      if (coupe) this.journal("taches_de_fond_coupees", { chat_id: chatId, attendait: Boolean(p.attendFond), suite: Boolean(p.suite) });
+      const dejaDit = p.fini && !p.suite;
+      if (p.suite) this.finirSuite(chatId, p, coupe ? PHRASE_FOND_COUPE : null, p.arret ? "arrete" : undefined);
       if (p.reessai && p.arret) {
         this.finir(chatId, p, null, "arrete");
       } else if (p.reessai) {
@@ -509,8 +519,13 @@ export class Pont extends EventEmitter {
       } else if (!p.fini) {
         if (p.arret) this.finir(chatId, p, null, "arrete");
         else if (p.enAttente > 0) this.coupure(chatId, p);
-        // Sorti sans reparler après son travail en arrière-plan : le tour finit ici, avec son état de fin.
-        else this.finir(chatId, p, null, p.attendFond ? undefined : null);
+        // Sorti après « je reviens dès que c'est fini » sans le résultat de fin de ce travail (tâches coupées par Claude,
+        // ou sortie sans reparler) : le tour finit en erreur, avec une phrase claire.
+        else if (p.attendFond) this.finir(chatId, p, coupe ? PHRASE_FOND_COUPE : PHRASE_SANS_FIN);
+        else this.finir(chatId, p, null, null);
+      } else if (coupe && dejaDit && !p.discret && !this.processus.has(chatId) && !this.differes.has(chatId)) {
+        // Le tour était déjà rendu, mais un travail lancé en arrière-plan a été coupé ensuite : dit aussi.
+        this.noter(chatId, { n: this.prochainN(chatId), le: isoZurich(), role: "studio", type: "etat", etat: "erreur", texte: PHRASE_FOND_COUPE });
       }
       // Un message arrivé pendant que ce processus finissait part maintenant.
       if (this.differes.get(chatId) && !this.differes.get(chatId).minuterie) this.lancerDifferes(chatId);

@@ -102,6 +102,49 @@ def mot_cta(texte, marques):
     return " ".join(lignes[i][0] for i in suite)
 
 
+def partie_de(parties, t):
+    """(début, fin) en s de la partie des versions d'essai qui contient l'instant t."""
+    for a, b in parties.values():
+        if a - 1e-6 <= t < b - 1e-6:
+            return a, b
+    return 0.0, float("inf")
+
+
+def couper_aux_parties(runs, parties):
+    """Versions d'essai (19/12/2026) : chaque passage de sous-titres est coupé aux frontières des parties (accroches,
+    corps, fins), et un groupe dont les mots tombent dans deux parties devient deux groupes. Chaque version est faite de
+    parties entières : un sous-titre ne déborde jamais sur la partie d'à côté."""
+    out = []
+    for e in runs:
+        k, morceaux = 0, []          # morceaux : [(partie, groupes, mots)]
+        for g in e["groupes"]:
+            lignes = [l.split() for l in g["texte"].split("|")]
+            mots_g = [x for l in lignes for x in l]
+            mg = e["mots"][k:k + len(mots_g)]; k += len(mots_g)
+            cles = [partie_de(parties, m["t"]) for m in mg]
+            j = 0
+            while j < len(mg):
+                fin = j
+                while fin + 1 < len(mg) and cles[fin + 1] == cles[j]:
+                    fin += 1
+                if j == 0 and fin == len(mg) - 1:
+                    ng = g
+                else:   # le groupe coupé : ses mots de cette partie, sur une ligne
+                    texte = " ".join(mots_g[j:fin + 1])
+                    dore = g.get("dore")
+                    if dore and not all(x in mots_g[j:fin + 1] for x in str(dore).split()):
+                        dore = None
+                    ng = dict(g, texte=texte, dore=dore)
+                if morceaux and morceaux[-1][0] == cles[j]:
+                    morceaux[-1][1].append(ng); morceaux[-1][2].extend(mg[j:fin + 1])
+                else:
+                    morceaux.append((cles[j], [ng], list(mg[j:fin + 1])))
+                j = fin + 1
+        for _, gs, ms in morceaux:
+            out.append(dict(e, groupes=gs, mots=ms))
+    return sorted(out, key=lambda e: e["mots"][0]["t"])
+
+
 def preparer(w):
     try:
         sv = P.style_video(w)          # réglages de CETTE vidéo (style-video.json), sinon le style de Yoan tel quel
@@ -130,12 +173,18 @@ def preparer(w):
     excl = VT.exclusions_sous_titres(res)
     br = brolls(w)
     runs = sorted((r for r in res["elements"] if r["type"] == "sous_titres"), key=lambda e: e["mots"][0]["t"])
+    parties = P.versions_parties(w)
+    if parties:   # versions d'essai : aucun groupe ni passage ne traverse une frontière de partie
+        runs = couper_aux_parties(runs, parties)
     L, fiches = [], []
     for i, e in enumerate(runs):
         m0, m1 = e["mots"][0], e["mots"][-1]
         w0 = grille(max(0.0, m0["t"] - 0.1))
         w1 = min([m1["fin"] + STS["finApresMot"], D] + [d0 for d0, _, _ in excl if d0 > m1["t"]]
                  + [r["mots"][0]["t"] - STS["debutAvantMot"] for r in runs[i + 1:i + 2]])
+        if parties:   # le passage reste dans sa partie (bornes sur la grille des images)
+            a, b = partie_de(parties, m0["t"])
+            w0, w1 = max(w0, a), min(w1, b)
         r = lambda t: round(t - w0, 3)
         specs, k, cta_ici, gardes = [], 0, False, []
         for g in e["groupes"]:

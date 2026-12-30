@@ -81,7 +81,9 @@ async function studio(client = "yoan", { fenetre = false } = {}) {
   const demandes = path.join(m0.racine, "demandes-icloud.txt");
   const faux = m0.ecrire("faux-icloud.mjs", `import fs from "node:fs"; fs.appendFileSync(${JSON.stringify(demandes)}, process.argv.slice(2).join(" | ") + "\\n"); console.log("DEMANDE");`);
   process.env.ICLOUD_TELECHARGER = faux;
-  const s = await demarrer({ env: { ...m0.env, STUDIO_CLIENT: client }, silencieux: true });
+  // Avec la Galerie en ligne, Yoan ne lit plus son dossier d'arrivée : ces essais gardent le chemin d'avant (sans « stockage »).
+  process.env.STUDIO_STOCKAGE = "aucun";
+  const s = await demarrer({ env: { ...m0.env, STUDIO_CLIENT: client, STUDIO_STOCKAGE: "aucun" }, silencieux: true });
   const port = s.config.port;
   const r = await new Promise((ok, ko) => http.get({ host: "127.0.0.1", port, path: `/?t=${s.jeton}`, headers: { Host: `127.0.0.1:${port}` } }, ok).on("error", ko));
   r.resume();

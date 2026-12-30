@@ -28,7 +28,7 @@ const TEXTE = "Tes genoux rentrent quand tu descends au squat ? Ce n'est pas qu'
 const HORS_SUJET = "Demain il va pleuvoir sur tout le canton, alors pense à prendre ton parapluie et une veste chaude pour aller faire tes courses au marché du samedi matin avec les enfants.";
 const TABLE = { vert: { prise: 2, ce_qu_on_voit: 'un plan vert', mouvements: ['le plan vert reste fixe'] } };
 
-function monter(nom, genre) {
+function monter(nom, genre, { voixSeule = false } = {}) {
   const racine = path.join(R, nom);
   const depot = path.join(racine, 'depot'), media = path.join(racine, 'Contenu'), arrivees = path.join(racine, 'arrivees');
   fs.mkdirSync(arrivees, { recursive: true });
@@ -39,8 +39,9 @@ function monter(nom, genre) {
     contenus: ['genoux-au-squat'], duree_estimee_min: 5, prises: [
       { n: 1, type: 'face', contenus: [{ slug: 'genoux-au-squat', usages: [] }], lieu: 'un endroit calme', materiel: [],
         ce_qu_on_voit: 'ta voix seule', mouvements: [], duree_s: 20, deja_en_bibliotheque: null },
-      { n: 2, type: 'b-roll', contenus: [{ slug: 'genoux-au-squat', usages: [{ mouvement: 1, phrase: 'au squat' }] }], lieu: 'salle',
-        materiel: [], ce_qu_on_voit: 'un plan vert', mouvements: ['le plan vert reste fixe'], duree_s: 4, deja_en_bibliotheque: null }] }));
+      // Tous ses plans dans la Galerie (29/12/2026) : le plan n'a que sa voix.
+      ...(voixSeule ? [] : [{ n: 2, type: 'b-roll', contenus: [{ slug: 'genoux-au-squat', usages: [{ mouvement: 1, phrase: 'au squat' }] }], lieu: 'salle',
+        materiel: [], ce_qu_on_voit: 'un plan vert', mouvements: ['le plan vert reste fixe'], duree_s: 4, deja_en_bibliotheque: null }])] }));
   memo(path.join(arrivees, 'Nouvel enregistrement 3.m4a'), 3);
   memo(path.join(arrivees, 'Courses.m4a'), 2);
   ff(['-f', 'lavfi', '-i', 'color=c=green:s=360x640:r=30:d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...meta(new Date(creeLe.getTime() + 60e3)),
@@ -119,4 +120,15 @@ test('face caméra : un mémo vocal n\'est ni lu, ni nommé, ni déplacé', () =
   assert.ok(!fs.existsSync(trace) || !/Nouvel enregistrement|Courses/.test(fs.readFileSync(trace, 'utf8')));
   const refus = lancer(F, 'placer', 'Courses.m4a', 'genoux-au-squat', 'face', '--arrivee', 'voix');
   assert.ok(refus[0].startsWith('BLOQUE FICHIER'), refus.join('\n'));
+});
+
+test('plans-voix, tous ses plans dans la Galerie : le plan n\'a que sa voix, elle est attendue puis rangée', () => {
+  const S = monter('voix-seule', 'plans-voix', { voixSeule: true });
+  const t = JSON.parse(fs.readFileSync(path.join(S.depot, 'tournages', 'voix.json'), 'utf8'));
+  assert.equal(t.prises.length, 1);
+  assert.deepEqual(voixAttendues({ depot: S.depot, media: S.media }, t), ['genoux-au-squat']);
+  const lignes = lancer(S, '--tournage', 'voix');
+  assert.ok(lignes.includes('PLACE Nouvel enregistrement 3.m4a -> genoux-au-squat/face'), lignes.join('\n'));
+  assert.ok(fs.readdirSync(path.join(S.media, 'genoux-au-squat', 'face')).includes('Nouvel enregistrement 3.mp4'));
+  assert.deepEqual(voixAttendues({ depot: S.depot, media: S.media }, t), []);
 });

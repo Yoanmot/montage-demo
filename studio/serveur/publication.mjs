@@ -3,10 +3,12 @@
 // confirmation dans la file. Erreurs du lot 5 -> réponses JSON du contrat (section 10).
 import * as pub from "../publication/publication.mjs";
 import * as chg from "../publication/changements.mjs";
+import * as appli from "../publication/appli.mjs";
 import { construireCartes } from "./lecture.mjs";
 import { ErreurStudio, MESSAGE_GENERIQUE } from "./depot-outils.mjs";
 import { motParLeStudio, motParLeServeur } from "./ressources.mjs";
 import { SonsInstagram, choixSonActif, ErreurSon } from "../publication/sons-instagram.mjs";
+import { placements } from "./envois.mjs";
 
 const STATUT_HTTP = { RESSOURCES_ABSENTES: 404, RIEN_A_POSER: 400, RIEN_A_REESSAYER: 400, PAS_DE_POST: 409, REFUS: 409, ARRET: 409, REESSAI_IMPOSSIBLE: 409, RIEN_A_PUBLIER: 409, DATE_ILLISIBLE: 400, RECAP_INCONNU: 409, RECAP_EXPIRE: 409, RECAP_DEJA_UTILISE: 409 };
 
@@ -84,6 +86,10 @@ export class Publication {
   }
 
   async recap(elements) {
+    // Un contenu en train de partir (envoi en arrière-plan) ne se reprogramme pas avant la fin de son envoi.
+    const enEnvoi = this.enEnvoi();
+    const pris = (Array.isArray(elements) ? elements : []).find((e) => enEnvoi.has(e?.slug));
+    if (pris) throw new ErreurStudio("EN_ENVOI", "Ce contenu est en train de partir : attends la fin de son envoi.", 409);
     await this.pousser();
     try {
       const c = await this.choixRessources();
@@ -120,15 +126,79 @@ export class Publication {
   // plateformes : { <slug>: ["instagram", "tiktok"] } cochées au clic (lot 13) ; tiktok : { <slug>: { commentaires,
   // duo, collage, consentement } }, les réglages et l'accord donnés par ce clic.
   // sons : { <slug>: { id, son_volume, voix_volume, titre } }, le son d'Instagram choisi au clic (client « choix_son »).
-  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}, youtube = {}) {
+  // tests : { <slug>: { choix, jour, legendes } }, le test d'accroches choisi au clic (19/12 ; ignoré tant que la
+  // publication ne le lit pas).
+  async confirmer(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}, youtube = {}, tests = {}) {
     await this.pousser();
     try {
       const r = await this.file.suivre("publication", {}, () => pub.confirmer(recapId, configBrute(this.config), { textes, quands, plateformes, tiktok,
-        sons: choixSonActif(this.config) ? sons : {}, youtube }));
+        sons: choixSonActif(this.config) ? sons : {}, youtube, tests }));
       await this.tirer();
       this.journal("publication", { recap_id: recapId, simulation: Boolean(r.simulation), n: r.resultats?.length || 0,
         plateformes: (r.resultats || []).map((x) => `${x.slug}:${(x.plateformes_choisies || []).join("+") || "aucune"}:${x.statut}`) });
       return { resultats: r.resultats };
+    } catch (e) {
+      throw traduireErreur(e);
+    }
+  }
+
+  // La même confirmation, en arrière-plan (« Poster » de Yoan, 22/12/2026) : le récapitulatif est pris tout de suite (un
+  // double clic ou un second envoi est refusé, rien ne part deux fois), l'action est écrite dans la file avec où part
+  // chaque contenu, et la réponse revient sans attendre l'envoi. Le résultat de chaque contenu est noté dans l'action
+  // (lecture.mjs en tire l'état de la carte) ; une coupure du studio pendant l'envoi est relue au démarrage (file.mjs).
+  // Rend { envoi: id de l'action, slugs } ; `fin` (tests) : la promesse de l'envoi.
+  confirmerEnFond(recapId, textes, quands = {}, plateformes = {}, tiktok = {}, sons = {}, youtube = {}, tests = {}) {
+    let r;
+    try { r = pub.reserverRecap(recapId); } catch (e) { throw traduireErreur(e); }
+    const envoi = placements(r, quands, tests);
+    const { action, fin } = this.file.lancer("publication", { envoi }, async (a) => {
+      await this.pousser();
+      let res;
+      try {
+        res = await pub.confirmer(null, configBrute(this.config), { reserve: r, textes, quands, plateformes, tiktok,
+          sons: choixSonActif(this.config) ? sons : {}, youtube, tests });
+      } catch (e) { throw traduireErreur(e); }
+      a.resultats = res.resultats || [];
+      await this.tirer();
+      this.journal("publication", { recap_id: recapId, fond: true, simulation: Boolean(res.simulation), n: a.resultats.length,
+        plateformes: a.resultats.map((x) => `${x.slug}:${(x.plateformes_choisies || []).join("+") || "aucune"}:${x.statut}`) });
+      return res;
+    });
+    return { envoi: action.id, slugs: Object.keys(envoi), fin };
+  }
+
+  // Les contenus en train de partir (envoi en arrière-plan pas fini) : un second récapitulatif ne les reprend pas.
+  enEnvoi() {
+    const s = new Set();
+    for (const a of this.file?.actions || []) if (a.type === "publication" && a.statut === "en_cours" && a.envoi) for (const k of Object.keys(a.envoi)) s.add(k);
+    return s;
+  }
+
+  // Yoan a lu ce qui n'est pas parti (ou ce qu'il y avait à lire) : la carte n'en parle plus.
+  envoiVu(id, slug) {
+    const a = this.file?.trouver(String(id || ""));
+    if (!a || a.type !== "publication" || !a.envoi?.[slug]) throw new ErreurStudio("INTROUVABLE", "Je ne trouve plus cet envoi.", 404);
+    if (a.statut === "en_cours") throw new ErreurStudio("EN_COURS", "Cet envoi n'est pas encore fini.", 409);
+    this.file.noter(a.id, (x) => { x.vus = [...new Set([...(x.vus || []), slug])]; });
+    return { ok: true };
+  }
+
+  // « Annuler le test » (test d'accroches, 19/12) : les essais pas encore partis sont retirés chez Zernio, au clic seulement.
+  // En simulation : la requête est montrée, rien n'est retiré.
+  async annulerTest(slug, maintenant = new Date()) {
+    await this.pousser();
+    try {
+      const simulation = pub.enSimulation(configBrute(this.config));
+      const args = ["essais-annuler", slug, "--maintenant", maintenant.toISOString(), ...(simulation ? [] : ["--envoyer", "--pousser"])];
+      const { code, sortie } = await this.file.suivre("publication", {}, () => pub.lancerZernio(configBrute(this.config), args, { ecriture: !simulation }));
+      await this.tirer();
+      const m = /^(?:SIMULATION_OK|OK) annules=(\d+) deja_partis=(\d+)/m.exec(sortie || "");
+      this.journal("essais_annuler", { slug, simulation, code });
+      if (code !== 0 || !m) return { ok: false, message: "Je n'ai pas pu annuler le reel d'essai : rien n'a changé. Réessaie dans un moment." };
+      const n = Number(m[1]);
+      return { ok: true, simulation, annules: n, deja_partis: Number(m[2]),
+        message: simulation ? `Simulation : en vrai, ${n} version${n > 1 ? "s" : ""} pas encore partie${n > 1 ? "s" : ""} serai${n > 1 ? "en" : ""}t retirée${n > 1 ? "s" : ""}.`
+          : `Reel d'essai annulé : ${n} version${n > 1 ? "s" : ""} retirée${n > 1 ? "s" : ""}. Celles déjà parties restent en ligne.` };
     } catch (e) {
       throw traduireErreur(e);
     }
@@ -141,6 +211,19 @@ export class Publication {
       const r = await this.file.suivre("publication", {}, () => pub.poserMot(slug, ressource, configBrute(this.config)));
       await this.tirer();
       this.journal("poser_mot", { slug, statut: r.statut });
+      return r;
+    } catch (e) {
+      throw traduireErreur(e);
+    }
+  }
+
+  // « Brancher le mot » sur les posts déjà programmés d'un contenu (reel normal, versions d'essai), au clic (26/12/2026).
+  async relierPosts(slug, ressource) {
+    await this.pousser();
+    try {
+      const r = await this.file.suivre("publication", {}, () => pub.relierPosts(slug, ressource, configBrute(this.config)));
+      await this.tirer();
+      this.journal("relier_posts", { slug, ressource, statut: r.statut });
       return r;
     } catch (e) {
       throw traduireErreur(e);
@@ -171,6 +254,29 @@ export class Publication {
     } catch (e) {
       throw traduireErreur(e);
     }
+  }
+
+  // Posté depuis l'appli Instagram (29/12/2026) : « Je l'ai déjà posté », « C'est celui-là » (post choisi), « Pas encore
+  // posté ». Le registre seul change, écrit par zernio.py dans la copie des scripts du Mac ; DEPOT poussé avant, tiré après.
+  async dejaPoste(slug, { post = null, annuler = false } = {}) {
+    await this.pousser();
+    try {
+      const r = await this.file.suivre("publication", {}, () => appli.dejaPoste(slug, { post, annuler }, configBrute(this.config)));
+      await this.tirer();
+      this.journal("deja_poste", { slug, post: Boolean(post), annuler, statut: r.statut });
+      return r;
+    } catch (e) {
+      throw traduireErreur(e);
+    }
+  }
+
+  // Le rapprochement des posts faits depuis l'appli (après chaque relecture des chiffres, stats.mjs) : lecture chez Zernio,
+  // registre écrit par zernio.py s'il retrouve un contenu prêt ; DEPOT tiré après une écriture.
+  async rapprocher(cartes, opts = {}) {
+    await this.pousser();
+    const r = await appli.rapprocher(configBrute(this.config), cartes, { home: this.config.home, journal: this.journal, ...opts });
+    if (r?.ecrit) await this.tirer();
+    return r;
   }
 
   // Ce qui est programmé, changé au clic (01/12) : déplacer, inverser, retirer. Les posts sont relus chez Zernio et le

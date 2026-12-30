@@ -13,6 +13,8 @@
 // Une fenêtre fermée par Yoan (processus mort, ou Chrome resté ouvert sans fenêtre) est rouverte ; une ancienne
 // fenêtre qu'on ne sait pas piloter est refermée (par son PID, après avoir vérifié que c'est bien ce Chrome-là) et
 // rouverte, une seule fois. Sans Chrome : le navigateur par défaut, sans place ni taille.
+// Une fenêtre n'est annoncée ouverte que si le Mac l'affiche vraiment (14/12/2026 : le serveur disait la mindmap
+// ouverte alors qu'aucune fenêtre n'existait) : sa place rendue est celle mesurée, pas celle demandée.
 //
 // Les fenêtres sont détachées du serveur (lancées par un shell qui se termine aussitôt : leur parent devient le
 // système, leur groupe de processus est à elles). Elles survivent à un redémarrage du serveur, et le garde, qui ne
@@ -99,22 +101,40 @@ const fichierPid = (config, role) => path.join(dossierFenetres(config), `${role}
 const vivant = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Referme la fenêtre précédente du rôle, par son PID noté, seulement si ce processus est bien le Chrome de ce
-// profil (un PID réutilisé par autre chose n'est jamais touché).
-export async function fermerFenetre(config, role) {
-  const f = fichierPid(config, role);
-  let note = null;
-  try { note = JSON.parse(fs.readFileSync(f, "utf8")); } catch { return false; }
-  fs.rmSync(f, { force: true });
-  const pid = Number(note?.pid);
+// Ce PID est-il le Chrome principal de ce profil (pas un de ses processus d'aide, jamais un PID réutilisé) ?
+function estLeChrome(config, role, pid) {
   if (!Number.isInteger(pid) || pid <= 1 || !vivant(pid)) return false;
   let commande = "";
   try { commande = execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" }); } catch { return false; }
-  if (!commande.includes(`--user-data-dir=${profilFenetre(config, role)}`)) return false;
-  try { process.kill(pid, "SIGTERM"); } catch { return false; }
+  return commande.includes(`--user-data-dir=${profilFenetre(config, role)}`) && !commande.includes(" --type=");
+}
+
+// Les Chrome qui tiennent le profil du rôle : celui noté par le serveur, et celui que Chrome inscrit dans son verrou
+// (SingletonLock -> « machine-PID »). Ils diffèrent quand Chrome s'est relancé lui-même (mise à jour : sans fenêtre,
+// --no-startup-window) ou quand le Chrome noté n'était qu'un passeur. Bug du 14/12/2026 : un Chrome sans fenêtre
+// relancé seul le 05/12 tenait le profil de la mindmap ; chaque Chrome lancé par le serveur lui passait l'adresse et
+// se fermait dans la seconde (« Ouverture dans une session de navigateur existante »), le vieux n'ouvrait rien, et le
+// serveur annonçait la mindmap ouverte.
+function chromesDuProfil(config, role) {
+  const pids = [];
+  try { pids.push(Number(JSON.parse(fs.readFileSync(fichierPid(config, role), "utf8"))?.pid)); } catch {}
+  try { pids.push(Number(fs.readlinkSync(path.join(profilFenetre(config, role), "SingletonLock")).split("-").pop())); } catch {}
+  return [...new Set(pids)].filter((pid) => estLeChrome(config, role, pid));
+}
+
+async function arreter(pid) {
+  try { process.kill(pid, "SIGTERM"); } catch { return; }
   for (let i = 0; i < 50 && vivant(pid); i++) await attendre(100);
   if (vivant(pid)) { try { process.kill(pid, "SIGKILL"); } catch {} for (let i = 0; i < 20 && vivant(pid); i++) await attendre(100); }
-  return true;
+}
+
+// Referme la fenêtre du rôle : chaque Chrome qui tient son profil, par son PID, seulement s'il est bien le Chrome de
+// ce profil (un PID réutilisé par autre chose n'est jamais touché).
+export async function fermerFenetre(config, role) {
+  const pids = chromesDuProfil(config, role);
+  fs.rmSync(fichierPid(config, role), { force: true });
+  for (const pid of pids) await arreter(pid);
+  return pids.length > 0;
 }
 
 // Le titre de chaque fenêtre, le même pour tous les reels du tournage (la page du reel garde son propre titre
@@ -128,13 +148,6 @@ const titreFixe = (titre) => `(() => { const T = ${JSON.stringify(titre)}; const
 function portDePilotage(profil) {
   try { const p = Number(fs.readFileSync(path.join(profil, "DevToolsActivePort"), "utf8").split("\n")[0]); return p > 0 ? p : null; }
   catch { return null; }
-}
-async function pageDeLaFenetre(port) {
-  try {
-    const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) });
-    const l = await r.json();
-    return (Array.isArray(l) ? l : []).find((t) => t.type === "page" && t.webSocketDebuggerUrl) || null;
-  } catch { return null; }
 }
 function seance(url) {
   return new Promise((ok, ko) => {
@@ -162,11 +175,38 @@ function seance(url) {
   });
 }
 
-// Dans la fenêtre déjà ouverte du rôle : va à l'adresse (si donnée) et pose le titre stable. Rend true si c'est fait.
-async function piloter(config, role, url) {
+// Les fenêtres que le Mac affiche vraiment pour ce processus (sur le bureau en cours, pas réduites), lues au serveur
+// de fenêtres : [{ x, y, largeur, hauteur }] dans le repère des fenêtres, ou null quand on ne peut pas le savoir
+// (Chrome sans fenêtre des essais, lecture refusée). STUDIO_FENETRES_AFFICHEES (JSON, une liste) les remplace dans les
+// essais, pour tout processus vivant.
+const LIRE_FENETRES = `ObjC.import("CoreGraphics");
+function run(argv) { var pid = Number(argv[0]), out = [];
+  var l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0))) || [];
+  for (var i = 0; i < l.length; i++) { var w = l[i], b = w.kCGWindowBounds;
+    if (w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0) out.push({ x: b.X, y: b.Y, largeur: b.Width, hauteur: b.Height }); }
+  return JSON.stringify(out); }`;
+
+export async function fenetresAffichees(pid) {
+  if (process.env.STUDIO_FENETRES_AFFICHEES !== undefined) {
+    try { const l = JSON.parse(process.env.STUDIO_FENETRES_AFFICHEES); return vivant(pid) && Array.isArray(l) ? l : []; } catch { return []; }
+  }
+  if (process.env.STUDIO_FENETRES_SANS_ECRAN === "1") return null;
+  const r = await executer("/usr/bin/osascript", ["-l", "JavaScript", "-e", LIRE_FENETRES, String(pid)], { delaiMs: 8000 });
+  if (r.code !== 0) return null;
+  try { const l = JSON.parse(r.sortie.trim()); return Array.isArray(l) ? l : null; } catch { return null; }
+}
+// Une vraie fenêtre, pas un des petits cadres que Chrome garde hors de la vue.
+const assezGrande = (f) => f && f.largeur >= 100 && f.hauteur >= 100;
+
+// Dans la fenêtre déjà ouverte du rôle : va à l'adresse (si donnée), pose le titre stable, ramène la fenêtre (taille
+// normale, devant) et, si une place est donnée, l'y met. Une seule page : les doublons sont refermés. Rend la place de
+// la fenêtre selon Chrome ({ x, y, largeur, hauteur }), ou null si on ne sait pas la piloter.
+async function piloter(config, role, url, place = null) {
   const port = portDePilotage(profilFenetre(config, role));
-  const page = port && await pageDeLaFenetre(port);
-  if (!page) return false;
+  const pages = port ? await pagesDeLaFenetre(port) : [];
+  if (!pages.length) return null;
+  const [page, ...doublons] = pages;
+  for (const d of doublons) { try { await fetch(`http://127.0.0.1:${port}/json/close/${d.id}`, { signal: AbortSignal.timeout(2000) }); } catch {} }
   let s;
   try {
     s = await seance(page.webSocketDebuggerUrl);
@@ -178,19 +218,20 @@ async function piloter(config, role, url) {
       await charge;
     }
     await s.envoyer("Runtime.evaluate", { expression: titreFixe(TITRES[role]) });
-    return true;
-  } catch { return false; } finally { s?.fermer(); }
+    let { windowId, bounds } = await s.envoyer("Browser.getWindowForTarget");
+    if (bounds.windowState !== "normal") await s.envoyer("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+    if (place) await s.envoyer("Browser.setWindowBounds", { windowId, bounds: { left: place.x, top: place.y, width: place.largeur, height: place.hauteur } });
+    await s.envoyer("Page.bringToFront");
+    ({ bounds } = await s.envoyer("Browser.getWindowForTarget", { targetId: page.id }));
+    return { x: bounds.left, y: bounds.top, largeur: bounds.width, hauteur: bounds.height };
+  } catch { return null; } finally { s?.fermer(); }
 }
-
-// La fenêtre notée du rôle si elle tourne encore et que c'est bien ce Chrome-là : { pid } ou null.
-function fenetreNotee(config, role) {
-  let note = null;
-  try { note = JSON.parse(fs.readFileSync(fichierPid(config, role), "utf8")); } catch { return null; }
-  const pid = Number(note?.pid);
-  if (!Number.isInteger(pid) || pid <= 1 || !vivant(pid)) return null;
-  let commande = "";
-  try { commande = execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" }); } catch { return null; }
-  return commande.includes(`--user-data-dir=${profilFenetre(config, role)}`) ? { pid } : null;
+async function pagesDeLaFenetre(port) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) });
+    const l = await r.json();
+    return (Array.isArray(l) ? l : []).filter((t) => t.type === "page" && t.webSocketDebuggerUrl);
+  } catch { return []; }
 }
 
 // Lance Chrome détaché du serveur : un shell le lance en fond, écrit son PID et se termine (Chrome n'est plus un
@@ -206,9 +247,22 @@ function lancerDetache(programme, args) {
   });
 }
 
+// La fenêtre du rôle est-elle vraiment affichée ? { visible, place } : la place lue au serveur de fenêtres du Mac (celle
+// que Chrome donne quand on ne peut pas le lire), visible = une vraie fenêtre de ce processus à l'écran.
+async function constater(pid, selonChrome) {
+  const affichees = await fenetresAffichees(pid);
+  if (affichees === null) return { visible: Boolean(selonChrome), place: selonChrome, verifiee: false };
+  const grandes = affichees.filter(assezGrande);
+  const proche = (f) => selonChrome && Math.abs(f.x - selonChrome.x) <= 4 && Math.abs(f.y - selonChrome.y) <= 4;
+  // Pendant que le Mac fait glisser la fenêtre (changement de bureau), sa place lue est encore en route : celle de Chrome.
+  const f = grandes.find(proche) || null;
+  return { visible: Boolean(f || grandes.length), place: f || selonChrome || grandes[0] || null, verifiee: true };
+}
+
 // Ouvre la fenêtre d'appli d'un rôle (« notes » ou « mindmap ») sur cette adresse : la même fenêtre si elle est déjà
 // ouverte (elle change de page, sa place et sa taille restent celles que Yoan lui a données), sinon une nouvelle à
-// sa place. Rend { fenetre: true, pid, reprise } (Chrome à part) ou { fenetre: false } (navigateur par défaut).
+// sa place. La fenêtre n'est annoncée ouverte que si elle est vraiment à l'écran : rend { fenetre: true, pid, reprise,
+// place } (place mesurée), { fenetre: false } (navigateur par défaut), ou lève une erreur.
 export async function ouvrirFenetre(config, role, url, place) {
   const chrome = programmeChrome();
   if (!chrome) {
@@ -216,13 +270,28 @@ export async function ouvrirFenetre(config, role, url, place) {
     if (r.code !== 0) throw new Error(`ouverture refusée (${role})`);
     return { fenetre: false };
   }
-  const deja = fenetreNotee(config, role);
-  if (deja && await piloter(config, role, url)) {
-    fs.writeFileSync(fichierPid(config, role), JSON.stringify({ pid: deja.pid, ouverte_le: lireNote(config, role)?.ouverte_le || null, url, maj: new Date().toISOString() }) + "\n");
-    return { fenetre: true, pid: deja.pid, reprise: true };
+  const deja = chromesDuProfil(config, role);
+  if (deja.length === 1) {
+    const selonChrome = await piloter(config, role, url);
+    const vu = selonChrome && await constater(deja[0], selonChrome);
+    if (vu?.visible) {
+      fs.writeFileSync(fichierPid(config, role), JSON.stringify({ pid: deja[0], ouverte_le: lireNote(config, role)?.ouverte_le || null, url, maj: new Date().toISOString() }) + "\n");
+      return { fenetre: true, pid: deja[0], reprise: true, place: vu.place };
+    }
   }
-  // Fermée par Yoan, ou pas pilotable (Chrome resté sans fenêtre, fenêtre d'avant ce changement) : une neuve.
-  await fermerFenetre(config, role);
+  // Fermée par Yoan, cachée, ou pas pilotable (Chrome resté sans fenêtre, Chrome relancé seul par une mise à jour) :
+  // tout Chrome qui tient le profil est refermé, puis une fenêtre neuve. Deux essais au plus.
+  let raison = "";
+  for (let essai = 1; essai <= 2; essai++) {
+    await fermerFenetre(config, role);
+    const r = await lancer(config, role, chrome, url, place);
+    if (r.fenetre) return r;
+    raison = r.raison;
+  }
+  throw new Error(`fenêtre ${role} pas affichée : ${raison}`);
+}
+
+async function lancer(config, role, chrome, url, place) {
   const profil = profilFenetre(config, role);
   fs.mkdirSync(profil, { recursive: true });
   fs.rmSync(path.join(profil, "DevToolsActivePort"), { force: true });
@@ -235,14 +304,23 @@ export async function ouvrirFenetre(config, role, url, place) {
     ...(process.env.STUDIO_FENETRES_SANS_ECRAN === "1" ? ["--headless=new"] : [])];
   const pid = await lancerDetache(chrome, args);
   fs.writeFileSync(fichierPid(config, role), JSON.stringify({ pid, ouverte_le: new Date().toISOString(), url }) + "\n");
-  // Le titre stable, dès que Chrome répond (quelques secondes au plus ; sans réponse, la page garde le sien).
-  for (let i = 0; i < 40 && vivant(pid); i++) {
-    const port = portDePilotage(profil);
-    if (port && await piloter(config, role, null)) break;
-    if (!port && i >= 12) break;   // 3 s sans port de pilotage : ce Chrome n'en ouvrira pas
+  // Dès que Chrome répond : la page rechargée avec le titre stable (posé avant le chargement : posé après, sur la page
+  // encore vide du lancement, il était perdu, 14/12/2026), place imposée (Chrome peut reprendre la place qu'il avait retenue pour cette
+  // adresse), puis la fenêtre doit être à l'écran. Un Chrome qui se ferme aussitôt n'a rien ouvert (un autre tenait
+  // le profil). Sans port de pilotage (navigateur qui n'en ouvre pas) : la fenêtre à l'écran suffit.
+  let selonChrome = null;
+  for (let i = 0; i < 60; i++) {
+    if (!vivant(pid)) return { fenetre: false, raison: "Chrome s'est fermé aussitôt" };
+    if (!selonChrome && portDePilotage(profil)) selonChrome = await piloter(config, role, url, place);
+    if (selonChrome || i >= 12) {
+      const vu = await constater(pid, selonChrome);
+      if (vu.visible) return { fenetre: true, pid, reprise: false, place: vu.place };
+      if (!portDePilotage(profil)) break;   // 3 s sans port de pilotage ni fenêtre : ce Chrome n'en ouvrira pas
+    }
     await attendre(250);
   }
-  return { fenetre: true, pid, reprise: false };
+  await fermerFenetre(config, role);
+  return { fenetre: false, raison: "aucune fenêtre à l'écran" };
 }
 
 function lireNote(config, role) {

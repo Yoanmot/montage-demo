@@ -9,9 +9,10 @@ import { dedans } from "./outils.mjs";
 // Les fichiers du haut du dossier que le studio montre déjà (Idée, Brief, Ressource gratuite) ou qui
 // servent aux agents et au studio, jamais au client : etat.json ; reference.md, la vidéo d'origine lue par
 // le head of content pour lui et le monteur (21/11) ; stock.json, les plans du brief comparés à la Galerie,
-// et stock-choix.json, les choix du client sur ces plans (lot 15).
+// et stock-choix.json, les choix du client sur ces plans (lot 15) ; mindmap.md, montrée rendue dans son entrée
+// « Mindmap » (14/12/2026).
 export const FICHIERS_CONNUS = new Set(["idee.md", "etat.json", "script.md", "carrousel.md", "ressource.md", "reference.md",
-  "stock.json", "stock-choix.json"]);
+  "stock.json", "stock-choix.json", "mindmap.md"]);
 // Un JSON, où qu'il soit dans le dossier, est une donnée d'outil (état, comparaison, choix) : jamais montré.
 const interne = (nom) => path.extname(nom).toLowerCase() === ".json";
 const IMAGES = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);

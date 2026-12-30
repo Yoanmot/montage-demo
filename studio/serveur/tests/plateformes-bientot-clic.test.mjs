@@ -11,6 +11,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+// La page d'avant (calendrier avec tiroir) chez Yoan aussi : l'interface « braise » a ses propres parcours.
+process.env.STUDIO_INTERFACE = "avant";
 
 const { demarrer } = await import("../studio.mjs");
 const { monde } = await import("./aide.mjs");
@@ -105,7 +107,7 @@ before(async () => {
   if (SANS_CHROME) return;
   const portC = await libre();
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-bientot-"));
-  chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
+  chrome = spawn(CHROME, ["--headless=new", "--mute-audio", `--remote-debugging-port=${portC}`, `--user-data-dir=${profil}`, "--use-mock-keychain", "--password-store=basic",
     "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "about:blank"], { detached: true, stdio: "ignore" });
   nettoyages.push(async () => {
     const fini = new Promise((r) => { chrome.once("exit", r); setTimeout(r, 5000); });

@@ -17,7 +17,9 @@
 //   face: [noms],                  entrées de MEDIA/<slug>/face/
 //   planche: bool,                 un face/*-montage/apercu/apercu.json (ou, avant le lot 8, planche/planche.png) existe
 //   retouche: bool,                l'aperçu est plus récent que la vidéo fabriquée (corrections à valider, 01/12)
+//   essais_faits: bool,            (test d'accroches, 19/12) toutes les versions d'essai sont fabriquées et à jour
 //   tournage: bool,                le slug est dans un tournages/*.json
+//   essais: { statut } | null,     (test d'accroches, 22/12) publications/essais/<slug>.json, client qui a le test seulement
 // }
 // etatLocal : { actions: [Action], actives: [chat_id], maintenant: Date }
 import { EXT_VIDEO, lireDate } from "./outils.mjs";
@@ -50,8 +52,14 @@ export function sortieAConfirmer(publication, maintenant = new Date()) {
   return Boolean(d && d.getTime() <= maintenant.getTime());
 }
 
-export function libelle(stade, format, publication) {
+// Les statuts d'un fichier d'essais (test d'accroches) où le reel est parti en test : programmé tant que ses essais
+// tournent ; au verdict, il redevient prêt à poster (la gagnante en reel normal).
+export const ESSAIS_EN_COURS = ["programme", "en_test", "releve"];
+
+export function libelle(stade, format, publication, essais = null) {
   if (stade === "valide" && format === "carrousel") return "à mettre en page";
+  // Test d'accroches (22/12/2026) : programmé par ses essais, sans post normal au registre.
+  if (stade === "programme" && !publication && ESSAIS_EN_COURS.includes(essais?.statut)) return essais.statut === "programme" ? "reel d'essai programmé" : "reel d'essai en cours";
   // Une vidéo YouTube gardée n'attend pas forcément un brief (vlog tourné au fil de l'eau, 04/12/2026).
   if (stade === "gardee" && format === "youtube") return "idée gardée";
   if (publication?.statut === "failed" && ["monte", "mis_en_page"].includes(stade)) return `refusé par ${format === "youtube" ? "YouTube" : "Instagram"}`;
@@ -98,10 +106,16 @@ function stadeReel(c, f, maintenant) {
   if (c.etat?.refuse) return "abandonne";
   const pub = stadePublication(f.publication, maintenant);
   if (pub) return pub;
+  // Test d'accroches (22/12/2026, « le statut est resté en monté ») : ses essais sont programmés ou en cours. Le test vit
+  // dans le fichier des essais, pas dans le registre des publications.
+  if (ESSAIS_EN_COURS.includes(f.essais?.statut)) return "programme";
   const face = f.face || [];
   // Des corrections préparées après la fabrication : l'aperçu redevient à valider, la vidéo d'avant n'est plus « prête ».
   if (face.some(estMonte) && f.retouche) return "planche";
   if (face.some(estMonte)) return "monte";
+  // Test d'accroches (19/12/2026) : les essais faits et à jour, le contenu est prêt à poster même si la version normale
+  // attend encore sa fabrication.
+  if (f.essais_faits) return "monte";
   if (f.planche) return "planche";
   if (face.some(estOriginale)) return "rushs_recus";
   if (f.tournage) return "tournage_prevu";

@@ -36,7 +36,9 @@ une slide pour mélanger. Mets **toujours** un style : sans lui, c'est l'ancienn
 Réglages de mise en page d'une slide (facultatifs) :
 - `fond` (uni) : `"brun"` ou `"creme"`. `coches` (notes) : les étapes cochées, `[1, 3]`, seulement s'il le demande.
 - `photo` (photo) : chemin de l'image (JPEG, PNG, HEIC) ; `cadrage` : `"50% 30%"` ; `position` : `haut`, `centre`, `bas`, là où il n'y a
-  ni visage ni écran à lire ; `voile` de `0` à `0.9` (`0.22` par défaut). Sans photo : fond brun.
+  ni visage ni écran à lire ; `voile` de `0` à `0.9` (`0.22` par défaut) ; `zoom` (facultatif) : la photo resserrée autour du
+  point de `cadrage` (`1.2` = 20 % plus serrée, au plus `3` ; sans `zoom`, la photo entière), par exemple pour sortir du cadre
+  un écran ou un nom lisible sans recadrer de copie, ou s'il demande « zoome sur moi ». Sans photo : fond brun.
   Un plan filmé : prends une image nette de la vidéo (`ffmpeg -ss <s> -i <vidéo> -frames:v 1 <image>`).
   **Regarde chaque photo de près : aucun nom, message, adresse ou donnée de client lisible à l'écran.** Sinon recadre, ou dis-le-lui.
 - `taille` : `1.1` = 10 % plus gros. Le texte se réduit tout seul s'il ne tient pas.

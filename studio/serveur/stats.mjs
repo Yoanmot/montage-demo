@@ -218,7 +218,10 @@ export function parFormat(publications, normale) {
 }
 
 export class Stats {
-  constructor({ config, journal = () => {}, lire, lireVisites: lv } = {}) {
+  // apres : appelé après chaque lecture réussie des vrais chiffres d'Instagram (le rapprochement des posts faits depuis
+  // l'appli, 29/12/2026) ; jamais après une lecture du fichier d'exemple ni avec la clé de lecture d'une installation d'essai.
+  constructor({ config, journal = () => {}, lire, lireVisites: lv, apres = null } = {}) {
+    this.apres = apres;
     this.config = config;
     this.journal = journal;
     this.lireExterne = lire || null; // tests : remplace la lecture
@@ -274,6 +277,11 @@ export class Stats {
         const { semaines: _s, visites_ressources: _v, ...donnees } = d;
         ecrireJson(this.fichierCache, { ...c, version: 1, maj: essai, essai_le: essai, source, donnees, historique: h, semaines, erreur: null });
         this.journal("stats_ok", { source, semaines_depuis: depuis, semaines_lues: Array.isArray(d.semaines) ? d.semaines.length : 0 });
+        if (this.apres && source === "instagram" && !cleLecturePosee(this.config.stats?.lecture)) {
+          // En fond : les chiffres s'affichent sans attendre (this.dernierApres, pour les tests).
+          this.dernierApres = Promise.resolve().then(() => this.apres())
+            .catch((e) => this.journal("apres_stats_erreur", { erreur: String(e?.message || e).slice(0, 200) }));
+        }
       } catch (e) {
         ecrireJson(this.fichierCache, { ...c, version: 1, essai_le: essai, erreur: e.code || "ERREUR" });
         this.journal("stats_erreur", { source, erreur: String(e.message || e).slice(0, 200) });
@@ -347,6 +355,8 @@ export class Stats {
       })),
     };
     r.formats = parFormat(r.publications, r.normale_vues);
+    // Test d'accroches (19/12) : la portée des gagnantes reposées en reel normal, comparée à la normale des reels.
+    r.reposts = reposts(d);
     // Lot 11 : le tableau de bord, semaine par semaine.
     const vis = c.visites || null;
     r.semaines = semainesVue(c.semaines, vis?.etat === "ok" ? vis : null, auj);
@@ -361,4 +371,20 @@ export class Stats {
     else if (c.erreur) r.erreur = "La dernière mise à jour n'a pas marché : ce sont les chiffres d'avant. Je réessaie dans une heure.";
     return r;
   }
+}
+
+// Les reels reposés après un test d'accroches (zernio.py stats : « apres_test ») : combien, leur médiane de vues et de
+// portée, et la normale des reels habituels (les essais n'y entrent pas). La phrase n'apparaît qu'à partir de 3 reposts.
+export function reposts(d) {
+  const liste = (Array.isArray(d?.apres_test) ? d.apres_test : []).filter((x) => typeof x?.vues === "number");
+  if (!liste.length) return null;
+  const med = (v) => { const s = v.filter((x) => typeof x === "number").sort((a, b) => a - b); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+  const o = { n: liste.length, mediane_vues: med(liste.map((x) => x.vues)), mediane_portee: med(liste.map((x) => x.portee)),
+    normale_vues: nombre(d?.normale_vues?.reel), normale_portee: nombre(d?.normale_portee?.reel), phrase: null };
+  if (o.n >= 3 && o.normale_vues) {
+    const x = o.mediane_vues / o.normale_vues;
+    const f = (n) => new Intl.NumberFormat("fr-FR").format(n).replace(/[\u00a0\u202f]/g, "\u00a0");
+    o.phrase = `Tes ${o.n} gagnantes reposées après un reel d'essai font ${f(o.mediane_vues)} vues en médiane, contre ${f(o.normale_vues)} pour tes reels habituels (x${String(Math.round(x * 10) / 10).replace(".", ",")}).`;
+  }
+  return o;
 }

@@ -32,6 +32,7 @@ import { racines, texteDuScript, reconnaitreFace, apparier, validerVue, genreDe,
 import { transcrire, vignettes, imagePhoto, regarder, promptVue } from './lib/sens.mjs';
 import { Media } from './lib/media.mjs';
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives } from './lib/galerie.mjs';
+import { lancerReperageEnFond } from './versions.mjs';
 
 const RAISONS = {
   partiel: "ce fichier n'est pas encore arrivé en entier",
@@ -584,6 +585,8 @@ function vignetteARanger(media, config, f) {
 // La Galerie du client (lot 15), attachée au journal du rangement pour pouvoir annuler.
 function galerieDe(config, media) {
   const g = new Galerie(dossierGalerie(config));
+  // Test d'accroches (19/12/2026) : un rush face caméra posé dans un contenu à versions d'essai, repéré en fond.
+  g.apresFace = (slug, chemin) => lancerReperageEnFond(config, slug, chemin);
   media.galerie = g;
   return g;
 }
@@ -637,7 +640,10 @@ function placer(media, config, f, type, slugs, { tournage = null, prise = null, 
       media.deplacer(f.voix, path.join(dossier, nomLibre(dossier, f.nom)), 'voix');
       return null;
     }
-    media.deplacer(f.chemin, path.join(dossier, nomLibre(dossier, f.nom)), type);
+    const dest = path.join(dossier, nomLibre(dossier, f.nom));
+    media.deplacer(f.chemin, dest, type);
+    // Test d'accroches (19/12/2026) : les accroches et les fins tournées, repérées en fond.
+    lancerReperageEnFond(config, slugs[0], dest);
     return null;
   }
   const origine = tournage

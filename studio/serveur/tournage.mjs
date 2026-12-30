@@ -14,6 +14,8 @@ import { estOriginale } from "./stades.mjs";
 import { arriveesPertinentes, voixAttendues, ecransAttendus, contenusSautes } from "../rangement/lib/commun.mjs";
 import { enTeteEnMorceaux } from "../interface/app/morceaux.js";
 import { contact } from "./client.mjs";
+import { testAccroches } from "./test-accroches.mjs";
+import { lireVersionsBrief } from "../rangement/versions.mjs";
 import { Galerie, dossierGalerie, lienVersId, prisesEffectives, memePhrase } from "../rangement/lib/galerie.mjs";
 
 const VIDE = { version: 1, coches: [], sautees: [], envoi: false, verification: null, valide_le: null, rangement: null };
@@ -221,6 +223,9 @@ export function bulles(config, t, titres = new Map()) {
       b.script = x.script;
       b.accroche = x.accroche;
       b.decoupage = x.decoupage;
+      // Test d'accroches (19/12/2026) : les accroches à dire à la suite et les deux fins (plan de tournage, contrat 2.3),
+      // avec le cadrage de chaque accroche lu dans le brief (brief.py lire).
+      if (p.essais && typeof p.essais === "object" && b.contenus[0] && testAccroches(config)) b.essais = essaisDeLaPrise(config, b.contenus[0].slug, p.essais);
       // Écran partagé avec mindmap (studio de Yoan, contrat 5.1) : le lien public de sa mindmap, qu'il ouvre sur son Mac
       // pendant qu'il filme. Seulement une adresse https (jamais un chemin), et seulement chez un client qui a le format.
       if (p.genre === "ecran_partage" && config.client?.ecran_partage) {
@@ -244,6 +249,22 @@ export function bulles(config, t, titres = new Map()) {
     }
     return b;
   });
+}
+
+// Les essais d'une prise face (contrat 2.3) tels que l'interface les montre : chaque accroche avec son cadrage (ou son
+// plan d'ouverture) pris dans les versions du brief, les deux fins. Rien d'autre que ce que dit le plan.
+export function essaisDeLaPrise(config, slug, essais) {
+  const brief = lireVersionsBrief(config.depot, slug);
+  const debutDe = (id) => brief?.liste?.find((x) => x.id === id)?.debut || null;
+  const accroches = (Array.isArray(essais.accroches) ? essais.accroches : []).filter((a) => a && a.texte).map((a) => {
+    const d = debutDe(a.version);
+    return { version: String(a.version || ""), n: Number(a.n) || null, texte: String(a.texte),
+      cadrage: d?.genre === "face" && d.cadrage ? String(d.cadrage) : null };
+  });
+  const fins = (Array.isArray(essais.fins) ? essais.fins : []).filter((f) => f && f.texte && ["fin-essai", "fin-normale"].includes(f.id))
+    .map((f) => ({ id: f.id, texte: String(f.texte) }));
+  const v1 = debutDe("v1");
+  return { accroches, fins, cadrage_v1: v1?.genre === "face" && v1.cadrage ? String(v1.cadrage) : null };
 }
 
 // Le lien d'une mindmap tel que le plan le donne : une adresse https seulement, sinon rien (le studio n'ouvre jamais un
