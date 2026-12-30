@@ -80,12 +80,13 @@ export function lireTaille(v) {
     const n = Number(s.replace(/\D/g, ""));
     return Number.isSafeInteger(n) ? n : null;
   }
-  const m = s.match(/^(\d+(?:[.,]\d+)?)\s*(o|octets?|b|bytes?|ko|kb|mo|mb|go|gb|to|tb)$/i);
+  // « 1 234,5 Mo », « 1,2 Gio » : espaces de milliers et unités binaires (Raccourcis selon la langue de l'iPhone).
+  const m = s.match(/^(\d{1,3}(?:[\s'’]\d{3})*(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*(o|octets?|b|bytes?|[kmgt]i?o|[kmgt]i?b)$/i);
   if (!m) return null;
-  const facteurs = { o: 1, b: 1, k: 1e3, m: 1e6, g: 1e9, t: 1e12 };
+  const facteurs = { k: 1, m: 2, g: 3, t: 4 };
   const u = m[2].toLowerCase();
-  const f = /^(o|octets?|b|bytes?)$/.test(u) ? 1 : facteurs[u[0]];
-  return Math.ceil(Number(m[1].replace(",", ".")) * f);
+  const f = /^(o|octets?|b|bytes?)$/.test(u) ? 1 : (u[1] === "i" ? 1024 : 1000) ** facteurs[u[0]];
+  return Math.ceil(Number(m[1].replace(/[\s'’]/g, "").replace(",", ".")) * f);
 }
 
 export function extensionDe(nom, type) {
@@ -218,10 +219,12 @@ async function envoi(requete, env) {
 
   const corps = await lireCorps(requete);
   if (!corps) return erreur(400, "incomplet");
+  // La taille annoncée n'est qu'indicative (arrondie, lue sur l'original de Photos) : illisible, l'envoi part quand
+  // même (30/12/2026 : « Envoi incomplet » sur une vidéo de Yoan) ; la vraie taille est lue à /fini.
+  if (!corps.nom) return erreur(400, "incomplet");
   const taille = lireTaille(corps.taille);
-  if (!corps.nom || taille === null) return erreur(400, "incomplet");
   if (taille === 0) return erreur(400, "vide");
-  if (taille > TAILLE_MAX) return erreur(413, "lourde");
+  if (taille !== null && taille > TAILLE_MAX) return erreur(413, "lourde");
   if (corps.type && !/^(video|image)\//i.test(String(corps.type))) return erreur(415, "type");
   const ext = extensionDe(String(corps.nom).split(/[\\/]/).pop(), corps.type);
   if (!ext) return erreur(415, "type");
@@ -235,6 +238,7 @@ async function envoi(requete, env) {
   const cle = cleOriginal(id, nom);
   const type = TYPES[ext];
   const billet = { version: 1, id, nom, taille, type, cle, etat: "en_cours", cree_le: maintenant.toISOString() };
+  if (taille === null) billet.taille_annoncee = String(corps.taille ?? "").slice(0, 40);
   await env.GALERIE.put(cleBillet(id), JSON.stringify(billet), { httpMetadata: { contentType: "application/json" } });
 
   const url = await presigner({

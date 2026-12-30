@@ -277,7 +277,7 @@ test("worker : refusé (401, 413, 415, 400), aucun billet écrit", async () => {
   await appel({ nom: "a.mov", taille: 10 }, { code: null });
   await appel({ nom: "a.mov", taille: TAILLE_MAX + 1 });
   await appel({ nom: "a.zip", taille: 10 });
-  await appel({ nom: "a.mov" });
+  await appel({ taille: 10 });
   assert.equal([...ENV.GALERIE.objets.keys()].filter((k) => k.startsWith("arrivees/")).length, 0);
 });
 
@@ -299,7 +299,14 @@ test("worker : type refusé, 415", async () => {
 
 test("worker : demande incomplète ou vide, 400", async () => {
   _remettreLimite();
-  assert.equal((await appel({ nom: "a.mov" })).statut, 400);
+  // Taille absente ou illisible : l'envoi part quand même, la vraie taille est lue à /fini (30/12/2026).
+  const sans = await appel({ nom: "a.mov" });
+  assert.equal(sans.statut, 200);
+  const bizarre = await appel({ nom: "b.mov", taille: "environ 2 Go" });
+  assert.equal(bizarre.statut, 200);
+  const billet = ENV.GALERIE.lire(`arrivees/${bizarre.corps.id}.json`);
+  assert.equal(billet.taille, null);
+  assert.equal(billet.taille_annoncee, "environ 2 Go");
   assert.equal((await appel({ taille: 10 })).statut, 400);
   assert.equal((await appel("pas du json")).statut, 400);
   assert.equal((await appel({ nom: "a.mov", taille: 0 })).corps.erreur, MESSAGES.vide);
