@@ -311,6 +311,24 @@
 .gal-voir-quand { margin: 2px 0 0; font-size: 12.5px; color: var(--encre-3); }
 .gal-voir-cadre { display: grid; place-items: center; min-height: 0; background: #000; }
 .gal-voir-video { display: block; width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; background: #000; }
+/* Le lecteur commun (lecteur.js, 30/12/2026) : la même fenêtre partout où un fichier de la Galerie s'ouvre en grand.
+   Une vidéo debout prend une fenêtre étroite (moins de noir sur les côtés) ; le pied garde les boutons du lieu. */
+.lecteur.lecteur-debout { width: min(520px, calc(100vw - 32px)); }
+/* La vidéo laisse toujours la place du titre et du pied (deux lignes de titre sur un écran étroit) : jamais par-dessus. */
+.lecteur-cadre { overflow: hidden; }
+.lecteur .lecteur-video, .lecteur .lecteur-photo { max-height: calc(100dvh - 250px); }
+.lecteur .af-boite-tete { align-items: flex-start; }
+.lecteur-fermer { flex: none; }
+.lecteur-photo { display: block; max-width: 100%; object-fit: contain; }
+.lecteur-pied { align-items: flex-end; flex-wrap: wrap; }
+.lecteur-gauche { display: grid; gap: 8px; min-width: 0; flex: 1 1 220px; }
+.lecteur-gauche:empty { display: none; }
+.lecteur-voit { margin: 0; font-size: 13px; line-height: 1.45; color: var(--encre-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lecteur-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.lecteur-raison { font-size: 13px; color: var(--encre-3); }
+/* « Regarder en grand » sur les cartes du choix d'un seul fichier (même format que leur image, 4:5). */
+.gal-mini li { position: relative; }
+.gal-choisir:not(.gal-multi) .gal-voir-zone { aspect-ratio: 4 / 5; }
 
 /* La Galerie en ligne (studio de Yoan, réglage « stockage », 19/12/2026). Classes « nuage- » : aucune page sans le réglage
    n'en porte, rien ne change chez les autres. */

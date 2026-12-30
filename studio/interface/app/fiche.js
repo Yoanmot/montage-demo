@@ -5,8 +5,9 @@ import { el, icone, annoncer, markdown } from "./outils.js";
 import { cle, NOMS_FICHIERS } from "./commun.js";
 import { infoFormat } from "./formats.js";
 import { marqueFormat } from "./accueil.js";
-import { boutonReference, ouvrirEtiquette, fenetre } from "./menu.js";
-import { Selecteur, phraseEcart } from "./galerie.js";
+import { boutonReference, ouvrirEtiquette } from "./menu.js";
+import { phraseEcart, regarderUnite } from "./galerie.js";
+import { SelecteurPlan } from "./galerie-vue.js";
 import { etatFichier } from "./arbre.js";
 import { lirePlan, ecrirePlan, remplacerPlan } from "./plan-ligne.js";
 const NOMS = { ...NOMS_FICHIERS, idee: "Idée", video: "Vidéo finale", ressource: "Ressource", autres: "Fichiers" };
@@ -255,19 +256,14 @@ function gestes(vue, d, p, li) {
   const libre = !enC && ["script_ecrit", "valide", "tournage_prevu", "rushs_recus"].includes(d.stade);
   const a = el("div", { class: "pl-gestes" }); const f = p.fichier || {};
   const petit = (ico, nom, fn) => { const b = el("button", { class: "bouton bouton-discret bouton-petit", type: "button", html: `${icone(ico)}<span>${nom}</span>` }); b.addEventListener("click", () => fn(b)); return b; };
-  if (p.etat === "stock" && f.url) a.append(petit("lecture", "Regarder", () => {
-    const debut = p.stock?.debut ?? 0; const fin = p.stock?.fin;
-    const m = p.type === "photo" ? el("img", { src: f.url, alt: "" }) : el("video", { src: `${f.url}#t=${debut}${fin != null ? `,${fin}` : ""}`, controls: true, autoplay: true, playsinline: true });
-    if (p.type === "photo") m.addEventListener("error", () => { if (f.vignette_url) m.src = f.vignette_url; }, { once: true });
-    fenetre(f.titre || "Ton plan", el("div", { class: "ref-v pl-voir" }, m), "ref insta");
-  }));
+  if (p.etat === "stock" && f.url) a.append(petit("lecture", "Regarder", (b) => voirPlan(vue, d, p, b)));
   if (p.etat === "stock" && libre) a.append(petit("camera", "J'en tourne un nouveau", (b) => { b.disabled = true; vue.choisirPlan(d, p.n, { choix: "tourner" }, "C'est noté : il va dans ton plan de tournage."); }));
   if (p.etat === "a_tourner" && libre) {
     const k = `plan:${d.slug}:${p.n}`; const ouvert = vue.ouvertsGalerie.get(k) === "selecteur";
     const b = petit("galerie", "Prends plutôt celui-là", () => { if (ouvert) vue.ouvertsGalerie.delete(k); else vue.ouvertsGalerie.set(k, "selecteur"); vue.afficher(); });
     b.setAttribute("aria-expanded", String(ouvert)); a.append(b);
     if (p.par === "toi" && p.proposition) a.append(petit("fleche", "Reprendre celui de ta Galerie", (x) => { x.disabled = true; vue.choisirPlan(d, p.n, { choix: "proposition" }, "C'est noté : je reprends celui de ta Galerie."); }));
-    if (ouvert) li.after(el("li", { class: "pl-choisir" }, new Selecteur({ api: vue.api, type: p.type === "photo" ? "photo" : "b-roll", pour: d.slug,
+    if (ouvert) li.after(el("li", { class: "pl-choisir" }, new SelecteurPlan({ api: vue.api, type: p.type === "photo" ? "photo" : "b-roll", pour: d.slug,
       prendre: (id) => vue.choisirPlan(d, p.n, { choix: "stock", id }, "C'est noté : pris dans ta Galerie.") }).racine));
   }
   // Retoucher un plan seul (28/12/2026) : des champs, la ligne réécrite au format du brief.
@@ -276,6 +272,15 @@ function gestes(vue, d, p, li) {
   }
   if (vue.plansRetirables(d) && p.n != null) a.append(vue.boutonRetirer(d, p.n, p.texte));
   return a.childNodes.length ? a : null;
+}
+
+// Le plan pris dans la Galerie, en grand dans la fenêtre commune (le passage choisi s'il y en a un). Sa vignette et
+// « Regarder » l'ouvrent ; la page ne bouge pas.
+function voirPlan(vue, d, p, retour) {
+  const f = p.fichier || {};
+  const x = { ...f, url: f.url, type: p.type === "photo" ? "photo" : f.type || "b-roll", titre: f.titre || "Ton plan" };
+  return regarderUnite({ f: x, membres: [x] }, { api: vue.api, retour, debut: p.stock?.debut ?? null, fin: p.stock?.fin ?? null,
+    retrouver: () => document.querySelector(`.pl-c[data-plan="${p.n}"] .pl-img`) });
 }
 
 // Le plan en champs : vidéo ou photo, durée, ce qu'on voit, la phrase qu'il illustre. Une ligne que ces champs ne savent
@@ -341,9 +346,16 @@ export function plans(vue, d) {
   for (const p of liste) {
     const m = /^(Vidéo|Photo)(?:,\s*([^:]+?))?\s*:\s*([\s\S]*?)(?:\s*Pour\s+«\s*([\s\S]*?)\s*»\.?)?$/.exec(p.texte) || []; const [geste, ...cadre] = String(m[3] || p.texte).replace(/[.;\s]+$/, "").split(/\s*;\s*/); const f = p.fichier;
     const pourquoi = p.etat === "stock" ? [p.stock?.par === "toi" ? "Tu l'as choisi toi-même." : p.stock?.pourquoi, p.type !== "photo" ? phraseEcart(p.ecart) : null].filter(Boolean).join(" ") : p.note || (p.par === "toi" ? "Tu as choisi d'en tourner un nouveau." : null);
-    const li = el("li", { class: p.etat === "stock" ? "pl-c en-stock" : "pl-c" });
+    const li = el("li", { class: p.etat === "stock" ? "pl-c en-stock" : "pl-c", dataset: p.n != null ? { plan: String(p.n) } : {} });
     ol.append(li);
-    li.append(el("div", { class: "pl-img" }, f?.vignette_url ? el("img", { src: f.vignette_url, alt: "" }) : el("span", { html: icone(m[1] === "Photo" || p.type === "photo" ? "photo" : "camera") }), m[2] ? el("b", {}, m[2]) : null, p.etat === "stock" ? el("em", {}, "Galerie") : null),
+    // La vignette : bornée à son cadre (30/12/2026 : dans WebKit, l'image d'un plan pris dans la Galerie prenait sa taille
+    // réelle et cachait tout le texte de la carte). Un plan de la Galerie s'ouvre en grand d'un clic sur elle.
+    const voir = p.etat === "stock" && f?.url;
+    const img = el(voir ? "button" : "div", voir ? { class: "pl-img pl-img-voir", type: "button", "aria-label": `Regarder en grand : ${f.titre || "ton plan"}`, title: "Regarder en grand" } : { class: "pl-img" },
+      f?.vignette_url ? el("img", { src: f.vignette_url, alt: "" }) : el("span", { html: icone(m[1] === "Photo" || p.type === "photo" ? "photo" : "camera") }), m[2] ? el("b", {}, m[2]) : null, p.etat === "stock" ? el("em", {}, "Galerie") : null,
+      voir && p.type !== "photo" ? el("i", { class: "pl-lire", html: icone("lecture") }) : null);
+    if (voir) img.addEventListener("click", () => voirPlan(vue, d, p, img));
+    li.append(img,
       el("div", {}, el("p", { class: "pl-g" }, geste.charAt(0).toUpperCase() + geste.slice(1)), cadre.length ? el("p", { class: "pl-k" }, cadre.join(", ")) : null, m[4] ? el("p", { class: "pl-q" }, `« ${m[4]} »`) : null,
         pourquoi ? el("p", { class: "pl-k" }, pourquoi) : null, gestes(vue, d, p, li)));
   }

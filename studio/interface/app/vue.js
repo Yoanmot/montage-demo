@@ -31,8 +31,9 @@ import { ouvrirVisionneuse, barreTelechargement } from "./carrousel-vue.js";
 import { PageParametres } from "./parametres.js";
 import { PagePoster } from "./poster.js";
 import { estProgrammable } from "./calendrier.js";
-import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, phraseEcart, minutes, poids, unites, media as mediaGalerie, titreDe as titreGalerie, nomType as typeGalerie, enAnalyse, dossierICloud } from "./galerie.js";
+import { VueGalerie, Selecteur, AjoutGalerie, ChoixGalerie, regarderUnite, phraseEcart, minutes, poids, unites, media as mediaGalerie, titreDe as titreGalerie, nomType as typeGalerie, enAnalyse, dossierICloud } from "./galerie.js";
 import { enLigne, ENVOI_IPHONE, majRapatriement } from "./nuage.js";
+import { lecteurOuvert } from "./lecteur.js";
 
 // Réglages de cet écran retenus par ce Mac (la période du tableau de bord) : le navigateur seulement, rien d'écrit
 // ailleurs ; sans stockage possible, la valeur par défaut.
@@ -227,6 +228,9 @@ export class Vue {
   relire(delai) {
     clearTimeout(this._minuteur);
     this._minuteur = setTimeout(() => {
+      // Un fichier de la Galerie ouvert en grand par-dessus : la page attend qu'il se ferme (rien ne bouge derrière lui).
+      const lu = lecteurOuvert();
+      if (lu) { const jeton = this.jeton; lu.onclose = () => { if (jeton === this.jeton) this.relire(delai); }; return; }
       const plein = document.fullscreenElement || document.webkitFullscreenElement || null;
       const v = [...this.racine.querySelectorAll("video[controls]")].find((x) => (plein && (plein === x || plein.contains(x))) || x.webkitDisplayingFullscreen || (!x.paused && !x.ended));
       if (!v) { this._attenteVideo?.(); return this.afficher(); }
@@ -837,14 +841,10 @@ export class Vue {
     const actions = el("div", { class: "gal-plan-actions" });
     if (f.url) {
       const regarder = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("lecture")}<span>Regarder</span>` });
+      // En grand dans la fenêtre commune (30/12/2026), le passage choisi s'il y en a un ; la page ne bouge pas.
       regarder.addEventListener("click", () => {
-        const debut = p.stock.debut ?? 0;
-        const src = p.type === "photo" ? null : `${f.url}#t=${debut}${p.stock.fin != null ? `,${p.stock.fin}` : ""}`;
-        // Une photo HEIC ne s'affiche pas dans le navigateur : son image réduite reste.
-        const img = p.type === "photo" ? el("img", { src: f.url, alt: "" }) : null;
-        img?.addEventListener("error", () => { if (f.vignette_url) img.src = f.vignette_url; }, { once: true });
-        vignette.replaceChildren(img || el("video", { src, controls: true, autoplay: true, playsinline: true }));
-        regarder.disabled = true;
+        const x = { ...f, type: p.type === "photo" ? "photo" : f.type || "b-roll", titre: f.titre || "Ton plan" };
+        regarderUnite({ f: x, membres: [x] }, { api: this.api, retour: regarder, debut: p.stock.debut ?? null, fin: p.stock.fin ?? null });
       });
       actions.append(regarder);
     }
@@ -1874,7 +1874,13 @@ export class Vue {
         el("span", { class: "recu-titre" }, titreGalerie(x)),
         el("span", { class: "recu-meta" }, [type, x.duree_s ? minutes(x.duree_s) : null, `arrivé à ${heure(x.arrive_le)}`].filter(Boolean).join(" · ")),
         regarde ? el("span", { class: "recu-meta recu-analyse" }, "en cours d'analyse") : null);
-      ouvrir.addEventListener("click", () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: x.id }));
+      // En grand par-dessus (30/12/2026) : la liste reste où elle est ; sa fiche reste à un clic.
+      ouvrir.addEventListener("click", () => {
+        const fiche = () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: x.id });
+        const lu = regarderUnite(u, { api: this.api, retour: ouvrir,
+          actions: (fermer) => [el("button", { class: "bouton bouton-discret bouton-petit lecteur-fiche", type: "button", html: `${icone("fleche")}<span>Ouvrir sa fiche</span>`, onclick: () => { fermer(); fiche(); } })] });
+        if (!lu) fiche();
+      });
       const li = el("li", { class: "recu" }, ouvrir, retirer);
       retirer.addEventListener("click", () => {
         this.edition = "retrait";

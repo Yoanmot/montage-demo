@@ -1,6 +1,6 @@
 // La Galerie épurée : tout, du plus récent au plus ancien ; une ligne pour chercher, choisir un type et trier.
 // La même grille sert dans l'onglet Montage, pour choisir les fichiers d'une vidéo.
-import { VueGalerie, ChoixGalerie, unites, titreDe, nomType, vu, minutes, correspond, enAnalyse } from "./galerie.js";
+import { VueGalerie, ChoixGalerie, Selecteur, unites, titreDe, nomType, vu, minutes, correspond, enAnalyse, raisonPasPris, mentionAussi } from "./galerie.js";
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { enLigne, signe, lu, lignesEtat, ligneRapatriement, suiviDe, aRecuperer, horsLigne, HORS_LIGNE, connaitre } from "./nuage.js";
 const MOIS = ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -54,7 +54,7 @@ export class Galerie extends VueGalerie {
   majGrille() {
     if (!this._grille) return; const l = filtrer(this.donnees?.fichiers || [], this.f); const nuage = enLigne(this.studio.config);
     this._grille.replaceChildren(l.length ? el("ul", { class: "gv" }, ...l.map((u) => { const f = u.paire ? u.cam : u.f; const son = f.type === "son";
-      return el("li", { class: `gv-c${son ? " gal-carte-son son" : ""}`, dataset: { id: f.id } }, el("button", { class: "gv-b", type: "button", "aria-label": `${titreDe(f)}, ${nomType(f)}${nuage ? lu(f) : ""}`, onclick: () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: f.id }) }, ...visuel(u, nuage)), son ? this.boutonEcoute(f) : null); }))
+      return el("li", { class: `gv-c${son ? " gal-carte-son son" : ""}`, dataset: { id: f.id } }, el("button", { class: "gv-b", type: "button", "aria-label": `${titreDe(f)}, ${nomType(f)}${nuage ? lu(f) : ""}`, onclick: (e) => this.voir(u, e.currentTarget) }, ...visuel(u, nuage)), son ? this.boutonEcoute(f) : null); }))
       : el("p", { class: "vide-doux" }, this.donnees?.total ? "Rien ne correspond." : "Ta Galerie est vide."));
   }
 }
@@ -105,5 +105,22 @@ export class Choix extends ChoixGalerie {
     const r = this.envoi ? suiviDe(this.rapat) : null;
     this._nuage.replaceChildren(...[r?.ids?.length ? ligneRapatriement(r)
       : this.horsLigne ? el("p", { class: "nuage-ligne nuage-attente", role: "status" }, el("span", { html: icone("horsligne") }), el("span", {}, this.horsLigne)) : null].filter(Boolean));
+  }
+}
+
+// Le choix d'un seul fichier (un plan du brief, une photo de slide, un plan au montage) avec les cartes de la Galerie
+// (30/12/2026, Yoan : « une preview comme dans la galerie ») : l'image en hauteur, le type, la durée, le titre. Un clic
+// choisit la carte ; le bouton de lecture l'ouvre en grand (« Prendre celui-ci » dedans). Ce qui ne peut pas être pris
+// reste visible, grisé, avec sa raison en dessous.
+export class SelecteurPlan extends Selecteur {
+  grilleDe(visibles) {
+    const nuage = enLigne(this.studio?.config);
+    return el("ul", { class: "gv gv-choisir gv-un" }, ...visibles.map((f) => {
+      const pas = raisonPasPris(f); const aussi = pas ? null : mentionAussi(f);
+      const b = el("button", { class: "gv-b", type: "button", "aria-pressed": String(f.id === this.choix), disabled: pas ? true : null,
+        "aria-label": `${titreDe(f)}${pas ? ` : ${pas}` : aussi ? ` : ${aussi}` : ""}` }, ...visuel({ f, membres: [f] }, nuage), el("span", { class: "gv-coche", html: icone("coche") }));
+      b.addEventListener("click", () => this.choisir(f));
+      return el("li", { class: `gv-c${f.id === this.choix ? " choisie" : ""}`, dataset: { id: f.id } }, b, this.boutonVoir(f, "gal-voir gv-voir"), pas ? el("span", { class: "gv-raison" }, pas) : null);
+    }));
   }
 }
