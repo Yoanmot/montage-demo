@@ -216,13 +216,15 @@ export function sousTitres(gs, p = 's', o = {}) {
   const versX = (E.montee ? ', y: 0' : '') + (E.echelle != null && E.echelle !== 1 ? ', scale: 1' : '');
   const arrivee = (cible, t0) => `tl.fromTo('${cible}', { opacity: 0, filter: 'blur(${E.flou}px)'${deX} }, { opacity: 1, filter: 'blur(0px)'${versX}, duration: ${E.duree}, ease: '${E.courbe}', immediateRender: false }, ${t0});\n`;
   const poidsST = POLICES[STS.police].poids || 900;
+  // doré : avec son halo (défaut), ou seulement la couleur (sousTitres.doreHalo false, Yoan depuis le 30/12 : l'ombre des mots
+  // reste) ; interlettrage : letter-spacing en em (sousTitres.interlettrage, -0,012 chez Yoan depuis le 30/12)
   let css = `
 .grp{position:absolute;left:${STS.gauche}px;${STS.bas != null ? `bottom:${STS.bas}px` : `top:${ST.top}px`};width:${STS.largeur}px;text-align:center;opacity:0;z-index:${STS.z};
   font-family:'${POLICES[STS.police].family}';font-weight:${poidsST};font-size:${ST.taille}px;line-height:${ST.lh};color:${STS.couleur ?? S.blanc};text-transform:${casse};
-  text-shadow:${STS.ombre};}
+  ${STS.interlettrage ? `letter-spacing:${STS.interlettrage}em;` : ''}text-shadow:${STS.ombre};}
 .m{display:none;opacity:0;margin:0 ${STS.espace}em;}
 .saut{display:none;width:100%;height:0;}
-.k{color:${STS.couleurDore ?? S.dore};text-shadow:${STS.couleurDore ? halo(rgbs(STS.couleurDore)) : halo()};}
+.k{color:${STS.couleurDore ?? S.dore};${STS.doreHalo === false ? '' : `text-shadow:${STS.couleurDore ? halo(rgbs(STS.couleurDore)) : halo()};`}}
 .kw{position:relative;}
 .stcr{position:absolute;pointer-events:none;}
 .stcr i{position:absolute;display:block;background:${STS.couleurDore ?? S.dore};}

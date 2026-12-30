@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import { page, ecrireCalque, groupes, sousTitres, faisceaux, pleinEcranMots, demiEcran, champChat, hookTitre, etiquetteHook,
   motDerriere, broll, visuelDossier, cta, pleinEcran, champSaisie, reglePin, objetSignature, demiEcranGabarit, panneau, listeCascade,
-  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite,
+  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite, grilleIdentiques, objetsMystere, logoNomme,
   telephone, STYLE, F, f3 } from '../calques/index.mjs';
 import path from 'node:path';
 
@@ -25,7 +25,7 @@ const GABARITS = {
   'demi-ecran': demiEcranGabarit, 'panneau-viseurs': panneau, 'liste-cascade': listeCascade, 'comparaison-empilee': comparaisonEmpilee,
   'schema-noeuds': schemaNoeuds, 'vignette-morph': vignetteMorph, appariement, minuteur, 'fichier-heros': fichierHeros,
   'fichier-partout': fichierPartout, 'liste-torse': listeTorse, 'objet-tournant': objetTournant, 'image-plein': imagePlein,
-  'minuteur-suite': minuteurSuite,
+  'minuteur-suite': minuteurSuite, 'grille-identiques': grilleIdentiques, 'objets-mystere': objetsMystere, 'logo-nomme': logoNomme,
 };
 let n = 0;
 const prefixe = () => `g${String.fromCharCode(97 + Math.floor(n / 26))}${String.fromCharCode(97 + (n++ % 26))}`;

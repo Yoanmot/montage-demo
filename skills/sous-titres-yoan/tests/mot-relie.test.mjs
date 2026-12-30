@@ -71,7 +71,8 @@ test('sous-titres : le mot doré est celui de la ressource reliée, pas celui qu
   assert.equal(r.status, 0, r.stdout + r.stderr);
   let html = fs.readFileSync(path.join(s.w, 'calques', 'st00', 'index.html'), 'utf8');
   let gs = groupes(html);
-  assert.ok(gs.includes('commente PROGRAMME'), JSON.stringify(gs));
+  // le groupe peut garder la suite de la phrase quand elle tient sur la ligne (SF Pro 58 px depuis le 30/12)
+  assert.ok(gs.some((g) => g.startsWith('commente PROGRAMME')), JSON.stringify(gs));
   assert.ok(!gs.some((g) => /\b12\b|douze/.test(g)), 'le mot dit ne s\'affiche plus');
   const part = JSON.parse(fs.readFileSync(path.join(s.w, 'animations-yoan', 'sous-titres-pilote.json'), 'utf8'))[0].parts[0];
   assert.deepEqual(part.specs.filter((x) => x[2].crochets).map((x) => x[1]), ['PROGRAMME'], 'doré avec ses crochets');
@@ -82,7 +83,7 @@ test('sous-titres : le mot doré est celui de la ressource reliée, pas celui qu
   r = lance(s.env, path.join(SCRIPTS, 'sous-titres.py'), 'preparer', s.w);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   gs = groupes(fs.readFileSync(path.join(s.w, 'calques', 'st00', 'index.html'), 'utf8'));
-  assert.ok(gs.includes('commente 12'), JSON.stringify(gs));
+  assert.ok(gs.some((g) => g.startsWith('commente 12')), JSON.stringify(gs));
   s.fin();
 });
 

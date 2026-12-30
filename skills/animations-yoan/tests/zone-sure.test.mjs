@@ -111,9 +111,11 @@ test('zone sûre : sous-titres demandés sous la zone (buste à y 1585) ramenés
   assert.equal(r.status, 0, r.stdout + r.stderr);
   r = lance(ST, 'preparer', x.w);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /AVERTISSEMENT zone sûre, st\d\d : sous-titres demandés à y 1585 : posés à y 1400 pour rester dans la zone sûre/);
+  // bas de la zone (1479) moins une ligne (taille x interligne du style : 1400 avec Inter 70 px, 1411 avec SF Pro 58 px)
+  const yBas = Math.floor(1479 - STYLE.sousTitres.taille * STYLE.sousTitres.interligne);
+  assert.match(r.stdout, new RegExp(`AVERTISSEMENT zone sûre, st\\d\\d : sous-titres demandés à y 1585 : posés à y ${yBas} pour rester dans la zone sûre`));
   const pages = fs.readdirSync(path.join(x.w, 'calques')).filter((d) => d.startsWith('st')).map((d) => fs.readFileSync(path.join(x.w, 'calques', d, 'index.html'), 'utf8')).join('');
-  assert.ok(!/top:1585px/.test(pages)); assert.match(pages, /top:1400px/);
+  assert.ok(!/top:1585px/.test(pages)); assert.ok(pages.includes(`top:${yBas}px`), `top:${yBas}px`);
   r = lance(YOAN, 'zone', x.w);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /PRÊT zone sûre : tous les textes sont dans la zone sûre/);

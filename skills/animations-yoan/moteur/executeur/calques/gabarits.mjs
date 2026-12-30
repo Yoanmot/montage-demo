@@ -1,4 +1,4 @@
-// Accès aux 17 gabarits de motion design de briques/gabarits/ (un README par gabarit). Ils importent
+// Accès aux 20 gabarits de motion design de briques/gabarits/ (un README par gabarit). Ils importent
 // briques/gabarits/commun.mjs, qui réexporte executeur/calques/commun.mjs : ils lisent donc style/style.json.
 // Recâblage prouvé sans changement de rendu : HTML identique octet pour octet aux cartes du labo (README de l'exécuteur).
 export { champSaisie } from '../../briques/gabarits/champ-saisie/gabarit.mjs';
@@ -18,3 +18,6 @@ export { listeTorse } from '../../briques/gabarits/liste-torse/gabarit.mjs';
 export { objetTournant } from '../../briques/gabarits/objet-tournant/gabarit.mjs';
 export { imagePlein } from '../../briques/gabarits/image-plein/gabarit.mjs';
 export { minuteurSuite } from '../../briques/gabarits/minuteur-suite/gabarit.mjs';
+export { grilleIdentiques } from '../../briques/gabarits/grille-identiques/gabarit.mjs';
+export { objetsMystere } from '../../briques/gabarits/objets-mystere/gabarit.mjs';
+export { logoNomme } from '../../briques/gabarits/logo-nomme/gabarit.mjs';

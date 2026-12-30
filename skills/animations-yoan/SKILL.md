@@ -3,7 +3,7 @@ name: animations-yoan
 description: >-
   Brique du monteur de Yoan (@ia.yoan). Prépare tout ce qu'on voit et entend dans son style à partir de son plan
   de montage, avec les gestes et la banque de motion de son pipeline de montage : hook (ouverture et titre en
-  Anton derrière la tête, hook secondaire), faisceaux, pleins écrans à mots, demi-écrans, ses 17 gabarits de motion
+  Anton derrière la tête, hook secondaire), faisceaux, pleins écrans à mots, demi-écrans, ses 20 gabarits de motion
   (fichier en héros, minuteur, liste sur le torse, schéma, comparaison...), mot derrière la tête, CTA au-dessus de
   la tête, animations sur mesure écrites avec la grammaire de motion validée par Yoan, sons de la famille « motion
   premium » et musique. Traduit le plan en couches du moteur partagé (zooms, aperçu, rendu). Utiliser quand le
@@ -27,7 +27,7 @@ Si tu parles à Yoan : français, tutoiement, jamais de commande, de fichier ni 
   monteur, « Chercher avant de demander »). Les visuels qui reviennent (logo Claude horizontal, mascotte Clawd, logo
   Wispr Flow, icône de l'appli Instagram, icônes de macOS) sont dans `moteur/briques/logos/` avec leurs mots
   (`visuels.json`) et leur source (`SOURCES.md`).
-- `moteur/executeur/calques/` (gestes : `commun.mjs`, `gestes.mjs`), `moteur/briques/gabarits/<nom>/` (17 gabarits et
+- `moteur/executeur/calques/` (gestes : `commun.mjs`, `gestes.mjs`), `moteur/briques/gabarits/<nom>/` (20 gabarits et
   leur README), `moteur/briques/encre/`, `moteur/briques/logos/`, `moteur/style/` (style.json, polices, grain, musiques),
   `moteur/executeur/valider_timeline.py` et `CONTRAT-TIMELINE.md` (le contrat d'origine du plan).
 - `references/motion-design.md` : la grammaire du motion (After Effects traduit en HTML, CSS, SVG et GSAP) ; §10 = la
@@ -158,6 +158,16 @@ Tous se posent depuis le plan (skill `plan-montage-yoan`), sans outil maison dan
   "franches"}` avec les seuls sous-titres (un plan d'avant est gardé dans `plan-montage.avant-simple.json`), et l'écran
   partagé caméra en bas s'il y a un enregistrement d'écran. Puis `valider`, `calques`, sous-titres, aperçu (pas de
   zooms). « Garder tout sauf le début et la fin » se règle dans couper-silences.
+
+## Les gestes ajoutés le 2026-12-30 (imager le propos)
+Trois gabarits de `motion`, détail dans leur README et le catalogue du plan :
+- **`logo-nomme`** : le vrai logo de ce qu'il nomme (fichier officiel passé en `image`, relatif au plan, avec sa fiche de
+  source), dans une tuile de verre sombre avec le nom dit, sur son torse ; bouge à peine.
+- **`objets-mystere`** : N coffres fermés numérotés (dessin original du style) quand il annonce N choses sans les dire ;
+  `accent {i, t}` : celui qu'il appuie tremble, une lumière dorée filtre sous le couvercle, les autres s'effacent.
+- **`grille-identiques`** : le plein cadre du montage libre du 30/12 repris tel quel (quinze posts identiques sur son
+  fond sombre, grisés, puis la phrase dite par-dessus, mot par mot) ; support `camera` (coupes franches comme l'original)
+  avec `"efface_sous_titres": true` (permis sur un `motion` depuis le 30/12).
 
 ## Vidéo YouTube (`format.json` dans le dossier)
 `format.py youtube` (brique `rendu`) pose la clé `youtube` de `moteur/style/style.json` par-dessus le style, avant

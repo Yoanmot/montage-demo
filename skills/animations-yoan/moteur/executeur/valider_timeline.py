@@ -511,7 +511,8 @@ def resoudre_element(e, A, tl):
             f = (Path(tl["_fichier"]).parent / im).resolve()
             if not f.exists(): raise Faute(f"motion : image {f} introuvable")
             c["params"]["image"] = str(f)
-        r.update(support=e["support"], **c, tics=[A.t(x) for x in e.get("tics", [])])
+        r.update(support=e["support"], **c, tics=[A.t(x) for x in e.get("tics", [])],
+                 efface_sous_titres=bool(e.get("efface_sous_titres")))   # un gabarit qui porte lui-même la phrase (30/12/2026)
     elif T == "sur_mesure":
         r["de"], r["a"] = fenetre(e, A)
         cal = (Path(tl["_fichier"]).parent / e.get("calque", "")).resolve()
@@ -618,6 +619,7 @@ def exclusions_sous_titres(res):
         # une animation sur mesure qui porte elle-même ce qui est dit (phrase stylisée, sous-titres refaits dans l'animation) :
         # les sous-titres s'arrêtent net à son entrée et reprennent après elle (2026-12-06)
         elif r["type"] == "sur_mesure" and r.get("efface_sous_titres"): ex.append((r["de"], r["a"], "animation sur mesure qui efface les sous-titres"))
+        elif r["type"] == "motion" and r.get("efface_sous_titres"): ex.append((r["de"], r["a"], f"gabarit {r.get('gabarit')} qui efface les sous-titres"))
     return ex
 
 

@@ -339,7 +339,57 @@ def developper_sous_titres(tl, A, res0):
             if hors(m): pose()
             else: passage.append(m)
         pose()
+        parcimonie_dores(A, dores, [x for x in elements if x.get("_auto")])
     return dict(tl, elements=elements)
+
+
+def _est_dore(spec):
+    """Un groupe de sous-titres avec un mot ou une expression dorée (ni accent fort, ni mot en police de titre)."""
+    opt = spec[2] if len(spec) > 2 and isinstance(spec[2], dict) else {}
+    return len(spec) > 1 and isinstance(spec[1], str) and not opt.get("accent") and not opt.get("titre")
+
+
+def parcimonie_dores(A, dores, passages):
+    """Les mots dorés du plan restent rares (sousTitres.parcimonie du style ; Yoan, 30/12/2026 : « trop de jaune » dans le
+    montage libre) : un par phrase au plus, un groupe doré sur N groupes au plus, une expression de M mots au plus, jamais
+    deux groupes dorés de suite. Le mot à commenter, posé par la brique des sous-titres, n'entre pas dans le compte.
+    Sans réglage « parcimonie » dans le style : rien n'est contrôlé (l'ancien comportement)."""
+    import math
+    R = ST.get("parcimonie")
+    if not R or not dores: return
+    mm = R.get("motsMax")
+    for k, n, _ in dores:
+        if mm and n > mm:
+            raise VT.Faute(f"DORES_EXPRESSION_LONGUE : l'expression dorée qui commence à « {A.mots[k]['text']} » fait {n} mots "
+                           f"(au plus {mm}) : garde seulement les mots forts")
+    pp = R.get("parPhrase")
+    if pp:
+        phrase, ph = 0, {}
+        for i, m in enumerate(A.mots):
+            ph[i] = phrase
+            if m["text"].rstrip().endswith(PONCT_FIN): phrase += 1
+        compte = {}
+        for k, n, _ in dores:
+            compte.setdefault(ph[k], []).append(A.mots[k]["text"])
+        for _, mots in sorted(compte.items()):
+            if len(mots) > pp:
+                raise VT.Faute(f"DORES_MEME_PHRASE : {len(mots)} mots dorés dans la même phrase ({', '.join(mots)}) : "
+                               f"au plus {pp} par phrase, garde le plus fort")
+    specs = [g for p in passages for g in p["groupes"]]
+    gpd = R.get("groupesParDore")
+    if gpd and specs:
+        n_dores = sum(1 for g in specs if _est_dore(g))
+        maxi = max(1, math.ceil(len(specs) / gpd))
+        if n_dores > maxi:
+            raise VT.Faute(f"DORES_TROP : {n_dores} groupes dorés sur {len(specs)} groupes de sous-titres (au plus {maxi}, un sur "
+                           f"{gpd}) : garde seulement les vrais mots forts")
+    if R.get("suiteInterdite"):
+        for p in passages:
+            gs = p["groupes"]
+            for a, b in zip(gs, gs[1:]):
+                if _est_dore(a) and _est_dore(b):
+                    raise VT.Faute(f"DORES_DE_SUITE : deux groupes dorés de suite (« {a[1]} » puis « {b[1]} ») : "
+                                   "espace-les ou garde le plus fort")
 
 
 def versions_parties(w):

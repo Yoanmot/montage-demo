@@ -26,6 +26,9 @@ toutes de `S` dans `commun.mjs`, jamais en dur.
 | `fichier-heros` | plein, demi ou caméra | anim. 4, 12 |
 | `fichier-partout` | plein écran | anim. 14, 17 (le fichier du héros vers les outils) |
 | `liste-torse` | sur la caméra, sur le buste | (2026-10-23 : liste à puces depuis `liste-cascade`) |
+| `grille-identiques` | plein cadre sur la caméra | (2026-12-30 : montage libre, « comme tout le monde ») |
+| `objets-mystere` | sur la caméra, torse | (2026-12-30 : teaser de N choses annoncées) |
+| `logo-nomme` | sur la caméra, torse | (2026-12-30 : le vrai logo de ce qu'il nomme) |
 
 `fichier-heros` accepte depuis le 2026-10-23 une version courte sans sources (voir son README).
 

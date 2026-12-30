@@ -48,6 +48,12 @@
    "fichier": "polices/Inter.ttf",
    "famille": "Inter",
    "poids": 800
+  },
+  "sfproSousTitres": {
+   "_note": "la police des sous-titres de Yoan depuis le 2026-12-30 : SF Pro (police du système de son Mac) en semi-gras 640, celle du montage libre du 30/12 qu'il a gardée (execution/studio-yoan/montage-libre/avant-d-ecrire/work/overlay.html). Fichier variable : le poids règle son axe",
+   "fichier": "/System/Library/Fonts/SFNS.ttf",
+   "famille": "SF Pro Sous-titres",
+   "poids": 640
   }
  },
  "halo": {
@@ -104,11 +110,14 @@
  },
  "sousTitres": {
   "_source": "2026-11-30, ses mots : « une police classique, Inter extra bold, en minuscule, c'est très bien » (redemandé sur ses trois dernières vidéos : « Je classe ce que les coachs confient », « Ce coach allait embaucher quelqu'un », « Tes meilleures idées de contenu »). Avant : Satoshi Black en capitales, mot par mot depuis un flou, mot doré et crochets.",
-  "police": "interSousTitres",
+  "_source30_12": "2026-12-30, décision de Yoan sur le montage libre « Avant d'écrire quoi que ce soit » : il garde la police et l'arrivée de ses sous-titres (SF Pro semi-gras, chaque mot qui monte de 14 px depuis un léger flou sur sa voix, 0,2 s) et le passage blanc / doré sur les mots forts, avec parcimonie (« trop de jaune » dans le test) : règle chiffrée dans « parcimonie ». Place, casse et découpe inchangées. L'ancien réglage (Inter 800, la ligne d'un coup) : police interSousTitres, taille 70, interligne 1.12, entree {flou 0, duree 0.06, montee 0, mode groupe}, doreHalo true.",
+  "police": "sfproSousTitres",
   "casse": "minuscules",
   "_casse": "« minuscules » (tout le texte en minuscules), « capitales » (tout en capitales, l'ancien style) ou « texte » (comme la transcription)",
-  "taille": 70,
-  "interligne": 1.12,
+  "taille": 58,
+  "interligne": 1.16,
+  "interlettrage": -0.012,
+  "_taille": "58 px, interligne 1,16, interlettrage -0,012 em : les valeurs du montage libre du 30/12 (overlay.html, #cap)",
   "top": 330,
   "_top": "330 depuis le 2026-12-06 (242 avant) : sur 5 vidéos du 01/12 au 06/12, Yoan les a fait descendre (« presque à toucher les trucs d'Instagram », « trop hautes ») et a gardé 330 trois fois (340 et 400 une fois chacune). Une ligne va de y 330 à ~410, deux lignes à ~490 : le contenu d'un demi-écran (à partir de y 500) reste dessous",
   "gauche": 100,
@@ -119,11 +128,24 @@
   "debutAvantMot": 0.06,
   "finApresMot": 0.6,
   "entree": {
-   "flou": 0,
-   "duree": 0.06,
-   "montee": 0,
+   "_source": "2026-12-30, l'arrivée du montage libre (overlay.html, caps()) : chaque mot sur sa voix, 0,05 s avant, monte de 14 px et sort d'un flou de 6 px en 0,2 s, courbe 1-(1-u)^4 (power3.out de GSAP)",
+   "flou": 6,
+   "duree": 0.2,
+   "montee": 14,
+   "avance": 0.05,
+   "courbe": "power3.out",
    "echelle": 1,
-   "mode": "groupe"
+   "mode": "mot"
+  },
+  "doreHalo": false,
+  "_doreHalo": "2026-12-30 : le mot doré change seulement de couleur (blanc vers #F2B544), sans halo, comme dans le montage libre ; true = l'ancien doré avec halo",
+  "parcimonie": {
+   "_source": "2026-12-30, Yoan : il aime le passage blanc / doré sur les mots les plus importants, mais « trop de jaune » dans le montage libre (un tiers des groupes dorés, des lignes entières). Règle contrôlée par la validation du plan (FAUTE DORES_...)",
+   "parPhrase": 1,
+   "groupesParDore": 4,
+   "motsMax": 3,
+   "suiteInterdite": true,
+   "_note": "au plus un mot ou une expression dorée par phrase ; au plus un groupe doré sur 4 groupes de sous-titres (arrondi au-dessus, 1 au moins) ; une expression de 3 mots au plus ; jamais deux groupes dorés de suite. Le mot à commenter (CTA) n'entre pas dans le compte"
   },
   "motsMax": 4,
   "ligneMax": 860,

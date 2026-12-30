@@ -37,7 +37,7 @@ Dans les `params` d'un gabarit, un instant s'écrit `{"@": "ancre"}`.
 | `mot_derriere` | `mot` (en MAJUSCULES, dit), `a` (son mot), `jusqua` |
 | `plein_ecran` | `de`, `a`, `variante`: `seule` \| `milieu`, `lignes` (mots dits, dans l'ordre, en MAJUSCULES, 11 caractères par ligne environ : 120 px dans 900 px), `dore` (un seul mot, obligatoire en `milieu` ; une expression dorée passe par les sous-titres) |
 | `demi_ecran` | `de`, `a`, `contenu`: `{"gabarit": ..., "params": {...}}`, `bascule`?: `{"type": "pousse"\|"faisceau", "a": ancre}`, `sortie`: `remonte` \| `coupe` |
-| `motion` | `gabarit`, `support`: `plein` \| `camera`, `de`, `a`, `params` |
+| `motion` | `gabarit`, `support`: `plein` \| `camera`, `de`, `a`, `params`, `efface_sous_titres`?: `true` (le gabarit porte la phrase : `grille-identiques`) |
 | `sur_mesure` | `calque`: `"calques/<id>"` (écrit avant, skill animations-yoan), `de`, `a`, `plein`? (faisceaux aux deux bouts), `perforer`? (derrière la tête) |
 | `faisceau` | `a` (une coupe à cacher, ou une transition) |
 | `cta` | `support`: `camera` \| `fond`, `mot` (en MAJUSCULES : le `mot` de la ressource reliée s'il existe, posé seul par la validation, sinon le mot-clé dit), `consigne` (« COMMENTE »), `bas` (« ET JE T'AIDE EN DM »), `quand`: `{"consigne": ancre, "mot": ancre, "bas": ancre, "faisceau"?: ancre (fond)}`, `jusqua` (`@fin`) |
@@ -51,17 +51,19 @@ pendant le hook, un plein écran à mots et le CTA ; le titre du hook troué par
 ```json
 { "type": "sous_titres", "auto": true }
 ```
-C'est le cas normal : pas de `dores` ni de `forts` (ses sous-titres par défaut n'en ont pas depuis le 2026-11-30). Les
-groupes se découpent seuls au style de Yoan (une ligne de 4 mots au plus, en minuscules, coupée où la voix respire :
-ponctuation, blanc, coupe de prise), sur toute la vidéo hors hook, pleins écrans à mots et CTA. Quand Yoan demande un
-mot doré ou un accent fort, on les ajoute :
+Les groupes se découpent seuls au style de Yoan (une ligne de 4 mots au plus, en minuscules, coupée où la voix respire :
+ponctuation, blanc, coupe de prise), sur toute la vidéo hors hook, pleins écrans à mots et CTA. Depuis le 2026-12-30, le
+plan pose des `dores` sur les vrais mots forts, avec parcimonie (règles, section 3) ; `forts` seulement sur demande :
 ```json
 { "type": "sous_titres", "auto": true,
   "dores": ["touché", {"a": "une#1", "mots": 3}, "w212"],
   "forts": [{"a": "pas#1", "mots": 3}] }
 ```
-- `dores` (sur demande) : un mot (ancre) ou une expression (`{"a": premier mot, "mots": n}`) : doré avec son halo, une
-  seule ligne, un par groupe au plus (le groupe se ferme avant un 2e doré) ; crochets seulement s'il les demande aussi
+- `dores` (par défaut, avec parcimonie, depuis le 2026-12-30) : un mot (ancre) ou une expression (`{"a": premier mot,
+  "mots": n}`, 3 mots au plus) : le mot passe du blanc au doré (sans halo), une seule ligne, un par groupe au plus (le
+  groupe se ferme avant un 2e doré). La validation refuse au-delà de la règle du style (`sousTitres.parcimonie`) :
+  `DORES_MEME_PHRASE` (deux dorés dans la même phrase), `DORES_TROP` (plus d'un groupe doré sur 4), `DORES_DE_SUITE`
+  (deux groupes dorés de suite), `DORES_EXPRESSION_LONGUE` (plus de 3 mots). Crochets seulement s'il les demande
   (`style-video.json`, skill `sous-titres-yoan`).
 - `forts` (sur demande) : l'accent fort : l'expression seule en grand (2 lignes de 840 px à 104 px au plus : 3 ou 4
   mots courts) ; pose un zoom éclair sur son PREMIER mot.

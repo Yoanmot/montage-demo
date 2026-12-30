@@ -43,10 +43,13 @@ un `grep` ciblé dans `references/exemple-demo.json` pour voir ses paramètres �
    plein ou le demi-écran, jamais deux pleins écrans proches, un plein écran de sous-titres avec une petite animation qui
    illustre. Un objet ou une durée nommés appellent leur geste du catalogue ; ce qui existe (vraie capture, vrai logo,
    reproduction fidèle d'une interface connue, plan de sa Galerie) passe avant un dessin (règles, section 6, « Le réel
-   avant l'inventé ») ; si rien ne va, une animation **sur mesure** (skill `animations-yoan`).
-5. **Pas de mot doré ni d'accent fort par défaut** (depuis le 30/11 : ses sous-titres sont en Inter, en minuscules, sans
-   doré). Seulement s'il les demande : le mot qu'il appuie à la voix (règles, section 3), une expression en entier ;
-   l'accent fort sur la phrase la plus forte, avec un zoom éclair sur son premier mot. Rien à écrire pour les nombres en
+   avant l'inventé ») ; si rien ne va, une animation **sur mesure** (skill `animations-yoan`). **Imager le propos**
+   (règles, section 6) : un outil ou une marque nommés ont leur vrai logo (`logo-nomme`), N choses annoncées sans être
+   dites leur teaser de N objets mystère (`objets-mystere`), des contenus tous pareils la grille (`grille-identiques`).
+5. **Des mots dorés avec parcimonie, pas d'accent fort par défaut** (depuis le 30/12 : SF Pro, chaque mot sur sa voix,
+   le passage blanc / doré sur les vrais mots forts). `dores` : au plus un par phrase, un groupe sur 4 au plus, jamais
+   deux groupes de suite, 3 mots au plus (règles, section 3 ; `valider` refuse au-delà). L'accent fort seulement s'il le
+   demande, sur la phrase la plus forte, avec un zoom éclair sur son premier mot. Rien à écrire pour les nombres en
    chiffres ni pour le mot à commenter (doré et crochets) : la brique des sous-titres les pose seule. Un emoji qu'il dit
    à l'oral : `emojis` des sous-titres (format.md). **Le mot en police de titre avec un emoji** sur les vrais temps forts
    seulement, jamais deux de suite, 10 à 15 s au moins entre deux (règles, section 3).
@@ -56,7 +59,7 @@ un `grep` ciblé dans `references/exemple-demo.json` pour voir ses paramètres �
    feutré ; jamais sur un zoom, les sous-titres, le mot doré ni le hook secondaire. Le flash des faisceaux et le
    son du CTA sont déduits. Musique : `hiphop` par défaut. **Ses sons à lui** (sa Galerie : bruitages, musiques) :
    seulement s'il les demande, jamais de toi-même ; posés par le chemin des sons propres au reel (règles, section 8).
-7. **Écris `<nom>-montage/plan-montage.json`** (format.md), sous-titres en mode `auto` (sans `dores` ni `forts`, sauf demande).
+7. **Écris `<nom>-montage/plan-montage.json`** (format.md), sous-titres en mode `auto` avec leurs `dores` (parcimonie ; `forts` seulement sur demande).
    Toute position en params tient dans la **zone sûre de Romain** (catalogue, « Zone sûre » : texte dans x 91 à 990, y 237
    à 1479) ; un texte dehors fait refuser les calques (`FAUTE ZONE`).
 8. **Relis ton plan** avant de valider, en monteur : deux enrichissements du même type d'affilée ? deux pleins écrans à

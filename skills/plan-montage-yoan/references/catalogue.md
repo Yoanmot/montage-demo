@@ -16,7 +16,7 @@ filmés passent par la brique b-roll), cadre `large` du hook (accepté, rendu co
 | Geste | Support | Quand | La timeline donne |
 |---|---|---|---|
 | `hook` | caméra | toujours, une fois, sur la 1re phrase | ouverture (mots dits avant le titre), titre en 2 lignes + mot doré (le mot appuyé), secondaire (2e hook, dès la 1re image), cadre `serre` ou `large` (main qui pointe), `jusqua` (une coupe), sortie `coupe` (le dézoom d'ouverture la fait) |
-| `sous_titres` | haut de l'image | tout le reel sauf hook, plein écran à mots, CTA | `auto` sans `dores` ni `forts` par défaut (une ligne de 4 mots au plus, en minuscules) ; sur demande de Yoan seulement : un mot ou une expression dorée par groupe au plus, `{"accent": "fort"}` |
+| `sous_titres` | haut de l'image | tout le reel sauf hook, plein écran à mots, CTA | `auto` (une ligne de 4 mots au plus, en minuscules, chaque mot sur sa voix) avec `dores` sur les vrais mots forts, avec parcimonie (règles, section 3 : un par phrase au plus, un groupe sur 4 au plus, jamais deux groupes de suite) ; sur demande de Yoan seulement : `{"accent": "fort"}` |
 | `zoom` éclair | caméra | accentuer un mot appuyé, cacher une coupe (sortie `coupe` sur `@coupeN`) | `a` (attaque du mot), sortie `coupe` (le zoom tient jusqu'à la coupe de prise qui suit) |
 | `zoom` adouci | caméra | marquer un moment sans le frapper (rapprochement 110 % en 1 s) | `a` ; tient jusqu'à la coupe qui suit |
 | `zoom` lent | caméra | une phrase qui se déroule, jamais pour accentuer (rapprochement) | `a`, `fin` ; tient jusqu'à la coupe qui suit |
@@ -57,6 +57,9 @@ des paramètres du gabarit.
 | `champ-saisie` | caméra (poitrine) | une consigne qu'on tape, ce qui ne va pas (raturé) | `lignes`, `frappe`, `ratures`, `ecrasement` | rien sur la frappe ; message à l'écrasement |
 | `objet-signature` | caméra (à côté de la tête) | métaphore courte : `fichier` ou `horloge` (refusé tel quel au tour 10 : à éviter) | `objet`, `cx, cy`, `entree`, `sortie` | message |
 | `objet-tournant` | caméra | là où la main pointe (cube « ? » mystère au-dessus d'un doigt levé) | `cx, cy`, `taille`, `image`? (sinon face du style), `entree`, `fin` | message à l'entrée |
+| `logo-nomme` | caméra (torse) | il nomme un outil, une marque, un produit (« Nano Banana 3 », « Notion ») : son vrai logo et le nom dit (règles, section 6, « Imager le propos ») | `image` (logo officiel, relatif au plan), `nom`, `entree`, `sortie`, `dore`? | un pop doux à l'entrée |
+| `objets-mystere` | caméra (torse) | il annonce N choses sans les dire encore (« deux choses », « trois erreurs ») : N coffres fermés, celui qu'il appuie tremble et s'allume (règles, section 6) | `n`, `entrees [t]`, `accent {i, t}`, `sortie` | un pop doux par coffre, shimmer ou bloop doux sur l'accent |
+| `grille-identiques` | caméra (plein cadre, son propre fond, coupes franches) avec `efface_sous_titres` | des contenus tous pareils, génériques, « comme tout le monde » : quinze posts identiques puis la phrase dite par-dessus (montage libre du 30/12, gardé tel quel) | `entree`, `haut [[mot, t]]`, `bas [[mot, t]]`, `post`? | un souffle doux à l'entrée |
 | `image-plein` | plein, enchaîné après un plein à mots | moment drôle ou image qui dit la phrase (photo fournie) | `image` (relative à la timeline), `entree`, `h` | son du moment drôle (`fichier`) sur la 1re image visible (entrée + 1 image) |
 | `demi-ecran` | cadre | (posé par l'élément `demi_ecran`, ne pas l'appeler en motion) | | |
 

@@ -212,7 +212,7 @@ def preparer(w):
                     cr = MC.get("crochets", True) and not sur_broll; cta_ici = cta_ici or cr
             specs.append([texte, dore, {"crochets": cr, **{c: g[c] for c in ("accent", "top", "titre", "emoji") if g.get(c) is not None}}])
         mots = [dict(w=m["w"], t=r(m["t"]), fin=r(m["fin"])) for m in gardes]
-        coup = [r(d0) for d0, _, _ in excl if w0 < d0 < w1 + 1]
+        coup = sorted(r(d0) for d0, _, _ in excl if w0 < d0 < w1 + 1)   # triées : la page prend la première après chaque groupe
         ident = f"st{i:02d}"
         debut, images = img(w0), max(1, img(w1) - img(w0))
         part = dict(k="sousTitres", mots=mots, specs=specs, coupures=coup)

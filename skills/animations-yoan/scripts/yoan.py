@@ -875,8 +875,9 @@ def cmd_regarder(w, temps):
 # les sous-titres de « Ce coach allait embaucher quelqu'un » (minuscules, Inter 800, 4 mots, la ligne entière d'un coup,
 # crochets à l'encre), ni zoom ni animation, coupes franches, et l'écran partagé caméra en bas s'il a filmé son écran.
 SIMPLE_SOUS_TITRES = {
-    "police": "interSousTitres", "casse": "minuscules", "taille": 70, "motsMax": 4, "deuxLignes": None,
-    "entree": {"flou": 0, "duree": 0.06, "montee": 0, "echelle": 1, "mode": "groupe"},
+    "police": "interSousTitres", "casse": "minuscules", "taille": 70, "interligne": 1.12, "interlettrage": 0, "motsMax": 4, "deuxLignes": None,
+    "entree": {"flou": 0, "duree": 0.06, "montee": 0, "avance": 0.04, "courbe": "power2.out", "echelle": 1, "mode": "groupe"},
+    "doreHalo": True,
     "crochets": {"mode": "encre"},
     "ombre": "0 2px 3px rgba(0,0,0,0.55), 0 2px 14px rgba(0,0,0,0.6)",
 }

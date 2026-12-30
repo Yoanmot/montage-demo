@@ -44,10 +44,16 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 
 ## 3. Sous-titres et mot doré
 
-- **Le défaut depuis le 2026-11-30** (ses mots : « une police classique, Inter extra bold, en minuscule, c'est très
-  bien ») : Inter 800 en minuscules, la ligne entière qui arrive d'un coup, 4 mots au plus, **sans mot doré, sans
-  crochets, sans accent fort**. Tout ce qui suit sur le doré, les crochets et l'accent fort ne vaut que quand Yoan le
-  demande (pour une vidéo : `style-video.json` et `dores` / `forts` du plan).
+- **Le défaut depuis le 2026-12-30** (montage libre « Avant d'écrire quoi que ce soit », gardé par Yoan) : SF Pro
+  semi-gras en minuscules, chaque mot qui monte sur sa voix depuis un léger flou, 4 mots au plus, et **le passage blanc /
+  doré sur les mots les plus forts, avec parcimonie** (« trop de jaune » dans le test : un tiers des groupes et des
+  lignes entières dorées). Sans crochets ni accent fort, sauf demande (`style-video.json`, `forts` du plan).
+- **La règle du doré, chiffrée** (`sousTitres.parcimonie` du style, contrôlée par `valider`) : **au plus un mot ou une
+  expression dorée par phrase**, **au plus un groupe doré sur 4 groupes** de sous-titres, une expression de **3 mots au
+  plus**, **jamais deux groupes dorés de suite**. Ne dore que les vrais mots forts : le mot qu'il appuie à la voix, le
+  chiffre qui frappe, le mot qui contredit, la chute (« contexte », « 10 fois », « change tout ») ; jamais un mot-outil,
+  jamais une ligne entière, jamais par remplissage. Dans le doute, pas de doré : une phrase sans doré est normale. Le
+  mot à commenter (posé seul par la brique) n'entre pas dans le compte.
 - **Posé seul par la brique `sous-titres-yoan`, sans rien écrire au plan** (2026-12-06) : les nombres dits en chiffres
   (« 4 étapes », « 15 € ») et le mot à commenter (celui qui suit « commente ») en doré avec ses crochets. Jamais deux
   phrases sur la même ligne (le groupe se ferme sur un point). **Un emoji qu'il dit à l'oral s'affiche en emoji**
@@ -65,7 +71,7 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
   si la ligne ne tient pas), coupée là où la voix respire. Chaque mot affiché est un mot dit, dans l'ordre : jamais un mot non
   dit (Yoan avait écrit « mais », la voix dit « c'est juste » : refusé), jamais une phrase amputée (« PAS L'IA EN
   ELLE-MÊME », pas « PAS L'IA »).
-- **Sur demande, un mot doré par groupe au plus : le mot que Yoan appuie à la voix**, pas celui qui semble important sur le papier
+- **Un mot doré par groupe au plus : le mot que Yoan appuie à la voix**, pas celui qui semble important sur le papier
   (20 s de la démo : UNE SEULE FOIS, pas MINUTES). Le texte ne dit pas l'accent : choisis-le (le mot que la phrase
   frappe à l'oral : l'adverbe d'intensité, le chiffre, le mot qui contredit, la fin d'une liste ; jamais un mot-outil),
   regarde la règle de ta mémoire, et Yoan le corrige sur l'aperçu par une note si tu t'es trompé.
@@ -136,6 +142,21 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
   le geste qui prolonge l'animation d'avant) ; « n'importe quelle IA, n'importe quel outil » -> `fichier-partout` ; une
   énumération dite face caméra -> `liste-torse`. Un geste générique (champ de chat, panneau à liste) posé sur une phrase
   pour laquelle le catalogue a un geste dédié est une faute de plan.
+- **Imager le propos** (Yoan, 2026-12-30 : « que le monteur image davantage ce que je dis ») : ce qu'il nomme et ce
+  qu'il annonce se voit.
+  - **Il nomme un outil, une marque, un produit** (« Nano Banana 3 », « Notion », « ChatGPT ») : son vrai logo s'affiche
+    sur le mot (`logo-nomme`, ou dans un geste qui en prend un : `appariement`, `fichier-partout`). Le fichier est
+    officiel et net (SVG ou PNG : banque de son style, `chercher.py logo-web`, sinon l'icône officielle du produit sur le
+    site de la marque, prise avec sa fiche de source) ; jamais un logo inventé ou redessiné. Rien d'officiel nulle part :
+    pas de logo, le nom reste dans les sous-titres.
+  - **Il annonce N choses sans les dire encore** (« y a deux choses », « trois erreurs », « la deuxième change tout ») :
+    un teaser de N objets mystère (`objets-mystere` : coffres fermés numérotés, celui qu'il appuie tremble et s'allume)
+    pour donner envie de voir la suite. Jamais un visuel d'un jeu ou d'une marque (pas de coffre de Clash Royale) : le
+    dessin original du style.
+  - **Il parle de contenus tous pareils, génériques** (« ça sonne comme tout le monde », « tout le monde poste la même
+    chose ») : `grille-identiques`, le plein cadre du montage libre du 30/12, avec `efface_sous_titres`.
+  - Au moins une fois par vidéo quand l'occasion existe ; un nom cité trois fois a son logo une fois (la première fois
+    qui compte, souvent dans le corps), pas trois.
 - **Le contenu d'une animation illustre la phrase** (champ de chat et panneau hors sujet refusés). Si le catalogue n'a
   rien de juste, commande une animation sur mesure au constructeur : l'intention, pas le code.
 - **Une animation sur la caméra va sur le torse quand le haut est pris par les sous-titres** (minuteur, liste : « elle
