@@ -434,3 +434,21 @@ a.logo-bascule { display: inline-grid; place-items: center; text-decoration: non
 .sc-champ-court .champ { max-width: 140px; }
 .pl-c.pl-edition { grid-column: 1 / -1; } .pl-c.pl-edition > .pl-img { display: none; }
 .pl-form { padding-top: 2px; } .pl-types { margin-bottom: 12px; }
+/* La carte d'un plan (brief) : l'image reste dans son cadre de 124 px. Dans WebKit, height: 100% sur l'image d'une case de
+   grille à hauteur automatique ne se résout pas : l'image d'un plan pris dans la Galerie prenait sa taille réelle
+   (768 px) et, posée au-dessus (cadre en position relative), cachait tout le texte du plan (30/12/2026). */
+.pl-img { overflow: hidden; } .pl-img > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pl-img b, .pl-img em, .pl-img .pl-lire { z-index: 1; }
+button.pl-img { width: 100%; padding: 0; border: 0; font: inherit; cursor: pointer; }
+button.pl-img:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
+.pl-lire { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgb(8 5 3 / .72); color: #FFF3DC; transition: background .2s, color .2s; }
+.pl-lire .ico { width: 16px; height: 16px; }
+button.pl-img:hover .pl-lire { background: var(--encre); color: var(--inverse); }
+/* Le choix d'un plan avec les cartes de la Galerie (« Prends plutôt celui-là ») : lecture toujours visible, au milieu. */
+.gv-un { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+:root[data-interface="2"] .gv-un .gv-voir { top: 42%; left: 50%; right: auto; width: 42px; height: 42px; margin: -21px 0 0 -21px; opacity: 1; }
+.gv-un .gv-voir .ico { width: 16px; height: 16px; }
+.gv-un .gv-c.choisie .gv-b::after { box-shadow: inset 0 0 0 3px var(--orange); }
+.gv-raison { display: block; margin-top: 5px; font-size: 12px; line-height: 1.3; color: var(--encre-3); }
+:root[data-interface="2"] .pl-choisir .gv-un { margin-top: 4px; }
+

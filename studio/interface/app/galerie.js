@@ -5,6 +5,7 @@
 
 import { el, icone, annoncer, pluriel } from "./outils.js";
 import { titreTournage } from "./commun.js";
+import { ouvrirLecteur, sourcesDe } from "./lecteur.js";
 import { enLigne, ENVOI_IPHONE, signe, lu, etiquette as etiquetteNuage, lignesEtat, ligneRapatriement, suiviDe, aRecuperer, horsLigne, HORS_LIGNE, connaitre } from "./nuage.js";
 
 const VIDEOS = [".mov", ".mp4", ".m4v", ".hevc"];
@@ -135,6 +136,24 @@ export function media(f, { pastilles = true } = {}) {
   if (pastilles && f.type === "b-roll" && f.duree_s) m.append(el("span", { class: "gal-duree", html: `${icone("lecture")}<span>${minutes(f.duree_s)}</span>` }));
   if (pastilles && f.type === "son" && f.duree_s) m.append(el("span", { class: "gal-duree" }, dureeSon(f.duree_s)));
   return m;
+}
+
+// Une carte de la Galerie en grand, dans la fenêtre commune (lecteur.js) : le titre, le type, la durée, quand c'est
+// filmé, « ce qu'on voit » (lu sur sa fiche) et les boutons propres à l'endroit. null quand il n'y a rien à montrer
+// (un son, un fichier sans adresse) : l'appelant garde alors son geste d'avant.
+export function regarderUnite(u, { api = null, actions = null, retour = null, retrouver = null, debut = null, fin = null } = {}) {
+  const membres = u.membres || [u.f];
+  const tete = u.paire ? u.cam : u.f || membres[0];
+  const sources = sourcesDe(membres);
+  if (!sources.length) return null;
+  const photo = sources.every((x) => x.type === "photo");
+  const type = u.paire ? "Écran partagé" : nomType(tete);
+  const quand = moment(u.pris_le || tete.pris_le || u.ajoute_le || tete.ajoute_le);
+  const duree = !photo && tete.duree_s ? minutes(tete.duree_s) : null;
+  const passage = debut != null && fin != null ? `le passage de ${minutes(debut)} à ${minutes(fin)}` : null;
+  return ouvrirLecteur({ titre: titreDe(tete), sources, debut, fin, retour, retrouver, actions, classe: tete.orientation === "portrait" ? "lecteur-debout" : "",
+    details: [[type, duree, passage].filter(Boolean).join(" · "), quand ? `${photo ? "Prise" : "Filmé"} le ${quand}` : null],
+    decrire: api?.ficheGalerie ? () => api.ficheGalerie(tete.id).then((f) => f?.description_detail?.ce_qu_on_voit || null) : null });
 }
 
 // ---------------------------------------------------------------- l'envoi de fichiers du Mac vers la Galerie
@@ -271,15 +290,7 @@ export class Selecteur {
     const quoi = this.type === "photo" ? ["photo", "photos"] : ["b-roll", "b-rolls"];
     const champ = el("input", { class: "champ", type: "search", placeholder: this.type === "photo" ? "Cherche dans tes photos" : "Cherche dans tes b-rolls", value: this.q });
     const visibles = this.liste.filter((f) => correspond(f, this.q));
-    const grille = el("ul", { class: "gal-mini" }, ...visibles.map((f) => {
-      const pas = raisonPasPris(f);
-      const aussi = pas ? null : mentionAussi(f);
-      const b = el("button", { type: "button", class: "gal-mini-choix", "aria-pressed": String(f.id === this.choix), disabled: pas ? true : null,
-        "aria-label": `${titreDe(f)}${pas ? ` : ${pas}` : aussi ? ` : ${aussi}` : ""}` }, media(f, { pastilles: false }), el("span", {}, titreDe(f)),
-        pas ? el("span", { class: "gal-mini-raison" }, pas) : aussi ? el("span", { class: "gal-mini-aussi" }, aussi) : null);
-      b.addEventListener("click", () => { this.choix = f.id; this.dessiner(); this.racine.querySelector(".gal-prendre")?.focus(); });
-      return el("li", { class: f.id === this.choix ? "choisie" : "" }, b);
-    }));
+    const grille = this.grilleDe(visibles);
     const ok = el("button", { class: "bouton bouton-plein bouton-petit gal-prendre", type: "button", disabled: this.choix ? null : true, html: `${icone("coche")}<span>${this.libelleOk}</span>` });
     ok.addEventListener("click", async () => {
       ok.disabled = true;
@@ -293,6 +304,41 @@ export class Selecteur {
       !this.liste.length ? el("p", { class: "vide-doux" }, this.type === "photo" ? "Pas encore de photo dans ta Galerie : ajoutes-en une." : "Pas encore de b-roll dans ta Galerie.")
         : visibles.length ? grille : el("p", { class: "vide-doux" }, "Rien ne correspond à ta recherche."),
       el("div", { class: "gal-mini-pied" }, el("span", {}, this.note), ok));
+  }
+  // Un clic sur la carte la choisit ; le bouton de lecture l'ouvre en grand (30/12/2026). Ce qui est retenu par la page
+  // pour retrouver la carte après un redessin : data-id.
+  choisir(f) { this.choix = f.id; this.dessiner(); this.racine.querySelector(".gal-prendre")?.focus({ preventScroll: true }); }
+  grilleDe(visibles) {
+    return el("ul", { class: "gal-mini" }, ...visibles.map((f) => {
+      const pas = raisonPasPris(f);
+      const aussi = pas ? null : mentionAussi(f);
+      const b = el("button", { type: "button", class: "gal-mini-choix", "aria-pressed": String(f.id === this.choix), disabled: pas ? true : null,
+        "aria-label": `${titreDe(f)}${pas ? ` : ${pas}` : aussi ? ` : ${aussi}` : ""}` }, media(f, { pastilles: false }), el("span", {}, titreDe(f)),
+        pas ? el("span", { class: "gal-mini-raison" }, pas) : aussi ? el("span", { class: "gal-mini-aussi" }, aussi) : null);
+      b.addEventListener("click", () => this.choisir(f));
+      const voir = this.boutonVoir(f);
+      return el("li", { class: f.id === this.choix ? "choisie" : "", dataset: { id: f.id } }, b, voir ? el("span", { class: "gal-voir-zone" }, voir) : null);
+    }));
+  }
+  boutonVoir(f, classe = "gal-voir") {
+    if (!f.url) return null;
+    const b = el("button", { type: "button", class: classe, "aria-label": `Regarder en grand : ${titreDe(f)}`, title: "Regarder en grand", html: icone(f.type === "photo" ? "oeil" : "lecture") });
+    b.addEventListener("click", (e) => { e.stopPropagation(); this.voir(f, b); });
+    return b;
+  }
+  // Le plan en grand, avant de le prendre : « Prendre celui-ci » dans la fenêtre, ou la raison s'il ne peut pas l'être.
+  voir(f, retour) {
+    const pas = raisonPasPris(f);
+    return regarderUnite({ f, membres: [f] }, { api: this.api, retour, retrouver: () => this.racine.querySelector(`[data-id="${f.id}"] button`),
+      actions: (fermer) => {
+        if (pas) return [el("span", { class: "gal-mini-raison lecteur-raison" }, pas)];
+        const ok = el("button", { class: "bouton bouton-plein bouton-petit lecteur-prendre", type: "button", html: `${icone("coche")}<span>${this.libelleOk}</span>` });
+        ok.addEventListener("click", async () => {
+          ok.disabled = true; this.choix = f.id;
+          try { await this.prendre(f.id); fermer(); } catch (e) { annoncer(e.message, "erreur"); ok.disabled = false; }
+        });
+        return [ok];
+      } });
   }
 }
 
@@ -433,66 +479,28 @@ export class ChoixGalerie {
     if (this.horsLigne) return el("p", { class: "nuage-ligne nuage-attente", role: "status" }, el("span", { html: icone("horsligne") }), el("span", {}, this.horsLigne));
     return null;
   }
-  // La vidéo d'une carte en grand, par-dessus le choix : sa barre de lecture pour avancer, « Caméra » ou « Écran » pour
-  // un enregistrement double (même moment gardé), et la prendre ou la retirer sans fermer. Rien n'est chargé avant le
-  // clic ; à la fermeture la vidéo est déchargée.
+  // La vidéo d'une carte en grand, par-dessus le choix (fenêtre commune, lecteur.js) : sa barre de lecture pour avancer,
+  // « Caméra » ou « Écran » pour un enregistrement double (même moment gardé), et la prendre ou la retirer sans fermer.
   regarder(u, retour) {
-    const tete = u.paire ? u.cam : u.f;
-    const sources = u.membres.filter((x) => x.url && x.type !== "photo" && x.type !== "son");
-    let actuelle = sources[0];
-    const lecteur = el("video", { class: "gal-voir-video", controls: true, autoplay: true, playsinline: true, preload: "metadata", src: actuelle.url, poster: actuelle.vignette_url || null });
-    const quand = moment(u.pris_le || u.ajoute_le);
-    const titre = el("div", { class: "gal-voir-titre" }, el("p", { class: "af-grand-nom", id: "gal-voir-nom" }, titreDe(tete)),
-      quand ? el("p", { class: "gal-voir-quand" }, `Filmé le ${quand}`) : null);
-    const fermer = el("button", { class: "bouton bouton-petit", type: "button", html: `${icone("fermer")}<span>Fermer</span>` });
-    let bascule = null;
-    if (sources.length > 1) {
-      bascule = el("div", { class: "segment", role: "group", "aria-label": "Quelle image" }, ...sources.map((s) => {
-        const b = el("button", { type: "button", "aria-pressed": String(s === actuelle) }, s.type === "ecran" ? "Écran" : "Caméra");
-        b.addEventListener("click", () => {
-          if (s === actuelle) return;
-          const t = lecteur.currentTime, enPause = lecteur.paused;
-          actuelle = s;
-          lecteur.src = s.url; lecteur.poster = s.vignette_url || "";
-          lecteur.addEventListener("loadedmetadata", () => { lecteur.currentTime = Math.min(t, lecteur.duration || t); if (!enPause) lecteur.play().catch(() => {}); }, { once: true });
-          bascule.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-        });
-        return b;
-      }));
-    }
     const deja = u.membres.every((x) => x.dans_ce_contenu);
-    let prendre = null;
-    const majPrendre = () => {
-      const pris = u.ids.every((x) => this.choix.has(x));
-      prendre.className = `bouton bouton-petit${pris ? "" : " bouton-plein"}`;
-      prendre.innerHTML = `${icone(pris ? "fermer" : "coche")}<span>${pris ? "Ne pas le prendre" : "Le prendre"}</span>`;
-    };
-    if (!deja) {
-      prendre = el("button", { type: "button" });
-      prendre.addEventListener("click", () => {
-        const pris = u.ids.every((x) => this.choix.has(x));
-        u.ids.forEach((x) => (pris ? this.choix.delete(x) : this.choix.add(x)));
+    return regarderUnite(u, { api: this.api, retour, retrouver: () => this.racine.querySelector(`[data-ids="${u.ids.join(",")}"] .gal-voir`),
+      actions: () => {
+        if (deja) return [el("span", { class: "gal-mini-raison" }, "Déjà dans cette vidéo")];
+        const prendre = el("button", { type: "button" });
+        const majPrendre = () => {
+          const pris = u.ids.every((x) => this.choix.has(x));
+          prendre.className = `bouton bouton-petit${pris ? "" : " bouton-plein"}`;
+          prendre.innerHTML = `${icone(pris ? "fermer" : "coche")}<span>${pris ? "Ne pas le prendre" : "Le prendre"}</span>`;
+        };
+        prendre.addEventListener("click", () => {
+          const pris = u.ids.every((x) => this.choix.has(x));
+          u.ids.forEach((x) => (pris ? this.choix.delete(x) : this.choix.add(x)));
+          majPrendre();
+          this.dessiner();
+        });
         majPrendre();
-        this.dessiner();
-      });
-      majPrendre();
-    }
-    const boite = el("dialog", { class: "af-boite gal-voir-boite", "aria-labelledby": "gal-voir-nom" },
-      el("div", { class: "af-boite-tete" }, titre, fermer),
-      el("div", { class: "gal-voir-cadre" }, lecteur),
-      el("div", { class: "af-boite-pied" }, bascule || el("span"), deja ? el("span", { class: "gal-mini-raison" }, "Déjà dans cette vidéo") : prendre));
-    fermer.addEventListener("click", () => boite.close());
-    boite.addEventListener("click", (e) => { if (e.target === boite) boite.close(); });
-    // Échap ferme la boîte seulement : sans ça, le studio reviendrait aussi à l'accueil.
-    boite.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); boite.close(); } });
-    boite.addEventListener("close", () => {
-      lecteur.pause(); lecteur.removeAttribute("src"); lecteur.load();
-      boite.remove();
-      (this.racine.querySelector(`[data-ids="${u.ids.join(",")}"] .gal-voir`) || retour)?.focus();
-    });
-    document.body.append(boite);
-    boite.showModal();
-    fermer.focus();
+        return [prendre];
+      } });
   }
 }
 // Le tri du choix dans la Galerie : par moment filmé (date de prise, sinon arrivée), ou par arrivée. Gardé d'une fois à l'autre.
@@ -522,6 +530,17 @@ export class VueGalerie {
   }
   get sons() { return Boolean(this.studio.config?.galerie_sons); }
   get gda() { return Boolean(this.studio.config?.galerie_d_abord); }
+
+  // Une carte ouverte en grand par-dessus la Galerie (30/12/2026) : la page reste où elle est. « Ouvrir sa fiche » mène à
+  // la page du fichier (retoucher sa description, son type, le supprimer). Un son, ou un fichier sans adresse : sa fiche.
+  voir(u, retour) {
+    const f = u.paire ? u.cam : u.f;
+    const fiche = () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: f.id });
+    const lu = f.type === "son" ? null : regarderUnite(u, { api: this.api, retour, retrouver: () => this._grille?.querySelector(`[data-id="${f.id}"] button`),
+      actions: (fermer) => [el("button", { class: "bouton bouton-discret bouton-petit lecteur-fiche", type: "button", html: `${icone("fleche")}<span>Ouvrir sa fiche</span>`, onclick: () => { fermer(); fiche(); } })] });
+    if (!lu) fiche();
+    return lu;
+  }
 
   chemin(fin) {
     const s = this.studio;
@@ -674,7 +693,7 @@ export class VueGalerie {
     if (nuage && signe(f)) m.append(signe(f));
     const b = el("button", { class: "gal-ouvrir", type: "button", "aria-label": `${titreDe(f)}, ${type.toLowerCase()}${nuage ? lu(f) : ""}` }, m,
       el("span", { class: "gal-corps" }, el("span", { class: "gal-titre" }, titreDe(f)), el("span", { class: "gal-meta" }, `${type} · ${poids(u.taille)}`)));
-    b.addEventListener("click", () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: f.id }));
+    b.addEventListener("click", () => this.voir(u, b));
     const ecouter = f.type === "son" ? this.boutonEcoute(f) : null;
     return el("li", { class: `gal-carte${regarde || decrit ? " gal-encours" : ""}${f.type === "son" ? " gal-carte-son" : ""}${u.paire ? " gal-carte-paire" : ""}`, dataset: { id: f.id } }, b, ecouter);
   }
@@ -714,7 +733,7 @@ export class VueGalerie {
         el("span", {}, arrivee(f))));
       const b = el("button", { class: "gal-ouvrir", type: "button", "aria-label": `${titreDe(f)}, ${nomType(f).toLowerCase()}` }, m,
         el("span", { class: "gal-corps" }, el("span", { class: "gal-titre" }, titreDe(f)), el("span", { class: "gal-meta" }, `${nomType(f)} · ${poids(f.taille)}`)));
-      b.addEventListener("click", () => this.studio.selectionner({ genre: "transverse", quoi: "galerie", id: f.id }));
+      b.addEventListener("click", () => this.voir({ f, membres: [f] }, b));
       // Un son s'écoute depuis la grille, sans ouvrir sa fiche.
       const ecouter = f.type === "son" ? this.boutonEcoute(f) : null;
       return el("li", { class: `gal-carte${cours ? " gal-encours" : ""}${f.type === "son" ? " gal-carte-son" : ""}`, dataset: { id: f.id } }, b, ecouter);
