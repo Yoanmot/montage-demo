@@ -254,6 +254,10 @@ function modele(s) {
     default:
       throw new Error(`OUVERTURE_INCONNUE ${s.modele}`);
   }
+  if (s.titre_derriere && s.titre) {   // cadre serré : le titre passe derrière lui (yoan.py le décide ; jamais pour h10-12, son titre reste sur le noir)
+    const k = devant.findIndex((x) => x.html && x.html.includes('id="hduo"'));
+    if (k >= 0) derriere.unshift(...devant.splice(k, 1));
+  }
   return { devant, derriere, fichiers };
 }
 
