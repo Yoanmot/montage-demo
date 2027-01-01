@@ -324,24 +324,34 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   Une accroche qu'il n'a pas dite : dis-le-lui en une phrase (« l'accroche 4 n'est pas dans ta vidéo »), le reel d'essai
   se fait avec les autres (trois au moins).
 - **Le plan** : un hook par accroche (son `jusqua` dans l'accroche ; le validateur le pose au début de sa partie), un
-  seul texte tiré de cette accroche (règle 3 plus bas). Pas d'autre zoom dans une accroche que son cadrage d'ouverture
-  (règle 2 plus bas ; `yoan.py zooms` pose le zoom d'ouverture de chacune). Aucun geste
+  seul texte tiré de cette accroche, sur un modèle de la liste fermée (plus bas). Pas d'autre zoom dans une accroche que
+  celui de son modèle (`yoan.py zooms` le pose). Aucun geste
   ne traverse une frontière de partie (pas de faisceau sur la coupe entre deux parties) ; un CTA au plus par fin, la fin
   essai sans mot à commenter. `yoan.py valider` le contrôle.
-- **Chaque accroche se distingue au montage, pas au tournage** (Yoan, 22/12/2026 : changer la caméra à chaque accroche
-  est pénible ; il tourne simple, même plan pour toutes). Le corps est le même dans tous les essais : ce sont les
-  premières secondes qui évitent des essais trop semblables (contenu en double pour Instagram). Trois règles, dans
-  chaque accroche :
-  1. **La phrase testée se lit dès la première image** : le texte de l'accroche est déjà posé à l'image 0, en entier ou
-     ses premiers mots, jamais un écran sans texte qui s'écrit ensuite mot à mot.
-  2. **Un cadrage d'ouverture différent par accroche, recadré au montage** (zoom d'ouverture et ancre) : par exemple
-     plan large, serré sur Yoan, serré sur l'autre personne, plan moyen décentré, serré bas. Deux accroches ne
-     s'ouvrent jamais sur le même cadre ; le cadre revient au plan normal avant le corps.
-     Un cadre serré montre toujours la personne qui dit la phrase de l'accroche (jamais celle qui écoute : on croirait
-     que c'est elle qui parle ; 22/12/2026, accroche 2 de « Deux coachs »).
-  3. **Un seul texte par accroche** : la phrase testée. Pas de deuxième titre qui dit autre chose en même temps (le
-     titre du bas ou le hook secondaire ne s'ajoutent pas dans une accroche) : chaque essai ne teste qu'une phrase.
-  Le reste (étiquettes, étalonnage, sons) reste identique d'une accroche à l'autre.
+- **Chaque accroche s'ouvre sur un modèle de la liste fermée** (Yoan, 01/01/2027, après « les 5 hooks se ressemblent,
+  seul l'angle change ») : les ouvertures validées au Hook Lab que le moteur sait faire. Lance d'abord
+  `STUDIO_CLIENT=yoan python3 "$Y" ouvertures "<nom>-montage"` : chaque modèle, quand il colle à une accroche, sa recette
+  entière, ses clés dans le plan, et ceux qui ont ouvert le reel d'essai d'avant. Puis, dans le hook de chaque accroche :
+  `modele`, ses clés (format : skill `plan-montage-yoan`, « Hook sur un modèle de la liste fermée ») et `defaut`.
+  1. **Cinq versions, cinq modèles différents, choisis pour l'accroche** : lis chaque accroche et prends le modèle dont le
+     « quand » lui colle (elle nomme des outils : logos ou autocollant ; un mot qui claque : zoom éclair ; deux choses à
+     montrer : écrans derrière lui ; une phrase courte d'un bloc : le titre qui se remplit ; deux souffles nets : le texte
+     de sa voix derrière sa tête). Une famille par vidéo (deux variantes d'un même geste se ressembleraient).
+  2. **Pas toujours les mêmes** : au plus 2 modèles en commun avec le reel d'essai d'avant (journal des ouvertures, écrit
+     par `calques`). La commande `ouvertures` dit lesquels éviter ; `valider` refuse sinon (`OUVERTURE_DEJA_SERVIE`).
+  3. **« Le défaut ici serait X »** : pour chaque accroche, écris dans `defaut` ton réflexe (le titre derrière la tête, le
+     mot à mot depuis un flou...) et ce que le modèle fait à la place. C'est ce qui t'oblige à écarter le réflexe.
+  4. **Recette entière, rien d'inventé** : le modèle pose lui-même son zoom (plan fixe, ou zoom éclair sur le mot fort),
+     ses sons et ses petits sous-titres ; tu ne leur ajoutes ni zoom, ni son, ni sur mesure, ni hook secondaire. Textes :
+     deux polices (petite ligne + géant), le titre écrit en place dès l'image 1, les lignes de sa voix avec ses mots
+     exacts, une ligne par souffle (un blanc dans une ligne = avertissement : coupe-la là).
+  5. **Un seul texte par accroche** : la phrase testée (ou le titre du modèle qui la porte) ; pas de deuxième titre qui
+     dit autre chose.
+  La validation refuse une accroche sans modèle, un modèle hors liste (détourage complet, dézoom d'ouverture, noir et
+  blanc partiel : pas encore dans le moteur), un modèle en double ou de la même famille, une recette trahie (mots qui ne
+  sont pas les siens, une seule police, titre animé), un `defaut` absent. Ton message à Yoan dit en une phrase par
+  version quelle ouverture tu as prise, avec ses mots à lui (« la version 2 s'ouvre sur un noir, ton titre déjà là, et
+  AUJOURD'HUI qui tombe avec un zoom »), jamais le code du modèle.
 - **Des débuts qui ne se ressemblent pas** (Yoan, 30/12/2026 : « le monteur devrait repérer si c'est trop similaire
   d'un hook à l'autre et prendre l'initiative de régénérer le plan avec un angle différent »). Tu le fais de toi-même,
   sans lui demander : à chaque tour qui touche une accroche (préparation, retouche d'une accroche), après `reperer` au

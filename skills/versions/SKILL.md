@@ -66,8 +66,9 @@ python3 versions.py arreter   "<nom>-montage"
 
 ## Les règles du maître en versions (le plan, `plan-montage-yoan`)
 - Un hook par accroche : son `jusqua` tombe dans l'accroche, il part au début de sa partie (le validateur le pose).
-- Un zoom d'ouverture par accroche : `yoan.py zooms` pose un rapprochement au premier mot de chaque accroche ; pas
-  d'autre zoom dans une accroche.
+- Chaque accroche s'ouvre sur un modèle de la liste fermée (monteur de Yoan, 01/01/2027) : son zoom est celui du modèle
+  (plan fixe, ou zoom éclair sur le mot fort), posé par `yoan.py zooms` ; pas d'autre zoom dans une accroche. (Un hook
+  sans modèle, d'un ancien montage : un rapprochement au premier mot de son accroche, comme avant.)
 - Pas de faisceau sur une frontière de partie (il serait coupé en deux) : la coupe accroche / corps est cachée par la
   sortie du hook, la coupe corps / fin par un zoom ou le CTA.
 - Un CTA au plus par fin ; les sous-titres sont coupés aux frontières par la brique sous-titres.

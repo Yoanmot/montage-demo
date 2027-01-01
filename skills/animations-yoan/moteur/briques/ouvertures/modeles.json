@@ -1,0 +1,118 @@
+{
+ "_quoi": "Liste fermée des ouvertures (hooks) du monteur de Yoan : les modèles du Hook Lab du 23/12/2026 (projets/perso/content/labo/hook-lab/, PROGRESS.md, liste finale de 17) que le moteur sait faire proprement. Chaque ouverture d'une version d'essai est un de ces modèles, recette entière. Lu par valider_timeline.py (ouvertures.py), yoan.py (calques, zooms, sons, commande ouvertures) et scripts/ouvertures.mjs (dessin). Branché le 01/01/2027.",
+ "regles": {
+  "_pourquoi": "Décisions de Yoan du 01/01/2027 : 5 versions = 5 modèles différents, choisis pour coller à chaque accroche ; un journal des ouvertures déjà servies pour ne pas resservir toujours les mêmes ; une ligne « le défaut ici serait X » par ouverture. Leçons du Hook Lab (22-23/12) : deux polices (petite ligne Satoshi Bold dorée inclinée, géant Anton blanc), titre ligne par ligne calé sur la voix, arrivée franche, titre écrit du hook visuel en place dès l'image 1, un seul flash.",
+  "communs_max_avec_le_reel_precedent": 2,
+  "une_famille_par_video": true,
+  "defaut_commence_par": "le défaut ici serait"
+ },
+ "modeles": {
+  "h2-02": {
+   "nom": "Étiquette et logos",
+   "famille": "logos",
+   "quand": "l'accroche nomme deux ou trois outils, applis ou marques (les logos tombent au-dessus de sa tête quand il les nomme)",
+   "recette": "cadre normal, aucun zoom ; étiquette noir sur surlignage blanc (texte natif d'Instagram) qui porte la phrase entière sur sa poitrine dès l'image 1 ; les logos tombent un par un au-dessus de sa tête sur le mot qui les nomme (chute de 4 images, arrêt net, aucun rebond), chacun avec le son de message ; ils passent au gris sur le mot qui les désavoue (facultatif) ; coupe nette à la fin",
+   "requis": ["etiquette", "logos"],
+   "permis": ["gris"],
+   "zoom": "aucun",
+   "sons": "message iPhone sur chaque logo",
+   "defaut_lab": "le défaut ici serait les logos qui « popent » avec un rebond ; ici ils tombent et s'arrêtent net"
+  },
+  "h7-05": {
+   "nom": "Le titre qui se remplit",
+   "famille": "remplit",
+   "quand": "l'accroche est une phrase courte qui se lit d'un bloc, avec un mot fort au milieu ou à la fin",
+   "recette": "plan fixe ; sa phrase exacte en deux ou trois étages centrés au-dessus de sa tête, en transparence dès l'image 1 (le géant en contour) ; chaque ligne se remplit d'un coup (une image), sans rebond, sur l'image où sa voix la commence ; lignes coupées où sa voix coupe ; pas de sous-titres pendant l'ouverture ; beat seul",
+   "requis": ["voix"],
+   "permis": [],
+   "zoom": "aucun",
+   "sons": "aucun bruitage",
+   "defaut_lab": "le défaut ici serait le mot qui grossit puis revient (le rebond) ; la ligne se remplit sur place, en une image"
+  },
+  "h10-01": {
+   "nom": "Ton ouverture actuelle : le texte de ta voix derrière ta tête",
+   "famille": "derriere",
+   "quand": "une accroche parlée qui se découpe en deux souffles nets, avec une légende courte qui donne le contexte",
+   "recette": "étiquette (sa légende, texte natif d'Instagram) à hauteur de poitrine dès l'image 1 ; le texte de sa voix arrive d'en bas derrière sa tête (courbe du tuto Premiere : 0,67 s, fondu de 40 à 100 %), ligne par ligne sur l'image où il la commence, en groupes qui se remplacent net au creux de sa voix ; petite ligne Satoshi dorée inclinée, géants Anton blancs ; pas de sous-titres pendant l'ouverture ; beat seul",
+   "requis": ["etiquette", "voix"],
+   "permis": [],
+   "zoom": "aucun",
+   "ecart": "le cadre serré (1,2) qui recule lentement du Hook Lab n'est pas reproduit : en versions d'essai le moteur n'a pas de dézoom d'ouverture (chaque accroche ne peut pas repartir d'un cadre serré qui recule) ; plan fixe comme dans l'essai à la main du 23/12",
+   "sons": "aucun bruitage",
+   "defaut_lab": "le défaut ici serait chaque mot qui sort d'un flou ; on pose la ligne entière, qui monte d'en bas"
+  },
+  "h10-03": {
+   "nom": "Zoom éclair : le titre dès la 1re image",
+   "famille": "eclair",
+   "quand": "l'accroche a un mot qui claque (un prix, « gratuit », « aujourd'hui », un chiffre) à appuyer par un zoom",
+   "recette": "titre de la vidéo en deux polices en place dès l'image 1, sans animation (petite ligne Satoshi dorée inclinée au-dessus d'un géant Anton blanc) ; petits sous-titres mot à mot sur sa poitrine (Inter extra gras en minuscules) ; sur le mot fort, zoom éclair (1,2) et le mot en Anton doré lumineux posé sec sur sa poitrine, avec un whoosh ; il reste jusqu'à la fin de l'ouverture",
+   "requis": ["titre", "mot"],
+   "permis": ["sous_titres"],
+   "zoom": "eclair",
+   "sons": "whoosh sur le mot",
+   "defaut_lab": "le défaut ici serait le titre en cascade depuis un flou ; on le pose en entier dès la 1re image"
+  },
+  "h10-12": {
+   "nom": "Zoom éclair : un seul noir, le titre dès la 1re image",
+   "famille": "eclair",
+   "quand": "comme le zoom éclair, quand l'accroche gagne à une ouverture plus sèche (une question, une annonce)",
+   "recette": "le zoom éclair (titre en place dès l'image 1, petits sous-titres, mot fort sec sur sa poitrine avec zoom éclair 1,2 et whoosh), plus trois images noires à l'ouverture, sur l'image seulement : le titre reste par-dessus ; un seul noir",
+   "requis": ["titre", "mot"],
+   "permis": ["sous_titres"],
+   "zoom": "eclair",
+   "sons": "whoosh sur le mot",
+   "defaut_lab": "le défaut ici serait de répéter le noir à chaque ligne ; un seul noir, à l'ouverture"
+  },
+  "h10-04": {
+   "nom": "L'autocollant : le titre dès la 1re image",
+   "famille": "autocollant",
+   "quand": "l'accroche parle d'un outil ou d'une marque (un seul, ou deux à trois qui se succèdent)",
+   "recette": "titre de la vidéo en deux polices en place dès l'image 1, sans animation ; un autocollant blanc penché à droite de sa tête, avec le vrai logo et le nom, qui se colle sur le mot qui le nomme (arrivée sèche) et change sur place s'il en nomme d'autres ; petits sous-titres mot à mot sur sa poitrine ; petit pop très doux à l'arrêt de l'autocollant",
+   "requis": ["titre", "autocollant"],
+   "permis": ["sous_titres"],
+   "zoom": "aucun",
+   "ecart_son": "le Hook Lab avait le son de message iPhone à l'arrêt ; remplacé par le petit pop très doux, que Yoan a demandé à la place du message iPhone sur le même autocollant (tours 10 à 13)",
+   "sons": "pop très doux à l'arrêt",
+   "defaut_lab": "le défaut ici serait le titre en cascade depuis un flou ; rien ne bouge dans le titre"
+  },
+  "h13-15c": {
+   "nom": "L'autocollant, la ligne géante en balayage",
+   "famille": "autocollant",
+   "quand": "l'accroche finit sur un mot fort à révéler (le géant arrive haché en bandes quand il le dit), avec un outil à montrer",
+   "recette": "petite ligne du titre en place dès l'image 1 ; la ligne géante arrive en lignes de balayage (bandes décalées de 46 puis 14 px, recollée à la 3e image) sur le mot où il la dit ; autocollant blanc penché à droite de sa tête, logo et nom, arrivée sèche ; petits sous-titres mot à mot sur sa poitrine ; petit pop très doux à l'arrêt de l'autocollant (environ 4 dB sous sa voix)",
+   "requis": ["titre", "autocollant"],
+   "permis": ["sous_titres"],
+   "zoom": "aucun",
+   "sons": "pop très doux à l'arrêt",
+   "defaut_lab": "le défaut ici serait la ligne qui glisse en douceur ; ici elle arrive hachée en bandes décalées, puis se recolle"
+  },
+  "h10-14": {
+   "nom": "Tes écrans derrière toi : le titre dès la 1re image",
+   "famille": "ecrans",
+   "quand": "l'accroche s'appuie sur deux choses à montrer (deux écrans, deux prix, avant et après) : deux captures posées derrière lui",
+   "recette": "titre de la vidéo en deux polices en place dès l'image 1, sans animation ; deux captures fixes (bord blanc, ombre, pastille) posées derrière lui de part et d'autre de sa tête, qui montent d'en bas chacune sur le mot qui l'annonce ; il passe devant elles ; petits sous-titres mot à mot sur sa poitrine ; Whoosh Blow à l'arrivée de chaque capture",
+   "requis": ["titre", "captures"],
+   "permis": ["sous_titres"],
+   "zoom": "aucun",
+   "sons": "Whoosh Blow à l'arrivée de chaque capture",
+   "defaut_lab": "le défaut ici serait la petite ligne tapée lettre à lettre ; le titre est là en entier dès la 1re image"
+  }
+ },
+ "hors_liste": {
+  "h3-04": "gros plan (1,7) qui recule d'un éclair sur un mot : dézoom d'ouverture, que le moteur ne sait pas faire au début d'une accroche",
+  "h9-09": "un cadrage plus serré par groupe de sa voix puis dézoom final : zooms qui progressent dans une même coupe, que le moteur ne sait pas enchaîner",
+  "h2-17": "noir et blanc puis la couleur, un seul mot en couleur : noir et blanc sur une partie de l'image seulement, absent du moteur",
+  "h7-06": "sa pièce en noir et blanc, lui en couleur : détourage complet (cheveux compris) et noir et blanc partiel",
+  "h4-06": "apparition par le contour de sa silhouette sur sa pièce vide : détourage complet cheveux compris pour les calques",
+  "h10-05": "apparition dorée sur sa pièce vide : détourage complet cheveux compris pour les calques",
+  "h10-10": "flash blanc de sa silhouette sur sa pièce vide : détourage complet cheveux compris pour les calques",
+  "h9-13": "détouré sur fond doré : détourage complet cheveux compris (ses cheveux coupés net au bord, planche du 23/12)",
+  "h9-11": "sa pièce vide qui recule derrière lui : détourage complet cheveux compris (ses cheveux coupés net, planche du 23/12), et la pièce vide filmée avant qu'il s'asseye ne colle ni à l'étalonnage du rendu ni aux angles refaits des versions"
+ },
+ "deja_servis": [
+  {"reel": "je-classe-les-ia-que-j-utilise-vraiment", "titre": "Changer d'IA ne changera pas tes résultats", "le": "2026-12-23T18:00:00+01:00",
+   "modeles": {"a1": "h2-02", "a2": "h9-11", "a3": "h10-12", "a4": "h10-04", "a5": "h10-01"}, "_source": "essai à la main (sur-mesure/hooks/hooks.mjs du montage)"},
+  {"reel": "l-ia-te-donne-toujours-la-reponse", "titre": "L'IA te donne toujours la réponse la plus moyenne", "le": "2026-12-23T20:00:00+01:00",
+   "modeles": {"a1": "h13-15c", "a2": "h10-03", "a3": "h10-14", "a4": "h7-05", "a5": "h10-01"}, "_source": "essai à la main (sur-mesure/hooks/hooks.mjs du montage ; l'accroche 1 sur h10-15, devenu h13-15c avec le pop)"}
+ ]
+}

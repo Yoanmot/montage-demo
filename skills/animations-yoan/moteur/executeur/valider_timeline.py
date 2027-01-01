@@ -336,6 +336,17 @@ def plans_filmes_brique(prep):
 def resoudre_element(e, A, tl):
     T = e["type"]; r = dict(type=T)
     if T == "hook":
+        if e.get("modele") is not None:   # ouverture sur un modèle de la liste fermée (Hook Lab, 01/01/2027) : ouvertures.py
+            if e.get("sortie", "coupe") not in ("dezoom_eclair", "coupe"): raise Faute("hook : sortie dezoom_eclair ou coupe")
+            r.update(de=0.0, a=A.t(e["jusqua"]) if e.get("jusqua") else None, sortie=e.get("sortie", "coupe"))
+            if r["a"] is None: raise Faute("hook : « jusqua » manque (la fin de l'ouverture)")
+            if VERSIONS:
+                p = partie_a(r["a"] - 1e-3)
+                if not p or not p[0].startswith("a"):
+                    raise Faute(f"hook : en versions d'essai, un hook par accroche, dans sa partie (il finit à {r['a']:.2f} s, dans {p[0] if p else 'aucune partie'})")
+                r["de"], r["partie"] = p[1], p[0]
+            import ouvertures as OUV
+            return OUV.resoudre(e, A, r, sys.modules[__name__], tl.get("_prep", "."))
         # deux lignes, ou trois (2026-12-06 : le titre entier reste à l'écran, la dernière ligne derrière sa tête)
         if not isinstance(e.get("lignes"), list) or len(e["lignes"]) not in (2, 3) or not all(isinstance(l, str) and l.strip() for l in e["lignes"]):
             raise Faute("hook : deux ou trois lignes")

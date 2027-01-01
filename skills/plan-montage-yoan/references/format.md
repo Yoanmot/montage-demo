@@ -47,6 +47,32 @@ Déduits seuls (ne pas les écrire) : un faisceau et son flash à chaque bout d'
 `sur_mesure` plein, d'une bascule faisceau et d'un CTA sur fond ; le son du CTA et de ses lignes ; les sous-titres coupés
 pendant le hook, un plein écran à mots et le CTA ; le titre du hook troué par la tête et posé sur elle.
 
+## Hook sur un modèle de la liste fermée (ouvertures du Hook Lab, 01/01/2027)
+Obligatoire pour chaque accroche d'un reel d'essai (versions) ; permis pour le hook d'une vidéo normale. Le hook porte
+`modele` et les clés de ce modèle, rien d'autre (ni `ouverture`, ni `secondaire`, ni `cadre` : le titre natif n'est pas
+dessiné). La liste, quand chaque modèle colle, sa recette et ce qu'il prend : `yoan.py ouvertures <dossier>` (catalogue :
+`animations-yoan/moteur/briques/ouvertures/modeles.json`). Le zoom et les sons du modèle sont posés par le moteur : ne les
+répète pas dans le plan (pas de `zoom` ni de `son` pour l'ouverture, pas de `sur_mesure` d'ouverture).
+
+| Clé | Format |
+|---|---|
+| `modele` | `h2-02`, `h7-05`, `h10-01`, `h10-03`, `h10-12`, `h10-04`, `h13-15c`, `h10-14` |
+| `defaut` | une phrase « le défaut ici serait X ; ici ... » : ton réflexe pour cette accroche, que le modèle écarte |
+| `jusqua`, `sortie` | comme un hook (la fin de l'ouverture ; `coupe`) |
+| `titre` | 2 ou 3 lignes `{"p": "petite ligne"}` / `{"g": "GÉANT EN MAJUSCULES"}`, une de chaque au moins (deux polices) : le titre écrit, en place dès l'image 1 (texte libre, tiré du titre ou de la légende). `a` seulement sur le géant de `h13-15c` (il arrive en balayage sur ce mot) |
+| `voix` | ses mots EXACTS, dans l'ordre, une ligne par souffle : `h7-05` = 2 ou 3 lignes `[{"p": ...}, {"g": ...}]` ; `h10-01` = 1 à 3 groupes de lignes `[[{"p": ...}, {"g": ...}], [...]]`. Chaque ligne arrive sur son premier mot |
+| `etiquette` | 1 à 3 lignes écrites comme une phrase (34 caractères par ligne au plus), texte natif d'Instagram |
+| `logos` | `h2-02` : 1 à 3 `{"logo": "claude" ou "animations/images/x.svg", "a": "Claude#1"}` dans l'ordre ; `gris`?: une ancre |
+| `autocollant` | 1 à 3 `{"logo": ..., "nom": "Claude", "a": ancre}` (marques : openai, claude, gemini, mistral, perplexity, notion, instagram, make, n8n ; sinon une image du montage) |
+| `mot` | `h10-03`, `h10-12` : `{"texte": "GRATUIT", "a": "gratuit#1"}`, ce que dit sa voix, 0,2 s au moins après le début de l'accroche et 0,4 s avant sa fin (zoom éclair 1,2 dessus) |
+| `captures` | `h10-14` : deux `{"image": "animations/images/x.png", "a": ancre, "pastille"?: "Wispr Flow", "logo"?: "claude"}` |
+| `sous_titres` | petits sous-titres de poitrine : `"auto"` (défaut, tirés de sa voix), `{"dore": ancre}`, ou `[{"a": ancre, "texte": "ses mots"}]` |
+
+La validation refuse : un modèle hors liste (avec sa raison), une clé d'un autre modèle, des mots qui ne sont pas les
+siens, une seule police, un titre animé, `defaut` absent ; en versions : une accroche sans modèle, un modèle en double,
+deux modèles de la même famille (`h10-03`/`h10-12`, `h10-04`/`h13-15c`), plus de 2 modèles en commun avec le reel d'essai
+d'avant (journal des ouvertures).
+
 ## Sous-titres automatiques (le cas normal)
 ```json
 { "type": "sous_titres", "auto": true }

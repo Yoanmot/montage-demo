@@ -433,6 +433,9 @@ def resoudre(w, commande=False):
     avert = av_mot + avert
     if res is not None and not fautes:
         fautes += contraintes_moteur(res)
+        if VT.VERSIONS:   # versions d'essai : cinq ouvertures de la liste fermée, différentes, pas celles du reel d'avant
+            import ouvertures as OUV
+            OUV.regles_versions(res, w, VT.VERSIONS, fautes, avert)
         if VT.ECRAN_PARTAGE:
             f2, a2 = contraintes_ecran_partage(res)
             fautes += f2; avert += a2
@@ -512,7 +515,7 @@ def contraintes_moteur(res):
     zs.sort()
     for (a0, a1, na), (b0, b1, nb) in zip(zs, zs[1:]):
         if b0 < a1 - 1e-3: out.append(f"{na} et {nb} : deux zooms dans le même plan (le premier tient jusqu'à la coupe qui suit)")
-    if hook:
+    if hook and not hook.get("ouvre"):   # (une ouverture de la liste fermée n'a pas de dézoom d'ouverture)
         if hook["a"] < 1.0: out.append("hook : il sort avant 1 s (le dézoom d'ouverture du moteur dure au moins 1 s)")
     PE = STYLE["pleinEcran"]
     for r in res["elements"]:

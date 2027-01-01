@@ -8,6 +8,8 @@ la traduit en couches du moteur de Romain, que les briques partagées posent ens
   yoan.py texte   <dossier>   texte-plan.md : la vidéo coupée, une ligne par phrase, ancres prêtes (mot#n, [w12],
                               ‖@coupeN‖), comme le transcript coupé du planificateur de Yoan
   yoan.py valider <dossier>   résout et contrôle le plan (règles du pipeline de Yoan + ce que le moteur sait faire)
+  yoan.py ouvertures <dossier> la liste fermée des ouvertures (modèles du Hook Lab) : quand chacun colle, sa recette, ses
+                              clés dans le plan, et ceux qui ont ouvert le reel d'essai d'avant (journal des ouvertures)
   yoan.py zooms   <dossier>   zooms.json pour la brique zooms (dézoom d'ouverture du hook, éclairs, rapprochements)
   yoan.py calques <dossier>   calques/<id>/ et calques.json (source « animations ») : hook, ouverture et hook secondaire,
                               faisceaux, pleins écrans, demi-écrans, gabarits de motion, mot derrière la tête, CTA, sur
@@ -165,8 +167,19 @@ def cmd_zooms(w):
     hook = next((r for r in res["elements"] if r["type"] == "hook"), None)
     if VT.VERSIONS:   # versions d'essai : chaque accroche ouvre sur son propre zoom ordinaire (première image différente)
         for h in (r for r in res["elements"] if r["type"] == "hook"):
+            if h.get("ouvre"):   # ouverture de la liste fermée : le zoom de son modèle (plan fixe, ou zoom éclair sur le mot fort)
+                o = h["ouvre"]
+                if o["zoom"] == "eclair":
+                    zooms.append({"type": "eclair", "mot": o["mot"]["mot_r"], "echelle": 1.2,
+                                  "pourquoi": f"accroche {h['partie'][1:]} : zoom éclair sur « {o['mot']['texte']} » (modèle {o['modele']})"})
+                continue
             m = next((x for x in A.mots if x["start"] >= h["de"] - 1e-3), None)
             if m: zooms.append({"type": "rapprochement", "mot": m["r"], "pourquoi": f"ouverture de l'accroche {h['partie'][1:]} (versions d'essai)"})
+        hook = None
+    if hook and hook.get("ouvre"):   # ouverture de la liste fermée hors versions : le zoom de son modèle, pas de dézoom
+        o = hook["ouvre"]
+        if o["zoom"] == "eclair":
+            zooms.append({"type": "eclair", "mot": o["mot"]["mot_r"], "echelle": 1.2, "pourquoi": f"zoom éclair sur « {o['mot']['texte']} » (modèle {o['modele']})"})
         hook = None
     if hook:   # le cadre serré du hook devient le dézoom d'ouverture du moteur (120 % vers 100 % jusqu'à la sortie du hook)
         m = next((x for x in A.mots if x["start"] >= hook["a"] - 1e-3), A.mots[-1])
@@ -503,9 +516,13 @@ class Calques:
         # Versions d'essai : un hook par accroche, posé au début de sa partie (« de ») ; ses instants sont relatifs à
         # son calque. Hors versions, un seul hook, à l'image 0 (rien ne change : de = 0).
         hooks = self.de_type("hook")
+        ouvs = []
         for kh, e in enumerate(hooks):
             de = e.get("de", 0.0)
             suf = "" if kh == 0 else f"-{kh + 1}"
+            if e.get("ouvre"):   # ouverture sur un modèle de la liste fermée (Hook Lab) : dessinée par ouvertures.mjs
+                ouvs.append(self.ouverture(e, kh))
+                continue
             Ry = STYLE["hook"]["titre"]["rythme"]; t = e["titre_t"] - de; lignes = []
             for li, l in enumerate(e["lignes"]):
                 if li: t += Ry["pasLigne"] - Ry["pas"]
@@ -536,6 +553,7 @@ class Calques:
                 self.calque(f"hook-secondaire{suf}", de, e["a"], [dict(k="hookSecondaire", lignes=e["secondaire"], t=t_sec, fin=None, variante=v,
                                                                   tAllume=dore[1])], "devant", 31, ["inter"] if natif else ["satoshi"],
                             geste="hook secondaire (texte natif d'Instagram)" if natif else "hook secondaire (néon)")
+        if ouvs: self.dessiner_ouvertures(ouvs)
         # mot derrière la tête (mesures de la tête à son entrée)
         for i, e in enumerate(self.de_type("mot_derriere")):
             w0 = grille(max(0.0, e["de"] - 0.1)); k0 = img(e["de"])
@@ -600,6 +618,80 @@ class Calques:
             if not cible and e["son"] == "fichier": continue   # son à lui hors d'une animation : posé par « sons » (plan résolu)
             if not cible: echec(3, f"PLAN_REFUSÉ son « {e['son']} » à {e['de']:.2f} s : hors de toute animation")
             cible["sons_suggeres"].append(s)
+
+    def tete_ouverture(self, e):
+        """Sa tête à la 2e image de l'ouverture, telle qu'on la verra : sur le plan refait sous un autre angle quand cette
+        accroche en a un (angles/angles.json de la brique angles), sinon sur la vidéo coupée. Repli au milieu du cadre."""
+        n = img(e["de"]) + 1
+        A = lit(self.w / "angles" / "angles.json", {}).get("parties", {}).get(e.get("partie") or "", {})
+        m = None
+        f = (self.w / A["fichier"]) if A.get("fichier") else None
+        if f is not None and f.is_file():
+            import numpy as np
+            from PIL import Image
+            png = Path(tempfile.mkdtemp(prefix="tete-angle-")) / "i.png"
+            ff = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+            r = subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-i", str(f), "-vf", f"select=eq(n\\,1),scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}",
+                                "-frames:v", "1", str(png)], capture_output=True)
+            if r.returncode == 0 and png.exists():
+                rgb = np.asarray(Image.open(png).convert("RGB"))
+                mk = masque_vision(rgb); v = visage(rgb)
+                cx = int(v[0]) if v else W // 2
+                rows = np.where((mk[:, max(0, cx - 220):min(W, cx + 220)] > 0.5).any(1))[0]
+                if len(rows): m = dict(cheveux=float(rows[0]), x=float(cx), demi=(v[1] / 2) if v else None)
+            shutil.rmtree(png.parent, ignore_errors=True)
+        else:
+            m = self.mesure(n)
+        if not m:
+            dire(f"AVERTISSEMENT ouverture {e['ouvre']['modele']} à {e['de']:.2f} s : personne trouvé sur l'image, textes posés au milieu du cadre ; regarde l'aperçu")
+            return dict(cheveux=560.0, x=W / 2, demi=170.0)
+        return dict(cheveux=round(m["cheveux"], 1), x=round(m["x"], 1), demi=round(m.get("demi") or 170.0, 1))
+
+    def ouverture(self, e, kh):
+        """La fiche des calques d'une ouverture de la liste fermée (instants relatifs à son début) et ses sons."""
+        o = e["ouvre"]; de = e["de"]
+        nom = f"ouv-{e['partie']}" if e.get("partie") else ("ouv" if kh == 0 else f"ouv-{kh + 1}")
+        rel = lambda t: None if t is None else round(t - de, 4)
+        s = dict(modele=o["modele"], duree=round(max(1, img(e["a"]) - img(de)) / FPS, 4), tete=self.tete_ouverture(e),
+                 ids=dict(devant=nom, derriere=f"{nom}-derriere" if o["modele"] in ("h10-01", "h10-14") else None))
+        if "titre" in o: s["titre"] = [dict(l, t=rel(l["t"])) for l in o["titre"]]
+        if "voix" in o:
+            s["voix"] = ([[dict(l, t=rel(l["t"])) for l in g] for g in o["voix"]] if o["modele"] == "h10-01"
+                         else [dict(l, t=rel(l["t"])) for l in o["voix"]])
+        for k in ("etiquette",):
+            if k in o: s[k] = o[k]
+        for k in ("logos", "autocollant", "captures", "sous_titres"):
+            if k in o: s[k] = [dict(x, t=rel(x["t"])) for x in o[k]]
+        if "gris" in o: s["gris"] = rel(o["gris"])
+        if "mot" in o: s["mot"] = dict(texte=o["mot"]["texte"], t=rel(o["mot"]["t"]))
+        if "sous_titres_fin" in o: s["sous_titres_fin"] = rel(o["sous_titres_fin"])
+        f, _ = self.calque(nom, de, e["a"], None, "devant", 46, geste=f"ouverture {o['modele']} ({o['nom']})")
+        f["_sur_mesure"] = str(self.w / "calques" / nom)
+        if s["ids"]["derriere"]:
+            g, _ = self.calque(s["ids"]["derriere"], de, e["a"], None, "derriere", 11, geste=f"ouverture {o['modele']}, derrière lui")
+            g["_sur_mesure"] = str(self.w / "calques" / s["ids"]["derriere"])
+        # les sons du modèle (recette du Hook Lab), au niveau du style
+        quoi = f"ouverture {o['modele']}"
+        if o["modele"] == "h2-02":
+            for x in o["logos"]: f["sons_suggeres"].append(son_style("iphone-message", img(x["t"]), f"{quoi} : un logo tombe", nom))
+        elif o["modele"] in ("h10-03", "h10-12"):
+            f["sons_suggeres"].append(son_style("whoosh-blow", img(o["mot"]["t"] - 0.03), f"{quoi} : le mot fort avec le zoom éclair", nom))
+        elif o["modele"] in ("h10-04", "h13-15c"):
+            f["sons_suggeres"].append({"fichier": str(P.EXE.parent / "briques" / "ouvertures" / "pop-doux.wav"), "image": img(o["autocollant"][0]["t"]),
+                                       "niveau": {"rms_db_sous_voix": 6}, "geste": "fichier", "calque": nom,
+                                       "pourquoi": f"{quoi} : petit pop très doux à l'arrêt de l'autocollant"})
+        elif o["modele"] == "h10-14":
+            for x in o["captures"]: f["sons_suggeres"].append(son_style("whoosh-blow", img(x["t"] - 0.03), f"{quoi} : une capture arrive", nom))
+        return s
+
+    def dessiner_ouvertures(self, ouvs):
+        d = self.w / "animations-yoan"; d.mkdir(exist_ok=True)
+        sp = d / "ouvertures-spec.json"
+        ecrit(sp, {"dossier": str(self.w), "ouvertures": ouvs})
+        r = subprocess.run(["node", str(ICI / "ouvertures.mjs"), str(sp)], capture_output=True, text=True)
+        if r.returncode != 0: echec(5, f"OUVERTURES_RATÉES : {(r.stderr or r.stdout)[-2500:]}")
+        for l in r.stdout.splitlines():
+            if l.startswith("AVIS "): dire(f"AVERTISSEMENT zone sûre, {l[5:]}")
 
     def ecrire_pages(self, ids=None):
         """Écrit les pages des calques (pilote) et leurs fichiers (calque.json, décalage, suivi du dézoom, sur mesure) ;
@@ -767,6 +859,11 @@ def cmd_calques(w):
     if fautes:
         echec(3, f"PLAN_REFUSÉ {fautes} texte(s) hors de la zone sûre d'Instagram (FAUTE ZONE ci-dessus) : corrige leur place ou leur taille "
                  "dans le plan (ou l'animation sur mesure), puis relance")
+    if VT.VERSIONS:   # journal des ouvertures : les modèles de ce reel d'essai, pour ne pas les resservir au suivant
+        import ouvertures as OUV
+        mods = {r["partie"]: r["ouvre"]["modele"] for r in res["elements"] if r["type"] == "hook" and r.get("ouvre") and r.get("partie")}
+        j = OUV.noter(w, mods)
+        if j: dire(f"   journal des ouvertures : {', '.join(f'{p} {m}' for p, m in sorted(mods.items()))}")
     dire(f"PRÊT calques.json : {len(miens)} calque(s) d'animation ; lance maintenant les sous-titres (sous-titres-yoan)")
 
 
@@ -935,6 +1032,34 @@ def cmd_simple(w, ecran=None):
          "lance « valider », puis « calques », les sous-titres et l'aperçu (pas de zooms)")
 
 
+def cmd_ouvertures(w):
+    """La liste fermée des ouvertures (modèles du Hook Lab) : pour chacun, quand il colle à une accroche, sa recette, ce
+    qu'il prend dans le plan, et s'il a ouvert le reel d'essai d'avant (journal des ouvertures)."""
+    import ouvertures as OUV
+    C = OUV.catalogue(); rc, reel = OUV.reel_de(w)
+    nom, prec = OUV.precedent(rc, reel)
+    J = OUV.journal(rc)
+    servis = {}
+    for k, v in J.items():
+        if k == reel: continue
+        for m in v.get("modeles", {}).values(): servis.setdefault(m, []).append((v.get("le") or "", k))
+    dire(f"# Ouvertures de la liste fermée ({len(C['modeles'])} modèles du Hook Lab)")
+    dire(f"Règles : en versions d'essai, chaque accroche s'ouvre sur un modèle ; cinq modèles différents, une famille par vidéo ; "
+         f"au plus {C['regles']['communs_max_avec_le_reel_precedent']} en commun avec le reel d'essai d'avant ; « defaut » : « le défaut ici serait X ».")
+    if nom: dire(f"Reel d'essai d'avant : « {nom} » ({', '.join(f'{p} {m}' for p, m in sorted(prec['modeles'].items()))})")
+    for mid, m in C["modeles"].items():
+        der = sorted(servis.get(mid, []))
+        etat = "au reel d'avant" if prec and mid in prec["modeles"].values() else (f"dernier emploi {der[-1][0][:10]} ({der[-1][1]})" if der else "jamais servi")
+        dire(f"\n## {mid} : {m['nom']}  [famille {m['famille']} ; {etat}]")
+        dire(f"Quand : {m['quand']}")
+        dire(f"Recette : {m['recette']}")
+        dire(f"Plan : {', '.join(m['requis'])}" + (f" (et {', '.join(m['permis'])})" if m["permis"] else "") + f" ; zoom {m['zoom']} ; sons : {m['sons']}")
+        if m.get("ecart"): dire(f"Écart avec le Hook Lab : {m['ecart']}")
+    dire("\n## Hors liste (le moteur ne sait pas encore les faire proprement)")
+    for mid, why in C["hors_liste"].items(): dire(f"{mid} : {why}")
+    dire(f"\nPRÊT {len(C['modeles'])} modèles ; format des clés : skill plan-montage-yoan, references/format.md (« hook sur un modèle »)")
+
+
 def regler_style(w):
     """Style de CETTE vidéo appliqué (style-video.json ; en YouTube, format.json et la clé « youtube » du style d'abord),
     puis la définition de l'image qui en découle (W, H : 1080 x 1920, ou 1920 x 1080 en YouTube)."""
@@ -964,6 +1089,8 @@ def main():
             i = a.index("--ecran"); ecran = Path(a[i + 1]).expanduser() if i + 1 < len(a) else None
             if ecran is None or not ecran.is_file(): echec(2, f"ECRAN_INTROUVABLE : {ecran}")
         return cmd_simple(w, ecran)
+    if len(sys.argv) >= 3 and sys.argv[1] == "ouvertures":
+        return cmd_ouvertures(P.dossier_de(sys.argv[2]))
     if len(sys.argv) < 3 or sys.argv[1] not in ("texte", "valider", "zooms", "calques", "sons", "zone"):
         echec(2, __doc__)
     w = P.dossier_de(sys.argv[2])
