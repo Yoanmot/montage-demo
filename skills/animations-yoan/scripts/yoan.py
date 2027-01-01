@@ -652,15 +652,8 @@ class Calques:
         o = e["ouvre"]; de = e["de"]
         nom = f"ouv-{e['partie']}" if e.get("partie") else ("ouv" if kh == 0 else f"ouv-{kh + 1}")
         rel = lambda t: None if t is None else round(t - de, 4)
-        tete = self.tete_ouverture(e)
-        # cadre serré (angle refait en plan serré, tête haute) : moins de 150 px entre la zone sûre et ses cheveux, le titre
-        # passe derrière lui (troué par sa tête, comme le titre derrière la tête de son style) au lieu de couvrir ses cheveux
-        titre_derriere = "titre" in o and o["modele"] != "h10-12" and tete["cheveux"] - 22 - 252 < 150   # (h10-12 : le titre reste sur le noir)
-        if titre_derriere:
-            dire(f"AVERTISSEMENT ouverture {o['modele']} à {de:.2f} s : peu de place au-dessus de sa tête (cheveux à y {tete['cheveux']:.0f}), "
-                 "le titre passe derrière lui ; regarde l'aperçu")
-        s = dict(modele=o["modele"], duree=round(max(1, img(e["a"]) - img(de)) / FPS, 4), tete=tete, titre_derriere=titre_derriere,
-                 ids=dict(devant=nom, derriere=f"{nom}-derriere" if o["modele"] in ("h10-01", "h10-14") or titre_derriere else None))
+        s = dict(modele=o["modele"], duree=round(max(1, img(e["a"]) - img(de)) / FPS, 4), tete=self.tete_ouverture(e),
+                 ids=dict(devant=nom, derriere=f"{nom}-derriere" if o["modele"] in ("h10-01", "h10-14") else None))
         if "titre" in o: s["titre"] = [dict(l, t=rel(l["t"])) for l in o["titre"]]
         if "voix" in o:
             s["voix"] = ([[dict(l, t=rel(l["t"])) for l in g] for g in o["voix"]] if o["modele"] == "h10-01"
