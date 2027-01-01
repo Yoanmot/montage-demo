@@ -17,6 +17,8 @@
 //      choisi, sans raison ; le clic programme (simulation, zernio.py essais sans --envoyer).
 //   6. Le bloc d'un reel d'essai au calendrier, 5 versions le même jour puis 8 (fictives), à 1512 et 820 px (plus petite
 //      fenêtre du studio) : aucun élément ne sort du bloc, le bloc ne sort pas de sa case.
+//   7. Poster : chaque version du reel d'essai (et la vidéo du post) se regarde en plein écran d'un clic ; aucune vidéo à
+//      contrôles trop étroite pour le bouton plein écran de WebKit.
 // Captures (1512 px) dans STUDIO_CAPTURES si donné. Playwright dans PLAYWRIGHT_DIR (/tmp/pw-webkit) ; absent : sauté.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -302,6 +304,51 @@ for (const moteur of ["webkit", "chrome"]) {
       await alerte.getByRole("button", { name: "Compris" }).click();
       assert.deepEqual(erreurs, []);
     } finally { await b.close(); testProgramme(false); }
+  });
+
+  // 7. Plein écran depuis Poster (01/01/2027, Yoan) : à 72 px, les contrôles de WebKit recouvrent leur bouton plein écran par
+  //    celui du son. Aucune vidéo à contrôles de moins de 120 px dans la fenêtre de Poster ; chaque version est une vignette
+  //    qui se lance en plein écran d'un clic et y reste ; en sortant, elle s'arrête et redevient une vignette. Chrome sans
+  //    fenêtre refuse le plein écran : la vidéo se lit alors sur place, contrôles visibles.
+  test(`${moteur} : Poster, chaque version d'un reel d'essai se regarde en plein écran d'un clic (aucun bouton plein écran recouvert)`, { skip: sauter, timeout: 120000 }, async () => {
+    testProgramme(false);
+    const { b, p, erreurs } = await page(moteur, `#/d/${SLUG}/montage`);
+    try {
+      const zone = p.locator(".essais-zone .ta-zone");
+      await zone.waitFor({ timeout: 20000 });
+      await zone.getByRole("button", { name: "Programmer le reel d'essai" }).click();
+      await p.waitForSelector(".ta-recap-v video", { timeout: 30000 });
+      // La règle de WebKit : sous 120 px de large, le bouton du son recouvre celui du plein écran.
+      const etroites = await p.$$eval(".pc-panneau video", (l) => l.filter((v) => v.controls && v.getBoundingClientRect().width > 0 && v.getBoundingClientRect().width < 120)
+        .map((v) => `${v.className} ${Math.round(v.getBoundingClientRect().width)} px`));
+      assert.deepEqual(etroites, [], "vidéo à contrôles trop étroite pour son bouton plein écran");
+      const lire = p.getByRole("button", { name: "Regarder la V2 en plein écran" });
+      assert.equal(await lire.count(), 1, "la V2 se lance en plein écran d'un clic");
+      assert.equal(await p.locator(".ta-recap-v .vignette-video-lire").count(), 5);
+      assert.equal(await p.locator(".pc-panneau .recap-media .vignette-video-lire").count(), 1, "la vidéo du post aussi");
+      await capture(p, `${moteur}-poster-vignettes.png`);
+      const v2 = p.locator(".ta-recap-v").nth(1).locator("video");
+      await v2.evaluate((v) => { v.dataset.vise = "1"; });
+      await lire.click();
+      const plein = await p.waitForFunction(() => document.fullscreenElement?.dataset?.vise === "1", null, { timeout: 5000 }).then(() => true, () => false);
+      if (moteur === "webkit") assert.ok(plein, "WebKit : la V2 passe en plein écran");
+      if (plein) {
+        // Elle y reste (rien ne la remplace ni ne la ferme), lue, avec ses contrôles (vidéo d'essai de 2 s : lue = avancée).
+        await p.waitForTimeout(1500);
+        const st = await p.evaluate(() => { const v = document.querySelector("[data-vise]"); return { la: Boolean(v?.isConnected), plein: document.fullscreenElement === v, lit: v?.currentTime > 0, controles: v?.controls }; });
+        assert.deepEqual(st, { la: true, plein: true, lit: true, controles: true });
+        if (CAPTURES) await p.screenshot({ path: path.join(CAPTURES, `${moteur}-poster-v2-plein-ecran.png`) });
+        await p.evaluate(() => document.exitFullscreen());
+        await p.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
+        assert.equal(await v2.evaluate((v) => v.paused), true, "arrêtée en sortant du plein écran");
+        assert.equal(await v2.evaluate((v) => v.controls), false, "redevenue vignette");
+        assert.ok(await lire.isVisible());
+      } else {
+        await p.waitForFunction(() => { const v = document.querySelector("[data-vise]"); return v && v.controls && v.currentTime > 0; }, null, { timeout: 5000 });
+        assert.equal(await lire.isVisible(), false, "lecture sur place, contrôles visibles");
+      }
+      assert.deepEqual(erreurs, []);
+    } finally { await b.close(); }
   });
 
   test(`${moteur} : le bloc d'un reel d'essai au calendrier, 5 puis 8 versions le même jour, à 1512 et 820 px : rien ne déborde`, { skip: sauter, timeout: 120000 }, async () => {

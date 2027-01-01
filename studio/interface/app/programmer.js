@@ -33,6 +33,7 @@
 
 import { el, icone, annoncer, quandLisible, pluriel } from "./outils.js";
 import { motAbsent } from "./mot-absent.js";
+import { vignetteVideo } from "./vignette-video.js";
 import { apercuPost } from "./carrousel-vue.js";
 import { pastillesBientot } from "./bientot.js";
 import { MODES_JOURS, appliquerLot, heureHabituelle, resumeLot, quandCourt } from "./calendrier.js";
@@ -346,7 +347,7 @@ function ligne(e, modifs, retires, auChangement, ressources, choixRessource, ctx
   const post = !e.video_url && e.slides_urls?.length
     ? apercuPost({ urls: e.slides_urls, compte: ctx.compte, legende: e.legende, titre: e.titre, slug: e.slug, api: ctx.api }) : null;
   const media = e.video_url
-    ? el("video", { class: "recap-video", src: e.video_url, controls: true, preload: "metadata", width: "110", height: "196" })
+    ? vignetteVideo({ src: e.video_url, nom: e.titre ? `« ${e.titre} »` : "la vidéo", classe: "recap-video", width: "110", height: "196" })
     : post ? post.noeud : null;
   if (!media) n.classList.add("sans-media");
   if (post) n.classList.add("avec-post");

@@ -8,6 +8,7 @@
 // résumé de la carte) : rien n'est retenu ici.
 import { el, icone, pluriel, annoncer } from "./outils.js";
 import { estQuand, heuresDuTest, erreurQuandEssai, joursDesEssais } from "./essais-heures.js";
+import { vignetteVideo } from "./vignette-video.js";
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -406,7 +407,7 @@ export function blocTestRecap(e, ctx, auChangement) {
     z.addEventListener("input", () => { if (z.value.trim() !== String(v.legende || "").trim()) etat.legendes[v.id] = z.value; else delete etat.legendes[v.id]; verif(); ctx.maj?.(); });
     poser();
     return { v, i, verif, poser, noeud: el("li", { class: "ta-recap-v" },
-      v.video_url ? el("video", { class: "ta-recap-video", src: v.video_url, controls: true, preload: "metadata", width: "72", height: "128" }) : null,
+      v.video_url ? vignetteVideo({ src: v.video_url, nom: `la ${V(v.id)}`, classe: "ta-recap-video", width: "72", height: "128" }) : null,
       el("div", { class: "ta-recap-infos" },
         el("p", { class: "ta-recap-tete" }, el("strong", {}, V(v.id)), el("span", { class: "ta-recap-acc" }, `« ${v.accroche_texte || ""} »`)),
         el("div", { class: "ta-recap-quand" }, el("span", { class: "doux" }, "Part le"), jourE, el("span", { class: "doux" }, "à"), heureE),

@@ -1168,6 +1168,20 @@ video:fullscreen, video:-webkit-full-screen {
   transform: none !important;
 }
 
+/* Petite vidéo qui se regarde en plein écran (01/01/2027, vignette-video.js) : à 72 px, les contrôles de WebKit recouvrent
+   leur bouton plein écran ; la vignette n'a pas de contrôles et un clic la lance en grand. */
+.vignette-video { position: relative; display: block; width: fit-content; max-width: 100%; line-height: 0; }
+.vignette-video-lire { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; margin: 0; border: 0;
+  border-radius: var(--rayon-petit); background: transparent; color: #fff; cursor: pointer; }
+.vignette-video-lire[hidden] { display: none; }
+.vignette-video-rond { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: rgb(0 0 0 / .55);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .22); transition: background-color .15s ease, transform .15s ease; }
+.vignette-video-rond .ico { width: 14px; height: 14px; margin-left: 2px; }
+.vignette-video-rond .ico path { fill: currentColor; }
+.vignette-video-lire:hover .vignette-video-rond { background: rgb(0 0 0 / .78); transform: scale(1.06); }
+.vignette-video-lire:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .vignette-video-rond { transition: none; } .vignette-video-lire:hover .vignette-video-rond { transform: none; } }
+
 /* Posté depuis l'appli Instagram (29/12/2026, deja-poste.js) : préfixe « dp- ». */
 .dp-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .dp-zone { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
