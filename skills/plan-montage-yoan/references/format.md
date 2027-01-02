@@ -51,9 +51,11 @@ pendant le hook, un plein écran à mots et le CTA ; le titre du hook troué par
 **Titre fixe dès la première image (Yoan, 2027-01-02, audit @growwithmath : « dès la première image il y ait tout »).**
 Réglage `hook.titreFixe` du style, actif chez Yoan. Chaque hook, vidéo normale comprise, s'ouvre sur un modèle de la liste
 fermée qui garde le titre entier dès l'image 1 : `t0` (le titre seul, par défaut), `h10-03`, `h10-04`, `h10-14`. Le titre
-est le bénéfice pour le coach en 7 mots au plus, pas la phrase qu'il dit (la voix porte la tension) : une petite ligne
-`{"p": "..."}` puis une ligne forte `{"g": "EN MAJUSCULES"}`. Le moteur le pose toujours au même endroit (haut à y 330),
-petite ligne Satoshi Bold blanche, ligne forte Anton dorée, fixe jusqu'à `jusqua` ; les sous-titres mot à mot viennent
+est le bénéfice pour le coach, jamais la phrase qu'il dit (la voix porte la tension) : une petite ligne `{"p": "..."}`
+puis une ligne forte `{"g": "EN MAJUSCULES"}`, 6 mots au plus, ligne forte de 1 à 3 mots, aucun chiffre qu'il n'a pas dit
+(`TITRE_REDIT_LA_VOIX`, `TITRE_FORMAT`). Le moteur le pose toujours au même endroit (haut à y 320, entier dans le
+recadrage 3:4 du profil), petite ligne Inter Display Bold blanche, ligne forte Inter Display Black dorée en majuscules,
+fixe jusqu'à `jusqua` ; les sous-titres mot à mot viennent
 dessous (petits, sur la poitrine) puis reprennent en haut après le hook. Refusés : le hook natif (`TITRE_FIXE` :
 `ouverture` mot à mot, titre qui arrive mot par mot), `h2-02`, `h7-05`, `h10-01`, `h10-12`, `h13-15c`
 (`OUVERTURE_TITRE_CACHE`). `t0` peut ouvrir plusieurs accroches d'un même reel d'essai ; une famille par vidéo et le reel

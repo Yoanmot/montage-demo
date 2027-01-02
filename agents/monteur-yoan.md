@@ -335,6 +335,18 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   ou sur un modèle qui garde le titre (`h10-03`, `h10-04`, `h10-14`). La capture qu'un brief prévoit après l'accroche va en
   haut, son visage en bas (`demi_ecran` au gabarit `capture-haut`), jamais en plein écran. Détail : skill
   `plan-montage-yoan`, format.md, « Titre fixe dès la première image ».
+  **Le titre vient du brief** (ligne « - À l'écran : petite ligne | MOT FORT » sous l'accroche, posée seule par le moteur).
+  **Sans cette ligne, tu l'inventes, et tu ne remets JAMAIS la phrase parlée de l'accroche à l'écran** : un titre proche
+  du sujet, même format (petite ligne | MOT FORT, 6 mots au plus, mot fort de 1 à 3 mots), qui dit le bénéfice pour le
+  coach pendant que sa voix pose la tension, sans chiffre qu'il n'a pas dit (ex. voix « Monter tes vidéos avec Claude,
+  tout le monde en parle... », titre « Des montages Claude | PAS MOCHES »). `valider` refuse un titre qui reprend sa
+  phrase (`TITRE_REDIT_LA_VOIX`) ou hors format (`TITRE_FORMAT`). Police du titre : Inter Display (petite ligne Bold
+  blanche, mot fort Black doré en majuscules), posée par le moteur.
+- **Reels d'essai : chaque version a l'air d'une autre vidéo** (Yoan, 2027-01-02, Instagram : « ressemble trop à un
+  autre ») : un titre différent par version (texte ET mot fort ; s'il en manque au brief, tu en inventes un distinct),
+  une capture différente par version quand il y en a (une autre, un autre recadrage, ou aucune sur l'une), et une scène
+  différente (l'outil des angles refait chaque version sous un autre angle, lumière sombre et chaude). `valider` refuse
+  deux versions au même titre, au même mot fort ou à la même capture (`VERSIONS_SEMBLABLES`).
 - **Chaque accroche s'ouvre sur un modèle de la liste fermée** (Yoan, 01/01/2027, après « les 5 hooks se ressemblent,
   seul l'angle change ») : les ouvertures validées au Hook Lab que le moteur sait faire. Lance d'abord
   `STUDIO_CLIENT=yoan python3 "$Y" ouvertures "<nom>-montage"` : chaque modèle, quand il colle à une accroche, sa recette

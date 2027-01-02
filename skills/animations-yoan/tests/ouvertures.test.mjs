@@ -122,16 +122,22 @@ test('plan valide : calques du modèle, zoom éclair du modèle à la place du z
 
 // Titre fixe (décision de Yoan du 2027-01-02, audit @growwithmath) : le titre entier dès l'image 1, fixe, même système et
 // même place sur chaque reel ; le hook natif et les modèles qui cachent le titre à l'image 1 sont refusés.
+// titres au format du titre fixe (6 mots au plus, mot fort de 1 à 3 mots)
+const F1 = { ...H1, titre: [{ p: 'Ton monteur' }, { g: 'À L\'ESSAI' }] };
+const F3 = { ...H3, titre: [{ p: 'Ton dos' }, { g: 'SANS DOULEUR' }] };
 const T0 = (j, titre) => ({ type: 'hook', modele: 't0', jusqua: j, sortie: 'coupe', defaut: D, titre });
 
 test('titre fixe : hook natif, modèles qui cachent le titre à l\'image 1 refusés ; t0 répétable ; famille et reel d\'avant en avertissement', () => {
   const natif = { type: 'hook', lignes: ['UN ESSAI', 'DE TON MONTEUR'], dore: 'MONTEUR', jusqua: '@coupe1', sortie: 'coupe' };
-  const a2 = T0('@coupe2', [{ p: 'Deux' }, { g: 'TITRES' }]), a3 = T0('@coupe3', [{ p: 'Trois' }, { g: 'TITRES' }]);
+  const a2 = T0('@coupe2', [{ p: 'Deux' }, { g: 'TITRES' }]), a3 = T0('@coupe3', [{ p: 'Trois' }, { g: 'VERSIONS' }]);
+  refuse([F1, a2, T0('@coupe3', [{ p: 'Encore' }, { g: 'TITRES' }])], /VERSIONS_SEMBLABLES : les accroches 2, 3 ont le même mot fort/, { fixe: true });
   refuse([natif, a2, a3], /TITRE_FIXE : chez Yoan, le titre entier se lit dès la première image/, { fixe: true });
-  refuse([H1, H2, a3], /OUVERTURE_TITRE_CACHE : « h7-05 »/, { fixe: true });
+  refuse([F1, H2, a3], /OUVERTURE_TITRE_CACHE : « h7-05 »/, { fixe: true });
+  refuse([F1, T0('@coupe2', [{ p: "c'est un essai" }, { g: 'DE TON MONTEUR' }]), a3], /TITRE_REDIT_LA_VOIX/, { fixe: true });
+  refuse([H1, a2, a3], /TITRE_FORMAT : hook h10-04 : 6 mots au plus/, { fixe: true });
   refuse([H1, a2, { ...H3, modele: 'h10-12' }], /OUVERTURE_TITRE_CACHE : « h10-12 »/, { fixe: true });
   const avant = { 'reel-d-avant': { le: '2030-01-01T10:00:00+01:00', modeles: { a1: 't0', a2: 'h10-04', a3: 'h10-03' } } };
-  const x = dossier([H1, a2, { ...a3, jusqua: '@coupe3' }], { fixe: true, journal: avant });
+  const x = dossier([F1, a2, { ...a3, jusqua: '@coupe3' }], { fixe: true, journal: avant });
   try {
     const r = lance('valider', x.w);
     assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -139,8 +145,8 @@ test('titre fixe : hook natif, modèles qui cachent le titre à l\'image 1 refus
   } finally { x.fin(); }
 });
 
-test('titre fixe : t0 dessiné en deux niveaux à la même place, petite ligne blanche droite, ligne forte dorée, en place à l\'image 0', { skip: !FF && 'ffmpeg absent' }, () => {
-  const x = dossier([H1, T0('@coupe2', [{ p: 'Un titre fixe' }, { g: 'DÈS LA 1RE IMAGE' }]), H3], { fixe: true });
+test('titre fixe : t0 dessiné en deux niveaux à la même place, Inter Display, petite ligne blanche, ligne forte dorée, en place à l\'image 0', { skip: !FF && 'ffmpeg absent' }, () => {
+  const x = dossier([F1, T0('@coupe2', [{ p: 'Un titre fixe' }, { g: 'DÈS LE DÉBUT' }]), F3], { fixe: true });
   try {
     spawnSync(FF, ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x404040:s=1080x1920:r=30:d=7.6', '-pix_fmt', 'yuv420p', path.join(path.dirname(x.w), 'essai.mp4')]);
     let r = lance('valider', x.w);
@@ -151,31 +157,32 @@ test('titre fixe : t0 dessiné en deux niveaux à la même place, petite ligne b
     const TF = ST.hook.titreFixe, C = ST.couleurs;
     for (const id of ['ouv-a1', 'ouv-a2', 'ouv-a3']) {
       const h = fs.readFileSync(path.join(x.w, 'calques', id, 'index.html'), 'utf8');
-      assert.match(h, new RegExp(`font-weight:700;color:${C[TF.petiteCouleur]};`), id + ' : petite ligne blanche');
-      assert.match(h, /skewX\(0deg\)/, id + ' : petite ligne droite');
-      assert.match(h, new RegExp(`font-family:'Anton';font-weight:400;color:${C[TF.forteCouleur]};`), id + ' : ligne forte dans la couleur d\'accent');
-      assert.match(h, new RegExp(`let y = ${TF.haut};`), id + ' : même place sur chaque reel');
-      assert.doesNotMatch(h, /hduo[^']*', \{ opacity: 0 \}, 0\.000/, id);
+      assert.match(h, new RegExp(`color:${C[TF.petite.couleur]};font-weight:700;`), id + ' : petite ligne blanche, Inter Display Bold');
+      assert.match(h, new RegExp(`color:${C[TF.forte.couleur]};font-weight:900;`), id + ' : ligne forte Inter Display Black dorée');
+      assert.match(h, /text-transform:uppercase/); assert.match(h, /"liga" 0/); assert.match(h, /'opsz' 32/);
+      assert.match(h, new RegExp(`top:${TF.haut}px`), id + ' : même place sur chaque reel');
+      assert.ok(TF.haut >= 1920 * 0.125, 'entier dans le recadrage 3:4 du profil');
+      assert.doesNotMatch(h, /id="hduo"/, id);
     }
-    assert.match(fs.readFileSync(path.join(x.w, 'calques', 'ouv-a2', 'index.html'), 'utf8'), /DÈS LA 1RE IMAGE/);
+    assert.match(fs.readFileSync(path.join(x.w, 'calques', 'ouv-a2', 'index.html'), 'utf8'), /DÈS LE DÉBUT/);
   } finally { x.fin(); }
 });
 
 // Titre à l'écran du head of content (02/01/2027) : « - À l'écran : petite ligne | mot fort » sous chaque accroche du brief,
 // recopié en titre_ecran dans versions-brief.json ; il passe avant le titre du plan, pour un reel d'essai comme normal.
 test('titre fixe : titre_ecran du brief (reel d\'essai) et ligne « À l\'écran » de l\'accroche retenue (reel normal)', { skip: !FF && 'ffmpeg absent' }, () => {
-  const x = dossier([H1, T0('@coupe2', [{ p: 'Titre du plan' }, { g: 'PAS CELUI-LA' }]), H3], { fixe: true });
+  const x = dossier([F1, T0('@coupe2', [{ p: 'Titre du plan' }, { g: 'PAS CELUI-LA' }]), F3], { fixe: true });
   try {
     spawnSync(FF, ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x404040:s=1080x1920:r=30:d=7.6', '-pix_fmt', 'yuv420p', path.join(path.dirname(x.w), 'essai.mp4')]);
     fs.writeFileSync(path.join(path.dirname(x.w), 'versions-brief.json'), JSON.stringify({ liste: [
-      { id: 'v2', titre_ecran: { texte: 'Ton dos tient SANS DOULEUR', contexte: 'Ton dos tient', fort: 'sans douleur', mots: 5 } }] }));
+      { id: 'v2', titre_ecran: { texte: 'Ton dos tient SANS RAIDEUR', contexte: 'Ton dos tient', fort: 'sans raideur', mots: 5 } }] }));
     let r = lance('valider', x.w);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /titre du plan remplacé par le titre à l'écran du brief/);
     r = lance('calques', x.w);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const h2 = fs.readFileSync(path.join(x.w, 'calques', 'ouv-a2', 'index.html'), 'utf8');
-    assert.match(h2, /Ton dos tient/); assert.match(h2, /SANS DOULEUR/); assert.doesNotMatch(h2, /PAS CELUI-LA/);
+    assert.match(h2, /Ton dos tient/); assert.match(h2, /SANS RAIDEUR/); assert.doesNotMatch(h2, /PAS CELUI-LA/);
     // reel normal : plus de versions, un seul hook, script.md du contenu avec l'accroche retenue 2
     fs.rmSync(path.join(x.w, 'versions'), { recursive: true });
     fs.writeFileSync(path.join(x.w, 'plan-montage.json'), JSON.stringify({ ...PLAN([T0('@coupe1', [{ p: 'Titre du plan' }, { g: 'PAS CELUI-LA' }])]), coupes: 'franches' }));

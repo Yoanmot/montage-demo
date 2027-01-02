@@ -16,7 +16,7 @@
    "famille": "fixe",
    "titre_fixe": true,
    "quand": "par défaut (titre fixe, décision de Yoan du 2027-01-02) : toute accroche, surtout quand aucun mot ne claque, qu'aucun outil n'est nommé et qu'il n'y a rien à montrer ; c'est le système de @growwithmath, le même sur chaque reel",
-   "recette": "titre de la vidéo en deux niveaux en place dès l'image 1, sans animation, fixe jusqu'à la fin de l'ouverture, toujours au même endroit (petite ligne Satoshi Bold blanche, ligne forte Anton dans le doré de la DA) ; son visage centré dessous ; petits sous-titres mot à mot sur sa poitrine ; plan fixe ; beat seul",
+   "recette": "titre de la vidéo en deux niveaux en place dès l'image 1, sans animation, fixe jusqu'à la fin de l'ouverture, toujours au même endroit (petite ligne Inter Display Bold blanche, ligne forte Inter Display Black dorée en majuscules) ; son visage centré dessous ; petits sous-titres mot à mot sur sa poitrine ; plan fixe ; beat seul",
    "requis": ["titre"],
    "permis": ["sous_titres"],
    "zoom": "aucun",

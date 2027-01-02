@@ -119,14 +119,14 @@ def resoudre(e, A, r, vt, prep):
     if inconnues: raise F(f"hook {mid} : clés inconnues {inconnues}")
     hors = sorted((set(e) & CLES) - set(spec["requis"]) - set(spec["permis"]))
     if hors: raise F(f"hook {mid} ({spec['nom']}) : {', '.join(hors)} n'appartiennent pas à ce modèle (il prend {', '.join(spec['requis'] + spec['permis'])})")
-    un_niveau = False
+    un_niveau = depuis_brief = False
     if titre_fixe() and "titre" in spec["requis"]:   # le titre à l'écran du brief passe avant celui du plan
         te = titre_ecran(prep, r.get("partie"))
         if te:
             T = ([{"p": te["contexte"]}] if te["contexte"] else []) + [{"g": te["fort"].upper()}]
             if e.get("titre") and e["titre"] != T:
                 A.avert.append(f"hook {mid} : titre du plan remplacé par le titre à l'écran du brief ({te['contexte'] or ''} | {te['fort']})")
-            e = dict(e, titre=T); un_niveau = not te["contexte"]
+            e = dict(e, titre=T); un_niveau = not te["contexte"]; depuis_brief = True
     manque = [k for k in spec["requis"] if k not in e]
     if manque: raise F(f"hook {mid} ({spec['nom']}) : il manque {', '.join(manque)}")
     de, a = r["de"], r["a"]
@@ -198,6 +198,19 @@ def resoudre(e, A, r, vt, prep):
                 t = dedans(A.t(x["a"]), "la ligne géante")
             L.append({"g": g, "texte": txt.strip(), "t": t})
         if not un_niveau: deux_polices(L, "titre")
+        if titre_fixe():   # le titre dit le bénéfice, la voix pose la tension (Yoan, 2027-01-02) : jamais la phrase parlée
+            mt = [_norm(w) for l in L for w in l["texte"].split() if _norm(w)]
+            vx = [m["n"] for m in voix]
+            if len(mt) >= 3 and any(vx[i:i + len(mt)] == mt for i in range(len(vx) - len(mt) + 1)):
+                raise F(f"TITRE_REDIT_LA_VOIX : hook {mid} : « {' '.join(l['texte'] for l in L)} » est la phrase qu'il dit ; le titre "
+                        "dit le bénéfice pendant que la voix pose la tension (petite ligne | MOT FORT, 6 mots au plus)")
+            if not depuis_brief:
+                forts = [w for l in L if l["g"] for w in l["texte"].split()]
+                if len(mt) > 6 or not 1 <= len(forts) <= 3:
+                    raise F(f"TITRE_FORMAT : hook {mid} : 6 mots au plus en tout et un mot fort de 1 à 3 mots "
+                            f"(ici {len(mt)} mots, mot fort de {len(forts)})")
+                chiffres = set(re.findall(r"\d+", " ".join(l["texte"] for l in L))) - set(re.findall(r"\d+", " ".join(m["text"] for m in voix)))
+                if chiffres: A.avert.append(f"hook {mid} : chiffre {', '.join(sorted(chiffres))} dans le titre, pas dit dans l'accroche : jamais de chiffre inventé")
         if mid == "h13-15c" and not any(l["g"] and l["t"] is not None for l in L):
             raise F(f"hook {mid} : titre : la ligne géante arrive en balayage sur le mot où il la dit : donne-lui « a »")
         o["titre"] = L
@@ -395,6 +408,28 @@ def regles_versions(res, prep, versions, fautes, avert):
             if len({m for _, m in ps}) > 1:
                 (avert if fixe else fautes).append(f"OUVERTURE_MEME_FAMILLE : {' et '.join(f'{m} (accroche {p[1:]})' for p, m in ps)} sont deux variantes de la même "
                               f"ouverture ({f}) : elles se ressembleraient ; garde-en une")
+    if fixe:   # chaque version doit avoir l'air d'une autre vidéo (Instagram : « ressemble trop à un autre », Yoan 2027-01-02)
+        def parties_de(t0, t1):
+            return {p for p, (a0, b0) in versions.items() if p.startswith("a") and t0 < b0 - 1e-6 and t1 > a0 + 1e-6}
+        titres, forts, caps = {}, {}, {}
+        for p in sorted(choix):
+            T = hooks[p]["ouvre"].get("titre") or []
+            tx = " ".join(_norm(w) for l in T for w in l["texte"].split())
+            fo = " ".join(_norm(w) for l in T if l["g"] for w in l["texte"].split())
+            if tx: titres.setdefault(tx, []).append(p)
+            if fo: forts.setdefault(fo, []).append(p)
+            for c in hooks[p]["ouvre"].get("captures") or []: caps.setdefault(c["image"], set()).add(p)
+        for r in res["elements"]:
+            if r["type"] == "demi_ecran" and (r.get("contenu") or {}).get("gabarit") == "capture-haut":
+                im = str((r["contenu"].get("params") or {}).get("image"))
+                for p in parties_de(r["de"], r["a"]): caps.setdefault(im, set()).add(p)
+        for quoi, D in (("le même titre", titres), ("le même mot fort", forts)):
+            for k, ps in D.items():
+                if len(ps) > 1: fautes.append(f"VERSIONS_SEMBLABLES : les accroches {', '.join(p[1:] for p in ps)} ont {quoi} à l'écran (« {k} ») : "
+                                              "un titre différent par version, texte et mot fort")
+        for im, ps in caps.items():
+            if len(ps) > 1: fautes.append(f"VERSIONS_SEMBLABLES : les accroches {', '.join(sorted(p[1:] for p in ps))} montrent la même capture "
+                                          f"({Path(im).name}) : une autre capture, un autre recadrage, ou pas de capture sur l'une d'elles")
     rc, reel = reel_de(prep)
     if rc is None:
         avert.append("journal des ouvertures : dossier Contenu introuvable au-dessus du montage, le reel d'avant n'est pas comparé")

@@ -78,6 +78,16 @@ CONSIGNE = ("Re-film this exact same shot from a different camera position: {ang
             "same lighting, same moment. Keep every gesture, head movement and lip movement perfectly identical and in "
             "sync with the original speech, frame for frame. Real smartphone footage on a tripod, natural, no camera "
             "movement, no added text, no effects.")
+
+
+def consigne(angle, R_=None):
+    """La consigne envoyée au modèle. « direction » du réglage du client (Yoan, 2027-01-02 : la lumière et le contraste
+    de @growwithmath) s'ajoute à la fin et remplace « same lighting » ; sans elle, la consigne prouvée telle quelle."""
+    c = CONSIGNE.format(angle=angle)
+    d = " ".join(((R_ or {}).get("direction") or "").split())
+    return c.replace("same clothes, same lighting, same moment", "same clothes, same moment") + " " + d if d else c
+
+
 DEFAUTS = {"modele": "meta/muse-video-2", "plafond_usd": 3.0, "prix_usd_par_s": 0.16, "duree_min_s": 4, "duree_max_s": 30,
            "fps_envoi": 24, "attente_max_s": 900}
 SERVICE = "https://openrouter.ai/api/v1"
@@ -518,7 +528,7 @@ def generer(M, R_, parties, p, angle, cle, env, journal):
     else:
         objet = f"tmp-angles/{M.w.name}-{p}-{int(time.time())}.mp4"
         lien = deposer(env, envoye, objet)
-        corps = {"model": R_["modele"], "prompt": CONSIGNE.format(angle=angle[1]),
+        corps = {"model": R_["modele"], "prompt": consigne(angle[1], R_),
                  "input_references": [{"type": "video_url", "video_url": {"url": lien}}], "task": "edit", "duration": duree}
         try:
             r = http(f"{service()}/videos", "POST", corps, H, delai=120)
