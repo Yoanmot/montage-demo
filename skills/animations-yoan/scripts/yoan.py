@@ -663,6 +663,7 @@ class Calques:
         for k in ("logos", "autocollant", "captures", "sous_titres"):
             if k in o: s[k] = [dict(x, t=rel(x["t"])) for x in o[k]]
         if "gris" in o: s["gris"] = rel(o["gris"])
+        if "visuel" in o: s["visuel"] = o["visuel"]
         if "mot" in o: s["mot"] = dict(texte=o["mot"]["texte"], t=rel(o["mot"]["t"]))
         if "sous_titres_fin" in o: s["sous_titres_fin"] = rel(o["sous_titres_fin"])
         f, _ = self.calque(nom, de, e["a"], None, "devant", 46, geste=f"ouverture {o['modele']} ({o['nom']})")

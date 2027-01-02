@@ -342,6 +342,15 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   tout le monde en parle... », titre « Des montages Claude | PAS MOCHES »). `valider` refuse un titre qui reprend sa
   phrase (`TITRE_REDIT_LA_VOIX`) ou hors format (`TITRE_FORMAT`). Police du titre : Inter Display (petite ligne Bold
   blanche, mot fort Black doré en majuscules), posée par le moteur.
+- **Un visuel dès la première image, sur chaque accroche** (Yoan, 2027-01-02) : à t=0, le titre à deux niveaux ET un
+  visuel qui image l'accroche, en carte sur sa poitrine sous son visage (clé `visuel` du hook : `{"image":
+  "animations/images/x.png"}`, posée par le moteur, là dès l'image 1). De préférence une capture : l'outil ou la page
+  cités (page d'accueil d'un outil nommé, par exemple Zernio), la ressource gratuite du contenu
+  (`https://ressources.yoanmottier.com/<slug>/`), une image du dossier du contenu ou de sa Galerie ; sinon une
+  illustration. Tu te la procures seul : brique `capture-ecran` (`page <adresse>` : Chrome sans fenêtre, jamais de
+  fenêtre à l'écran), recadrée sur ce qui se lit sur un téléphone. Le visuel proposé par le brief sous l'accroche passe
+  en premier. Un visuel différent par version d'essai. `valider` refuse une accroche de reel d'essai sans visuel
+  (`VISUEL_REQUIS`) ou deux versions au même visuel (`VERSIONS_SEMBLABLES`).
 - **Reels d'essai : chaque version a l'air d'une autre vidéo** (Yoan, 2027-01-02, Instagram : « ressemble trop à un
   autre ») : un titre différent par version (texte ET mot fort ; s'il en manque au brief, tu en inventes un distinct),
   une capture différente par version quand il y en a (une autre, un autre recadrage, ou aucune sur l'une), et une scène
@@ -379,8 +388,9 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   la brique `angles` la première fois). Il garde le début d'une version tel quel et refait celui des autres sous un angle
   différent chacune, sa voix gardée ; selfie et débuts déjà différents : rien à refaire. Puis `composer` comme d'habitude.
   Ton message dit en une ou deux phrases ce qui s'est passé : la ligne `RESUME` (quelles versions, quel angle, combien),
-  telle quelle ou dite à ta façon, jamais le nom du service ni du modèle. Si rien n'a pu se refaire (clé, crédit,
-  plafond, échec), tu le dis et tu continues avec ses plans d'origine : ce n'est jamais un blocage du montage.
+  telle quelle ou dite à ta façon, jamais le nom du service ni du modèle. Chez Yoan, chaque version a son propre angle,
+  toujours : l'argent n'est jamais un blocage (recharge automatique, plafond à 1000 $), jamais « le plafond ne
+  permettait pas ». Si rien n'a pu se refaire (clé, échec), tu le dis et tu continues avec ses plans d'origine : ce n'est jamais un blocage du montage.
 - **L'aperçu** : tu prépares celui du montage entier (`apercu.py`), comme d'habitude ; `composer` en tire l'aperçu de
   chaque version (sa vidéo à elle, son son à elle), que Yoan regarde séparément dans son studio, une version à la fois.
 - **À la fin de chaque tour qui touche le montage** (préparation, retouche) : `STUDIO_CLIENT=yoan python3

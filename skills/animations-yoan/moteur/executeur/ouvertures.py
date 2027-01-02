@@ -20,7 +20,7 @@ JOURNAL = "_journal-ouvertures.json"
 MARQUES = ("openai", "claude", "gemini", "mistral", "perplexity", "notion", "instagram", "make", "n8n")
 IMAGES = (".svg", ".png", ".jpg", ".jpeg", ".webp")
 BASE = {"type", "modele", "defaut", "jusqua", "sortie", "lignes", "dore", "_note"}
-CLES = {"titre", "voix", "etiquette", "logos", "gris", "mot", "autocollant", "captures", "sous_titres"}
+CLES = {"visuel", "titre", "voix", "etiquette", "logos", "gris", "mot", "autocollant", "captures", "sous_titres"}
 NATIF = {"ouverture", "secondaire", "cadre"}   # clés du titre natif du hook : elles ne se mélangent pas à un modèle
 PAUSE_LIGNE = 0.35    # s : un blanc plus long dans une ligne = deux souffles (Hook Lab, tour 7 : un souffle = une ligne)
 ST_MOTS, ST_CAR, ST_PAUSE = 3, 18, 0.25   # petits sous-titres automatiques : 3 mots, 18 caractères, coupés à un blanc
@@ -117,7 +117,7 @@ def resoudre(e, A, r, vt, prep):
     if nat: raise F(f"hook {mid} : {', '.join(nat)} appartiennent au titre natif du hook, pas à un modèle de la liste fermée")
     inconnues = sorted(set(e) - BASE - CLES)
     if inconnues: raise F(f"hook {mid} : clés inconnues {inconnues}")
-    hors = sorted((set(e) & CLES) - set(spec["requis"]) - set(spec["permis"]))
+    hors = sorted((set(e) & CLES) - set(spec["requis"]) - set(spec["permis"]) - ({"visuel"} if titre_fixe() else set()))
     if hors: raise F(f"hook {mid} ({spec['nom']}) : {', '.join(hors)} n'appartiennent pas à ce modèle (il prend {', '.join(spec['requis'] + spec['permis'])})")
     un_niveau = depuis_brief = False
     if titre_fixe() and "titre" in spec["requis"]:   # le titre à l'écran du brief passe avant celui du plan
@@ -229,6 +229,12 @@ def resoudre(e, A, r, vt, prep):
             L, _ = lignes_voix(V, 0, "voix")
             deux_polices(L, "voix")
             o["voix"] = L
+    if "visuel" in e:   # titre fixe (Yoan, 2027-01-02) : le visuel de l'accroche, carte au milieu, là dès l'image 1
+        x = e["visuel"]
+        if not isinstance(x, dict) or not x.get("image"): raise F(f"hook {mid} : visuel = {{\"image\": \"animations/images/x.png\"}}")
+        im = logo(x["image"], "visuel")
+        if "image" not in im: raise F(f"hook {mid} : visuel : « {x['image']} » : une image du montage (capture, illustration), pas une marque")
+        o["visuel"] = {"image": im["image"]}
     if "etiquette" in e:
         E = e["etiquette"]
         if not isinstance(E, list) or not 1 <= len(E) <= 3 or not all(isinstance(l, str) and l.strip() for l in E):
@@ -419,6 +425,11 @@ def regles_versions(res, prep, versions, fautes, avert):
             if tx: titres.setdefault(tx, []).append(p)
             if fo: forts.setdefault(fo, []).append(p)
             for c in hooks[p]["ouvre"].get("captures") or []: caps.setdefault(c["image"], set()).add(p)
+            v = hooks[p]["ouvre"].get("visuel")
+            if v: caps.setdefault(v["image"], set()).add(p)
+            else: fautes.append(f"VISUEL_REQUIS : l'accroche {p[1:]} n'a pas de visuel dès la première image : « visuel » du hook "
+                                "(une capture de l'outil, de la page ou de la ressource gratuite citée, sinon une illustration ; "
+                                "brique capture-ecran), différent par version")
         for r in res["elements"]:
             if r["type"] == "demi_ecran" and (r.get("contenu") or {}).get("gabarit") == "capture-haut":
                 im = str((r["contenu"].get("params") or {}).get("image"))

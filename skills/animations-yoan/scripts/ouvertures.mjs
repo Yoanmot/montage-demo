@@ -239,6 +239,16 @@ function captures(p, C, o, fichiers) {
   return { css, html, js };
 }
 
+// le visuel de l'accroche (titre fixe, Yoan 2027-01-02) : une capture ou une illustration en carte sur sa poitrine, sous
+// son visage, entière, posée à l'image 0 (comme les maquettes grille-apres)
+function visuelCarte(p, v, fichiers) {
+  const nom = `visuel${path.extname(v.image).toLowerCase()}`; fichiers.push([v.image, nom]);
+  const y = 1150, w = 820, h = 320;
+  const css = `#${p}vb{position:absolute;left:${(W - w) / 2}px;top:${y}px;width:${w}px;height:${h}px;display:flex;align-items:flex-start;justify-content:center;}
+#${p}vi{max-width:${w - 8}px;max-height:${h - 8}px;display:block;border:4px solid #FFFFFF;border-radius:24px;box-shadow:0 18px 44px rgba(0,0,0,0.5);background:#FFFFFF;}`;
+  return { css, html: `<div id="${p}vb"><img id="${p}vi" src="${nom}"></div>`, js: '' };
+}
+
 // ------------------------------------------------------------------------------------------------ les modèles
 const TITRE = (L, arr) => L.map((l) => ({ ...l, arr: l.t != null ? (arr ?? 'sec') : 'present' }));
 function modele(s) {
@@ -249,7 +259,8 @@ function modele(s) {
   const titre = (arr) => (TF
     ? titreFixe('h', s.titre, TF)
     : duo('h', TITRE(s.titre, arr), { bas: basTitre, plafond: HAUT, largeur: 860, max: 150 }));
-  const st = () => (s.sous_titres?.length ? petits('s', s.sous_titres, { fin: s.sous_titres_fin }) : null);
+  // avec un visuel, la carte prend la poitrine : pas de petits sous-titres pendant l'ouverture
+  const st = () => (s.sous_titres?.length && !s.visuel ? petits('s', s.sous_titres, { fin: s.sous_titres_fin }) : null);
   const coller = () => ({ x: Math.round(Math.min(ZS.x1 - 95, tete.x + Math.max(tete.demi * 1.7, 200))), y: Math.round(Math.max(HAUT + 120, Math.min(1150, tete.cheveux + 300))) });
   switch (s.modele) {
     case 't0':   // le titre fixe seul (Yoan, 2027-01-02)
@@ -283,6 +294,7 @@ function modele(s) {
     default:
       throw new Error(`OUVERTURE_INCONNUE ${s.modele}`);
   }
+  if (s.visuel) devant.push(visuelCarte('v', s.visuel, fichiers));
   return { devant, derriere, fichiers };
 }
 

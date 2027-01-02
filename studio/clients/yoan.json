@@ -57,7 +57,7 @@
     "essai": "MANUAL",
     "verdict_regle": { "ecart_reste_points": 5, "ecart_temps_pct": 10, "vues_min": 150 }
   },
-  "angles_accroches": { "modele": "meta/muse-video-2", "plafond_usd": 3, "prix_usd_par_s": 0.16,
+  "angles_accroches": { "modele": "meta/muse-video-2", "plafond_usd": 1000, "prix_usd_par_s": 0.16,
     "direction": "Lighting and mood: a rather dark background with warm practical light (a lamp, orange tones) and clear contrast between his well-lit face and the darker room behind him, like a cozy evening desk setup. Keep exactly his own room and decor, do not move him to another room, do not change his clothes." },
   "plateformes_bientot": [],
   "veille_comptes": {"depot": "git@github.com:Yoanmot/head-of-content.git", "cle_ssh": "~/.ssh/studio_veille_yoan", "fichier": "veille/selection.json", "format": "selection"},

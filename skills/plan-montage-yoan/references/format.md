@@ -62,6 +62,11 @@ dessous (petits, sur la poitrine) puis reprennent en haut après le hook. Refus�
 d'avant ne sont plus que des avertissements. Une vidéo ancienne qui doit garder l'ancien hook : `style-video.json`,
 `{"style": {"hook": {"titreFixe": {"actif": false}}}}`.
 
+**Visuel de l'accroche** : `visuel`: `{"image": "animations/images/x.png"}` sur le hook (tout modèle qui garde le titre) :
+une capture ou une illustration en carte sur sa poitrine (y 1150 à 1470), entière, là dès l'image 1 ; les petits
+sous-titres de l'ouverture ne se posent pas avec elle. Obligatoire sur chaque accroche d'un reel d'essai, différent par
+version (`VISUEL_REQUIS`, `VERSIONS_SEMBLABLES`).
+
 **Titre à l'écran du brief** (head of content, 02/01/2027) : la ligne « - À l'écran : petite ligne | mot fort » sous une
 accroche passe avant le `titre` du plan (avertissement si les deux diffèrent). Reel d'essai : `titre_ecran` de la version
 dans `versions-brief.json` (a2 = v2). Reel normal : la ligne sous l'accroche retenue (« - Accroche retenue : n ») du

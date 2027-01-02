@@ -29,12 +29,16 @@ const H3 = { type: 'hook', modele: 'h10-03', jusqua: '@coupe3', sortie: 'coupe',
   titre: [{ p: 'Trois exercices pour ton dos' }, { g: 'TOUS LES MATINS' }], mot: { texte: 'SIMPLES', a: 'simples' } };
 const PLAN = (hooks) => ({ contrat: 'timeline/1', densite: 'sobre', ambiance: null, elements: [...hooks] });
 
-function dossier(hooks, { journal, fixe = false } = {}) {
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+function dossier(hooks, { journal, fixe = false, visuels = true } = {}) {
+  // titre fixe : chaque accroche a son visuel dès l'image 1 (un par version), sauf s'il est donné ou refusé exprès
+  if (fixe && visuels) hooks = hooks.map((h, i) => (h.visuel ? h : { ...h, visuel: { image: `visuel-${i + 1}.png` } }));
   const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ouvertures-')));
   const w = path.join(d, 'Contenu', 'reel-essai', 'face', 'essai-montage');
   fs.mkdirSync(path.dirname(w), { recursive: true });
   fs.cpSync(FIXTURE, w, { recursive: true });
   fs.writeFileSync(path.join(d, 'Contenu', '_journal-rangement.json'), '{}');
+  for (let i = 1; i <= 5; i++) fs.writeFileSync(path.join(w, `visuel-${i}.png`), PNG);
   fs.writeFileSync(path.join(w, 'plan-montage.json'), JSON.stringify(PLAN(hooks)));
   fs.writeFileSync(path.join(w, 'calques.json'), JSON.stringify({ calques: [] }));
   fs.mkdirSync(path.join(w, 'versions'));
@@ -135,6 +139,8 @@ test('titre fixe : hook natif, modèles qui cachent le titre à l\'image 1 refus
   refuse([F1, H2, a3], /OUVERTURE_TITRE_CACHE : « h7-05 »/, { fixe: true });
   refuse([F1, T0('@coupe2', [{ p: "c'est un essai" }, { g: 'DE TON MONTEUR' }]), a3], /TITRE_REDIT_LA_VOIX/, { fixe: true });
   refuse([H1, a2, a3], /TITRE_FORMAT : hook h10-04 : 6 mots au plus/, { fixe: true });
+  refuse([F1, a2, a3], /VISUEL_REQUIS : l'accroche 1 n'a pas de visuel/, { fixe: true, visuels: false });
+  refuse([{ ...F1, visuel: { image: 'visuel-5.png' } }, { ...a2, visuel: { image: 'visuel-5.png' } }, a3], /VERSIONS_SEMBLABLES : les accroches 1, 2 montrent la même capture \(visuel-5.png\)/, { fixe: true });
   refuse([H1, a2, { ...H3, modele: 'h10-12' }], /OUVERTURE_TITRE_CACHE : « h10-12 »/, { fixe: true });
   const avant = { 'reel-d-avant': { le: '2030-01-01T10:00:00+01:00', modeles: { a1: 't0', a2: 'h10-04', a3: 'h10-03' } } };
   const x = dossier([F1, a2, { ...a3, jusqua: '@coupe3' }], { fixe: true, journal: avant });
@@ -163,6 +169,8 @@ test('titre fixe : t0 dessiné en deux niveaux à la même place, Inter Display,
       assert.match(h, new RegExp(`top:${TF.haut}px`), id + ' : même place sur chaque reel');
       assert.ok(TF.haut >= 1920 * 0.125, 'entier dans le recadrage 3:4 du profil');
       assert.doesNotMatch(h, /id="hduo"/, id);
+      assert.match(h, /id="vvi" src="visuel\.png"/, id + ' : visuel en carte dès l\'image 0');
+      assert.ok(fs.existsSync(path.join(x.w, 'calques', id, 'visuel.png')), id);
     }
     assert.match(fs.readFileSync(path.join(x.w, 'calques', 'ouv-a2', 'index.html'), 'utf8'), /DÈS LE DÉBUT/);
   } finally { x.fin(); }
