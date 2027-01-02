@@ -29,7 +29,7 @@ const H3 = { type: 'hook', modele: 'h10-03', jusqua: '@coupe3', sortie: 'coupe',
   titre: [{ p: 'Trois exercices pour ton dos' }, { g: 'TOUS LES MATINS' }], mot: { texte: 'SIMPLES', a: 'simples' } };
 const PLAN = (hooks) => ({ contrat: 'timeline/1', densite: 'sobre', ambiance: null, elements: [...hooks] });
 
-function dossier(hooks, { journal } = {}) {
+function dossier(hooks, { journal, fixe = false } = {}) {
   const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ouvertures-')));
   const w = path.join(d, 'Contenu', 'reel-essai', 'face', 'essai-montage');
   fs.mkdirSync(path.dirname(w), { recursive: true });
@@ -40,6 +40,8 @@ function dossier(hooks, { journal } = {}) {
   fs.mkdirSync(path.join(w, 'versions'));
   fs.writeFileSync(path.join(w, 'versions', 'versions.json'), JSON.stringify({ version: 1, parties: Object.fromEntries(Object.entries(PARTIES).map(([k, v]) => [k, { images: v }])) }));
   if (journal) fs.writeFileSync(path.join(d, 'Contenu', '_journal-ouvertures.json'), JSON.stringify({ reels: journal }));
+  // les tests d'avant le titre fixe (2027-01-02) tournent avec l'ancien comportement, coupé par la vidéo
+  if (!fixe) fs.writeFileSync(path.join(w, 'style-video.json'), JSON.stringify({ style: { hook: { titreFixe: { actif: false } } } }));
   return { w, contenu: path.join(d, 'Contenu'), fin: () => fs.rmSync(d, { recursive: true, force: true }) };
 }
 const refuse = (hooks, attendu, o) => {
@@ -52,7 +54,7 @@ const refuse = (hooks, attendu, o) => {
 };
 
 test('catalogue : 8 modèles branchés, les 9 autres du Hook Lab hors liste avec leur raison, aucun tiret cadratin', () => {
-  assert.deepEqual(Object.keys(CAT.modeles).sort(), ['h10-01', 'h10-03', 'h10-04', 'h10-12', 'h10-14', 'h13-15c', 'h2-02', 'h7-05']);
+  assert.deepEqual(Object.keys(CAT.modeles).sort(), ['h10-01', 'h10-03', 'h10-04', 'h10-12', 'h10-14', 'h13-15c', 'h2-02', 'h7-05', 't0']);
   assert.deepEqual(Object.keys(CAT.hors_liste).sort(), ['h10-05', 'h10-10', 'h2-17', 'h3-04', 'h4-06', 'h7-06', 'h9-09', 'h9-11', 'h9-13']);
   const txt = fs.readFileSync(path.join(SK, 'animations-yoan', 'moteur', 'briques', 'ouvertures', 'modeles.json'), 'utf8');
   assert.ok(!txt.includes('—'));
@@ -78,7 +80,7 @@ test('un modèle hors liste, sans « le défaut ici serait », ou une recette tr
 
 test('journal : plus de 2 modèles en commun avec le reel d\'essai d\'avant, refusé (les modèles qu\'il n\'a pas eus sont proposés)', () => {
   const avant = { 'reel-d-avant': { le: '2030-01-01T10:00:00+01:00', modeles: { a1: 'h10-04', a2: 'h7-05', a3: 'h10-03' } } };
-  refuse([H1, H2, H3], /OUVERTURE_DEJA_SERVIE : h10-03, h10-04, h7-05 ont déjà ouvert le reel d'essai d'avant \(« reel-d-avant »\) : 2 en commun au plus ; les modèles qu'il n'a pas eus : h2-02, h10-01, h10-12, h13-15c, h10-14/, { journal: avant });
+  refuse([H1, H2, H3], /OUVERTURE_DEJA_SERVIE : h10-03, h10-04, h7-05 ont déjà ouvert le reel d'essai d'avant \(« reel-d-avant »\) : 2 en commun au plus ; les modèles qu'il n'a pas eus : t0, h2-02, h10-01, h10-12, h13-15c, h10-14/, { journal: avant });
 });
 
 test('plan valide : calques du modèle, zoom éclair du modèle à la place du zoom d\'ouverture, sons, journal écrit', { skip: !FF && 'ffmpeg absent' }, () => {
@@ -115,5 +117,46 @@ test('plan valide : calques du modèle, zoom éclair du modèle à la place du z
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /## h10-04 : L'autocollant : le titre dès la 1re image  \[famille autocollant ; au reel d'avant\]/);
     assert.match(r.stdout, /h9-13 : détouré sur fond doré/);
+  } finally { x.fin(); }
+});
+
+// Titre fixe (décision de Yoan du 2027-01-02, audit @growwithmath) : le titre entier dès l'image 1, fixe, même système et
+// même place sur chaque reel ; le hook natif et les modèles qui cachent le titre à l'image 1 sont refusés.
+const T0 = (j, titre) => ({ type: 'hook', modele: 't0', jusqua: j, sortie: 'coupe', defaut: D, titre });
+
+test('titre fixe : hook natif, modèles qui cachent le titre à l\'image 1 refusés ; t0 répétable ; famille et reel d\'avant en avertissement', () => {
+  const natif = { type: 'hook', lignes: ['UN ESSAI', 'DE TON MONTEUR'], dore: 'MONTEUR', jusqua: '@coupe1', sortie: 'coupe' };
+  const a2 = T0('@coupe2', [{ p: 'Deux' }, { g: 'TITRES' }]), a3 = T0('@coupe3', [{ p: 'Trois' }, { g: 'TITRES' }]);
+  refuse([natif, a2, a3], /TITRE_FIXE : chez Yoan, le titre entier se lit dès la première image/, { fixe: true });
+  refuse([H1, H2, a3], /OUVERTURE_TITRE_CACHE : « h7-05 »/, { fixe: true });
+  refuse([H1, a2, { ...H3, modele: 'h10-12' }], /OUVERTURE_TITRE_CACHE : « h10-12 »/, { fixe: true });
+  const avant = { 'reel-d-avant': { le: '2030-01-01T10:00:00+01:00', modeles: { a1: 't0', a2: 'h10-04', a3: 'h10-03' } } };
+  const x = dossier([H1, a2, { ...a3, jusqua: '@coupe3' }], { fixe: true, journal: avant });
+  try {
+    const r = lance('valider', x.w);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /OUVERTURE_EN_DOUBLE/);
+  } finally { x.fin(); }
+});
+
+test('titre fixe : t0 dessiné en deux niveaux à la même place, petite ligne blanche droite, ligne forte dorée, en place à l\'image 0', { skip: !FF && 'ffmpeg absent' }, () => {
+  const x = dossier([H1, T0('@coupe2', [{ p: 'Un titre fixe' }, { g: 'DÈS LA 1RE IMAGE' }]), H3], { fixe: true });
+  try {
+    spawnSync(FF, ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x404040:s=1080x1920:r=30:d=7.6', '-pix_fmt', 'yuv420p', path.join(path.dirname(x.w), 'essai.mp4')]);
+    let r = lance('valider', x.w);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    r = lance('calques', x.w);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const ST = JSON.parse(fs.readFileSync(path.join(SK, 'animations-yoan', 'moteur', 'style', 'style.json'), 'utf8'));
+    const TF = ST.hook.titreFixe, C = ST.couleurs;
+    for (const id of ['ouv-a1', 'ouv-a2', 'ouv-a3']) {
+      const h = fs.readFileSync(path.join(x.w, 'calques', id, 'index.html'), 'utf8');
+      assert.match(h, new RegExp(`font-weight:700;color:${C[TF.petiteCouleur]};`), id + ' : petite ligne blanche');
+      assert.match(h, /skewX\(0deg\)/, id + ' : petite ligne droite');
+      assert.match(h, new RegExp(`font-family:'Anton';font-weight:400;color:${C[TF.forteCouleur]};`), id + ' : ligne forte dans la couleur d\'accent');
+      assert.match(h, new RegExp(`let y = ${TF.haut};`), id + ' : même place sur chaque reel');
+      assert.doesNotMatch(h, /hduo[^']*', \{ opacity: 0 \}, 0\.000/, id);
+    }
+    assert.match(fs.readFileSync(path.join(x.w, 'calques', 'ouv-a2', 'index.html'), 'utf8'), /DÈS LA 1RE IMAGE/);
   } finally { x.fin(); }
 });

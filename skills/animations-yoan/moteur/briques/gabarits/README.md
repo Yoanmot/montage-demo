@@ -29,6 +29,7 @@ toutes de `S` dans `commun.mjs`, jamais en dur.
 | `grille-identiques` | plein cadre sur la caméra | (2026-12-30 : montage libre, « comme tout le monde ») |
 | `objets-mystere` | sur la caméra, torse | (2026-12-30 : teaser de N choses annoncées) |
 | `logo-nomme` | sur la caméra, torse | (2026-12-30 : le vrai logo de ce qu'il nomme) |
+| `capture-haut` | contenu d'un demi-écran | (2027-01-02 : la capture en haut, son visage en bas, lisible sur téléphone) |
 
 `fichier-heros` accepte depuis le 2026-10-23 une version courte sans sources (voir son README).
 

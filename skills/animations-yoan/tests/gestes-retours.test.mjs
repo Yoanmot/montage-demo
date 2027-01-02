@@ -33,6 +33,8 @@ function dossier(plan) {
   fs.cpSync(FIXTURE, w, { recursive: true });
   fs.writeFileSync(path.join(w, 'plan-montage.json'), JSON.stringify(plan));
   fs.writeFileSync(path.join(w, 'calques.json'), JSON.stringify({ calques: [] }));
+  // hook natif testé ici : titre fixe (2027-01-02) coupé pour ces vidéos
+  if (!fs.existsSync(path.join(w, 'style-video.json'))) fs.writeFileSync(path.join(w, 'style-video.json'), JSON.stringify({ style: { hook: { titreFixe: { actif: false } } } }));
   return { d, w, fin: () => fs.rmSync(d, { recursive: true, force: true }) };
 }
 const page = (w, id) => fs.readFileSync(path.join(w, 'calques', id, 'index.html'), 'utf8');

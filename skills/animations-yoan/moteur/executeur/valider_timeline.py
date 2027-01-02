@@ -347,6 +347,12 @@ def resoudre_element(e, A, tl):
                 r["de"], r["partie"] = p[1], p[0]
             import ouvertures as OUV
             return OUV.resoudre(e, A, r, sys.modules[__name__], tl.get("_prep", "."))
+        if (STYLE["hook"].get("titreFixe") or {}).get("actif"):   # Yoan, 2027-01-02 : le titre entier dès l'image 1
+            import ouvertures as OUV
+            raise Faute("TITRE_FIXE : chez Yoan, le titre entier se lit dès la première image et reste fixe ; le hook natif (ouverture "
+                        "mot à mot, titre qui arrive mot par mot) ne se pose plus. Écris le hook sur un modèle qui garde le titre : "
+                        f"{', '.join(OUV.modeles_titre_fixe())} (« modele »: \"t0\" par défaut, avec « titre » : une petite ligne "
+                        "{\"p\": ...} et une ligne forte {\"g\": \"EN MAJUSCULES\"}, et « defaut »)")
         # deux lignes, ou trois (2026-12-06 : le titre entier reste à l'écran, la dernière ligne derrière sa tête)
         if not isinstance(e.get("lignes"), list) or len(e["lignes"]) not in (2, 3) or not all(isinstance(l, str) and l.strip() for l in e["lignes"]):
             raise Faute("hook : deux ou trois lignes")

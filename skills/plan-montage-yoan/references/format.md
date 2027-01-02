@@ -48,6 +48,24 @@ Déduits seuls (ne pas les écrire) : un faisceau et son flash à chaque bout d'
 pendant le hook, un plein écran à mots et le CTA ; le titre du hook troué par la tête et posé sur elle.
 
 ## Hook sur un modèle de la liste fermée (ouvertures du Hook Lab, 01/01/2027)
+**Titre fixe dès la première image (Yoan, 2027-01-02, audit @growwithmath : « dès la première image il y ait tout »).**
+Réglage `hook.titreFixe` du style, actif chez Yoan. Chaque hook, vidéo normale comprise, s'ouvre sur un modèle de la liste
+fermée qui garde le titre entier dès l'image 1 : `t0` (le titre seul, par défaut), `h10-03`, `h10-04`, `h10-14`. Le titre
+est le bénéfice pour le coach en 7 mots au plus, pas la phrase qu'il dit (la voix porte la tension) : une petite ligne
+`{"p": "..."}` puis une ligne forte `{"g": "EN MAJUSCULES"}`. Le moteur le pose toujours au même endroit (haut à y 330),
+petite ligne Satoshi Bold blanche, ligne forte Anton dorée, fixe jusqu'à `jusqua` ; les sous-titres mot à mot viennent
+dessous (petits, sur la poitrine) puis reprennent en haut après le hook. Refusés : le hook natif (`TITRE_FIXE` :
+`ouverture` mot à mot, titre qui arrive mot par mot), `h2-02`, `h7-05`, `h10-01`, `h10-12`, `h13-15c`
+(`OUVERTURE_TITRE_CACHE`). `t0` peut ouvrir plusieurs accroches d'un même reel d'essai ; une famille par vidéo et le reel
+d'avant ne sont plus que des avertissements. Une vidéo ancienne qui doit garder l'ancien hook : `style-video.json`,
+`{"style": {"hook": {"titreFixe": {"actif": false}}}}`.
+
+**Capture après l'accroche : en haut, son visage en bas.** Une capture prévue au brief (outil, résultat, avant/après) se
+pose dans un `demi_ecran` au gabarit `capture-haut` (`{"gabarit": "capture-haut", "params": {"image":
+"animations/images/x.png"}}`) : le fond descend sur la moitié haute, la capture entière y tient (y 500 à 1000), son
+visage reste en bas. Jamais une capture en plein écran (`image-plein`, `motion` plein) qui fait disparaître son visage.
+Une capture illisible en 2 s sur un téléphone (un paragraphe) se recadre avant sur la ligne ou le chiffre qui compte.
+
 Obligatoire pour chaque accroche d'un reel d'essai (versions) ; permis pour le hook d'une vidéo normale. Le hook porte
 `modele` et les clés de ce modèle, rien d'autre (ni `ouverture`, ni `secondaire`, ni `cadre` : le titre natif n'est pas
 dessiné). La liste, quand chaque modèle colle, sa recette et ce qu'il prend : `yoan.py ouvertures <dossier>` (catalogue :
@@ -56,7 +74,7 @@ répète pas dans le plan (pas de `zoom` ni de `son` pour l'ouverture, pas de `s
 
 | Clé | Format |
 |---|---|
-| `modele` | `h2-02`, `h7-05`, `h10-01`, `h10-03`, `h10-12`, `h10-04`, `h13-15c`, `h10-14` |
+| `modele` | `t0` (titre fixe seul), `h2-02`, `h7-05`, `h10-01`, `h10-03`, `h10-12`, `h10-04`, `h13-15c`, `h10-14` |
 | `defaut` | une phrase « le défaut ici serait X ; ici ... » : ton réflexe pour cette accroche, que le modèle écarte |
 | `jusqua`, `sortie` | comme un hook (la fin de l'ouverture ; `coupe`) |
 | `titre` | 2 ou 3 lignes `{"p": "petite ligne"}` / `{"g": "GÉANT EN MAJUSCULES"}`, une de chaque au moins (deux polices) : le titre écrit, en place dès l'image 1 (texte libre, tiré du titre ou de la légende). `a` seulement sur le géant de `h13-15c` (il arrive en balayage sur ce mot) |

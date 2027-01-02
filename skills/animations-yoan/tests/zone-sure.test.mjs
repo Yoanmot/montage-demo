@@ -125,7 +125,7 @@ test('zone sûre : sous-titres demandés sous la zone (buste à y 1585) ramenés
 test('zone sûre : titre du hook posé trop haut ramené dedans (mesuré), animation sur mesure hors zone refusée', { skip: SANS_SATOSHI }, () => {
   const x = dossier(PLAN([{ type: 'hook', lignes: ['TROIS', 'EXERCICES'], dore: 'EXERCICES', jusqua: '@coupe2', sortie: 'coupe' },
     { type: 'faisceau', a: '@coupe1' }, { type: 'faisceau', a: '@coupe3' }, { type: 'sous_titres', auto: true }]));
-  fs.writeFileSync(path.join(x.w, 'style-video.json'), JSON.stringify({ style: { hook: { titre: { tops: [60, 205] } } } }));
+  fs.writeFileSync(path.join(x.w, 'style-video.json'), JSON.stringify({ style: { hook: { titreFixe: { actif: false }, titre: { tops: [60, 205] } } } }));
   const v = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x406080:s=1080x1920:r=30:d=8.4',
     '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(x.d, 'essai.mp4')], { encoding: 'utf8' });
   assert.equal(v.status, 0, v.stderr);

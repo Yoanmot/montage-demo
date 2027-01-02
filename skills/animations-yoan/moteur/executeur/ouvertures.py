@@ -28,6 +28,17 @@ ST_MOTS, ST_CAR, ST_PAUSE = 3, 18, 0.25   # petits sous-titres automatiques : 3 
 _CAT = None
 
 
+def titre_fixe():
+    """Réglage hook.titreFixe du style (Yoan, 2027-01-02) : le titre entier dès l'image 1, fixe, même système sur chaque
+    reel. Lu au moment de l'appel (style-video.json d'une vidéo peut le couper)."""
+    from style import STYLE
+    return bool((STYLE.get("hook", {}).get("titreFixe") or {}).get("actif"))
+
+
+def modeles_titre_fixe():
+    return [m for m, v in catalogue()["modeles"].items() if v.get("titre_fixe") is True]
+
+
 def catalogue():
     global _CAT
     if _CAT is None:
@@ -53,6 +64,9 @@ def resoudre(e, A, r, vt, prep):
         raise F(f"OUVERTURE_HORS_LISTE : « {mid} » " + (f"est hors de la liste fermée ({hl})" if hl else "n'est pas un modèle de la liste fermée")
                 + f" ; modèles : {', '.join(M)} (« yoan.py ouvertures <dossier> » les décrit)")
     spec = M[mid]
+    if titre_fixe() and spec.get("titre_fixe") is not True:
+        raise F(f"OUVERTURE_TITRE_CACHE : « {mid} » ({spec['nom']}) cache le titre à l'image 1 ({spec.get('titre_fixe')}) ; chez Yoan le "
+                f"titre entier se lit dès la première image, fixe : {', '.join(modeles_titre_fixe())} (t0 par défaut, le titre seul)")
     d = e.get("defaut")
     if not isinstance(d, str) or not _minus(d).startswith(C["regles"]["defaut_commence_par"]) or len(d.strip()) < 30:
         raise F("OUVERTURE_DEFAUT : « defaut » = une phrase « le défaut ici serait X » (ton réflexe pour cette accroche, que ce "
@@ -317,17 +331,19 @@ def regles_versions(res, prep, versions, fautes, avert):
                           f"{', '.join(C['modeles'])} ; « yoan.py ouvertures <dossier> » les décrit)")
             continue
         choix[p] = h["ouvre"]["modele"]
+    fixe = titre_fixe()
+    repet = set((RG.get("titre_fixe") or {}).get("repetable", [])) if fixe else set()
     vus = {}
     for p, m in choix.items(): vus.setdefault(m, []).append(p)
     for m, ps in vus.items():
-        if len(ps) > 1:
+        if len(ps) > 1 and m not in repet:
             fautes.append(f"OUVERTURE_EN_DOUBLE : le modèle {m} ouvre les accroches {', '.join(p[1:] for p in ps)} : cinq versions, cinq modèles différents")
     if RG.get("une_famille_par_video"):
         fam = {}
         for p, m in choix.items(): fam.setdefault(C["modeles"][m]["famille"], []).append((p, m))
         for f, ps in fam.items():
             if len({m for _, m in ps}) > 1:
-                fautes.append(f"OUVERTURE_MEME_FAMILLE : {' et '.join(f'{m} (accroche {p[1:]})' for p, m in ps)} sont deux variantes de la même "
+                (avert if fixe else fautes).append(f"OUVERTURE_MEME_FAMILLE : {' et '.join(f'{m} (accroche {p[1:]})' for p, m in ps)} sont deux variantes de la même "
                               f"ouverture ({f}) : elles se ressembleraient ; garde-en une")
     rc, reel = reel_de(prep)
     if rc is None:
@@ -338,7 +354,7 @@ def regles_versions(res, prep, versions, fautes, avert):
         communs = sorted(set(choix.values()) & set(ent["modeles"].values()))
         mx = RG["communs_max_avec_le_reel_precedent"]
         if len(communs) > mx:
-            frais = [m for m in C["modeles"] if m not in ent["modeles"].values()]
-            fautes.append(f"OUVERTURE_DEJA_SERVIE : {', '.join(communs)} ont déjà ouvert le reel d'essai d'avant (« {nom} ») : {mx} en commun "
+            frais = [m for m in (modeles_titre_fixe() if fixe else C["modeles"]) if m not in ent["modeles"].values()]
+            (avert if fixe else fautes).append(f"OUVERTURE_DEJA_SERVIE : {', '.join(communs)} ont déjà ouvert le reel d'essai d'avant (« {nom} ») : {mx} en commun "
                           f"au plus ; les modèles qu'il n'a pas eus : {', '.join(frais)}")
     return choix

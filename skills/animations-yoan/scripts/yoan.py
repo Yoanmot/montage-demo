@@ -847,7 +847,7 @@ def suivre_ouverture(w, dc, dy):
 
 def cmd_calques(w):
     res, tl = resolu(w)
-    if any(r["type"] == "hook" for r in res["elements"]) and not (w / "ouverture.json").exists() and not P.ecran_partage(w) and not VT.VERSIONS:
+    if any(r["type"] == "hook" and not r.get("ouvre") for r in res["elements"]) and not (w / "ouverture.json").exists() and not P.ecran_partage(w) and not VT.VERSIONS:
         dire("AVERTISSEMENT ouverture.json absent : lance d'abord « yoan.py zooms » puis la brique zooms, le titre du hook suit le dézoom")
     C = Calques(w, res, tl)
     C.construire()

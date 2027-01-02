@@ -24,6 +24,10 @@ Exemple d'écriture : `exemple-demo.json` (la démo validée par Yoan après 3 p
 
 ## 2. Le hook (toujours)
 
+- **Chez Yoan, titre fixe dès la première image (2027-01-02)** : ce qui suit sur l'ouverture mot à mot et le titre qui
+  arrive mot par mot ne vaut plus que pour une vidéo qui coupe le réglage. Le hook s'écrit sur un modèle qui garde le
+  titre entier (`t0` par défaut), et une capture après l'accroche va en haut, son visage en bas (`capture-haut`) :
+  format.md, « Titre fixe dès la première image ».
 - **Le titre du hook est la phrase d'ouverture**, en deux lignes de 880 px au plus (repère : « TON IA SONNE », 12 signes, tient sur une ligne). Si la
   phrase commence avant les mots du titre, l'**ouverture** affiche ces premiers mots derrière la tête, groupe par groupe ;
   le titre garde la fin, qui porte le mot appuyé (démo : ouverture « VOICI CE QUI / TE MANQUE POUR QUE / TON IA SONNE »,

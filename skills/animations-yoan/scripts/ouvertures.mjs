@@ -7,7 +7,8 @@
 //  - le titre écrit (ou l'étiquette) est posé en entier à l'image 1, sans animation ;
 //  - le texte qui suit la voix arrive LIGNE PAR LIGNE sur l'image où la voix la commence : d'en bas (courbe APPLE mesurée
 //    au tour 9), rempli d'un coup, ou en lignes de balayage ; jamais de fondu lent ni de rebond ;
-//  - deux polices : petite ligne Satoshi Bold dorée inclinée de 11°, géant Anton blanc ;
+//  - deux polices : petite ligne Satoshi Bold dorée inclinée de 11°, géant Anton blanc ; avec le titre fixe (style
+//    hook.titreFixe, Yoan 2027-01-02) : petite ligne blanche droite, ligne forte dorée, bloc toujours en haut à la même place ;
 //  - un seul flash (ou un seul noir) par ouverture.
 // Écrit dans <montage>/calques/ les calques dont la spec donne les noms (devant ; derrière lui pour ce qui passe derrière
 // sa tête) ; dernière ligne « PRÊT <n> ouverture(s) ».
@@ -39,12 +40,16 @@ const fusion = (...ps) => ({ css: ps.map((x) => x.css || '').join('\n'), html: p
 // o = { haut | bas (px), plafond (px : le bloc ne monte pas plus haut ; corps réduit jusqu'à 75 %), cx, largeur (des
 //       géants), max (taille max d'un géant), petite (taille max d'une petite ligne), align: 'gauche'|'centre', fin }
 function duo(p, lignes, o = {}) {
+  // o.fixe (titre fixe, style hook.titreFixe, Yoan 2027-01-02) : petite ligne blanche droite, ligne forte dans la couleur d'accent
+  const cP = o.fixe ? COL[o.fixe.petiteCouleur] ?? o.fixe.petiteCouleur : COL.dore;
+  const cG = o.fixe ? COL[o.fixe.forteCouleur] ?? o.fixe.forteCouleur : COL.blanc;
+  const incl = o.fixe && !o.fixe.petiteInclinee ? 0 : ITAL;
   const css = FONT_SB + `
 #${p}duo{position:absolute;left:0;top:0;width:${W}px;height:${H}px;}
 .${p}l{position:absolute;white-space:nowrap;line-height:1;}
-.${p}p{font-family:'SatoshiB';font-weight:700;color:${COL.dore};text-shadow:${OMBRE_P};letter-spacing:-0.005em;}
-.${p}p .${p}w{transform:skewX(${ITAL}deg);}
-.${p}g{font-family:'Anton';font-weight:400;color:${COL.blanc};text-shadow:${ST.hook.titre.ombre};}
+.${p}p{font-family:'SatoshiB';font-weight:700;color:${cP};text-shadow:${OMBRE_P};letter-spacing:-0.005em;}
+.${p}p .${p}w{transform:skewX(${incl}deg);}
+.${p}g{font-family:'Anton';font-weight:400;color:${cG};text-shadow:${ST.hook.titre.ombre};}
 .${p}w{display:inline-block;}
 .${p}g .${p}vide .${p}w{color:rgba(242,238,230,0.14);-webkit-text-stroke:2.5px rgba(242,238,230,0.95);text-shadow:0 2px 10px rgba(20,10,4,0.45);}
 .${p}p .${p}vide .${p}w{color:rgba(242,238,230,0.62);text-shadow:0 2px 6px rgba(20,10,4,0.60),0 0 14px rgba(20,10,4,0.40);}
@@ -223,10 +228,18 @@ const TITRE = (L, arr) => L.map((l) => ({ ...l, arr: l.t != null ? (arr ?? 'sec'
 function modele(s) {
   const tete = s.tete, fichiers = [POLICE_SB], devant = [], derriere = [];
   const basTitre = Math.round(tete.cheveux - 22);
-  const titre = (arr) => duo('h', TITRE(s.titre, arr), { bas: basTitre, plafond: HAUT, largeur: 860, max: 150 });
+  // titre fixe (Yoan, 2027-01-02) : le même bloc, à la même place sur chaque reel, quelle que soit la tête
+  const TF = ST.hook.titreFixe?.actif ? ST.hook.titreFixe : null;
+  const titre = (arr) => (TF
+    ? duo('h', TITRE(s.titre, arr), { haut: TF.haut, largeur: TF.largeur, max: TF.max, petite: TF.petite, fixe: TF })
+    : duo('h', TITRE(s.titre, arr), { bas: basTitre, plafond: HAUT, largeur: 860, max: 150 }));
   const st = () => (s.sous_titres?.length ? petits('s', s.sous_titres, { fin: s.sous_titres_fin }) : null);
   const coller = () => ({ x: Math.round(Math.min(ZS.x1 - 95, tete.x + Math.max(tete.demi * 1.7, 200))), y: Math.round(Math.max(HAUT + 120, Math.min(1150, tete.cheveux + 300))) });
   switch (s.modele) {
+    case 't0':   // le titre fixe seul (Yoan, 2027-01-02)
+      devant.push(titre());
+      if (st()) devant.push(st());
+      break;
     case 'h2-02':
       devant.push(etiquette('e', s.etiquette), logosTombent('g', s.logos, { x: tete.x, y: Math.round(Math.max(HAUT + 66, tete.cheveux - 92)), gris: s.gris }, fichiers));
       break;

@@ -21,3 +21,4 @@ export { minuteurSuite } from '../../briques/gabarits/minuteur-suite/gabarit.mjs
 export { grilleIdentiques } from '../../briques/gabarits/grille-identiques/gabarit.mjs';
 export { objetsMystere } from '../../briques/gabarits/objets-mystere/gabarit.mjs';
 export { logoNomme } from '../../briques/gabarits/logo-nomme/gabarit.mjs';
+export { captureHaut } from '../../briques/gabarits/capture-haut/gabarit.mjs';

@@ -328,6 +328,13 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   celui de son modèle (`yoan.py zooms` le pose). Aucun geste
   ne traverse une frontière de partie (pas de faisceau sur la coupe entre deux parties) ; un CTA au plus par fin, la fin
   essai sans mot à commenter. `yoan.py valider` le contrôle.
+- **Titre fixe dès la première image, pour toute vidéo** (Yoan, 2027-01-02, « dès la première image il y ait tout ») :
+  le titre entier (une petite ligne, une ligne forte : le bénéfice pour le coach, 7 mots au plus, pas la phrase qu'il
+  dit) est lisible sur l'image 1 et reste fixe pendant l'accroche, toujours au même endroit et dans le même système (sa
+  grille de profil se lit comme un tout). Le hook natif est refusé : un hook s'écrit sur `t0` (le titre seul, par défaut)
+  ou sur un modèle qui garde le titre (`h10-03`, `h10-04`, `h10-14`). La capture qu'un brief prévoit après l'accroche va en
+  haut, son visage en bas (`demi_ecran` au gabarit `capture-haut`), jamais en plein écran. Détail : skill
+  `plan-montage-yoan`, format.md, « Titre fixe dès la première image ».
 - **Chaque accroche s'ouvre sur un modèle de la liste fermée** (Yoan, 01/01/2027, après « les 5 hooks se ressemblent,
   seul l'angle change ») : les ouvertures validées au Hook Lab que le moteur sait faire. Lance d'abord
   `STUDIO_CLIENT=yoan python3 "$Y" ouvertures "<nom>-montage"` : chaque modèle, quand il colle à une accroche, sa recette

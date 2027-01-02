@@ -4,12 +4,29 @@
   "_pourquoi": "Décisions de Yoan du 01/01/2027 : 5 versions = 5 modèles différents, choisis pour coller à chaque accroche ; un journal des ouvertures déjà servies pour ne pas resservir toujours les mêmes ; une ligne « le défaut ici serait X » par ouverture. Leçons du Hook Lab (22-23/12) : deux polices (petite ligne Satoshi Bold dorée inclinée, géant Anton blanc), titre ligne par ligne calé sur la voix, arrivée franche, titre écrit du hook visuel en place dès l'image 1, un seul flash.",
   "communs_max_avec_le_reel_precedent": 2,
   "une_famille_par_video": true,
-  "defaut_commence_par": "le défaut ici serait"
+  "defaut_commence_par": "le défaut ici serait",
+  "titre_fixe": {
+   "_pourquoi": "Décision de Yoan du 2027-01-02 (audit @growwithmath), réglage hook.titreFixe du style : le titre entier se lit dès l'image 1 et reste fixe pendant l'ouverture, même système et même place sur chaque reel. Seuls les modèles marqués titre_fixe: true sont permis ; t0 (le titre seul) peut ouvrir plusieurs accroches du même reel ; une famille par vidéo et le reel d'avant deviennent des avertissements (avec si peu de modèles, cinq versions ne tiendraient pas sinon).",
+   "repetable": ["t0"]
+  }
  },
  "modeles": {
+  "t0": {
+   "nom": "Le titre fixe, rien d'autre",
+   "famille": "fixe",
+   "titre_fixe": true,
+   "quand": "par défaut (titre fixe, décision de Yoan du 2027-01-02) : toute accroche, surtout quand aucun mot ne claque, qu'aucun outil n'est nommé et qu'il n'y a rien à montrer ; c'est le système de @growwithmath, le même sur chaque reel",
+   "recette": "titre de la vidéo en deux niveaux en place dès l'image 1, sans animation, fixe jusqu'à la fin de l'ouverture, toujours au même endroit (petite ligne Satoshi Bold blanche, ligne forte Anton dans le doré de la DA) ; son visage centré dessous ; petits sous-titres mot à mot sur sa poitrine ; plan fixe ; beat seul",
+   "requis": ["titre"],
+   "permis": ["sous_titres"],
+   "zoom": "aucun",
+   "sons": "aucun bruitage",
+   "defaut_lab": "le défaut ici serait le titre qui arrive mot à mot ; il est là en entier dès la 1re image et ne bouge plus"
+  },
   "h2-02": {
    "nom": "Étiquette et logos",
    "famille": "logos",
+   "titre_fixe": "seulement l'étiquette sur sa poitrine à l'image 1, pas de titre ; les logos tombent là où le titre se pose",
    "quand": "l'accroche nomme deux ou trois outils, applis ou marques (les logos tombent au-dessus de sa tête quand il les nomme)",
    "recette": "cadre normal, aucun zoom ; étiquette noir sur surlignage blanc (texte natif d'Instagram) qui porte la phrase entière sur sa poitrine dès l'image 1 ; les logos tombent un par un au-dessus de sa tête sur le mot qui les nomme (chute de 4 images, arrêt net, aucun rebond), chacun avec le son de message ; ils passent au gris sur le mot qui les désavoue (facultatif) ; coupe nette à la fin",
    "requis": ["etiquette", "logos"],
@@ -21,6 +38,7 @@
   "h7-05": {
    "nom": "Le titre qui se remplit",
    "famille": "remplit",
+   "titre_fixe": "le titre est en transparence à l'image 1 (contour seul) et ne se remplit qu'avec sa voix : à la taille d'un téléphone, on ne le lit pas encore",
    "quand": "l'accroche est une phrase courte qui se lit d'un bloc, avec un mot fort au milieu ou à la fin",
    "recette": "plan fixe ; sa phrase exacte en deux ou trois étages centrés au-dessus de sa tête, en transparence dès l'image 1 (le géant en contour) ; chaque ligne se remplit d'un coup (une image), sans rebond, sur l'image où sa voix la commence ; lignes coupées où sa voix coupe ; pas de sous-titres pendant l'ouverture ; beat seul",
    "requis": ["voix"],
@@ -32,6 +50,7 @@
   "h10-01": {
    "nom": "Ton ouverture actuelle : le texte de ta voix derrière ta tête",
    "famille": "derriere",
+   "titre_fixe": "à l'image 1, seulement l'étiquette ; le texte de sa voix arrive ensuite ligne par ligne derrière sa tête",
    "quand": "une accroche parlée qui se découpe en deux souffles nets, avec une légende courte qui donne le contexte",
    "recette": "étiquette (sa légende, texte natif d'Instagram) à hauteur de poitrine dès l'image 1 ; le texte de sa voix arrive d'en bas derrière sa tête (courbe du tuto Premiere : 0,67 s, fondu de 40 à 100 %), ligne par ligne sur l'image où il la commence, en groupes qui se remplacent net au creux de sa voix ; petite ligne Satoshi dorée inclinée, géants Anton blancs ; pas de sous-titres pendant l'ouverture ; beat seul",
    "requis": ["etiquette", "voix"],
@@ -44,6 +63,7 @@
   "h10-03": {
    "nom": "Zoom éclair : le titre dès la 1re image",
    "famille": "eclair",
+   "titre_fixe": true,
    "quand": "l'accroche a un mot qui claque (un prix, « gratuit », « aujourd'hui », un chiffre) à appuyer par un zoom",
    "recette": "titre de la vidéo en deux polices en place dès l'image 1, sans animation (petite ligne Satoshi dorée inclinée au-dessus d'un géant Anton blanc) ; petits sous-titres mot à mot sur sa poitrine (Inter extra gras en minuscules) ; sur le mot fort, zoom éclair (1,2) et le mot en Anton doré lumineux posé sec sur sa poitrine, avec un whoosh ; il reste jusqu'à la fin de l'ouverture",
    "requis": ["titre", "mot"],
@@ -55,6 +75,7 @@
   "h10-12": {
    "nom": "Zoom éclair : un seul noir, le titre dès la 1re image",
    "famille": "eclair",
+   "titre_fixe": "trois images noires à l'ouverture : la première image (celle de la grille du profil) est un titre sur du noir, sans son visage",
    "quand": "comme le zoom éclair, quand l'accroche gagne à une ouverture plus sèche (une question, une annonce)",
    "recette": "le zoom éclair (titre en place dès l'image 1, petits sous-titres, mot fort sec sur sa poitrine avec zoom éclair 1,2 et whoosh), plus trois images noires à l'ouverture, sur l'image seulement : le titre reste par-dessus ; un seul noir",
    "requis": ["titre", "mot"],
@@ -66,6 +87,7 @@
   "h10-04": {
    "nom": "L'autocollant : le titre dès la 1re image",
    "famille": "autocollant",
+   "titre_fixe": true,
    "quand": "l'accroche parle d'un outil ou d'une marque (un seul, ou deux à trois qui se succèdent)",
    "recette": "titre de la vidéo en deux polices en place dès l'image 1, sans animation ; un autocollant blanc penché à droite de sa tête, avec le vrai logo et le nom, qui se colle sur le mot qui le nomme (arrivée sèche) et change sur place s'il en nomme d'autres ; petits sous-titres mot à mot sur sa poitrine ; petit pop très doux à l'arrêt de l'autocollant",
    "requis": ["titre", "autocollant"],
@@ -78,6 +100,7 @@
   "h13-15c": {
    "nom": "L'autocollant, la ligne géante en balayage",
    "famille": "autocollant",
+   "titre_fixe": "la ligne géante n'arrive qu'en balayage sur son mot : à l'image 1, seule la petite ligne se lit",
    "quand": "l'accroche finit sur un mot fort à révéler (le géant arrive haché en bandes quand il le dit), avec un outil à montrer",
    "recette": "petite ligne du titre en place dès l'image 1 ; la ligne géante arrive en lignes de balayage (bandes décalées de 46 puis 14 px, recollée à la 3e image) sur le mot où il la dit ; autocollant blanc penché à droite de sa tête, logo et nom, arrivée sèche ; petits sous-titres mot à mot sur sa poitrine ; petit pop très doux à l'arrêt de l'autocollant (environ 4 dB sous sa voix)",
    "requis": ["titre", "autocollant"],
@@ -89,6 +112,7 @@
   "h10-14": {
    "nom": "Tes écrans derrière toi : le titre dès la 1re image",
    "famille": "ecrans",
+   "titre_fixe": true,
    "quand": "l'accroche s'appuie sur deux choses à montrer (deux écrans, deux prix, avant et après) : deux captures posées derrière lui",
    "recette": "titre de la vidéo en deux polices en place dès l'image 1, sans animation ; deux captures fixes (bord blanc, ombre, pastille) posées derrière lui de part et d'autre de sa tête, qui montent d'en bas chacune sur le mot qui l'annonce ; il passe devant elles ; petits sous-titres mot à mot sur sa poitrine ; Whoosh Blow à l'arrivée de chaque capture",
    "requis": ["titre", "captures"],

@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import { page, ecrireCalque, groupes, sousTitres, faisceaux, pleinEcranMots, demiEcran, champChat, hookTitre, etiquetteHook,
   motDerriere, broll, visuelDossier, cta, pleinEcran, champSaisie, reglePin, objetSignature, demiEcranGabarit, panneau, listeCascade,
-  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite, grilleIdentiques, objetsMystere, logoNomme,
+  comparaisonEmpilee, schemaNoeuds, vignetteMorph, appariement, minuteur, fichierHeros, fichierPartout, listeTorse, hookOuverture, hookSecondaire, objetTournant, imagePlein, minuteurSuite, grilleIdentiques, objetsMystere, logoNomme, captureHaut,
   telephone, STYLE, F, f3 } from '../calques/index.mjs';
 import path from 'node:path';
 
@@ -25,7 +25,7 @@ const GABARITS = {
   'demi-ecran': demiEcranGabarit, 'panneau-viseurs': panneau, 'liste-cascade': listeCascade, 'comparaison-empilee': comparaisonEmpilee,
   'schema-noeuds': schemaNoeuds, 'vignette-morph': vignetteMorph, appariement, minuteur, 'fichier-heros': fichierHeros,
   'fichier-partout': fichierPartout, 'liste-torse': listeTorse, 'objet-tournant': objetTournant, 'image-plein': imagePlein,
-  'minuteur-suite': minuteurSuite, 'grille-identiques': grilleIdentiques, 'objets-mystere': objetsMystere, 'logo-nomme': logoNomme,
+  'minuteur-suite': minuteurSuite, 'grille-identiques': grilleIdentiques, 'objets-mystere': objetsMystere, 'logo-nomme': logoNomme, 'capture-haut': captureHaut,
 };
 let n = 0;
 const prefixe = () => `g${String.fromCharCode(97 + Math.floor(n / 26))}${String.fromCharCode(97 + (n++ % 26))}`;
@@ -58,8 +58,11 @@ function part(x, D) {
     }
     case 'faisceaux': return faisceaux(x.T);
     case 'pleinMots': return pleinEcranMots('p', { lignes: x.lignes, T1: x.T1, T2: x.T2, variante: x.variante });
-    case 'demi': return demiEcran('d', { t0: x.t0, t1: x.t1, contenu: gabarit(x.contenu), bascule: x.bascule ?? undefined, sortie: x.sortie,
-      ...(x.cote ? { cote: x.cote } : {}) });
+    case 'demi': {   // les fichiers du contenu (l'image de capture-haut) sont copiés dans le calque
+      const ct = gabarit(x.contenu);
+      return { ...demiEcran('d', { t0: x.t0, t1: x.t1, contenu: ct, bascule: x.bascule ?? undefined, sortie: x.sortie,
+        ...(x.cote ? { cote: x.cote } : {}) }), fichiers: ct.fichiers };
+    }
     case 'hookTitre': return hookTitre('h', { lignes: x.lignes, ...(x.taille ? { taille: x.taille } : {}) });
     case 'hookOuverture': return hookOuverture('o', { groupes: x.groupes, ...(x.taille ? { taille: x.taille } : {}) });
     case 'hookSecondaire': return hookSecondaire('e', { lignes: x.lignes, t: x.t, fin: x.fin, variante: x.variante, tAllume: x.tAllume });
