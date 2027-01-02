@@ -93,6 +93,7 @@ export class Vue {
 
   // ---------- Afficher ce qui est sélectionné ----------
   async afficher() {
+    if (this.attendreFinPleinEcran()) return undefined;
     const s = this.studio; const sel = s.sel;
     const jeton = ++this.jeton;
     this.edition = null; this.aRecharger = false;
@@ -220,6 +221,30 @@ export class Vue {
     if (d.versions) selecteursApercu(this.apercu, d);
     globalThis.__apercuStudio = this.apercu;   // pour les vérifications par le protocole de débogage de Chrome
     return this.apercu.racine;
+  }
+
+  // Jamais de redessin sous une vidéo de la vue en plein écran (02/01/2027, Yoan : « ça s'ouvre et ça se ferme direct ») :
+  // redessiner remplace le lecteur, et le plein écran se ferme. La relecture gardée (relire) n'était qu'un des chemins ;
+  // d'autres appellent afficher() directement (passage sous 860 px, reconnexion au serveur, changement d'adresse). Le
+  // redessin demandé est fait en sortant du plein écran (par relire : pas sous une vidéo qui continue sur place). Rend true
+  // quand il attend.
+  attendreFinPleinEcran() {
+    const plein = document.fullscreenElement || document.webkitFullscreenElement || null;
+    const enPlein = [...this.racine.querySelectorAll("video")].some((v) => v === plein || (plein && plein.contains(v)) || v.webkitDisplayingFullscreen);
+    if (!enPlein) return false;
+    if (this._apresPleinEcran) return true;
+    const evts = ["fullscreenchange", "webkitfullscreenchange"];
+    const sortie = () => {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      for (const e of evts) document.removeEventListener(e, sortie);
+      document.removeEventListener("webkitendfullscreen", sortie, true);
+      this._apresPleinEcran = null;
+      this.relire(50);   // encore en lecture sur place : attend qu'elle s'arrête, comme une relecture
+    };
+    for (const e of evts) document.addEventListener(e, sortie);
+    document.addEventListener("webkitendfullscreen", sortie, true);
+    this._apresPleinEcran = sortie;
+    return true;
   }
 
   // Relit la vue un peu plus tard, mais jamais sous une vidéo qu'il regarde (lecteur en lecture ou en plein écran) :

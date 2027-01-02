@@ -19,6 +19,8 @@
 //      fenêtre du studio) : aucun élément ne sort du bloc, le bloc ne sort pas de sa case.
 //   7. Poster : chaque version du reel d'essai (et la vidéo du post) se regarde en plein écran d'un clic ; aucune vidéo à
 //      contrôles trop étroite pour le bouton plein écran de WebKit.
+//   8. « Vidéo finale » : une version en plein écran y reste quand la vue veut se redessiner (passage sous 860 px) ; la vue
+//      se redessine en sortant du plein écran.
 // Captures (1512 px) dans STUDIO_CAPTURES si donné. Playwright dans PLAYWRIGHT_DIR (/tmp/pw-webkit) ; absent : sauté.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -304,6 +306,33 @@ for (const moteur of ["webkit", "chrome"]) {
       await alerte.getByRole("button", { name: "Compris" }).click();
       assert.deepEqual(erreurs, []);
     } finally { await b.close(); testProgramme(false); }
+  });
+
+  // 8. « Vidéo finale » (02/01/2027, Yoan : « ça s'ouvre et ça se ferme direct ») : un redessin de la vue qui ne passait pas
+  //    par la relecture gardée (passage sous 860 px, reconnexion au serveur, changement d'adresse) remplaçait le lecteur en
+  //    plein écran, qui se fermait aussitôt. La vue ne se redessine plus sous une vidéo en plein écran ; elle le fait en
+  //    sortant. Chrome sans fenêtre refuse le plein écran : WebKit seulement.
+  test(`${moteur} : « Vidéo finale », une version en plein écran y reste quand la vue veut se redessiner (passage sous 860 px)`, { skip: sauter || (moteur === "chrome" && "plein écran refusé sans fenêtre"), timeout: 90000 }, async () => {
+    testProgramme(false);
+    const { b, p, erreurs } = await page(moteur, `#/d/${SLUG}/video`);
+    try {
+      await p.waitForSelector('.vf-version[data-version="v2"] video', { timeout: 20000 });
+      const v2 = p.locator('.vf-version[data-version="v2"] video');
+      await v2.evaluate((v) => { v.dataset.vise = "1"; return v.play(); });
+      assert.equal(await v2.evaluate((v) => v.requestFullscreen().then(() => "ok", (e) => e.message)), "ok");
+      await p.waitForFunction(() => document.fullscreenElement?.dataset?.vise === "1", null, { timeout: 5000 });
+      // La fenêtre passe sous 860 px (les colonnes s'empilent) : avant, la vue se redessinait tout de suite.
+      await p.setViewportSize({ width: 800, height: 900 });
+      await p.waitForTimeout(1200);
+      const st = await p.evaluate(() => { const v = document.querySelector("[data-vise]"); return { la: Boolean(v?.isConnected), plein: Boolean(v) && document.fullscreenElement === v }; });
+      assert.deepEqual(st, { la: true, plein: true }, "le lecteur en plein écran n'est pas remplacé");
+      // En sortant du plein écran, la vue se redessine (le redessin attendu n'est pas perdu).
+      await p.evaluate(() => document.exitFullscreen());
+      await p.waitForFunction(() => !document.querySelector("[data-vise]"), null, { timeout: 5000 });
+      await p.waitForSelector('.vf-version[data-version="v2"] video', { timeout: 10000 });
+      await p.setViewportSize({ width: 1512, height: 950 });
+      assert.deepEqual(erreurs, []);
+    } finally { await b.close(); }
   });
 
   // 7. Plein écran depuis Poster (01/01/2027, Yoan) : à 72 px, les contrôles de WebKit recouvrent leur bouton plein écran par
