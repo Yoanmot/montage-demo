@@ -243,7 +243,7 @@ function captures(p, C, o, fichiers) {
 // son visage, entière, posée à l'image 0 (comme les maquettes grille-apres)
 function visuelCarte(p, v, fichiers) {
   const nom = `visuel${path.extname(v.image).toLowerCase()}`; fichiers.push([v.image, nom]);
-  const y = 1150, w = 820, h = 320;
+  const y = 1090, w = 880, h = 385;
   const css = `#${p}vb{position:absolute;left:${(W - w) / 2}px;top:${y}px;width:${w}px;height:${h}px;display:flex;align-items:flex-start;justify-content:center;}
 #${p}vi{max-width:${w - 8}px;max-height:${h - 8}px;display:block;border:4px solid #FFFFFF;border-radius:24px;box-shadow:0 18px 44px rgba(0,0,0,0.5);background:#FFFFFF;}`;
   return { css, html: `<div id="${p}vb"><img id="${p}vi" src="${nom}"></div>`, js: '' };

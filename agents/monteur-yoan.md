@@ -348,7 +348,7 @@ son SKILL.md avant les coupes). Le déroulé reste le même, avec ces différenc
   cités (page d'accueil d'un outil nommé, par exemple Zernio), la ressource gratuite du contenu
   (`https://ressources.yoanmottier.com/<slug>/`), une image du dossier du contenu ou de sa Galerie ; sinon une
   illustration. Tu te la procures seul : brique `capture-ecran` (`page <adresse>` : Chrome sans fenêtre, jamais de
-  fenêtre à l'écran), recadrée sur ce qui se lit sur un téléphone. Le visuel proposé par le brief sous l'accroche passe
+  fenêtre à l'écran), recadrée sur ce qui se lit sur un téléphone. Le visuel proposé par le brief (ligne « - Visuel : » sous l'accroche, clé `visuel` de `versions-brief.json`) passe
   en premier. Un visuel différent par version d'essai. `valider` refuse une accroche de reel d'essai sans visuel
   (`VISUEL_REQUIS`) ou deux versions au même visuel (`VERSIONS_SEMBLABLES`).
 - **Reels d'essai : chaque version a l'air d'une autre vidéo** (Yoan, 2027-01-02, Instagram : « ressemble trop à un

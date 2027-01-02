@@ -63,7 +63,7 @@ d'avant ne sont plus que des avertissements. Une vidéo ancienne qui doit garder
 `{"style": {"hook": {"titreFixe": {"actif": false}}}}`.
 
 **Visuel de l'accroche** : `visuel`: `{"image": "animations/images/x.png"}` sur le hook (tout modèle qui garde le titre) :
-une capture ou une illustration en carte sur sa poitrine (y 1150 à 1470), entière, là dès l'image 1 ; les petits
+une capture ou une illustration en carte sur sa poitrine (y 1090 à 1475), entière, là dès l'image 1 ; les petits
 sous-titres de l'ouverture ne se posent pas avec elle. Obligatoire sur chaque accroche d'un reel d'essai, différent par
 version (`VISUEL_REQUIS`, `VERSIONS_SEMBLABLES`).
 
