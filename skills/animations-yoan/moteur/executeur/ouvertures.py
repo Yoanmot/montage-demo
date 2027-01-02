@@ -35,6 +35,48 @@ def titre_fixe():
     return bool((STYLE.get("hook", {}).get("titreFixe") or {}).get("actif"))
 
 
+_ECRAN = re.compile(r"^\s+-\s*[AÀ] l['’]\s?[ée]cran\s*:\s*(.*?)\s*$", re.I)
+_ACCROCHE = re.compile(r"^\s*(\d+)\.\s")
+_RETENUE = re.compile(r"^\s*-\s*Accroche retenue\s*:\s*(\d+)")
+
+
+def _ecran(v):
+    """« petite ligne | mot fort » (ou un seul niveau) -> {contexte, fort}, ou None (format de brief.py du head of content)."""
+    v = " ".join((v or "").split()).strip("«»\"").strip()
+    if not v: return None
+    c, f = [x.strip() for x in v.split("|", 1)] if "|" in v else ("", v)
+    return {"contexte": c or None, "fort": f or None} if f else None
+
+
+def titre_ecran(prep, partie=None):
+    """Le titre à l'écran écrit par le head of content (02/01/2027), ou None. Reel d'essai : « titre_ecran » de la version
+    de cette accroche dans versions-brief.json (à côté du rush ; a2 = v2). Reel normal : la ligne « - À l'écran : » sous
+    l'accroche retenue (« - Accroche retenue : n ») du script.md du contenu (deux dossiers au-dessus du montage)."""
+    p = Path(prep).resolve()
+    if partie and partie.startswith("a"):
+        f = p.parent / "versions-brief.json"
+        try: b = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+        except Exception: b = {}
+        L = b.get("liste") if isinstance(b.get("liste"), list) else (b.get("versions") or {}).get("liste") or []
+        v = next((x for x in L if str(x.get("id")) == "v" + partie[1:]), None)
+        e = (v or {}).get("titre_ecran")
+        if isinstance(e, dict) and e.get("fort"): return {"contexte": e.get("contexte"), "fort": e["fort"]}
+        return None
+    for f in (p.parent.parent / "script.md", p.parent / "script.md"):
+        if not f.is_file(): continue
+        lignes = f.read_text(encoding="utf-8").split("\n")
+        n = next((int(m.group(1)) for l in lignes for m in [_RETENUE.match(l)] if m), None)
+        if n is None: return None
+        cur = None
+        for l in lignes:
+            m = _ACCROCHE.match(l)
+            if m and not l.startswith(" "): cur = int(m.group(1)); continue
+            e = _ECRAN.match(l)
+            if e and cur == n: return _ecran(e.group(1))
+        return None
+    return None
+
+
 def modeles_titre_fixe():
     return [m for m, v in catalogue()["modeles"].items() if v.get("titre_fixe") is True]
 
@@ -77,6 +119,14 @@ def resoudre(e, A, r, vt, prep):
     if inconnues: raise F(f"hook {mid} : clés inconnues {inconnues}")
     hors = sorted((set(e) & CLES) - set(spec["requis"]) - set(spec["permis"]))
     if hors: raise F(f"hook {mid} ({spec['nom']}) : {', '.join(hors)} n'appartiennent pas à ce modèle (il prend {', '.join(spec['requis'] + spec['permis'])})")
+    un_niveau = False
+    if titre_fixe() and "titre" in spec["requis"]:   # le titre à l'écran du brief passe avant celui du plan
+        te = titre_ecran(prep, r.get("partie"))
+        if te:
+            T = ([{"p": te["contexte"]}] if te["contexte"] else []) + [{"g": te["fort"].upper()}]
+            if e.get("titre") and e["titre"] != T:
+                A.avert.append(f"hook {mid} : titre du plan remplacé par le titre à l'écran du brief ({te['contexte'] or ''} | {te['fort']})")
+            e = dict(e, titre=T); un_niveau = not te["contexte"]
     manque = [k for k in spec["requis"] if k not in e]
     if manque: raise F(f"hook {mid} ({spec['nom']}) : il manque {', '.join(manque)}")
     de, a = r["de"], r["a"]
@@ -134,7 +184,7 @@ def resoudre(e, A, r, vt, prep):
     o = {"modele": mid, "nom": spec["nom"], "famille": spec["famille"], "defaut": d.strip(), "zoom": spec["zoom"]}
     if "titre" in e:
         T = e["titre"]
-        if not isinstance(T, list) or not 2 <= len(T) <= 3: raise F(f"hook {mid} : titre = deux ou trois lignes")
+        if not isinstance(T, list) or not (1 if un_niveau else 2) <= len(T) <= 3: raise F(f"hook {mid} : titre = deux ou trois lignes")
         L = []
         for x in T:
             if not isinstance(x, dict) or len([c for c in ("p", "g") if c in x]) != 1 or set(x) - {"p", "g", "a"}:
@@ -147,7 +197,7 @@ def resoudre(e, A, r, vt, prep):
                 if not (mid == "h13-15c" and g): raise F(f"hook {mid} : titre : le titre écrit est en place dès l'image 1, sans animation (pas de « a »)")
                 t = dedans(A.t(x["a"]), "la ligne géante")
             L.append({"g": g, "texte": txt.strip(), "t": t})
-        deux_polices(L, "titre")
+        if not un_niveau: deux_polices(L, "titre")
         if mid == "h13-15c" and not any(l["g"] and l["t"] is not None for l in L):
             raise F(f"hook {mid} : titre : la ligne géante arrive en balayage sur le mot où il la dit : donne-lui « a »")
         o["titre"] = L

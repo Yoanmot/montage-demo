@@ -60,6 +60,11 @@ dessous (petits, sur la poitrine) puis reprennent en haut après le hook. Refus�
 d'avant ne sont plus que des avertissements. Une vidéo ancienne qui doit garder l'ancien hook : `style-video.json`,
 `{"style": {"hook": {"titreFixe": {"actif": false}}}}`.
 
+**Titre à l'écran du brief** (head of content, 02/01/2027) : la ligne « - À l'écran : petite ligne | mot fort » sous une
+accroche passe avant le `titre` du plan (avertissement si les deux diffèrent). Reel d'essai : `titre_ecran` de la version
+dans `versions-brief.json` (a2 = v2). Reel normal : la ligne sous l'accroche retenue (« - Accroche retenue : n ») du
+`script.md` du contenu. Sans `|`, un seul niveau (la ligne forte). Sans la ligne : le `titre` du plan.
+
 **Capture après l'accroche : en haut, son visage en bas.** Une capture prévue au brief (outil, résultat, avant/après) se
 pose dans un `demi_ecran` au gabarit `capture-haut` (`{"gabarit": "capture-haut", "params": {"image":
 "animations/images/x.png"}}`) : le fond descend sur la moitié haute, la capture entière y tient (y 500 à 1000), son

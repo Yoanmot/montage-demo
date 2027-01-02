@@ -160,3 +160,34 @@ test('titre fixe : t0 dessiné en deux niveaux à la même place, petite ligne b
     assert.match(fs.readFileSync(path.join(x.w, 'calques', 'ouv-a2', 'index.html'), 'utf8'), /DÈS LA 1RE IMAGE/);
   } finally { x.fin(); }
 });
+
+// Titre à l'écran du head of content (02/01/2027) : « - À l'écran : petite ligne | mot fort » sous chaque accroche du brief,
+// recopié en titre_ecran dans versions-brief.json ; il passe avant le titre du plan, pour un reel d'essai comme normal.
+test('titre fixe : titre_ecran du brief (reel d\'essai) et ligne « À l\'écran » de l\'accroche retenue (reel normal)', { skip: !FF && 'ffmpeg absent' }, () => {
+  const x = dossier([H1, T0('@coupe2', [{ p: 'Titre du plan' }, { g: 'PAS CELUI-LA' }]), H3], { fixe: true });
+  try {
+    spawnSync(FF, ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x404040:s=1080x1920:r=30:d=7.6', '-pix_fmt', 'yuv420p', path.join(path.dirname(x.w), 'essai.mp4')]);
+    fs.writeFileSync(path.join(path.dirname(x.w), 'versions-brief.json'), JSON.stringify({ liste: [
+      { id: 'v2', titre_ecran: { texte: 'Ton dos tient SANS DOULEUR', contexte: 'Ton dos tient', fort: 'sans douleur', mots: 5 } }] }));
+    let r = lance('valider', x.w);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /titre du plan remplacé par le titre à l'écran du brief/);
+    r = lance('calques', x.w);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const h2 = fs.readFileSync(path.join(x.w, 'calques', 'ouv-a2', 'index.html'), 'utf8');
+    assert.match(h2, /Ton dos tient/); assert.match(h2, /SANS DOULEUR/); assert.doesNotMatch(h2, /PAS CELUI-LA/);
+    // reel normal : plus de versions, un seul hook, script.md du contenu avec l'accroche retenue 2
+    fs.rmSync(path.join(x.w, 'versions'), { recursive: true });
+    fs.writeFileSync(path.join(x.w, 'plan-montage.json'), JSON.stringify({ ...PLAN([T0('@coupe1', [{ p: 'Titre du plan' }, { g: 'PAS CELUI-LA' }])]), coupes: 'franches' }));
+    fs.writeFileSync(path.join(x.contenu, 'reel-essai', 'script.md'), [
+      '# Reel', '- Accroche retenue : 2 (choisie par Yoan dans son studio)', '', '## Accroches proposées',
+      '1. (contre-pied) Première accroche', "   - À l'écran : Pas celle-ci | NON", '2. (promesse) Deuxième accroche',
+      "   - À l'écran : Trois exercices | POUR TON DOS", ''].join('\n'));
+    r = lance('valider', x.w);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    r = lance('calques', x.w);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const h = fs.readFileSync(path.join(x.w, 'calques', 'ouv', 'index.html'), 'utf8');
+    assert.match(h, /Trois exercices/); assert.match(h, /POUR TON DOS/); assert.doesNotMatch(h, /PAS CELUI-LA|>NON</);
+  } finally { x.fin(); }
+});
